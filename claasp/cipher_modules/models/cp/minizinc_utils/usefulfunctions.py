@@ -160,4 +160,55 @@ predicate counter_based_modadd_probabilistic_truncated(array[int] of var 0..2: a
   )/\\
   probability = sum(costs)
   );
+
+% Modular addition: truncated XOR-difference inputs (0/1/?) -> linear-mask output.
+% Implements the Niu et al. (CRYPTO'22) Theorem 1 recursion taken mod the
+% Mersenne prime P = 2^31 - 1, on a 4x4 carry-pair automaton with the precomputed
+% signed UST table summed over truncated fillings. The post-condition
+% bias_modp != 0 certifies that the exact diff-linear correlation is non-zero;
+% the only false-negatives are exact biases that are multiples of P (~5e-10).
+predicate modadd_dl_truncated_nonzero(array[int] of var 0..2: dL_t,
+                                      array[int] of var 0..2: dR_t,
+                                      array[int] of var 0..1: lam,
+                                      var int: bias_modp) = (
+  let {
+    int: P = 2147483647;
+    int: n = length(dL_t);
+    array[0..8, 0..1, 0..3, 0..3] of int: UST_SIGNED =
+      array4d(0..8, 0..1, 0..3, 0..3, [
+        3,0,0,1,1,2,0,1,1,0,2,1,1,0,0,3,
+        3,0,0,1,-1,-2,0,-1,-1,0,-2,-1,1,0,0,3,
+        2,1,1,0,1,2,0,1,1,0,2,1,0,1,1,2,
+        -2,-1,-1,0,1,2,0,1,1,0,2,1,0,-1,-1,-2,
+        5,1,1,1,2,4,0,2,2,0,4,2,1,1,1,5,
+        1,-1,-1,1,0,0,0,0,0,0,0,0,1,-1,-1,1,
+        2,1,1,0,1,2,0,1,1,0,2,1,0,1,1,2,
+        -2,-1,-1,0,1,2,0,1,1,0,2,1,0,-1,-1,-2,
+        2,1,1,0,0,3,1,0,0,1,3,0,0,1,1,2,
+        2,1,1,0,0,-3,-1,0,0,-1,-3,0,0,1,1,2,
+        4,2,2,0,1,5,1,1,1,1,5,1,0,2,2,4,
+        0,0,0,0,1,-1,-1,1,1,-1,-1,1,0,0,0,0,
+        5,1,1,1,2,4,0,2,2,0,4,2,1,1,1,5,
+        1,-1,-1,1,0,0,0,0,0,0,0,0,1,-1,-1,1,
+        4,2,2,0,1,5,1,1,1,1,5,1,0,2,2,4,
+        0,0,0,0,1,-1,-1,1,1,-1,-1,1,0,0,0,0,
+        9,3,3,1,3,9,1,3,3,1,9,3,1,3,3,9,
+        1,-1,-1,1,1,-1,-1,1,1,-1,-1,1,1,-1,-1,1
+      ]);
+    array[0..n-1] of var 0..8: mode;
+    array[0..n, 0..3] of var 0..P-1: V;
+    array[0..n-1, 0..3, 0..3] of var 0..P-1: prod;
+  } in
+  forall(i in 0..n-1) (mode[i] = 3 * dL_t[i] + dR_t[i]) /\\
+  V[0, 0] = 1 /\\
+  forall(s in 1..3) (V[0, s] = 0) /\\
+  forall(i in 0..n-1, s in 0..3, sp in 0..3) (
+    prod[i, s, sp] = (((V[i, s] * UST_SIGNED[mode[i], lam[i], s, sp]) mod P) + P) mod P
+  ) /\\
+  forall(i in 0..n-1, sp in 0..3) (
+    V[i+1, sp] = (sum(s in 0..3) (prod[i, s, sp])) mod P
+  ) /\\
+  bias_modp = (sum(s in 0..3) (V[n, s])) mod P /\\
+  bias_modp != 0
+);
 """
