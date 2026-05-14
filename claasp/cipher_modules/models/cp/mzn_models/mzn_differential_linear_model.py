@@ -218,8 +218,12 @@ class MznDifferentialLinearModel(MznModel):
     def _partition_fixed_value_constraints(self, fixed_variables):
         top_and_middle_constraints = []
         linear_constraints = []
+        count_constraints = []
 
         for fixed_variable in fixed_variables:
+            if fixed_variable.get("constraint_type") == "count":
+                count_constraints.append(fixed_variable)
+                continue
             component_id = fixed_variable["component_id"]
             if component_id in self.bottom_part_component_ids:
                 linear_constraints.append(fixed_variable)
@@ -230,6 +234,12 @@ class MznDifferentialLinearModel(MznModel):
 
         constraints = self.fix_variables_value_constraints(top_and_middle_constraints)
         constraints.extend(self.fix_variables_value_xor_linear_constraints(linear_constraints))
+        for cc in count_constraints:
+            cid    = cc["component_id"]
+            target = cc["target_value"]
+            op     = cc["operator"]
+            thr    = cc["threshold"]
+            constraints.append(f"constraint count({cid}, {target}) {op} {thr};")
         return constraints
 
     def _get_regular_xor_differential_components_in_border(self):
