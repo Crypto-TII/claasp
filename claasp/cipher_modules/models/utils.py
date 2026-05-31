@@ -1607,6 +1607,21 @@ def get_bit_bindings(cipher, format_func=(lambda x: x)):
         curr_input_bit_ids = [format_func((component.id, f"{i}", "i")) for i in range(input_bit_size)]
         add_arcs(arcs, component, curr_input_bit_ids, input_bit_size, intermediate_output_arcs, previous_output_bit_ids)
 
+    # IO_SNAPSHOT_POST_PASS_v1: at this point `arcs` has the COMPLETE
+    # consumer list for every producer bit. The IO entries in
+    # `intermediate_output_arcs` are stale (snapshotted at the moment the
+    # IO was processed, missing later-arriving consumers).  Rebuild each
+    # IO entry from the now-complete arcs so the IO emitter's XOR-fork
+    # constraint correctly enforces conservation across ALL real consumers.
+    for io_id, io_dict in intermediate_output_arcs.items():
+        for io_input_bit in list(io_dict.keys()):
+            old_list = io_dict[io_input_bit]
+            if not old_list:
+                continue
+            producer_bit = old_list[0]
+            complete = arcs.get(producer_bit, [])
+            io_dict[io_input_bit] = [producer_bit] + list(complete)
+
     return arcs, intermediate_output_arcs
 
 

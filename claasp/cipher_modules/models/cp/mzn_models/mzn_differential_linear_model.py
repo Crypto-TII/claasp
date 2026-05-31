@@ -140,8 +140,23 @@ class MznDifferentialLinearModel(MznModel):
             component_id, bit_index, side = record
             if component_id in self.bottom_part_component_ids:
                 return f"{component_id}_{side}[{bit_index}]"
-            if component_id in self.dl_middle_component_ids and side == "o":
-                return f"{component_id}_o[{bit_index}]"
+            if component_id in self.dl_middle_component_ids:
+                # FORMAT_FUNC_MIDDLE_MODADD_INPUT_v1: MIDDLE modadds expose only
+                # _o (output linear mask) and pre_<id>_{0,1} (input truncated
+                # diff arrays of size = output_bit_size each).  For input-side
+                # fan-out (side != "o"), redirect bit_index to the correct
+                # pre_<id>_K[bit % osize] reference.  output-side (side == "o")
+                # still uses _o[bit_index].
+                comp = self._cipher.component_from_id(component_id)
+                desc = getattr(comp, "description", None)
+                if side == "o":
+                    return f"{component_id}_o[{bit_index}]"
+                if desc and desc[0] in ("MODADD", "MODSUB"):
+                    osize = comp.output_bit_size
+                    bi = int(bit_index) if isinstance(bit_index, str) else bit_index
+                    slot = bi // osize
+                    bit_in_slot = bi % osize
+                    return f"pre_{component_id}_{slot}[{bit_in_slot}]"
             return f"{component_id}[{bit_index}]"
 
         self.bit_bindings, self.bit_bindings_for_intermediate_output = get_bit_bindings(cipher, format_func)
@@ -494,7 +509,13 @@ class MznDifferentialLinearModel(MznModel):
         # is <id>_bias_modp (NOT bias_modp_<id>): keeping the cipher component
         # id as a prefix would let the parser match "<id> " in this line and
         # misread the following stat lines as the component's weight.
+        # DL_MIDDLE_BIAS_OUT_MODADD_ONLY_v1: only modadds have bias_modp;
+        # rotates/xors/intermediate_outputs in DL middle only emit <id>_o.
         for middle_id in sorted(self.dl_middle_component_ids):
+            component = self._cipher.component_from_id(middle_id)
+            desc = getattr(component, "description", None)
+            if not desc or desc[0] not in ("MODADD", "MODSUB"):
+                continue
             output += (
                 f' ++ "\\n" ++ "{middle_id}_bias_modp = "'
                 f' ++ show({middle_id}_bias_modp)'
@@ -727,12 +748,25 @@ class MznDifferentialLinearModel(MznModel):
         ``pre_<id>_0, ..., pre_<id>_{num_add-1}`` (``var 0..2``); we count the
         bits equal to 1 across that concatenation per bridge.
         """
+        # DL_BRIDGE_COMBINED_COUNT_v1: emit ONE combined count over the
+        # concatenation of pre_<id>_X arrays of ALL modadd bridges. The earlier
+        # per-bridge form was too strict (every bridge needed ≥1 must-be-1
+        # bit); the combined form only requires ≥1 must-be-1 across all bridge
+        # input bits, which is enough to rule out the all-`?`/all-0 vacuous
+        # solution while letting the optimiser concentrate active bits on one
+        # bridge.
         constraints = []
+        all_arrays = []
         for middle_id in sorted(self.dl_middle_component_ids):
             component = self._cipher.component_from_id(middle_id)
+            desc = getattr(component, "description", None)
+            if not desc or desc[0] not in ("MODADD", "MODSUB"):
+                continue
             num_add = int(component.description[1])
-            arrays = " ++ ".join(f"pre_{middle_id}_{i}" for i in range(num_add))
-            constraints.append(f"constraint count({arrays}, 1) >= 1;")
+            for i in range(num_add):
+                all_arrays.append(f"pre_{middle_id}_{i}")
+        if all_arrays:
+            constraints.append(f"constraint count({' ++ '.join(all_arrays)}, 1) >= 1;")
         return constraints
 
     def _dl_bridge_output_mask_nonzero_constraint(self):

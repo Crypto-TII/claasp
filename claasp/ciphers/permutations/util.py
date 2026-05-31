@@ -99,6 +99,11 @@ def sub_quarter_round_latin_dances(permutation, state, p1_index, p2_index, p3_in
         get_input_bit_positions_latin_dances(p1, word_size) + get_input_bit_positions_latin_dances(p2, word_size),
         word_size,
     )
+    # BRIDGE_SNAPSHOTS_POST_MODADD_v1: hook fires right after the modadd, before xor+rot.
+    # ChachaPermutation uses this to insert intermediate_output snapshots at the
+    # user-specified (round, qr_inside_round) positions.
+    if hasattr(permutation, "_after_modadd_hook"):
+        permutation._after_modadd_hook(p1, p1_index, state)
     if cipher_name == "salsa":
         p2 = permutation.add_rotate_component(
             [p1.id], get_input_bit_positions_latin_dances(p1, word_size), word_size, rot_amount
@@ -220,5 +225,8 @@ def init_latin_dances_cipher(
         round_function = half_like_round_function_latin_dances
     for i in range(number_of_rounds):
         permutation.add_round()
+        # BRIDGE_SNAPSHOTS_v1: expose the current half-round index so that
+        # ChachaPermutation can insert mid-QR intermediate-output components.
+        permutation._current_hr_index = first_round_index + i
         round_function(permutation, first_round_index + i, columns, diagonals)
         add_intermediate_output_component_latin_dances_permutations(permutation, i, number_of_rounds)

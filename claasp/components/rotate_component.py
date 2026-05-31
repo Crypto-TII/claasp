@@ -193,6 +193,42 @@ class Rotate(Component):
     def cp_probabilistic_truncated_xor_differential_constraints(self):
         return self.cp_constraints()
 
+
+    def cp_truncated_xor_differential_linear_constraints(self):
+        """Truncated-diff propagation + linear-mask output for a rotate in DL middle.
+
+        Emits:
+          - <id>            : var 0..2  (truncated diff output, = rotated input)
+          - <id>_o          : var 0..1  (linear mask output)
+          - per-bit no-leak : <id>_o[i] = 0  \\/  <id>[i] != 2
+        Without the no-leak constraint, the random fillings of '?' input bits
+        smear out the bridge's correlation through the rotation (the leakage
+        diagnosed empirically on r3lb at 2^39).  Marker: DL_MIDDLE_ROTATE_v1.
+        """
+        output_id_link = self.id
+        rot_amount = abs(self.description[1])
+        all_inputs = []
+        for id_link, bit_positions in zip(self.input_id_links, self.input_bit_positions):
+            all_inputs.extend([f"{id_link}[{position}]" for position in bit_positions])
+        input_len = len(all_inputs)
+        cp_declarations = [
+            f"array[0..{input_len - 1}] of var 0..2: {output_id_link};",
+            f"array[0..{input_len - 1}] of var 0..1: {output_id_link}_o;",
+        ]
+        cp_constraints = []
+        if rot_amount == self.description[1]:
+            idx_of = lambda i: (i - rot_amount) % input_len
+        else:
+            idx_of = lambda i: (i + rot_amount) % input_len
+        for i in range(self.output_bit_size):
+            cp_constraints.append(
+                f"constraint {output_id_link}[{i}] = {all_inputs[idx_of(i)]};"
+            )
+            cp_constraints.append(
+                f"constraint {output_id_link}_o[{i}] + {output_id_link}[{i}] != 3;"
+            )
+        return cp_declarations, cp_constraints, {}
+
     def cp_inverse_constraints(self):
         """
         Return lists of declarations and constraints for ROTATE component for CP INVERSE CIPHER model.
