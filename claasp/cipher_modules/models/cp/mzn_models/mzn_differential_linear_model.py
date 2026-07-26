@@ -382,6 +382,34 @@ class MznDifferentialLinearModel(MznModel):
 
         return constraints
 
+    def _top_to_bottom_copy_leak_constraints(self):
+        """No-leak for straddling copies (a top-difference wire read by the bottom).
+
+        A wire in the TOP (truncated-difference) part whose value also branches
+        into the BOTTOM (linear) network is a straddling COPY: one branch feeds
+        the middle bridge as a differential operand, the other carries a linear
+        mask into the bottom. The copy's (trivial) TDLT forbids a mask bit on an
+        unknown difference bit:  top_diff[j] + bottom_input_mask[j] != 3.
+
+        This makes the crossing rotate (e.g. Speck's rot_R_9) unnecessary in the
+        DL middle -- it can live in the bottom while this pass supplies the leak
+        coupling to the top difference.  Marker: DL_COPY_LEAK_v1.
+        """
+        constraints = []
+        if not self.top_is_truncated:
+            return constraints
+        for output_bit_id, successor_bits in self.raw_bit_bindings.items():
+            source_component_id, source_bit_index, source_side = output_bit_id
+            if source_side != "o" or source_component_id not in self.top_part_component_ids:
+                continue
+            top_diff = f"{source_component_id}[{int(source_bit_index)}]"
+            for successor_component_id, successor_bit_index, successor_side in successor_bits:
+                if successor_side != "i" or successor_component_id not in self.bottom_part_component_ids:
+                    continue
+                bottom_mask = f"{successor_component_id}_i[{int(successor_bit_index)}]"
+                constraints.append(f"constraint ({top_diff} + {bottom_mask}) != 3;")
+        return constraints
+
     def _build_weight_constraints(self, weight):
         declarations = ["var int: weight;"]
 
@@ -798,6 +826,7 @@ class MznDifferentialLinearModel(MznModel):
 
         middle_bottom_constraints = self._middle_to_bottom_connecting_constraints()
         branch_constraints = self._branch_xor_linear_constraints_for_bottom_part()
+        copy_leak_constraints = self._top_to_bottom_copy_leak_constraints()
         ciphertext_mask_constraints = self._cipher_output_mask_nonzero_constraints()
         dl_bridge_diff_constraints = self._dl_bridge_concrete_diff_constraints()
         dl_bridge_output_mask_constraint = self._dl_bridge_output_mask_nonzero_constraint()
@@ -813,6 +842,7 @@ class MznDifferentialLinearModel(MznModel):
 
         self._model_constraints.extend(middle_bottom_constraints)
         self._model_constraints.extend(branch_constraints)
+        self._model_constraints.extend(copy_leak_constraints)
         self._model_constraints.extend(ciphertext_mask_constraints)
         self._model_constraints.extend(dl_bridge_diff_constraints)
         self._model_constraints.extend(dl_bridge_output_mask_constraint)
