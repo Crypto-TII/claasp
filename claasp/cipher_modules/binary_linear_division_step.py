@@ -17,6 +17,8 @@
 
 """Exact binary-linear division-step checks independent of a MILP solver."""
 
+from numbers import Integral
+
 
 def _binary_rank(rows):
     """Return the rank of integer-encoded rows over GF(2)."""
@@ -63,10 +65,12 @@ def is_valid_binary_linear_division_step(matrix_rows, input_mask, output_mask):
     n = len(matrix_rows)
     if not n:
         raise ValueError("matrix_rows must not be empty")
-    if any(not isinstance(row, int) or row < 0 or row >= 1 << n for row in matrix_rows):
+    if any(not isinstance(row, Integral) or row < 0 or row >= 1 << n for row in matrix_rows):
         raise ValueError("matrix_rows must contain n-bit nonnegative integers")
-    if any(not isinstance(mask, int) or mask < 0 or mask >= 1 << n for mask in (input_mask, output_mask)):
+    if any(not isinstance(mask, Integral) or mask < 0 or mask >= 1 << n for mask in (input_mask, output_mask)):
         raise ValueError("input_mask and output_mask must be n-bit nonnegative integers")
+    matrix_rows = tuple(map(int, matrix_rows))
+    input_mask, output_mask = int(input_mask), int(output_mask)
     weight = input_mask.bit_count()
     if output_mask.bit_count() != weight:
         return False
