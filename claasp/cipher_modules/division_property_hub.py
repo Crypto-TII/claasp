@@ -17,14 +17,16 @@
 
 """Find and check common meeting masks for division-trail frontiers."""
 
+from numbers import Integral
+
 
 def _check_masks(masks, bit_size, name):
     masks = tuple(masks)
     if not masks:
         raise ValueError(f"{name} must not be empty")
-    if any(not isinstance(mask, int) or mask < 0 or mask >= 1 << bit_size for mask in masks):
+    if any(not isinstance(mask, Integral) or mask < 0 or mask >= 1 << bit_size for mask in masks):
         raise ValueError(f"{name} must contain {bit_size}-bit nonnegative integers")
-    return masks
+    return tuple(map(int, masks))
 
 
 def relaxed_division_hub_interval(forward_endpoints, backward_starts, bit_size):
@@ -55,8 +57,9 @@ def relaxed_division_hub_interval(forward_endpoints, backward_starts, bit_size):
         sage: relaxed_division_hub_interval([0b100], [0b011], 3) is None
         True
     """
-    if not isinstance(bit_size, int) or bit_size <= 0:
+    if not isinstance(bit_size, Integral) or bit_size <= 0:
         raise ValueError("bit_size must be a positive integer")
+    bit_size = int(bit_size)
     forward = _check_masks(forward_endpoints, bit_size, "forward_endpoints")
     backward = _check_masks(backward_starts, bit_size, "backward_starts")
     least = 0
@@ -96,8 +99,9 @@ def verify_relaxed_division_hub_junctions(forward_endpoints, backward_starts,
 
     - **tuple or None**; the feasible hub interval if all joins pass
     """
-    if not isinstance(bit_size, int) or bit_size <= 0:
+    if not isinstance(bit_size, Integral) or bit_size <= 0:
         raise ValueError("bit_size must be a positive integer")
+    bit_size = int(bit_size)
     if not callable(first_step_is_valid):
         raise TypeError("first_step_is_valid must be callable")
     forward = _check_masks(forward_endpoints, bit_size, "forward_endpoints")
