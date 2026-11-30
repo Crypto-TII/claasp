@@ -374,11 +374,23 @@ RUN sage -python -m pip install sage-numerical-backends-coin==9.0b12
 # Installing Mallob (SAT engine only: SMT, MaxSAT and Satsuma are disabled).
 # SATWITHPRE must stay enabled, otherwise the minimal build does not compile.
 # Building with an absolute build directory lets Mallob find its sub-process
-# executables from any working directory. The sed widens the per-thread clause
-# producer bit (an int "1 << id") so that thread ids >= 31 are handled correctly.
+# executables from any working directory. The first sed (Mallob bug, may be
+# reported upstream) widens the per-thread clause producer bit (an int "1 << id")
+# so that thread ids >= 31 are handled correctly.
 # Mallob fetches YalSAT with a bare "curl -L" (no retry, no checksum) and skips
 # the fetch when the sources are already in lib/yalsat, so YalSAT 03v is fetched
 # here with bounded retries, verified against a pinned SHA-256 and extracted.
+# The second sed (Mallob bug, may be reported upstream) fixes the solver
+# configurations shipped by Mallob: in config/sat/base/satisfiable.json some
+# integer settings are written as strings (e.g. "eliminate": "0" for Kissat,
+# "inprocessing": "0" for CaDiCaL). Mallob stores them as strings, but the
+# Kissat and CaDiCaL backends read "set" values as integers, so the solver
+# threads receiving them crash with std::bad_variant_access. Mallob still exits
+# 0 and reports a result, so the crash is easy to miss. The sed unquotes values
+# made only of digits; strings such as "sat" are left untouched. The grep after
+# it is a guard: it fails the build if any numeric value is still quoted (e.g. a
+# float such as "0.5" added by a newer Mallob version), instead of silently
+# shipping configurations that crash solver threads.
 RUN apt-get -q update \
     && apt-get install --no-install-recommends -y libopenmpi-dev openmpi-bin gdb
 
@@ -390,6 +402,8 @@ RUN wget -O /opt/mallob.tar.gz https://github.com/domschrei/mallob/archive/aa168
     && sed -i 's/1 << \(c\.producerId\|localId\)/(cls_producers_bitset) 1 << \1/' \
         src/app/sat/sharing/filter/produced_clause_filter_commons.hpp \
         src/app/sat/sharing/filter/exact_clause_filter.hpp src/app/sat/sharing/filter/importing_solver.hpp \
+    && sed -i -E 's/"value": "(-?[0-9]+)"/"value": \1/' config/sat/base/*.json \
+    && ! grep -qE '"value": "-?[0-9.]+"' config/sat/base/*.json \
     && curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 600 \
         --connect-timeout 30 --max-time 300 \
         -o lib/yalsat/yalsat.zip https://fmv.jku.at/yalsat/yalsat-03v.zip \
