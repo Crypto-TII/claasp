@@ -135,18 +135,17 @@ For example:
 We can reproduce these calculations using the Heys S-box
 already defined in CLAASP v5:
 
+
 .. code-block:: python
 
    from claasp.primitives.toy_primitives.heys import HEYS_SBOX
+   from claasp.semantics.cryptanalysis import SBoxTransitionSemantics
 
-   def transition_count(delta_x, delta_y):
-       return sum(
-           (HEYS_SBOX[x] ^ HEYS_SBOX[x ^ delta_x]) == delta_y
-           for x in range(16)
-       )
+   sbox = SBoxTransitionSemantics(HEYS_SBOX, output_width=4)
+   ddt = sbox.difference_distribution_table()
 
    for delta_x, delta_y in [(0xb, 0x2), (0x8, 0xb)]:
-       count = transition_count(delta_x, delta_y)
+       count = ddt[delta_x][delta_y]
        print(f"{delta_x:#x} -> {delta_y:#x}: {count}/16")
 
 The output is:
@@ -165,23 +164,14 @@ and the columns represent :math:`\Delta Y` values
 the number of occurrences of the corresponding output
 difference, given the input difference.
 
-We can construct the complete DDT as follows:
+We can display the complete DDT as follows:
 
 .. code-block:: python
-
-   ddt = [
-       [
-           transition_count(delta_x, delta_y)
-           for delta_y in range(16)
-       ]
-       for delta_x in range(16)
-   ]
 
    print("    " + " ".join(f"{i:2x}" for i in range(16)))
    for delta_x, row in enumerate(ddt):
        print(f"{delta_x:2x}: " +
              " ".join(f"{count:2d}" for count in row))
-
 
 The resulting Difference Distribution Table is:
 
@@ -225,8 +215,181 @@ value contributes to exactly one output difference.
 Step 2: Constructing a differential for the Complete Cipher
 -----------------------------------------------------------
 
+Once the differential information has been compiled for
+the S-boxes in an SPN, we have the data to determine a
+useful differential characteristic of the overall cipher.
+
+This can be done by combining appropriate input and
+output difference pairs of the S-boxes.
+
+We use the following S-box differential transitions:
+
+.. math::
+
+   \begin{aligned}
+   S_{12}: &(1011)_2 \rightarrow (0010)_2
+       &&\quad P = \frac{8}{16} \\
+   S_{23}: &(0100)_2 \rightarrow (0110)_2
+       &&\quad P = \frac{6}{16} \\
+   S_{32}: &(0010)_2 \rightarrow (0101)_2
+       &&\quad P = \frac{6}{16} \\
+   S_{33}: &(0010)_2 \rightarrow (0101)_2
+       &&\quad P = \frac{6}{16}
+   \end{aligned}
+
+Here, :math:`S_{ij}` denotes S-box :math:`j` in round
+:math:`i`.
+
+As in the original Heys tutorial, :math:`U_i` and
+:math:`V_i` represent the 16-bit values at the input
+and output of the S-box layer of round :math:`i`.
+
+In a single-key setting, the XOR with the round key
+does not change the difference between the two states.
+
+
+Differential used in 1st Round
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The input difference to the cipher is also the input
+difference to the first round:
+
+.. math::
+
+   \Delta P = \Delta U_1 =
+   [0000\ 1011\ 0000\ 0000].
+
+Only the second S-box is active. Using the differential
+transition of :math:`S_{12}`, we obtain:
+
+.. math::
+
+   \Delta V_1 = [0000\ 0010\ 0000\ 0000].
+
+Applying the bit permutation gives:
+
+.. math::
+
+   \Delta U_2 = [0000\ 0000\ 0100\ 0000].
+
+The probability of this transition is:
+
+.. math::
+
+   P_1 = \frac{8}{16} = \frac{1}{2}.
+
+
+Differential used in 2nd Round
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In the second round, only the third S-box is active.
+
+Using the differential transition of :math:`S_{23}`,
+the output difference of the S-box layer is:
+
+.. math::
+
+   \Delta V_2 = [0000\ 0000\ 0110\ 0000].
+
+Applying the bit permutation gives:
+
+.. math::
+
+   \Delta U_3 = [0000\ 0010\ 0010\ 0000].
+
+The probability of this transition is:
+
+.. math::
+
+   P_2 = \frac{6}{16}.
+
+Assuming independence of the first two round
+transitions, their cumulative probability is:
+
+.. math::
+
+   P_1 P_2 = \frac{8}{16} \times \frac{6}{16}
+           = \frac{3}{16}.
+
+
+Differential used in 3rd Round
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In the third round, two S-boxes are active:
+:math:`S_{32}` and :math:`S_{33}`.
+
+Both use the differential transition:
+
+.. math::
+
+   (0010)_2 \rightarrow (0101)_2
+
+with probability :math:`6/16`.
+
+The output difference of the S-box layer is:
+
+.. math::
+
+   \Delta V_3 = [0000\ 0101\ 0101\ 0000].
+
+Applying the bit permutation gives:
+
+.. math::
+
+   \Delta U_4 = [0000\ 0110\ 0000\ 0110].
+
+Assuming independence of the two active S-box
+transitions, the probability of this round is:
+
+.. math::
+
+   P_3 = \left(\frac{6}{16}\right)^2.
+
+The probability of the complete three-round
+differential characteristic is therefore:
+
+.. math::
+
+   \begin{aligned}
+   P_D &= P_1 \times P_2 \times P_3 \\
+       &= \frac{8}{16} \times \frac{6}{16}
+          \times \left(\frac{6}{16}\right)^2 \\
+       &= \frac{27}{1024}.
+   \end{aligned}
+
+This sequence of intermediate differences is called
+a differential trail.
+
+The characteristic starts from the plaintext
+difference :math:`\Delta P = 0x0B00` and reaches
+:math:`\Delta U_4 = 0x0606`, the difference at the
+input of the fourth round.
+
+The value :math:`27/1024` is the characteristic
+probability obtained by multiplying the probabilities
+of its active S-box transitions, under the usual
+independence assumption.
+
 Step 3: Exploiting the above differential trail
 -----------------------------------------------
+
+As in linear cryptanalysis, if an :math:`R-1` round
+differential characteristic is discovered for a cipher
+of :math:`R` rounds with a sufficiently high probability,
+it may be possible to recover bits of the last-round
+subkey.
+
+The process is similar to the one used in linear
+cryptanalysis. A useful rule of thumb for the number
+of chosen plaintext pairs required to distinguish
+right pairs when testing subkey candidates is:
+
+.. math::
+
+   N = \frac{c}{p}
+
+where :math:`p` is the probability of the differential
+trail and :math:`c` is a small constant.
 
 
 H) Finding differential trails with CLAASP on Heys toy cipher
