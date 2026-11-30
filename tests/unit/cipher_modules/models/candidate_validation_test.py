@@ -294,6 +294,7 @@ def test_named_boomerang_permutation_api_shares_endpoint_count():
     )
     assert measured["differential"] == validated["differential"]
     assert validated["trail"] == validated["differential"]
+    assert validated["elapsed_seconds"] >= 0
     fixed = {"mask": 8, "value": 0, "scope": "initial_pair"}
     restricted = model.validate_boomerang_trail_for_permutation(
         trail, "exhaustive", fixed_input_bits=fixed,
@@ -332,6 +333,7 @@ def test_named_boomerang_keyed_api_and_per_key_summary():
     )
     assert one["differential"] == endpoint["differential"]
     assert one["trail"] == one["differential"]
+    assert one["elapsed_seconds"] >= 0
     fixed_bits = {"mask": 0x8000, "value": 0, "scope": "initial_pair"}
     restricted_trail = model.validate_boomerang_trail_for_fixed_key(
         trail, key=0, trials=32, seed=7, fixed_input_bits=fixed_bits,

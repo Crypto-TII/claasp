@@ -263,6 +263,7 @@ def test_optimize_round_split_with_solver():
     )
     search = result["round_split_search"]
     assert len(search["results"]) == 3
+    assert search["elapsed_seconds"] >= 0
     assert result["status"] == "SATISFIABLE"
     assert search["all_splits_proven"]
     assert search["best_split"] == result["boomerang_structure"]

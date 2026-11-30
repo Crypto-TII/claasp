@@ -341,6 +341,7 @@ class MznHadipourBoomerangModel(MznModel):
     def _measure_boomerang(self, trail, trials, key, seed, fixed_input_bits,
                            exclude_returning_quartets, inverse_cipher, include_trail):
         """Run the shared quartet event and format its public measurements."""
+        started = time.perf_counter()
         from claasp.cipher_modules.models.candidate_validation import (
             _prepare_characteristic_request,
             validate_boomerang_trail,
@@ -366,6 +367,7 @@ class MznHadipourBoomerangModel(MznModel):
         )
         measured["input_pair_difference"] = measured.pop("input_difference")
         measured["output_cross_pair_difference"] = measured.pop("output_difference")
+        measured["elapsed_seconds"] = time.perf_counter() - started
         return measured
 
     def _measure_native_differential(
@@ -457,7 +459,8 @@ class MznHadipourBoomerangModel(MznModel):
         scope is ``'initial_pair'`` or ``'quartet'``. The optional inverse
         overrides CLAASP's automatic inverse. Set
         ``exclude_returning_quartets`` to discard two-point returns.
-        The result has ``differential`` and ``trail`` counts and probabilities.
+        The result has ``differential`` and ``trail`` counts and probabilities,
+        and ``elapsed_seconds`` for the shared validation run.
         These are sampled fixed-key quantities, not an all-key guarantee.
         See Kidmose and Tiessen, ToSC 2022, DOI 10.46586/tosc.v2022.i1.88-109.
 
@@ -1965,9 +1968,10 @@ class MznHadipourBoomerangModel(MznModel):
           zero-round outer parts. Each split is solved separately with the given
           time limit. Only local-middle weights can be compared this way;
           exact-middle weights omit the middle probability. The returned
-          ``round_split_search`` lists every result and marks whether all splits
-          were proved optimal or unsatisfiable. A timeout or an incumbent without
-          an optimality proof makes that overall flag False.
+          ``round_split_search`` lists every result, reports ``elapsed_seconds``
+          across all splits, and marks whether all splits were proved optimal or
+          unsatisfiable. A timeout or an incumbent without an optimality proof
+          makes that overall flag False.
 
         OUTPUT: CLAASP solution dictionary with hexadecimal component values,
         ``total_weight``, ``upper_weight``, ``middle_weight``, ``lower_weight``,
@@ -2005,6 +2009,7 @@ class MznHadipourBoomerangModel(MznModel):
         self, fixed_values, solver_name, timeout_in_seconds, processes
     ):
         """Compare independently optimized local models for every valid split."""
+        started = time.perf_counter()
         if self.middle_model != "local":
             raise ValueError(
                 "Round-split optimization requires middle_model='local': "
@@ -2039,6 +2044,7 @@ class MznHadipourBoomerangModel(MznModel):
             "results": results,
             "all_splits_proven": all_proved,
             "best_split": best["boomerang_structure"] if best else None,
+            "elapsed_seconds": time.perf_counter() - started,
         }
         return chosen
 
