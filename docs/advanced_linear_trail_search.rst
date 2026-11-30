@@ -42,6 +42,8 @@ The first example finds an optimal linear trail. The default solver for the meth
 select another one with the ``solver`` parameter, as described in
 :ref:`linear-trail-other-solvers`. 
 
+.. _advanced-linear-trail-search-terminal-report:
+
 Terminal report
 ---------------
 
