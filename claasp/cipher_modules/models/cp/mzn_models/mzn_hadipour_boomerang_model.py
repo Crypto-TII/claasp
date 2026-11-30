@@ -67,7 +67,13 @@ from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model impor
 )
 from claasp.cipher_modules.models.cp.solvers import GECODE, SOLVER_DEFAULT
 from claasp.cipher_modules.models.utils import convert_solver_solution_to_dictionary
-from claasp.name_mappings import CONSTANT, INPUT_PLAINTEXT, SBOX, WORD_OPERATION
+from claasp.name_mappings import (
+    CONSTANT,
+    INPUT_KEY,
+    INPUT_PLAINTEXT,
+    SBOX,
+    WORD_OPERATION,
+)
 
 _UPPER = "upper"
 _LOWER = "lower"
@@ -298,6 +304,7 @@ class MznHadipourBoomerangModel(MznModel):
             or bool(self.fixed_parameters)
         )
         self._value_witness_names = []
+        self._native_counter_cache = None
         keys = (
             "top_part_number_of_rounds",
             "middle_part_number_of_rounds",
@@ -360,6 +367,56 @@ class MznHadipourBoomerangModel(MznModel):
         measured["input_pair_difference"] = measured.pop("input_difference")
         measured["output_cross_pair_difference"] = measured.pop("output_difference")
         return measured
+
+    def _measure_native_differential(
+        self, input_pair_difference, output_cross_pair_difference, trials,
+        seed, key, exclude_returning_quartets,
+    ):
+        """Count the external quartet with a cached CLAASP-generated C++ circuit."""
+        from claasp.cipher_modules.models.candidate_validation import (
+            _boomerang_baseline,
+            _boomerang_measurement,
+        )
+        from claasp.cipher_modules.models.native_boomerang_counter import NativeCounter
+
+        alpha = int(input_pair_difference)
+        beta = int(output_cross_pair_difference)
+        if self._native_counter_cache is None:
+            self._native_counter_cache = NativeCounter(self.original_cipher)
+        fixed = {INPUT_KEY: int(key)} if key is not None else None
+        count = self._native_counter_cache.count(
+            alpha, beta, trials=int(trials), seed=0 if seed is None else int(seed),
+            fixed_parameters=fixed,
+        )
+        hits = (count["nondegenerate_hits"] if exclude_returning_quartets
+                else count["full_hits"])
+        result = {
+            "input_pair_difference": alpha,
+            "output_cross_pair_difference": beta,
+            "trials": count["trials"],
+            "sampling": ("random_plaintexts" if key is not None
+                         or INPUT_KEY not in self.original_cipher.inputs
+                         else "random_keys_and_plaintexts"),
+            "fixed_key": key,
+            "seed": count["seed"],
+            "fixed_input_bits": None,
+            "exclude_returning_quartets": exclude_returning_quartets,
+            "differential": _boomerang_measurement(hits, count["trials"], False),
+            "full_quartets": count["full_hits"],
+            "nondegenerate_quartets": count["nondegenerate_hits"],
+            "returning_quartets": count["returning_hits"],
+            "native_counter": count,
+        }
+        baseline = _boomerang_baseline(
+            alpha, beta, 1 << self._native_counter_cache.width,
+            exclude_returning_quartets,
+        )
+        if baseline is not None:
+            result["random_permutation_baseline_probability"] = baseline[1]
+            result["differential_advantage_over_baseline"] = (
+                result["differential"]["probability"] - baseline[1]
+            )
+        return result
 
     def _endpoint_trail(self, input_pair_difference, output_cross_pair_difference):
         """Build a trail retaining only the two specified endpoint differences."""
@@ -453,13 +510,19 @@ class MznHadipourBoomerangModel(MznModel):
     def measure_boomerang_differential_for_fixed_key(
         self, input_pair_difference, output_cross_pair_difference, key, trials,
         seed=None, fixed_input_bits=None, exclude_returning_quartets=False,
-        inverse_cipher=None,
+        inverse_cipher=None, backend="python",
     ):
         """Measure only the boomerang endpoint event for one fixed master key.
 
         Differences are integers at the plaintext pair and crossed ciphertext
         pair. Other arguments follow :meth:`validate_boomerang_trail_for_fixed_key`.
         The result contains ``differential`` counts, not a trail count.
+        ``backend='native'`` uses a compiled 64-lane value evaluator generated
+        from the CLAASP graph and its inverse. It supports sampled positive
+        differences and fixed keys but not ``fixed_input_bits`` or a supplied
+        inverse. The native sampler uses MT19937-64, so equal seeds do not
+        identify the same plaintext stream as the Python backend. Both count
+        the exact external quartet event; their sample estimates may differ.
 
         EXAMPLES::
 
@@ -472,6 +535,19 @@ class MznHadipourBoomerangModel(MznModel):
             True
         """
         self._require_key_mode(True)
+        if backend not in ("python", "native"):
+            raise ValueError("backend must be python or native")
+        if backend == "native":
+            if self.fixed_parameters:
+                raise ValueError("native backend requires no model fixed parameters")
+            if fixed_input_bits is not None or inverse_cipher is not None:
+                raise ValueError("native backend does not support fixed input bits or a supplied inverse")
+            if trials == "exhaustive":
+                raise ValueError("native fixed-key measurement requires a sample count")
+            return self._measure_native_differential(
+                input_pair_difference, output_cross_pair_difference, trials,
+                seed, int(key), exclude_returning_quartets,
+            )
         trail = self._endpoint_trail(input_pair_difference, output_cross_pair_difference)
         return self._measure_boomerang(
             trail, trials, key, seed, fixed_input_bits,
@@ -481,12 +557,15 @@ class MznHadipourBoomerangModel(MznModel):
     def measure_boomerang_differential_for_permutation(
         self, input_pair_difference, output_cross_pair_difference, trials,
         seed=None, fixed_input_bits=None, exclude_returning_quartets=False,
-        inverse_cipher=None,
+        inverse_cipher=None, backend="python",
     ):
         """Measure only the endpoint event of a keyless permutation.
 
         Differences, trial count, sampling constraints and result follow
         :meth:`measure_boomerang_differential_for_fixed_key`, without a key.
+        Set ``backend='native'`` for sampled, unconstrained measurements on
+        a supported invertible CLAASP graph. Its 64-lane value evaluator is
+        generated from the graph; it does not estimate a trail probability.
 
         EXAMPLES::
 
@@ -500,6 +579,19 @@ class MznHadipourBoomerangModel(MznModel):
             16
         """
         self._require_key_mode(False)
+        if backend not in ("python", "native"):
+            raise ValueError("backend must be python or native")
+        if backend == "native":
+            if self.fixed_parameters:
+                raise ValueError("native backend requires no model fixed parameters")
+            if fixed_input_bits is not None or inverse_cipher is not None:
+                raise ValueError("native backend does not support fixed input bits or a supplied inverse")
+            if trials == "exhaustive":
+                raise ValueError("native permutation measurement requires a sample count")
+            return self._measure_native_differential(
+                input_pair_difference, output_cross_pair_difference, trials,
+                seed, None, exclude_returning_quartets,
+            )
         trail = self._endpoint_trail(input_pair_difference, output_cross_pair_difference)
         return self._measure_boomerang(
             trail, trials, None, seed, fixed_input_bits,
@@ -853,12 +945,16 @@ class MznHadipourBoomerangModel(MznModel):
         self, input_pair_difference, output_cross_pair_difference, keys,
         trials_per_key, seed=None, fixed_input_bits=None,
         exclude_returning_quartets=False, inverse_cipher=None,
+        backend="python",
     ):
         """Measure one boomerang endpoint event separately for supplied keys.
 
         Inputs and per-key summary follow
         :meth:`validate_boomerang_trail_over_keys`; no internal trail is checked.
         An optional ``inverse_cipher`` follows the fixed-key method's precondition.
+        Set ``backend='native'`` to reuse one compiled CLAASP graph across all
+        supplied fixed keys. Native-backend restrictions follow the fixed-key
+        method. Each key retains its own count and Wilson 95% interval.
 
         EXAMPLES::
 
@@ -876,8 +972,56 @@ class MznHadipourBoomerangModel(MznModel):
                 trials_per_key, seed=key_seed, fixed_input_bits=fixed_input_bits,
                 exclude_returning_quartets=exclude_returning_quartets,
                 inverse_cipher=inverse_cipher,
+                backend=backend,
             ),
             ("differential",),
+        )
+
+    def measure_boomerang_differential_over_random_keys(
+        self, input_pair_difference, output_cross_pair_difference, trials,
+        seed=0, exclude_returning_quartets=False,
+    ):
+        """Measure the external boomerang differential over random actual keys.
+
+        Every trial draws a fresh plaintext and master key from their full
+        domains, evaluates the complete forward-and-inverse quartet, and
+        reports the observed probability with a Wilson 95% interval. The
+        C++17 evaluator is generated from the original CLAASP cipher graph
+        and its inverse, with 64 independent trials per machine word. This is
+        Monte Carlo measurement, not a model trail weight, a SAT count, or an
+        all-key bound. As in Wagner's boomerang construction (FSE 1999), the
+        input pair has ``input_pair_difference`` and the ciphertext cross
+        pairs have ``output_cross_pair_difference``. Returning quartets can be
+        excluded to measure only four-distinct-plaintext events. The native
+        sampler uses MT19937-64 and requires a C++17 compiler and a supported
+        invertible square CLAASP graph.
+
+        INPUT: the two positive block-width XOR differences, a positive
+        ``trials`` count below ``2^64``, an optional 64-bit ``seed``, and
+        ``exclude_returning_quartets`` (default: False).
+
+        OUTPUT: a dictionary with full, nondegenerate and returning counts,
+        the selected differential probability and 95% interval, random
+        permutation baseline, source/compiler hashes, and a replayed witness
+        when one was found. A zero-hit sample has an upper bound, not a zero
+        probability claim.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+            sage: from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model import MznHadipourBoomerangModel
+            sage: cipher = SimonBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+            sage: model = MznHadipourBoomerangModel(cipher, dict(top_part_number_of_rounds=1, middle_part_number_of_rounds=1, bottom_part_number_of_rounds=1))
+            sage: measured = model.measure_boomerang_differential_over_random_keys(1, 1, 64, seed=7)  # optional - c++
+            sage: measured['trials']  # optional - c++
+            64
+        """
+        self._require_key_mode(True)
+        if self.fixed_parameters:
+            raise ValueError("Random-key measurement requires all non-data inputs free")
+        return self._measure_native_differential(
+            input_pair_difference, output_cross_pair_difference, trials,
+            seed, None, exclude_returning_quartets,
         )
 
     @staticmethod

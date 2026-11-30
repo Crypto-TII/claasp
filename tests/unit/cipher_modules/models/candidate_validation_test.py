@@ -1,6 +1,7 @@
 """End-to-end candidate measurements, independent of solver trail weights."""
 
 import math
+import shutil
 from itertools import permutations
 
 import numpy as np
@@ -415,6 +416,80 @@ def test_vectorized_filter_excludes_swapped_two_point_returns():
         )["successes"]
         == 0
     )
+
+
+@pytest.mark.skipif(shutil.which("c++") is None, reason="requires a C++17 compiler")
+def test_native_boomerang_differential_api_counts_full_and_nondegenerate_events():
+    cipher = Cipher("keyed_xor", BLOCK_CIPHER, ["plaintext", "key"], [8, 8], 8)
+    cipher.add_round()
+    xor = cipher.add_xor_component(
+        ["plaintext", "key"], [list(range(8)), list(range(8))], 8
+    )
+    cipher.add_cipher_output_component([xor.id], [list(range(8))], 8)
+    model = MznHadipourBoomerangModel(
+        cipher, {"top_part_number_of_rounds": 0,
+                 "middle_part_number_of_rounds": 1,
+                 "bottom_part_number_of_rounds": 0},
+    )
+    random_keys = model.measure_boomerang_differential_over_random_keys(
+        1, 2, 128, seed=7, exclude_returning_quartets=True,
+    )
+    assert random_keys["differential"]["successes"] == 128
+    assert random_keys["native_counter"]["compiler"]["source_sha256"]
+    fixed_keys = model.measure_boomerang_differential_over_keys(
+        1, 2, [0, 1], 64, seed=7,
+        exclude_returning_quartets=True, backend="native",
+    )
+    assert [row["differential"]["successes"] for row in fixed_keys["per_key"]] == [64, 64]
+    returning = model.measure_boomerang_differential_for_fixed_key(
+        1, 1, key=0, trials=64, seed=7, backend="native",
+    )
+    assert returning["full_quartets"] == 64
+    assert returning["nondegenerate_quartets"] == 0
+    with pytest.raises(ValueError, match="native backend does not support"):
+        model.measure_boomerang_differential_for_fixed_key(
+            1, 2, key=0, trials=64, backend="native",
+            fixed_input_bits={"mask": 1, "value": 0, "scope": "initial_pair"},
+        )
+
+
+@pytest.mark.skipif(shutil.which("c++") is None, reason="requires a C++17 compiler")
+def test_native_permutation_measurement_uses_same_external_event():
+    permutation = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    permutation.add_round()
+    permutation.add_cipher_output_component(["plaintext"], [list(range(4))], 4)
+    model = MznHadipourBoomerangModel(
+        permutation, {"top_part_number_of_rounds": 0,
+                      "middle_part_number_of_rounds": 1,
+                      "bottom_part_number_of_rounds": 0},
+    )
+    native = model.measure_boomerang_differential_for_permutation(
+        1, 2, 64, seed=9, exclude_returning_quartets=True, backend="native",
+    )
+    python = model.measure_boomerang_differential_for_permutation(
+        1, 2, "exhaustive", exclude_returning_quartets=True,
+    )
+    assert native["differential"]["successes"] == 64
+    assert python["differential"]["successes"] == 16
+    assert native["sampling"] == "random_plaintexts"
+
+
+@pytest.mark.skipif(shutil.which("c++") is None, reason="requires a C++17 compiler")
+def test_native_arx_counter_matches_python_exhaustive_quartet_count():
+    from claasp.cipher_modules.models.native_boomerang_counter import NativeCounter
+
+    cipher = mini_speck_for_boomerang()
+    model = MznHadipourBoomerangModel(
+        cipher, {"top_part_number_of_rounds": 1,
+                 "middle_part_number_of_rounds": 1,
+                 "bottom_part_number_of_rounds": 1},
+    )
+    native = NativeCounter(cipher).count(1, 2)
+    python = model.measure_boomerang_differential_for_permutation(
+        1, 2, "exhaustive", exclude_returning_quartets=True,
+    )
+    assert native["trials"] == python["trials"] == 256
+    assert native["nondegenerate_hits"] == python["differential"]["successes"]
 
 
 def test_explicit_truncated_checker_uses_existing_utility():
