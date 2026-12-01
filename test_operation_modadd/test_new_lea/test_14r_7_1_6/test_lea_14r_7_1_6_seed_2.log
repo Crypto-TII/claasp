@@ -1,0 +1,1768 @@
+Warning: multiple executables '../../../bin/fzn-gecode' found on the system, using '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/bin/fzn-gecode'
+Warning: multiple executables '../../../bin/fzn-gecode' found on the system, using '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/bin/fzn-gecode'
+MiniZinc to FlatZinc converter, version 2.9.5, build 2281171821
+Copyright (C) 2014-2026 Monash University, NICTA, Data61
+Parsing file(s) lea_14r_7_1_6.mzn', 'cmd:/QuadrIntSolverConfig=true', 'cmd:/QuadrFloatSolverConfig=true' ...
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_internal.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/output.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/output/array2d_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/output/gantt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_random.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_debug.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_reflect.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_ite.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_language.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_sort.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_ann.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_string.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_logic.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_array.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_coercion.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_math.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/stdlib/stdlib_compare.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/flatzinc_builtins.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/solver_redefinitions.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/table.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_table_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_table_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_table_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_table_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_table_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_array_set_intersect.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_array_set_union.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_array_opt_int_union.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_array_int_union.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_lesseq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_lesseq_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_lesseq_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_lesseq_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_lesseq_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_lesseq_float_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_lesseq_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_lesseq_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_lesseq_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_less.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_less_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_less_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_less_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_less_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_less_float_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_less_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_less_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_less_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_partiality.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_opt_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_opt_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_if_then_else_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_opt_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_opt_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_opt_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_var_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_if_then_else_opt_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_if_then_else_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_lt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_lt_par_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_lt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_lt_par.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_lt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_gt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_gt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_gt_par_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_gt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_gt_par.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_neq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_neq_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_neq_par_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_neq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_neq_par.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_leq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_leq_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_leq_par_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_leq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_leq_par.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_geq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_geq_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_geq_par_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_geq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_geq_par.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count_eq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_eq_par_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_eq_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_eq_par.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_count_eq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/redefinitions-2.7.1.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/redefinitions-2.5.2.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/redefinitions-2.3.3.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefinitions-2.2.1.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/redefinitions-2.1.1.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/redefinitions-2.1.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefinitions-2.0.2.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefinitions-2.0.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefinitions.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/nosets.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefs_lin_halfreifs.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefs_lin_imp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefs_lin_reifs.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/domain_encodings.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefs_bool_imp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/redefs_bool_reifs.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/options.mzn'
+processing file '/raid/homespace/rocbrunelli/claasp_x_boomerang/claasp/test_operation_modadd/test_new_lea/test_14r_7_1_6/lea_14r_7_1_6.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/globals.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/writes_seq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_writes_seq_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_writes_seq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/writes.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_writes_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_writes.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/write.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_write_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_write.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/weighted_spanning_tree.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dwst_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dwst.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_wst_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_wst.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/var_perm_sym.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_var_perm_sym.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/var_sqr_sym.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_var_sqr_sym.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/value_precede_chain.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_chain_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_chain_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_chain_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_chain_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_chain_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/value_precede.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_value_precede_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/tree.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dtree_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dtree_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dtree_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dtree_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_tree_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_tree_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_tree_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_tree_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/symmetric_all_different.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_symmetric_all_different_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_symmetric_all_different.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/analyse_all_different.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/sum_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sum_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sum_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/sum_pred.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sum_pred_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sum_pred.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/subgraph.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_subgraph_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_subgraph_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_subgraph_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_subgraph_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/subcircuit.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_subcircuit_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/alldifferent.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_subcircuit.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/strict_lex2.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strict_lex2_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strict_lex2.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/strictly_increasing.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_float_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_float_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_float_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_int_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_strictly_increasing_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/strictly_decreasing.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/steiner.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dsteiner_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dsteiner.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_steiner_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_steiner.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/span.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_span_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_span.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/sort_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/sort.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sort_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sort.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/sliding_among.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sliding_among_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sliding_among_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/sliding_sum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_sliding_sum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_sliding_sum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/seq_precede_chain.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_seq_precede_chain_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_seq_precede_chain_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_seq_precede_chain_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_seq_precede_chain_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/roots_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/roots.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_roots_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_roots.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/regular_regexp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_regexp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/regular_nfa.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_nfa_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_nfa_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_nfa_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_nfa.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/regular.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_set.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_set.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_regular_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_regular.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/reachable.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dreachable_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dreachable_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dreachable_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dreachable_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_reachable_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_reachable_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_reachable_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_reachable_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/range_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/range.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_range_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_range.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/piecewise_linear_non_continuous.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_piecewise_linear_non_continuous_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_piecewise_linear_non_continuous.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/piecewise_linear.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_piecewise_linear_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_piecewise_linear.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/partition_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_partition_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_partition_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/nvalue_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/nvalue.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_nvalue_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_nvalue.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/neural_net.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_neural_net_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_neural_net.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/network_flow.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_network_flow_cost_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_network_flow_cost.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_network_flow_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_network_flow.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/minimum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/member.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_set_member_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_set_member.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_float_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_member_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/mdd_nondet.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_mdd_nondet_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_mdd_nondet.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/mdd.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_mdd_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_mdd.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/maximum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/link_set_to_booleans.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_link_set_to_booleans_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_link_set_to_booleans.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex2_strict.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex2.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex2_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex2.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_chain_greater.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_chain_less.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_less_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_less_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_less_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_less_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_chain_greatereq_orbitope.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_chain_lesseq_orbitope.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_lesseq_orbitope_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_chain_lesseq_orbitope.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_chain_greatereq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_chain_lesseq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_lesseq_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_chain_lesseq_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_lex_chain_lesseq_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_lex_chain_lesseq_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_greater.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/lex_greatereq.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/knapsack.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_knapsack_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_knapsack.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/inverse_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_inverse_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_inverse_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/inverse_in_range.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_inverse_in_range_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_inverse_in_range.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/inverse_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/inverse.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_inverse_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_inverse_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_inverse.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/int_set_channel.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_int_set_channel_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_int_set_channel.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/increasing.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_int_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_float_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_float_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_float_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_bool_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_increasing_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/global_cardinality_low_up_closed.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/global_cardinality_low_up.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/global_cardinality_closed_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/global_cardinality_closed.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_closed_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_closed_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_closed_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_closed.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_closed_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_closed_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_closed_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_closed.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/global_cardinality_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/global_cardinality.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_low_up.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_global_cardinality.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/geost.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_nonoverlap_k_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_nonoverlap_k.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_smallest_bb_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_smallest_bb.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_bb_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_bb.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_geost.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/exactly.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_exactly_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_exactly_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_exactly_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_exactly_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/exactly.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/exactly.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/element.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/distribute_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/distribute.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_distribute_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_distribute.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/disjunctive_strict_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_strict_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_strict_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_strict_opt_decomp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/disjunctive_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/disjunctive_strict.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_strict_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_strict.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/disjunctive.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjunctive.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/disjoint.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjoint_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_disjoint.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/diffn_nonstrict_k.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_nonstrict_k_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_nonstrict_k.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/diffn_k.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_k_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_k.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/diffn_nonstrict.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_nonstrict_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_nonstrict.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/diffn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_diffn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/decreasing.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/dag.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dag_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dag.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/cumulatives_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulatives_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/cumulatives.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulatives.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulatives_decomp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/cumulative_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulative_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulative_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulative_opt_decomp.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/cumulative.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cumulative_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_cumulative.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/count.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/cost_regular.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cost_regular_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cost_regular.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/cost_mdd.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cost_mdd_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_cost_mdd.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/connected.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dconnected_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dconnected.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_connected_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_connected.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/circuit_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_circuit_opt_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_circuit_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/circuit.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_circuit_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_circuit.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/bounded_path.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_dpath_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/path.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dpath_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dpath_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dpath_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_dpath_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_path_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_path_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_path_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_path_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_dpath_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_dpath_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_dpath_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_path_enum_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_path_enum.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_path_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bounded_path_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/bin_packing_load_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/bin_packing_load.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_load_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_load_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_load.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/bin_packing_capa.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_capa_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_capa_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_capa.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/bin_packing.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_bin_packing.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_most1.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_most1_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_most1.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_most.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_most_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_most_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_most_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_most_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_most.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_most.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_least.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_least_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_least_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_least_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_at_least_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_least.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/at_least.mzn.deprecated.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/arg_val.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_val_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_val_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_max_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_val_float_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_val_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_val_bool_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_val_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_min_bool.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/arg_max.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_max_float_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_max_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_max_bool_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_max_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_max_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/arg_min.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_min_float_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_min_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_min_bool_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_min_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_min_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/arg_sort.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_sort_float.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_arg_sort_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/among_fn.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_among.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/among.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_among_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/alternative.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_alternative_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_alternative.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/all_equal.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_equal_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_equal_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_equal_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_equal_int.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/all_disjoint.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_disjoint_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_disjoint.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/all_different_except_0.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_alldifferent_except_0_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_alldifferent_except_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_alldifferent_except_0.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/all_different_except.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_alldifferent_except.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/all_different.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_different_set_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_different_set.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_different_int_reif.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/fzn_all_different_int_opt.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/alldifferent_except_0.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/std/alldifferent_except.mzn'
+processing file '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear/fzn_all_different_int.mzn'
+ done parsing (0.18 s)
+Flattening ...
+	CompilePass: Flatten with '/opt/MiniZincIDE-2.9.5-bundle-linux-x86_64/share/minizinc/linear' library ...
+MIP domains ...
+ 1641 POSTs [ 1440,24,0,0,0,84,0,0,0,0, ], LINEQ [ 45,0,0,0,1479,0,0,0,141, ], 1620 / 3105 vars, 1581 cliques, 1 / 2.80835 / 32 NSubIntv m/a/m, 0 / 0.314865 / 15 SubIntvSize m/a/m, 93+1485(1485) clq eq_encoded 
+ done (10.41 s)
+Optimizing ... done (10.79 s)
+Converting to old FlatZinc ... done (11.08 s)
+ done (11.08 s)
+ done (11.26 s), max stack depth 44
+% Generated FlatZinc statistics:
+%%%mzn-stat: paths=0
+%%%mzn-stat: flatBoolVars=2172
+%%%mzn-stat: flatIntVars=51851
+%%%mzn-stat: flatFloatVars=3336
+%%%mzn-stat: flatIntConstraints=68324
+%%%mzn-stat: flatFloatConstraints=3426
+%%%mzn-stat: evaluatedReifiedConstraints=22502
+%%%mzn-stat: evaluatedHalfReifiedConstraints=6567
+%%%mzn-stat: eliminatedLinearConstraints=1818
+%%%mzn-stat: method="minimize"
+%%%mzn-stat: flatTime=11.2746
+%%%mzn-stat-end
+Maximum memory 209 Mbytes.
+      % SOLVING PHASE
+MIP solver plugin, compiled Jan 23 2026, using: MIP wrapper for Gurobi library 13.0.2.  Compiled  Jan 23 2026  08:26:40
+  MIP: objective variable index (0-based): 10765
+  MIPWrapper: adding the 57359 Phase-1 variables... done.
+  MIPSolverinstance: adding constraints... done, 70310 rows && 57359 columns in total.
+    MIPSolverinstance: this is a MINimization problem.
+    MIPSolverinstance: bounds for the objective function: 0, 251400
+Gurobi Optimizer version 13.0.2 build v13.0.2rc1 (linux64 - "Ubuntu 22.04.5 LTS")
+
+CPU model: AMD EPYC 7713 64-Core Processor, instruction set [SSE2|AVX|AVX2]
+Thread count: 128 physical cores, 256 logical processors, using up to 16 threads
+
+Non-default parameters:
+TimeLimit  86400
+FeasibilityTol  1e-08
+IntFeasTol  1e-08
+MIPGap  1e-08
+Heuristics  0.5
+NodefileStart  0.5
+NonConvex  2
+PreQLinearize  1
+Presolve  1
+PreSparsify  0
+Seed  2
+Threads  16
+OutputFlag  0
+
+Academic license 947306 - for non-commercial use only - registered to ma___@uniroma3.it
+Optimize a model with 70310 rows, 57359 columns and 235802 nonzeros (Min)
+Model fingerprint: 0xe68a3fc7
+Model has 1 linear objective coefficients
+Model has 1440 quadratic constraints
+Variable types: 3336 continuous, 54023 integer (2172 binary)
+Coefficient statistics:
+  Matrix range     [1e-03, 6e+04]
+  QMatrix range    [1e+00, 1e+00]
+  QLMatrix range   [1e+00, 1e+00]
+  Objective range  [1e+00, 1e+00]
+  Bounds range     [5e-01, 3e+05]
+  RHS range        [1e-03, 6e+04]
+
+Presolve removed 27217 rows and 25451 columns
+Presolve time: 1.44s
+Presolved: 55846 rows, 35679 columns, 203467 nonzeros
+Variable types: 5271 continuous, 30408 integer (28641 binary)
+
+Deterministic concurrent LP optimizer: primal and dual simplex (primal and dual model)
+Showing primal log only...
+
+Root relaxation presolved: 53870 rows, 25191 columns, 174552 nonzeros
+
+
+Root simplex log...
+
+Iteration    Objective       Primal Inf.    Dual Inf.      Time
+       0    2.3660000e+05   1.661092e+03   8.878525e+09      6s
+   30983    1.5352741e+04   0.000000e+00   1.624404e+08     10s
+   39287    4.3734335e+03   0.000000e+00   3.243302e+07     15s
+Concurrent spin time: 4.87s (can be avoided by choosing Method=3)
+
+Solved with dual simplex
+
+Root relaxation: objective 0.000000e+00, 22584 iterations, 16.12 seconds (8.23 work units)
+Total elapsed time = 22.21s (DegenMoves)
+
+    Nodes    |    Current Node    |     Objective Bounds      |     Work
+ Expl Unexpl |  Obj  Depth IntInf | Incumbent    BestBd   Gap | It/Node Time
+
+     0     0    0.00000    0  186          -    0.00000      -     -   39s
+     0     0    0.00000    0 6984          -    0.00000      -     -   70s
+     0     0    0.00000    0 6995          -    0.00000      -     -   72s
+     0     0  105.73029    0 4436          -  105.73029      -     -   93s
+     0     0  105.73029    0  149          -  105.73029      -     -  109s
+     0     0  109.53780    0  330          -  109.53780      -     -  117s
+     0     0  109.53780    0 7034          -  109.53780      -     -  134s
+     0     0  109.53780    0 3142          -  109.53780      -     -  142s
+     0     0  109.53780    0 7226          -  109.53780      -     -  155s
+     0     0  109.53780    0 3448          -  109.53780      -     -  163s
+     0     0  113.50114    0 3444          -  113.50114      -     -  164s
+     0     0  124.48513    0 3443          -  124.48513      -     -  165s
+     0     0  127.99390    0 3430          -  127.99390      -     -  166s
+     0     0  127.99390    0 3475          -  127.99390      -     -  167s
+H    0     0                    16122.000000  137.83389  99.1%     -  171s
+H    0     0                    16110.000000  137.83389  99.1%     -  171s
+H    0     0                    16015.000000  137.83389  99.1%     -  171s
+H    0     0                    16007.000000  137.83389  99.1%     -  171s
+     0     0  137.83389    0 7383 16007.0000  137.83389  99.1%     -  172s
+     0     0  137.93180    0 7437 16007.0000  137.93180  99.1%     -  174s
+     0     0  139.97847    0 7481 16007.0000  139.97847  99.1%     -  180s
+     0     0  140.03358    0 7492 16007.0000  140.03358  99.1%     -  181s
+     0     0  140.99625    0 7486 16007.0000  140.99625  99.1%     -  183s
+     0     0  140.99983    0 7466 16007.0000  140.99983  99.1%     -  185s
+     0     0  141.49204    0 7433 16007.0000  141.49204  99.1%     -  186s
+     0     0  141.49204    0 7427 16007.0000  141.49204  99.1%     -  186s
+     0     0  141.49204    0 6997 16007.0000  141.49204  99.1%     -  195s
+     0     2  327.99390    0 6840 16007.0000  327.99390  98.0%     -  203s
+     1     4  327.99390    1 6815 16007.0000  327.99390  98.0%   269  207s
+     3     8  327.99390    2 6995 16007.0000  327.99390  98.0%  4718  211s
+     7    16 1497.60227    3 7209 16007.0000  327.99390  98.0%  5836  218s
+H   15    32                    15607.000000  327.99390  97.9%  6480  226s
+H   15    32                    15406.000000  327.99390  97.9%  6480  226s
+H   18    32                    15206.000000  327.99390  97.8%  6220  226s
+H   19    32                    13807.000000  327.99390  97.6%  6038  226s
+    31    43  939.61470    5 7634 13807.0000  327.99390  97.6%  6604  241s
+    42    69 1490.50119    6 3713 13807.0000  327.99390  97.6% 10826  248s
+H   43    69                    13206.000000  327.99390  97.5% 10574  248s
+    68   113 1767.50000    7 3476 13206.0000  327.99390  97.5%  8246  255s
+   112   158 2096.29630   10 3480 13206.0000  327.99390  97.5%  6032  262s
+   157   207 2102.20234   12 7263 13206.0000  327.99390  97.5%  5006  268s
+   206   243 2103.54462   13 7276 13206.0000  327.99390  97.5%  4271  271s
+   242   273 3287.24832   15 7188 13206.0000  327.99390  97.5%  3910  275s
+   303   321 3488.77504   17 7317 13206.0000  327.99390  97.5%  3490  286s
+   349   381 3501.52672   19 7326 13206.0000  327.99390  97.5%  3218  291s
+   380   406 3504.27901   20 7272 13206.0000  327.99390  97.5%  3051  299s
+   405   442 3508.81290   21 7263 13206.0000  327.99390  97.5%  2954  304s
+   441   480 3522.07792   23 7384 13206.0000  327.99390  97.5%  2808  307s
+   480   515 3606.06061   24 3482 13206.0000  327.99390  97.5%  2649  310s
+   547   569 3910.60606   27 3468 13206.0000  327.99390  97.5%  2433  317s
+   570   585 4012.12121   28 3429 13206.0000  327.99390  97.5%  2392  327s
+   586   616 4015.90909   29 3412 13206.0000  327.99390  97.5%  2369  330s
+   617   644 4018.18182   30 3411 13206.0000  327.99390  97.5%  2305  336s
+   645   670 4019.45525   31 3405 13206.0000  327.99390  97.5%  2250  343s
+   671   705 4035.01946   34 3396 13206.0000  327.99390  97.5%  2196  347s
+   706   732 4047.47082   37 3367 13206.0000  327.99390  97.5%  2119  352s
+   733   791 4445.52529   39 3321 13206.0000  327.99390  97.5%  2073  357s
+   792   867 5083.24538   43 3287 13206.0000  327.99390  97.5%  2023  362s
+   868   946 5400.00000   45  234 13206.0000  327.99390  97.5%  1932  373s
+   950  1060 7740.00000   52  240 13206.0000  327.99390  97.5%  1848  382s
+  1064  1197 9200.00000   61  248 13206.0000  327.99390  97.5%  1720  389s
+  1208  1335 10000.0000   72  201 13206.0000  327.99390  97.5%  1569  397s
+  1354  1467 10400.0000   86  195 13206.0000  327.99390  97.5%  1458  404s
+  1489  1619 10400.0000  102  195 13206.0000  327.99390  97.5%  1372  412s
+  1649  1804 10400.0000  104  195 13206.0000  327.99390  97.5%  1286  421s
+  1850  1959 10400.0000  121  195 13206.0000  327.99390  97.5%  1195  427s
+  2007  2094 10666.6667  130  209 13206.0000  327.99390  97.5%  1157  437s
+  2143  2226 11900.0000  135  225 13206.0000  327.99390  97.5%  1135  445s
+  2283  2306 12600.0000  157  322 13206.0000  327.99390  97.5%  1127  457s
+  2364  2446     cutoff  160      13206.0000  327.99390  97.5%  1141  467s
+  2521  2574 infeasible  158      13206.0000  327.99390  97.5%  1121  481s
+  2651  2753 1675.37228    6 3638 13206.0000  327.99390  97.5%  1116  492s
+  2833  3022 2483.66890   11 3528 13206.0000  327.99390  97.5%  1087  507s
+  3102  3250 3406.66667   13  311 13206.0000  327.99390  97.5%  1035  519s
+  3332  3456 4200.00000   19  181 13206.0000  327.99390  97.5%  1005  534s
+  3542  3742 10477.2634   31 3377 13206.0000  327.99390  97.5%   987  546s
+  3828  4095 11829.9397   40 3373 13206.0000  327.99390  97.5%   954  555s
+  4187  4415 infeasible   51      13206.0000  327.99390  97.5%   917  565s
+  4512  4677 2352.14377   11 3525 13206.0000  327.99390  97.5%   894  574s
+  4781  4963 2980.00000   15  269 13206.0000  327.99390  97.5%   891  584s
+  5081  5210 3556.05214   22 4073 13206.0000  327.99390  97.5%   881  593s
+  5333  5323 3600.60744   31 4194 13206.0000  327.99390  97.5%   887  602s
+  5485  5394 3950.90543   35 4272 13206.0000  327.99390  97.5%   920  611s
+  5574  5483 4220.72607   40 4318 13206.0000  327.99390  97.5%   962  621s
+  5669  5681 4560.81589   45 4240 13206.0000  327.99390  97.5%   999  631s
+  5873  5874 4589.08698   54 4258 13206.0000  327.99390  97.5%  1015  640s
+  6105  6169 5033.33333   59  241 13206.0000  327.99390  97.5%  1021  651s
+  6450  6531 6800.00000   68  174 13206.0000  327.99390  97.5%  1014  662s
+  6863  6715 8840.00000   77  188 13206.0000  327.99390  97.5%  1005  673s
+  7057  6968 9300.00000   82  206 13206.0000  327.99390  97.5%  1017  683s
+  7352  7001 11390.0000   95 3127 13206.0000  327.99390  97.5%  1022  697s
+  7385  7145 12066.6667   96  153 13206.0000  327.99390  97.5%  1030  710s
+  7561  7222 12066.6667   97  150 13206.0000  327.99390  97.5%  1028  726s
+  7649  7223 8200.00000  172 10138 13206.0000  327.99390  97.5%  1039  757s
+  7651  7224 7800.00000   90  251 13206.0000  327.99390  97.5%  1039  764s
+  7652  7225 5349.67593  452  846 13206.0000  327.99390  97.5%  1039  772s
+  7653  7226 6078.57143  486 3751 13206.0000  327.99390  97.5%  1039  779s
+  7654  7226 1400.00000  169 7061 13206.0000  327.99390  97.5%  1039  803s
+  7655  7227 4400.00000  183 7164 13206.0000  327.99390  97.5%  1038  827s
+  7656  7228 6000.00000   72  627 13206.0000  327.99390  97.5%  1038  833s
+  7657  7228 2200.00000  296 4696 13206.0000  327.99390  97.5%  1038  843s
+  7658  7229 3200.00000   68 4741 13206.0000  327.99390  97.5%  1038  852s
+  7660  7230 4170.13889  310 4442 13206.0000  327.99390  97.5%  1038  858s
+  7661  7231 4657.55343  234 4012 13206.0000  330.95234  97.5%  1038  888s
+  7662  7232 2745.75646   34 3861 13206.0000  348.49076  97.4%  1037  900s
+  7663  7232 3650.63492  198 3958 13206.0000  355.36080  97.3%  1037  907s
+  7664  7233 6800.00000  458 7917 13206.0000  356.74691  97.3%  1037  912s
+  7665  7234 5525.00000  143 5171 13206.0000  357.26629  97.3%  1037  918s
+  7666  7234 7200.00000  145 7963 13206.0000  357.85787  97.3%  1037  924s
+  7667  7235 6200.00000  178 7959 13206.0000  357.93304  97.3%  1037  928s
+  7668  7236 9000.00000  200 4050 13206.0000  361.90464  97.3%  1037  940s
+  7670  7237 3600.00000  139 4161 13206.0000  362.22814  97.3%  1036  950s
+  7671  7238 7200.00000  146 3957 13206.0000  364.65155  97.2%  1036  958s
+  7672  7238 2600.00000  129 3861 13206.0000  365.09856  97.2%  1036  961s
+  7673  7239 7800.00000  100 3888 13206.0000  365.23799  97.2%  1036  965s
+  7674  7240 3800.00000  244 3923 13206.0000  366.25060  97.2%  1036  970s
+H 7674  6877                    13053.000000  366.63932  97.2%  1036  974s
+  7675  6877 6302.18379  361 3942 13053.0000  366.63932  97.2%  1036  975s
+  7676  6878 4400.00000  140 3930 13053.0000  366.66877  97.2%  1036  980s
+H 7676  6534                    13046.000000  367.12829  97.2%  1036  985s
+H 7676  6207                    12846.000000  367.12829  97.1%  1036  985s
+  7678  6208 4400.00000  344 3189 12846.0000  367.14469  97.1%  1035  998s
+H 7678  5897                    12829.000000  400.00000  96.9%  1035 1011s
+H 7678  5601                    12825.000000  400.00000  96.9%  1035 1011s
+H 7679  5324                    12824.000000  400.00000  96.9%  1068 1012s
+  7680  5326  400.00000   12  238 12824.0000  400.00000  96.9%  1068 1021s
+  7682  5329  500.00000   13  213 12824.0000  400.00000  96.9%  1071 1025s
+  7686  5336  700.00000   14  390 12824.0000  400.00000  96.9%  1072 1031s
+  7694  5349  900.00000   15  559 12824.0000  400.00000  96.9%  1075 1040s
+  7710  5351 1025.00000   16  834 12824.0000  400.00000  96.9%  1086 1061s
+  7717  5408 1500.00000   17  766 12824.0000  400.00000  96.9%  1108 1076s
+  7777  5415 1725.00000   20   81 12824.0000  400.00000  96.9%  1118 1084s
+  7804  5438 1925.00000   20  343 12824.0000  400.00000  96.9%  1129 1095s
+  7836  5466 1850.00000   21   75 12824.0000  400.00000  96.9%  1143 1103s
+  7874  5482 2000.00000   22  217 12824.0000  400.00000  96.9%  1151 1109s
+H 7875  5215                    12815.000000  400.00000  96.9%  1151 1109s
+  7903  5249 2000.00000   22   69 12815.0000  400.00000  96.9%  1156 1113s
+  7947  5268 2200.00000   24   54 12815.0000  400.00000  96.9%  1160 1119s
+  7980  5290 2466.66667   25   84 12815.0000  400.00000  96.9%  1168 1126s
+H 7988  5034                    12810.000000  400.00000  96.9%  1169 1126s
+H 7996  4790                    12806.000000  400.00000  96.9%  1170 1126s
+  8013  4836 2400.00000   25   75 12806.0000  400.00000  96.9%  1171 1137s
+  8064  4853 2666.66667   27   81 12806.0000  400.00000  96.9%  1173 1140s
+  8099  4891 2700.00000   27   82 12806.0000  400.00000  96.9%  1174 1145s
+  8149  4922 2800.00000   28   68 12806.0000  400.00000  96.9%  1175 1157s
+  8197  4963 3300.00000   29   64 12806.0000  400.00000  96.9%  1177 1163s
+  8256  4998 3100.00000   30   65 12806.0000  400.00000  96.9%  1179 1172s
+  8310  5048 4000.00000   31   66 12806.0000  400.00000  96.9%  1183 1178s
+  8384  5079 3600.00000   33   71 12806.0000  400.00000  96.9%  1185 1184s
+  8445  5127 3800.00000   33   61 12806.0000  400.00000  96.9%  1186 1192s
+  8529  5148 4200.00000   35   60 12806.0000  400.00000  96.9%  1187 1199s
+  8583  5211 4300.00000   36   64 12806.0000  400.00000  96.9%  1189 1216s
+  8674  5225 4200.00000   38   74 12806.0000  400.00000  96.9%  1190 1222s
+  8719  5264 10433.3333   38 3620 12806.0000  400.00000  96.9%  1201 1233s
+  8777  5276 4500.00000   39   82 12806.0000  400.00000  96.9%  1206 1241s
+  8820  5314 4400.00000   39  118 12806.0000  400.00000  96.9%  1207 1251s
+  8880  5331 4520.00000   40  115 12806.0000  400.00000  96.9%  1214 1261s
+  8927  5373 5566.66667   40   98 12806.0000  400.00000  96.9%  1219 1271s
+  9003  5377 4600.00000   41   96 12806.0000  400.00000  96.9%  1222 1278s
+  9032  5401 5800.00000   41  106 12806.0000  400.00000  96.9%  1228 1287s
+  9066  5432 4600.00000   42   96 12806.0000  400.00000  96.9%  1235 1294s
+  9108  5444 4700.00000   42   54 12806.0000  400.00000  96.9%  1239 1301s
+  9134  5495 4600.00000   43   96 12806.0000  400.00000  96.9%  1243 1315s
+  9194  5522 10400.0000   43  197 12806.0000  400.00000  96.9%  1247 1321s
+  9251  5550 4600.00000   44   96 12806.0000  400.00000  96.9%  1244 1336s
+  9318  5543  750.00000   18  536 12806.0000  400.00000  96.9%  1251 1356s
+  9333  5565 5200.00000   45   89 12806.0000  400.00000  96.9%  1254 1363s
+  9360  5592 5400.00000   46  159 12806.0000  400.00000  96.9%  1256 1374s
+  9408  5611 6000.00000   47  321 12806.0000  400.00000  96.9%  1260 1388s
+  9447  5681 6266.66667   48  274 12806.0000  400.00000  96.9%  1265 1400s
+  9550  5707 6600.00000   49  200 12806.0000  400.00000  96.9%  1268 1411s
+  9620  5792 6600.00000   50  192 12806.0000  400.00000  96.9%  1275 1421s
+  9728  5908 7200.00000   53   74 12806.0000  400.00000  96.9%  1282 1433s
+  9882  6000 6600.00000   53  161 12806.0000  400.00000  96.9%  1279 1446s
+ 10049  6132 7300.00000   56  164 12806.0000  400.00000  96.9%  1278 1457s
+ 10273  6069 7400.00000   59  131 12806.0000  400.00000  96.9%  1274 1467s
+ 10292  6074 7550.00000   60  145 12806.0000  400.00000  96.9%  1276 1483s
+ 10313  6082 7600.00000   60  121 12806.0000  400.00000  96.9%  1279 1493s
+ 10332  6103 7800.00000   61  169 12806.0000  400.00000  96.9%  1281 1501s
+ 10390  6221 7700.00000   61  144 12806.0000  400.00000  96.9%  1281 1521s
+ 10544  6318 7750.00000   62  129 12806.0000  400.00000  96.9%  1276 1534s
+ 10705  6452 8640.00000   65  149 12806.0000  400.00000  96.9%  1277 1551s
+ 10915  6641 9800.00000   73   89 12806.0000  400.00000  96.9%  1275 1563s
+ 11179  6736 11900.0000   86  118 12806.0000  400.00000  96.9%  1272 1587s
+ 11382  6874 12400.0000   90   58 12806.0000  400.00000  96.9%  1276 1598s
+ 11612  6981 12600.0000   93   58 12806.0000  400.00000  96.9%  1277 1614s
+ 11820  7081 infeasible   93      12806.0000  400.00000  96.9%  1282 1628s
+ 12016  7191 1933.00971   29 3435 12806.0000  400.00000  96.9%  1292 1656s
+ 12262  7221 4000.00000   38  458 12806.0000  400.00000  96.9%  1293 1683s
+ 12423  7405 9700.00000   49  439 12806.0000  400.00000  96.9%  1310 1702s
+ 12692  7519 2200.00000  129   27 12806.0000  400.00000  96.9%  1314 1724s
+ 12958  7630 12050.0000  177   72 12806.0000  400.00000  96.9%  1317 1743s
+ 13179  7571 12550.0000  182   81 12806.0000  400.00000  96.9%  1318 1758s
+ 13196  7581 12600.0000  183   80 12806.0000  400.00000  96.9%  1319 1777s
+ 13232  7656  800.00000   59   14 12806.0000  400.00000  96.9%  1321 1805s
+ 13394  7818 3150.00000   73   36 12806.0000  400.00000  96.9%  1326 1833s
+ 13634  8077 4000.00000  112  381 12806.0000  400.00000  96.9%  1332 1859s
+ 14003  8309 4000.00000  187   24 12806.0000  400.00000  96.9%  1331 1882s
+ 14382  8620 4000.00000  267   24 12806.0000  400.00000  96.9%  1329 1902s
+ 14861  8758 4000.00000  351   24 12806.0000  400.00000  96.9%  1321 1930s
+ 15203  8891 4990.08621  396 3115 12806.0000  400.00000  96.9%  1333 1958s
+ 15543  9190 10325.0000  409  198 12806.0000  400.00000  96.9%  1340 1989s
+ 16032  9027 2800.00000  282    6 12806.0000  400.00000  96.9%  1336 1990s
+ 16059  9572 10266.6667  411  117 12806.0000  400.00000  96.9%  1338 2035s
+ 16736  9742  611.23596   27  579 12806.0000  400.00000  96.9%  1323 2073s
+ 17152  9836  817.24138   31  372 12806.0000  400.00000  96.9%  1324 2100s
+ 17415 10331 1200.00000   37  176 12806.0000  400.00000  96.9%  1325 2131s
+ 18051 10478 2466.66667   65  106 12806.0000  400.00000  96.9%  1304 2172s
+ 18490 10804 3400.00000   70   86 12806.0000  400.00000  96.9%  1304 2213s
+ 19021 11044 4000.00000  157   60 12806.0000  400.00000  96.9%  1300 2261s
+ 19452 11583 4189.79592  206  462 12806.0000  400.00000  96.9%  1307 2311s
+ 20204 11808 4550.00000  226  231 12806.0000  400.00000  96.9%  1296 2368s
+ 20788 12085 4966.66667  250  302 12806.0000  400.00000  96.9%  1300 2423s
+ 21369 12376 5636.15819  262  559 12806.0000  400.00000  96.9%  1309 2495s
+ 21925 12986 6550.00000  272  306 12806.0000  400.00000  96.9%  1318 2561s
+ 22728 13306  994.13452   63 3736 12806.0000  400.00000  96.9%  1315 2631s
+ 23147 14111 9966.66667  106  300 12806.0000  400.00000  96.9%  1320 2704s
+ 23813 14111 7200.00000  356  317 12806.0000  400.00000  96.9%  1312 2705s
+ 24211 14384 1500.00000   24  559 12806.0000  400.00000  96.9%  1306 2790s
+ 24509 14927 4100.00000   34 3463 12806.0000  400.00000  96.9%  1311 2872s
+ 25300 15345 10550.0000   55  357 12806.0000  400.00000  96.9%  1313 2962s
+ 25881 16063 1514.28571   27  334 12806.0000  400.00000  96.9%  1316 3044s
+ 26735 16402 9939.91629   72 3339 12806.0000  400.00000  96.9%  1318 3127s
+ 27145 17094 1214.28571   36  666 12806.0000  400.00000  96.9%  1341 3227s
+ 27935 17674 11571.4286   79 3478 12806.0000  400.00000  96.9%  1359 3323s
+ 28655 18209 4200.00000   48  150 12806.0000  400.00000  96.9%  1379 3420s
+ 29234 18333 7900.00000   79  155 12806.0000  400.00000  96.9%  1399 3516s
+H29322 18014                    12206.000000  400.00000  96.7%  1398 3516s
+ 29362 19773 8800.00000  137   68 12206.0000  400.00000  96.7%  1398 3592s
+ 31298 20794 9818.18182  279  372 12206.0000  400.00000  96.7%  1375 3658s
+ 32596 21927 10900.0000  333   91 12206.0000  400.00000  96.7%  1381 3735s
+ 34184 22718     cutoff  339      12206.0000  400.92930  96.7%  1372 3811s
+ 35307 23442 2300.00000  218   58 12206.0000  400.92930  96.7%  1385 3889s
+ 36224 23737 1019.53353  220 4569 12206.0000  419.13324  96.6%  1402 3959s
+ 36591 24527 infeasible  189      12206.0000  424.40306  96.5%  1412 4039s
+ 37695 25533 3400.00000  243   33 12206.0000  432.40850  96.5%  1419 4118s
+Created node file directory './grbnodes0'
+ 39084 26321 infeasible   86      12206.0000  436.26756  96.4%  1422 4207s
+ 40296 27071 9133.33331   84  473 12206.0000  458.52766  96.2%  1438 4290s
+ 41444 27072 2608.59806   67 10114 12206.0000  458.52766  96.2%  1454 5486s
+ 41446 27073 2240.98962   43  709 12206.0000  458.52766  96.2%  1454 5495s
+ 41447 27074 4400.00000  303  733 12206.0000  458.52766  96.2%  1454 5536s
+ 41448 27075 4933.33333   29 8135 12206.0000  523.72412  95.7%  1454 5609s
+ 41449 27075 10690.6250  112 9143 12206.0000  618.10522  94.9%  1454 5641s
+ 41450 27076 4600.00000   58 9237 12206.0000  651.77881  94.7%  1454 5668s
+ 41451 27077  663.31166   68 9220 12206.0000  663.31166  94.6%  1454 5685s
+ 41452 27077 6000.00000  279 9145 12206.0000  667.14689  94.5%  1454 5693s
+ 41453 27078 1435.81578   99 9154 12206.0000  668.79125  94.5%  1454 5697s
+ 41454 27079 2613.33333  182 9172 12206.0000  669.41205  94.5%  1454 5700s
+ 41457 27081 7300.78902   74 9172 12206.0000  669.75591  94.5%  1454 5705s
+ 41459 27082 5185.71429  252 9216 12206.0000  669.76511  94.5%  1453 5712s
+ 41461 27083 4000.00000   53 9328 12206.0000  671.96900  94.5%  1453 5721s
+ 41462 27084 4200.00000  118 9248 12206.0000  674.65591  94.5%  1453 5731s
+ 41463 27085 6766.66667   59 9418 12206.0000  676.26423  94.5%  1453 5742s
+ 41464 27085 1200.00000   79 9388 12206.0000  676.40250  94.5%  1453 5746s
+ 41466 27087 10955.5556  203 9388 12206.0000  676.43430  94.5%  1453 5793s
+ 41467 27087 3400.00000  398 9204 12206.0000  689.72939  94.3%  1453 5817s
+ 41468 27088 4116.66667   82 9408 12206.0000  693.82279  94.3%  1453 5830s
+ 41469 27089 5766.66667   68 9471 12206.0000  694.51260  94.3%  1453 5835s
+ 41471 27090 9206.66667   58 9475 12206.0000  694.71651  94.3%  1453 5840s
+ 41475 27093  694.76984   55 9377 12206.0000  694.76984  94.3%  1453 5876s
+ 41476 27093 11500.0000  429 9397 12206.0000  710.83501  94.2%  1453 5902s
+ 41477 27094 2707.40741  157 9527 12206.0000  712.74073  94.2%  1453 5912s
+ 41478 27095 2300.64403  149 9566 12206.0000  713.25040  94.2%  1453 5918s
+ 41479 27095 3457.94871   40 9617 12206.0000  713.47414  94.2%  1453 5924s
+ 41480 27096 4600.00000  102 9649 12206.0000  713.51023  94.2%  1453 5928s
+ 41481 27097 11200.0000   72 9659 12206.0000  713.52341  94.2%  1453 5930s
+ 41482 27097 5400.00000   35 9624 12206.0000  713.52341  94.2%  1453 5967s
+ 41483 27098 10408.3333   88 9542 12206.0000  727.68317  94.0%  1453 5983s
+ 41484 27099  977.77778   22 9679 12206.0000  730.33574  94.0%  1453 5991s
+ 41485 27099 9400.00000  194 9664 12206.0000  730.80552  94.0%  1453 5995s
+ 41487 27101 4000.00000  373 9650 12206.0000  730.97905  94.0%  1452 6001s
+ 41489 27102 6550.00000  237 9694 12206.0000  731.00002  94.0%  1452 6040s
+ 41490 27103 4100.00000   41 9983 12206.0000  740.13203  93.9%  1452 6059s
+ 41491 27103 11100.0000  123 9992 12206.0000  741.34471  93.9%  1452 6066s
+ 41492 27104 2400.00000   86 10071 12206.0000  741.54927  93.9%  1452 6071s
+ 41494 27105 8437.50000  204 10009 12206.0000  741.85249  93.9%  1452 6077s
+ 41496 27107 2400.00000  129 10064 12206.0000  741.91493  93.9%  1452 6123s
+ 41497 27107 8800.00000  186 9930 12206.0000  750.62848  93.9%  1452 6140s
+ 41498 27108 6667.05825  224 9952 12206.0000  752.25981  93.8%  1452 6148s
+ 41499 27109 10300.0000  191 9948 12206.0000  752.96126  93.8%  1452 6154s
+ 41500 27109 2000.00000   23 9946 12206.0000  753.02869  93.8%  1452 6157s
+ 41501 27110 8700.00000   57 9867 12206.0000  753.06982  93.8%  1452 6160s
+ 41502 27111 4966.66660   61 9913 12206.0000  753.07397  93.8%  1452 6195s
+ 41503 27111 6450.00000  419 9944 12206.0000  759.49606  93.8%  1452 6204s
+ 41504 27112 5470.83333  379 9797 12206.0000  761.49766  93.8%  1452 6212s
+ 41505 27113 4067.21296   95 9847 12206.0000  762.10397  93.8%  1452 6217s
+ 41506 27113 2900.00000  174 9928 12206.0000  762.36495  93.8%  1452 6221s
+ 41508 27115 3000.00000   75 9884 12206.0000  762.41073  93.8%  1452 6261s
+ 41509 27115 8400.00000  188 9869 12206.0000  768.27414  93.7%  1452 6274s
+ 41510 27116 4000.00000   48 9732 12206.0000  769.47316  93.7%  1452 6280s
+ 41512 27117 1400.00000   62 9971 12206.0000  769.78778  93.7%  1452 6287s
+ 41514 27119 6200.00000  259 9905 12206.0000  769.81692  93.7%  1452 6325s
+ 41515 27119 3400.00000  295 9781 12206.0000  775.97229  93.6%  1452 6340s
+ 41516 27120 5057.55343  480 9935 12206.0000  776.92933  93.6%  1451 6346s
+ 41517 27121 1800.00000  100 9997 12206.0000  778.38834  93.6%  1451 6355s
+ 41518 27121 3674.24242   33 10058 12206.0000  778.98526  93.6%  1451 6360s
+ 41520 27123 2600.00000   52 10059 12206.0000  779.24126  93.6%  1451 6367s
+ 41521 27123 9950.00000  154 9950 12206.0000  779.24547  93.6%  1451 6405s
+ 41522 27124 5857.55343  250 9857 12206.0000  783.96550  93.6%  1451 6419s
+ 41523 27125 1800.00000  194 9975 12206.0000  784.80512  93.6%  1451 6427s
+ 41524 27125 9393.21331  224 9974 12206.0000  785.07076  93.6%  1451 6432s
+ 41525 27126 2000.00000   50 10118 12206.0000  785.12220  93.6%  1451 6436s
+ 41527 27127 7075.00000  196 10046 12206.0000  785.13636  93.6%  1451 6475s
+ 41528 27128 3400.00000  415 9920 12206.0000  794.20861  93.5%  1451 6500s
+ 41529 27129 1700.00000   37 10144 12206.0000  795.21608  93.5%  1451 6516s
+ 41530 27129 10850.0000   88 10088 12206.0000  795.40676  93.5%  1451 6522s
+ 41531 27130 10275.9067  135 10248 12206.0000  795.45177  93.5%  1451 6526s
+ 41533 27131  795.46522   22 10200 12206.0000  795.46522  93.5%  1451 6578s
+ 41534 27132 8400.00000  107 10157 12206.0000  807.19706  93.4%  1451 6612s
+ 41535 27133 1800.00000  101 10333 12206.0000  808.67007  93.4%  1451 6626s
+ 41536 27133 3500.00000   41 10232 12206.0000  809.51784  93.4%  1451 6637s
+ 41537 27134  809.68296   45 10285 12206.0000  809.68296  93.4%  1451 6642s
+ 41538 27135 4400.00000  106 10310 12206.0000  809.72693  93.4%  1451 6646s
+ 41539 27135 3400.00000   89 10267 12206.0000  809.74161  93.4%  1451 6650s
+ 41541 27137 8466.66667  235 10300 12206.0000  809.76706  93.4%  1451 6705s
+ 41542 27137 4000.00000  113 10259 12206.0000  814.64373  93.3%  1451 6728s
+ 41543 27138 4732.29948  209 10450 12206.0000  815.43403  93.3%  1451 6737s
+ 41544 27139 2608.59806   67 10496 12206.0000  815.60921  93.3%  1451 6742s
+ 41545 27139 1200.00000  177 10417 12206.0000  815.65163  93.3%  1450 6745s
+ 41546 27140 2240.98962   43 10416 12206.0000  815.65393  93.3%  1450 6784s
+ 41547 27141 4400.00000  303 10414 12206.0000  820.81995  93.3%  1450 6809s
+ 41548 27141 4933.33333   29 10556 12206.0000  821.52519  93.3%  1450 6819s
+ 41549 27142 10690.6250  112 10565 12206.0000  821.76229  93.3%  1450 6824s
+ 41550 27143 4600.00000   58 10576 12206.0000  821.79034  93.3%  1450 6827s
+ 41551 27143  821.80474   68 10562 12206.0000  821.80474  93.3%  1450 6830s
+ 41553 27145 1435.81578   99 10498 12206.0000  821.82293  93.3%  1450 6873s
+ 41554 27145 2613.33333  182 10287 12206.0000  830.85086  93.2%  1450 6932s
+ 41555 27146 2900.00000   48 10561 12206.0000  832.29115  93.2%  1450 6948s
+ 41556 27147 7133.33333  146 10537 12206.0000  832.78012  93.2%  1450 6960s
+ 41557 27147 7300.78902   74 10772 12206.0000  832.90637  93.2%  1450 6967s
+ 41558 27148 2857.55343   97 10679 12206.0000  832.95747  93.2%  1450 6971s
+ 41559 27149 5185.71429  252 10680 12206.0000  832.96548  93.2%  1450 7013s
+ 41560 27149 7800.00000  159 10865 12206.0000  841.03987  93.1%  1450 7049s
+ 41561 27150 4000.00000   53 10773 12206.0000  841.10132  93.1%  1450 7053s
+ 41562 27151 4200.00000  118 10886 12206.0000  842.71126  93.1%  1450 7070s
+ 41563 27151 6766.66667   59 10957 12206.0000  843.31103  93.1%  1450 7081s
+ 41564 27152 1200.00000   79 10947 12206.0000  843.52896  93.1%  1450 7087s
+ 41565 27153 10403.4829   91 10931 12206.0000  843.60703  93.1%  1450 7092s
+ 41566 27153 10955.5556  203 10938 12206.0000  843.63103  93.1%  1450 7095s
+ 41567 27154 3400.00000  398 10876 12206.0000  843.63682  93.1%  1450 7131s
+ 41568 27155 4116.66667   82 10744 12206.0000  850.49330  93.0%  1450 7161s
+ 41569 27155 5766.66667   68 10950 12206.0000  852.72207  93.0%  1450 7179s
+ 41570 27156 1957.14286  248 11092 12206.0000  853.15380  93.0%  1450 7188s
+ 41571 27157 9206.66667   58 10997 12206.0000  853.26103  93.0%  1450 7194s
+ 41572 27157 11327.1334  174 10889 12206.0000  853.28007  93.0%  1450 7198s
+ 41573 27158 9366.66667  148 10935 12206.0000  853.32876  93.0%  1449 7203s
+ 41574 27159 5450.00000  171 10964 12206.0000  853.35803  93.0%  1449 7207s
+ 41575 27159  853.39595   55 10995 12206.0000  853.39595  93.0%  1449 7211s
+ 41576 27160 11500.0000  429 11001 12206.0000  853.42977  93.0%  1449 7217s
+ 41577 27161 2707.40741  157 10988 12206.0000  853.45325  93.0%  1449 7222s
+ 41578 27161 2300.64403  149 10960 12206.0000  853.46643  93.0%  1449 7263s
+ 41579 27162 3457.94871   40 11229 12206.0000  859.27753  93.0%  1449 7296s
+ 41580 27163 4600.00000  102 11233 12206.0000  860.47696  93.0%  1449 7313s
+ 41581 27163 11200.0000   72 11383 12206.0000  860.92533  92.9%  1449 7324s
+ 41582 27164 5400.00000   35 11070 12206.0000  861.09280  92.9%  1449 7329s
+ 41583 27165 10408.3333   88 11355 12206.0000  861.14265  92.9%  1449 7334s
+ 41584 27165  977.77778   22 11332 12206.0000  861.15996  92.9%  1449 7336s
+ 41585 27166 9400.00000  194 11315 12206.0000  861.16408  92.9%  1449 7373s
+ 41586 27167 10883.3333  107 11141 12206.0000  867.64851  92.9%  1449 7417s
+ 41587 27167 4000.00000  373 11218 12206.0000  868.89243  92.9%  1449 7436s
+ 41588 27168 5800.00000  181 11165 12206.0000  869.26847  92.9%  1449 7447s
+ 41589 27169 6550.00000  237 11200 12206.0000  869.38315  92.9%  1449 7455s
+ 41590 27169 4100.00000   41 11157 12206.0000  869.43526  92.9%  1449 7460s
+ 41591 27170 11100.0000  123 11188 12206.0000  869.47383  92.9%  1449 7465s
+ 41593 27171 1800.00000   89 11294 12206.0000  869.50798  92.9%  1449 7506s
+ 41594 27172 8437.50000  204 10844 12206.0000  875.07126  92.8%  1449 7541s
+ 41595 27173 5700.00000   78 11275 12206.0000  876.55752  92.8%  1449 7567s
+ 41596 27173 2400.00000  129 11379 12206.0000  877.16630  92.8%  1449 7583s
+ 41597 27174 8800.00000  186 11478 12206.0000  877.43042  92.8%  1449 7596s
+ 41598 27175 6667.05825  224 11468 12206.0000  877.53386  92.8%  1449 7603s
+ 41599 27175 10300.0000  191 11404 12206.0000  877.56849  92.8%  1449 7608s
+ 41600 27176 2000.00000   23 11405 12206.0000  877.57051  92.8%  1449 7642s
+ 41601 27177 8700.00000   57 10947 12206.0000  883.46284  92.8%  1449 7695s
+ 41602 27177 4966.66660   61 11538 12206.0000  884.13257  92.8%  1448 7713s
+ 41603 27178 6450.00000  419 11358 12206.0000  884.30852  92.8%  1448 7722s
+ 41604 27179 5470.83333  379 11422 12206.0000  884.39693  92.8%  1448 7729s
+ 41605 27179 4067.21296   95 11344 12206.0000  884.39877  92.8%  1448 7775s
+ 41606 27180 2900.00000  174 11191 12206.0000  889.82413  92.7%  1448 7827s
+ 41607 27181 1600.00000  124 11474 12206.0000  890.59947  92.7%  1448 7844s
+ 41608 27181 3000.00000   75 11381 12206.0000  890.73643  92.7%  1448 7850s
+ 41610 27183 4000.00000   48 11498 12206.0000  890.77346  92.7%  1448 7901s
+ 41611 27183 8800.00000  241 11271 12206.0000  893.50711  92.7%  1448 7939s
+ 41612 27184 1400.00000   62 11246 12206.0000  893.83147  92.7%  1448 7951s
+ 41613 27185 3800.00000   59 11194 12206.0000  893.90472  92.7%  1448 7958s
+ 41614 27185 6200.00000  259 11243 12206.0000  893.92277  92.7%  1448 7997s
+ 41615 27186 3400.00000  295 11021 12206.0000  895.81162  92.7%  1448 8021s
+ 41616 27187 5057.55343  480 11101 12206.0000  896.04392  92.7%  1448 8029s
+ 41617 27187 1800.00000  100 11104 12206.0000  896.09311  92.7%  1448 8033s
+ 41618 27188 3674.24242   33 11131 12206.0000  896.10666  92.7%  1448 8088s
+ 41619 27189 11100.0000  123 11309 12206.0000  897.64115  92.6%  1448 8105s
+ 41620 27189 2600.00000   52 11258 12206.0000  897.92063  92.6%  1448 8113s
+ 41621 27190 9950.00000  154 11188 12206.0000  897.98894  92.6%  1448 8117s
+ 41622 27191 5857.55343  250 11273 12206.0000  898.00623  92.6%  1448 8164s
+ 41623 27191 1800.00000  194 11056 12206.0000  899.62608  92.6%  1448 8183s
+ 41624 27192 9393.21331  224 11270 12206.0000  899.97636  92.6%  1448 8199s
+ 41625 27193 2000.00000   50 11401 12206.0000  900.03871  92.6%  1448 8209s
+ 41626 27193 9793.21331  225 11276 12206.0000  900.05709  92.6%  1448 8274s
+ 41627 27194 7075.00000  196 11442 12206.0000  904.01205  92.6%  1448 8324s
+ 41628 27195 3400.00000  415 11101 12206.0000  904.87395  92.6%  1448 8342s
+ 41629 27195 1700.00000   37 11213 12206.0000  905.18507  92.6%  1448 8349s
+ 41630 27196 10850.0000   88 11132 12206.0000  905.23587  92.6%  1448 8353s
+ 41631 27197 10275.9067  135 11371 12206.0000  905.30993  92.6%  1447 8358s
+ 41632 27197 11200.0000   93 11371 12206.0000  905.31568  92.6%  1447 8393s
+ 41633 27198  909.31605   22 11101 12206.0000  909.31605  92.6%  1447 8428s
+ 41634 27199 8400.00000  107 11169 12206.0000  910.36922  92.5%  1447 8446s
+ 41635 27199 1800.00000  101 11250 12206.0000  910.80261  92.5%  1447 8458s
+ 41636 27200 3500.00000   41 11191 12206.0000  910.93494  92.5%  1447 8466s
+ 41637 27201  910.96457   45 11249 12206.0000  910.96457  92.5%  1447 8470s
+ 41638 27201 4400.00000  106 11254 12206.0000  910.98472  92.5%  1447 8513s
+ 41639 27202 3400.00000   89 11557 12206.0000  914.27995  92.5%  1447 8560s
+ 41640 27203 3823.33333   69 11781 12206.0000  914.86289  92.5%  1447 8575s
+ 41641 27203 8466.66667  235 11645 12206.0000  915.07831  92.5%  1447 8587s
+ 41642 27204 4000.00000  113 11771 12206.0000  915.15612  92.5%  1447 8597s
+ 41643 27205 4732.29948  209 11628 12206.0000  915.18218  92.5%  1447 8602s
+ 41644 27205 2608.59806   67 11736 12206.0000  915.19190  92.5%  1447 8664s
+ 41645 27206 1200.00000  177 11596 12206.0000  916.78601  92.5%  1447 8707s
+ 41646 27207 2240.98962   43 11543 12206.0000  917.06512  92.5%  1447 8722s
+ 41647 27207 4400.00000  303 11587 12206.0000  917.13240  92.5%  1447 8729s
+ 41648 27208 4933.33333   29 11576 12206.0000  917.15906  92.5%  1447 8734s
+ 41649 27209 10690.6250  112 11586 12206.0000  917.18161  92.5%  1447 8739s
+ 41650 27209 4600.00000   58 11608 12206.0000  917.18887  92.5%  1447 8781s
+ 41651 27210  920.90553   68 11486 12206.0000  920.90553  92.5%  1447 8830s
+ 41652 27211 6000.00000  279 11611 12206.0000  921.59408  92.4%  1447 8860s
+ 41653 27211 1435.81578   99 11411 12206.0000  921.74669  92.4%  1447 8873s
+ 41654 27212 2613.33333  182 11413 12206.0000  921.79777  92.4%  1447 8880s
+ 41655 27213 2900.00000   48 11383 12206.0000  921.82675  92.4%  1447 8887s
+ 41656 27213 7133.33333  146 11474 12206.0000  921.84833  92.4%  1447 8933s
+ 41657 27214 7300.78902   74 11546 12206.0000  925.93526  92.4%  1447 8995s
+ 41658 27215 2857.55343   97 11677 12206.0000  926.85918  92.4%  1447 9030s
+ 41659 27215 5185.71429  252 11703 12206.0000  927.09933  92.4%  1446 9045s
+ 41660 27216 7800.00000  159 11676 12206.0000  927.20397  92.4%  1446 9054s
+ 41661 27217 4000.00000   53 11705 12206.0000  927.25488  92.4%  1446 9060s
+ 41662 27217 4200.00000  118 11694 12206.0000  927.28854  92.4%  1446 9065s
+ 41663 27218 6766.66667   59 11753 12206.0000  927.29820  92.4%  1446 9104s
+ 41664 27219 1200.00000   79 11585 12206.0000  929.58537  92.4%  1446 9148s
+ 41665 27219 10403.4829   91 11605 12206.0000  930.05993  92.4%  1446 9169s
+ 41666 27220 10955.5556  203 11649 12206.0000  930.22510  92.4%  1446 9180s
+ 41667 27221 3400.00000  398 11649 12206.0000  930.33817  92.4%  1446 9188s
+ 41668 27221 4116.66667   82 11672 12206.0000  930.35916  92.4%  1446 9241s
+ 41669 27222 5766.66667   68 11563 12206.0000  934.15846  92.3%  1446 9311s
+ 41670 27223 1957.14286  248 12003 12206.0000  934.92256  92.3%  1446 9345s
+ 41671 27223 9206.66667   58 11793 12206.0000  935.12227  92.3%  1446 9360s
+ 41672 27224 11327.1334  174 11794 12206.0000  935.18778  92.3%  1446 9369s
+ 41673 27225 9366.66667  148 11915 12206.0000  935.20207  92.3%  1446 9421s
+ 41674 27225 5450.00000  171 11757 12206.0000  938.44250  92.3%  1446 9495s
+ 41675 27226  939.28487   55 11666 12206.0000  939.28487  92.3%  1446 9531s
+ 41676 27227 11500.0000  429 11633 12206.0000  939.43328  92.3%  1446 9543s
+ 41677 27227 2707.40741  157 11636 12206.0000  939.52668  92.3%  1446 9551s
+ 41678 27228 2300.64403  149 11612 12206.0000  939.57651  92.3%  1446 9559s
+ 41679 27229 3457.94871   40 11671 12206.0000  939.60084  92.3%  1446 9603s
+ 41680 27229 4600.00000  102 11748 12206.0000  940.96253  92.3%  1446 9641s
+ 41681 27230 11200.0000   72 11754 12206.0000  941.09819  92.3%  1446 9654s
+ 41682 27231 5400.00000   35 11742 12206.0000  941.12896  92.3%  1446 9660s
+ 41683 27231 10408.3333   88 11831 12206.0000  941.14533  92.3%  1446 9739s
+ 41684 27232  977.77778   22 11968 12206.0000  943.62842  92.3%  1446 9814s
+ 41685 27233 9400.00000  194 11839 12206.0000  944.06735  92.3%  1446 9840s
+ 41686 27233 10883.3333  107 11776 12206.0000  944.16396  92.3%  1446 9850s
+ 41687 27234 4000.00000  373 11831 12206.0000  944.20305  92.3%  1446 9857s
+ 41688 27235 5800.00000  181 11848 12206.0000  944.21013  92.3%  1445 9908s
+ 41689 27235 6550.00000  237 11440 12206.0000  945.34143  92.3%  1445 9948s
+ 41690 27236 4100.00000   41 11533 12206.0000  945.47430  92.3%  1445 9963s
+ 41691 27237 11100.0000  123 11634 12206.0000  945.50226  92.3%  1445 9970s
+ 41692 27237 2400.00000   86 11644 12206.0000  945.51503  92.3%  1445 10024s
+ 41693 27238 1800.00000   89 11527 12206.0000  947.86850  92.2%  1445 10095s
+ 41694 27239 8437.50000  204 11628 12206.0000  948.51745  92.2%  1445 10126s
+ 41695 27239 5700.00000   78 11493 12206.0000  948.69614  92.2%  1445 10141s
+ 41696 27240 2400.00000  129 11717 12206.0000  948.75159  92.2%  1445 10151s
+ 41697 27241 8800.00000  186 11602 12206.0000  948.77304  92.2%  1445 10197s
+ 41698 27241 6667.05825  224 11736 12206.0000  949.91340  92.2%  1445 10236s
+ 41699 27242 10300.0000  191 11564 12206.0000  950.08865  92.2%  1445 10249s
+ 41700 27243 2000.00000   23 11839 12206.0000  950.12249  92.2%  1445 10256s
+ 41701 27243 8700.00000   57 11773 12206.0000  950.13788  92.2%  1445 10316s
+ 41702 27244 4966.66660   61 11545 12206.0000  951.29148  92.2%  1445 10341s
+ 41703 27245 6450.00000  419 11611 12206.0000  951.51847  92.2%  1445 10359s
+ 41704 27245 5470.83333  379 11814 12206.0000  951.58696  92.2%  1445 10368s
+ 41705 27246 4067.21296   95 11868 12206.0000  951.59268  92.2%  1445 10418s
+ 41706 27247 2900.00000  174 11811 12206.0000  952.95510  92.2%  1445 10446s
+ 41707 27247 1600.00000  124 11892 12206.0000  953.19533  92.2%  1445 10461s
+ 41708 27248 3000.00000   75 11977 12206.0000  953.23827  92.2%  1445 10468s
+ 41709 27249 8400.00000  188 11976 12206.0000  953.25932  92.2%  1445 10516s
+ 41710 27249 4000.00000   48 11844 12206.0000  954.25936  92.2%  1445 10543s
+ 41711 27250 8800.00000  241 11726 12206.0000  954.45354  92.2%  1445 10558s
+ 41712 27251 1400.00000   62 11803 12206.0000  954.51199  92.2%  1445 10568s
+ 41713 27251 3800.00000   59 11890 12206.0000  954.52698  92.2%  1445 10644s
+ 41714 27252 6200.00000  259 11686 12206.0000  955.29968  92.2%  1445 10661s
+ 41715 27253 3400.00000  295 11667 12206.0000  955.42102  92.2%  1445 10671s
+ 41716 27253 5057.55343  480 11820 12206.0000  955.44573  92.2%  1445 10740s
+ 41717 27254 1800.00000  100 11679 12206.0000  956.25475  92.2%  1444 10763s
+ 41718 27255 3674.24242   33 11797 12206.0000  956.34465  92.2%  1444 10771s
+ 41719 27255 11100.0000  123 11853 12206.0000  956.37509  92.2%  1444 10777s
+ 41720 27256 2600.00000   52 11798 12206.0000  956.39281  92.2%  1444 10827s
+ 41721 27257 9950.00000  154 11739 12206.0000  957.29771  92.2%  1444 10852s
+ 41722 27257 5857.55343  250 11730 12206.0000  957.39967  92.2%  1444 10864s
+ 41723 27258 1800.00000  194 11922 12206.0000  957.44339  92.2%  1444 10871s
+ 41724 27259 9393.21331  224 11902 12206.0000  957.44842  92.2%  1444 10924s
+ 41725 27259 2000.00000   50 12041 12206.0000  957.52859  92.2%  1444 10932s
+ 41726 27260 9793.21331  225 12091 12206.0000  957.56047  92.2%  1444 10937s
+ 41727 27261 7075.00000  196 11969 12206.0000  957.56838  92.2%  1444 10977s
+ 41728 27261 3400.00000  415 11832 12206.0000  958.31710  92.1%  1444 10998s
+ 41729 27262 1700.00000   37 11950 12206.0000  958.43226  92.1%  1444 11009s
+ 41730 27263 10850.0000   88 11996 12206.0000  958.45871  92.1%  1444 11073s
+ 41731 27263 10275.9067  135 11989 12206.0000  958.51524  92.1%  1444 11083s
+ 41732 27264 11200.0000   93 12019 12206.0000  958.53764  92.1%  1444 11133s
+ 41733 27265  958.55735   22 12023 12206.0000  958.55735  92.1%  1444 11137s
+ 41734 27265 8400.00000  107 12040 12206.0000  958.56374  92.1%  1444 11182s
+ 41735 27266 1800.00000  101 12062 12206.0000  958.57248  92.1%  1444 11189s
+ 41736 27267 3500.00000   41 12130 12206.0000  958.58117  92.1%  1444 11281s
+ 41737 27267  958.58519   45 12110 12206.0000  958.58519  92.1%  1444 11286s
+ 41738 27268 4400.00000  106 12006 12206.0000  958.58645  92.1%  1444 11355s
+ 41739 27269 3400.00000   89 12171 12206.0000  958.58737  92.1%  1444 11360s
+ 41740 27269 3823.33333   69 12109 12206.0000  958.58737  92.1%  1444 11453s
+ 41741 27270 8466.66667  235 12240 12206.0000  958.59071  92.1%  1444 11459s
+ 41742 27271 4000.00000  113 12305 12206.0000  958.59297  92.1%  1444 11527s
+ 41743 27271 4732.29948  209 12015 12206.0000  959.26750  92.1%  1444 11561s
+ 41744 27272 2608.59806   67 12155 12206.0000  959.36334  92.1%  1444 11572s
+ 41745 27273 1200.00000  177 12087 12206.0000  959.38229  92.1%  1444 11639s
+ 41746 27273 2240.98962   43 12055 12206.0000  959.43853  92.1%  1443 11648s
+ 41747 27274 4400.00000  303 12025 12206.0000  959.44879  92.1%  1443 11717s
+ 41748 27275 4933.33333   29 12101 12206.0000  960.19971  92.1%  1443 11753s
+ 41749 27275 10690.6250  112 11951 12206.0000  960.19971  92.1%  1443 11810s
+ 41750 27276 4600.00000   58 11976 12206.0000  960.32373  92.1%  1443 11830s
+ 41751 27277  960.35808   68 12033 12206.0000  960.35808  92.1%  1443 11839s
+ 41752 27277 6000.00000  279 12047 12206.0000  960.37169  92.1%  1443 11948s
+ 41753 27278 1435.81578   99 11963 12206.0000  960.38965  92.1%  1443 11954s
+ 41754 27279 2613.33333  182 12032 12206.0000  960.39255  92.1%  1443 12017s
+ 41756 27280 7133.33333  146 11957 12206.0000  960.39272  92.1%  1443 12089s
+ 41757 27281 7300.78902   74 11908 12206.0000  960.90695  92.1%  1443 12129s
+ 41758 27281 2857.55343   97 11847 12206.0000  960.97075  92.1%  1443 12141s
+ 41759 27282 5185.71429  252 11945 12206.0000  960.98663  92.1%  1443 12192s
+ 41760 27283 7800.00000  159 12134 12206.0000  961.77848  92.1%  1443 12236s
+ 41761 27283 4000.00000   53 11984 12206.0000  961.83571  92.1%  1443 12246s
+ 41762 27284 4200.00000  118 12016 12206.0000  961.84039  92.1%  1443 12311s
+ 41763 27285 6766.66667   59 12103 12206.0000  961.90968  92.1%  1443 12692s
+ 41764 27285 1200.00000   79 12102 12206.0000  961.91809  92.1%  1443 12971s
+ 41765 27286 10403.4829   91 12075 12206.0000  961.94491  92.1%  1443 12977s
+ 41766 27287 10955.5556  203 12079 12206.0000  961.95125  92.1%  1443 13030s
+ 41768 27288 4116.66667   82 12090 12206.0000  961.95989  92.1%  1443 13096s
+ 41769 27289 5766.66667   68 12126 12206.0000  962.36436  92.1%  1443 13130s
+ 41770 27289 1957.14286  248 12082 12206.0000  962.44295  92.1%  1443 13144s
+ 41771 27290 9206.66667   58 12124 12206.0000  962.45349  92.1%  1443 13199s
+ 41772 27291 11327.1334  174 12225 12206.0000  963.01993  92.1%  1443 13250s
+ 41773 27291 9366.66667  148 12305 12206.0000  963.10460  92.1%  1443 13266s
+ 41774 27292 5450.00000  171 12147 12206.0000  963.12096  92.1%  1443 13342s
+ 41775 27293  963.16939   55 12183 12206.0000  963.16939  92.1%  1442 13354s
+ 41776 27293 11500.0000  429 12160 12206.0000  963.17560  92.1%  1442 13419s
+ 41777 27294 2707.40741  157 11731 12206.0000  963.71185  92.1%  1442 13459s
+ 41778 27295 2300.64403  149 11906 12206.0000  963.77339  92.1%  1442 13471s
+ 41779 27295 3457.94871   40 11946 12206.0000  963.77869  92.1%  1442 13532s
+ 41780 27296 4600.00000  102 11899 12206.0000  964.29409  92.1%  1442 13564s
+ 41781 27297 11200.0000   72 12114 12206.0000  964.37032  92.1%  1442 13579s
+ 41782 27297 5400.00000   35 11903 12206.0000  964.39765  92.1%  1442 13638s
+ 41783 27298 10408.3333   88 12210 12206.0000  964.42661  92.1%  1442 13657s
+ 41784 27299  977.77778   22 12161 12206.0000  964.42661  92.1%  1442 13711s
+ 41785 27299 9400.00000  194 12385 12206.0000  965.02233  92.1%  1442 13757s
+ 41786 27300 10883.3333  107 12293 12206.0000  965.09644  92.1%  1442 13780s
+ 41787 27301 4000.00000  373 12170 12206.0000  965.12095  92.1%  1442 13859s
+ 41788 27301 5800.00000  181 12011 12206.0000  965.17615  92.1%  1442 14073s
+ 41789 27302 6550.00000  237 12038 12206.0000  965.19191  92.1%  1442 14236s
+ 41790 27303 4100.00000   41 11988 12206.0000  965.20718  92.1%  1442 14244s
+ 41791 27303 11100.0000  123 12020 12206.0000  965.20898  92.1%  1442 14326s
+ 41792 27304 2400.00000   86 12000 12206.0000  965.20906  92.1%  1442 14333s
+ 41793 27305 1800.00000   89 12042 12206.0000  965.21048  92.1%  1442 14395s
+ 41794 27305 8437.50000  204 12022 12206.0000  965.22333  92.1%  1442 14400s
+ 41795 27306 5700.00000   78 12026 12206.0000  965.22846  92.1%  1442 14467s
+ 41796 27307 2400.00000  129 11919 12206.0000  965.23186  92.1%  1442 14472s
+ 41797 27307 8800.00000  186 11943 12206.0000  965.23194  92.1%  1442 14552s
+ 41799 27309 10300.0000  191 11919 12206.0000  965.23713  92.1%  1442 14609s
+ 41800 27309 2000.00000   23 11915 12206.0000  965.23786  92.1%  1442 14616s
+ 41801 27310 8700.00000   57 11928 12206.0000  965.23857  92.1%  1442 14670s
+ 41803 27311 6450.00000  419 11995 12206.0000  965.24886  92.1%  1442 14732s
+ 41804 27312 5470.83333  379 11964 12206.0000  965.25198  92.1%  1441 14744s
+ 41805 27313 4067.21296   95 11960 12206.0000  965.25198  92.1%  1441 14817s
+ 41807 27314 1600.00000  124 11964 12206.0000  965.25229  92.1%  1441 14856s
+ 41808 27315 3000.00000   75 11265 12206.0000  965.25234  92.1%  1441 14908s
+ 41809 27315 8400.00000  188 11283 12206.0000  965.25234  92.1%  1441 14971s
+ 41810 27316 4000.00000   48 11317 12206.0000  965.25337  92.1%  1441 15018s
+ 41811 27317 8800.00000  241 11322 12206.0000  965.25337  92.1%  1441 15070s
+ 41812 27317 1400.00000   62 11357 12206.0000  965.25342  92.1%  1441 15081s
+ 41813 27318 3800.00000   59 11379 12206.0000  965.25342  92.1%  1441 15146s
+ 41814 27319 6200.00000  259 11385 12206.0000  965.25342  92.1%  1441 15219s
+ 41815 27319 3400.00000  295 11383 12206.0000  965.25342  92.1%  1441 15282s
+ 41816 27320 5057.55343  480 11399 12206.0000  965.25342  92.1%  1441 15388s
+ 41817 27321 1800.00000  100 11383 12206.0000  965.25342  92.1%  1441 15449s
+ 41818 27321 3674.24242   33 11195 12206.0000  965.59336  92.1%  1441 15555s
+ 41819 27322 11100.0000  123 11402 12206.0000  965.64114  92.1%  1441 15572s
+ 41820 27323 2600.00000   52 11681 12206.0000  965.64684  92.1%  1441 15651s
+ 41821 27323 9950.00000  154 11418 12206.0000  966.32506  92.1%  1441 15694s
+ 41822 27324 5857.55343  250 11525 12206.0000  966.40643  92.1%  1441 15710s
+ 41823 27325 1800.00000  194 11483 12206.0000  966.41619  92.1%  1441 15751s
+ 41824 27325 9393.21331  224 11551 12206.0000  966.46846  92.1%  1441 15758s
+ 41825 27326 2000.00000   50 11603 12206.0000  966.47440  92.1%  1441 15819s
+ 41826 27327 9793.21331  225 11490 12206.0000  966.48730  92.1%  1441 15845s
+ 41827 27327 7075.00000  196 11752 12206.0000  966.50626  92.1%  1441 15927s
+ 41828 27328 3400.00000  415 11756 12206.0000  966.51367  92.1%  1441 15930s
+ 41829 27329 1700.00000   37 11802 12206.0000  966.51409  92.1%  1441 15990s
+ 41830 27329 10850.0000   88 11773 12206.0000  966.51453  92.1%  1441 17546s
+ 41831 27330 10275.9067  135 11764 12206.0000  966.51477  92.1%  1441 18043s
+ 41833 27331  966.51505   22 11767 12206.0000  966.51505  92.1%  1440 18183s
+ 41834 27332 8400.00000  107 11767 12206.0000  966.51505  92.1%  1440 18273s
+ 41835 27333 1800.00000  101 11356 12206.0000  966.51516  92.1%  1440 18347s
+ 41836 27333 3500.00000   41 11427 12206.0000  966.51516  92.1%  1440 18428s
+ 41837 27334  966.51516   45 11471 12206.0000  966.51516  92.1%  1440 18548s
+ 41838 27335 4400.00000  106 11468 12206.0000  966.51516  92.1%  1440 18651s
+ 41840 27336 3823.33333   69 11435 12206.0000  966.51516  92.1%  1440 18701s
+ 41841 27337 8466.66667  235 11441 12206.0000  966.51516  92.1%  1440 18717s
+ 41842 27337 4000.00000  113 11441 12206.0000  966.61895  92.1%  1440 19216s
+ 41843 27340 2051.30989   23 9781 12206.0000  966.61895  92.1%  1485 19466s
+ 41844 27342 2232.59500   24 9703 12206.0000  966.61895  92.1%  1485 19497s
+ 41846 27345 2259.70581   25 9743 12206.0000  966.63401  92.1%  1485 19554s
+ 41850 27352 2327.90120   26 6863 12206.0000  966.75791  92.1%  1486 19785s
+ 41858 27363 2534.37283   27 9802 12206.0000  966.83911  92.1%  1488 19921s
+ 41872 27364 2607.59122   27 8166 12206.0000  966.86766  92.1%  1496 19977s
+ 41878 27422 3205.32914   28 8595 12206.0000  966.86766  92.1%  1498 20053s
+ 41938 27452 4185.15770   33 8024 12206.0000  966.86766  92.1%  1501 20100s
+ 41988 27480 4195.55770   34 7967 12206.0000  966.86766  92.1%  1504 20133s
+ 42032 27521 4818.40000   36 3654 12206.0000  966.86766  92.1%  1508 20168s
+ 42088 27559 5265.06667   41 3715 12206.0000  966.86766  92.1%  1509 20204s
+ 42145 27596 5290.96774   45 3723 12206.0000  966.86766  92.1%  1512 20230s
+ 42205 27629 6140.00000   48  347 12206.0000  966.86766  92.1%  1513 20254s
+ 42258 27672 6840.00000   53  335 12206.0000  966.86766  92.1%  1514 20272s
+ 42318 27700 7340.00000   55  299 12206.0000  966.86766  92.1%  1515 20289s
+ 42371 27729 8100.00000   61  230 12206.0000  966.86766  92.1%  1516 20309s
+ 42432 27739 9900.00000   68  249 12206.0000  966.86766  92.1%  1516 20334s
+ 42489 27765     cutoff   73      12206.0000  966.86766  92.1%  1517 20358s
+ 42560 27789 infeasible   80      12206.0000  966.86766  92.1%  1519 20386s
+ 42618 27831 6087.50000   42 4452 12206.0000  966.86766  92.1%  1521 20407s
+ 42683 27852 7900.00000   47  208 12206.0000  966.86766  92.1%  1525 20429s
+ 42737 27925 8200.00000   50  150 12206.0000  966.86766  92.1%  1529 20450s
+ 42845 27977 9900.00000   62   74 12206.0000  966.86766  92.1%  1531 20471s
+ 42935 27962 infeasible   70      12206.0000  966.86766  92.1%  1533 20487s
+ 42952 27970     cutoff   71      12206.0000  966.86766  92.1%  1535 20506s
+ 42970 27981 12000.0000   72  138 12206.0000  966.86766  92.1%  1537 20529s
+ 42987 28013 infeasible   73      12206.0000  966.86766  92.1%  1538 20545s
+ 43031 28071     cutoff   74      12206.0000  966.86766  92.1%  1539 20569s
+ 43121 28115 9765.58442   57 3562 12206.0000  966.86766  92.1%  1540 20598s
+ 43229 28167 9992.85714   58 3544 12206.0000  966.86766  92.1%  1540 20630s
+ 43333 28212 10042.8571   59 3545 12206.0000  966.86766  92.1%  1542 20663s
+ 43450 28262 10059.5238   60  343 12206.0000  966.86766  92.1%  1545 20695s
+ 43594 28288 10123.4127   61 3440 12206.0000  966.86766  92.1%  1548 20748s
+ 43750 28288 10719.0476   67  319 12206.0000  966.86766  92.1%  1552 20784s
+ 43850 28298 11400.0000   78  251 12206.0000  966.86766  92.1%  1557 20821s
+ 43977 28295 8450.00000   57  622 12206.0000  966.86766  92.1%  1561 20851s
+ 44089 28348 9566.66667   61  373 12206.0000  966.86766  92.1%  1563 20889s
+ 44186 28381 10809.8039   67 3408 12206.0000  966.86766  92.1%  1567 20922s
+ 44319 28436 8800.00000   53 3612 12206.0000  966.86766  92.1%  1575 20989s
+ 44499 28387     cutoff   67      12206.0000  966.86766  92.1%  1580 21039s
+ 44516 28408 6741.71716   54 3731 12206.0000  966.86766  92.1%  1582 21072s
+ 44561 28448 9223.33333   59  173 12206.0000  966.86766  92.1%  1585 21118s
+ 44628 28494 9583.11518   63 4009 12206.0000  966.86766  92.1%  1590 21169s
+ 44745 28515 10749.3180   70 4021 12206.0000  966.86766  92.1%  1593 21243s
+ 44842 28536 11883.7662   73 3966 12206.0000  966.86766  92.1%  1596 21310s
+ 44975 28567 1927.93557   28 6587 12206.0000  966.86766  92.1%  1601 21445s
+ 45082 28624 3127.96358   31 6507 12206.0000  966.86766  92.1%  1604 21497s
+ 45193 28682 3927.96358   34 6494 12206.0000  966.86766  92.1%  1608 21547s
+ 45319 28651 4727.96358   39 6403 12206.0000  966.86766  92.1%  1612 21592s
+ 45336 28687 5061.29692   40 6452 12206.0000  966.86766  92.1%  1613 21632s
+ 45384 28693 5661.29692   41 6535 12206.0000  966.86766  92.1%  1614 21678s
+ 45434 28738 5661.29692   42 6523 12206.0000  966.86766  92.1%  1615 21728s
+ 45520 28792 6839.72314   43 9670 12206.0000  966.86766  92.1%  1616 21821s
+ 45623 28841 7376.28651   45 9395 12206.0000  966.86766  92.1%  1619 21898s
+ 45740 28894 7942.95317   47 9284 12206.0000  966.86766  92.1%  1624 21953s
+ 45866 28924 10101.5985   56 9519 12206.0000  966.86766  92.1%  1631 22058s
+ 45946 29013 11002.3036   63 9578 12206.0000  966.86766  92.1%  1636 22132s
+ 46091 29048 11527.9652   66 6620 12206.0000  966.86766  92.1%  1641 22199s
+ 46193 29153 infeasible   70      12206.0000  966.86766  92.1%  1646 22335s
+ 46396 29234 5427.93801   41 5763 12206.0000  966.86766  92.1%  1651 22426s
+ 46568 29306 6077.30389   45 6028 12206.0000  966.86766  92.1%  1656 22521s
+ 46730 29395 6665.50985   47 5798 12206.0000  966.88778  92.1%  1661 22619s
+ 46930 29347 5659.55602   34 9447 12206.0000  966.88778  92.1%  1664 22689s
+ 46953 29365 5859.55602   35 9464 12206.0000  966.88778  92.1%  1666 22773s
+ 46982 29434 5992.88936   36 9460 12206.0000  966.88778  92.1%  1667 22840s
+ 47061 29489 10566.2227   58 6966 12206.0000  966.88778  92.1%  1667 22928s
+ 47165 29578     cutoff   70      12206.0000  966.88778  92.1%  1670 23007s
+ 47307 29686 6588.65254   57 8286 12206.0000  966.88778  92.1%  1674 23081s
+ 47476 29710 11925.0162   79 5170 12206.0000  966.88778  92.1%  1679 23175s
+ 47615 29786 5372.50000   35 7602 12206.0000  967.04761  92.1%  1684 23389s
+ 47777 29865 8328.01466   56 5724 12206.0000  967.04796  92.1%  1688 23483s
+ 47968 29993 6023.65671   48 3807 12206.0000  967.10351  92.1%  1691 23599s
+ 48208 30087 10561.1111   68  392 12206.0000  967.10351  92.1%  1698 23707s
+ 48434 30183 2918.96225   29 5999 12206.0000  967.10351  92.1%  1700 23819s
+ 48660 30307 3427.93661   32 5876 12206.0000  967.10351  92.1%  1709 23971s
+ 48901 30427 2927.93661   33 5923 12206.0000  967.10351  92.1%  1714 24117s
+ 49194 30551 4693.89337   35 6073 12206.0000  967.10351  92.1%  1719 24284s
+ 49472 30467 4927.93753   39 5888 12206.0000  967.26696  92.1%  1729 24929s
+ 49491 30529 5267.93753   38 5927 12206.0000  967.26696  92.1%  1731 25603s
+ 49578 30557 5627.93753   40 5954 12206.0000  967.26696  92.1%  1735 26348s
+ 49661 30604 5827.93753   41 5951 12206.0000  967.26696  92.1%  1737 27070s
+ 49736 30614 6027.93753   42 6078 12206.0000  967.26696  92.1%  1743 27857s
+ 49802 30634 6027.93753   43 6058 12206.0000  967.26696  92.1%  1745 28701s
+ 49862 30662 6027.93753   43 6060 12206.0000  967.26696  92.1%  1749 29406s
+ 49928 30716 6027.93753   44 6057 12206.0000  967.26696  92.1%  1749 30145s
+ 50005 30794 6627.93753   42 7240 12206.0000  967.26696  92.1%  1752 30942s
+ 50110 30803 6427.93753   44 5968 12206.0000  967.26696  92.1%  1753 31856s
+ 50167 30837 6827.93753   45 6009 12206.0000  967.26696  92.1%  1755 32783s
+ 50224 30875 6777.93753   45 6006 12206.0000  967.26696  92.1%  1757 33679s
+ 50279 30857 6553.34229   51 3866 12206.0000  967.26696  92.1%  1759 33680s
+ 50298 30898 7027.93753   46 5985 12206.0000  967.26696  92.1%  1760 34545s
+ 50347 30942 6311.27086   44 6012 12206.0000  967.26696  92.1%  1762 35572s
+ 50408 30953 6927.93753   46 5982 12206.0000  967.26696  92.1%  1766 36571s
+ 50471 30985 6927.93753   47 5950 12206.0000  967.26696  92.1%  1768 37574s
+ 50535 31023 6827.93753   46 5944 12206.0000  967.26696  92.1%  1773 38722s
+ 50594 31044 7427.93753   47 5962 12206.0000  967.26696  92.1%  1776 39884s
+ 50668 31060 7427.93753   47 5981 12206.0000  967.26696  92.1%  1779 40829s
+ 50733 31107 6927.93753   46 5987 12206.0000  967.26696  92.1%  1784 41770s
+ 50824 31125 7127.93753   47 5917 12206.0000  967.64171  92.1%  1789 42844s
+ 50879 31176 7227.93753   48 5965 12206.0000  967.64171  92.1%  1793 44234s
+ 50948 31206 7327.93753   49 5945 12206.0000  967.64171  92.1%  1797 45780s
+ 51001 31323 7467.76937   50 4473 12206.0000  967.64171  92.1%  1801 46766s
+ 51149 31390 7327.94464   50 5945 12206.0000  967.64171  92.1%  1809 47690s
+ 51273 31399 7227.93884   48 5952 12206.0000  967.64171  92.1%  1814 48709s
+ 51361 31453 7955.72446   51 3738 12206.0000  967.64171  92.1%  1821 50147s
+ 51476 31500 7472.10589   51 4402 12206.0000  967.71277  92.1%  1829 51172s
+ 51579 31663 7983.38663   52 3856 12206.0000  967.71277  92.1%  1838 52555s
+ 51795 31707 8056.01372   52 3724 12206.0000  967.71277  92.1%  1846 53286s
+ 51926 31848 9056.01372   53 4946 12206.0000  967.71277  92.1%  1854 54351s
+ 52167 32057 9061.12366   54 4911 12206.0000  967.71277  92.1%  1865 55381s
+ 52474 32068 9570.40888   55 5075 12206.0000  967.71277  92.1%  1876 57061s
+ 52628 32227 9874.66111   56 5011 12206.0000  967.71277  92.1%  1892 57829s
+ 52880 32340 9395.12195   54 1186 12206.0000  967.71277  92.1%  1909 58908s
+ 53118 32588 9395.55556   55 1175 12206.0000  967.71277  92.1%  1926 59913s
+ 53475 32721 9613.33333   56 1154 12206.0000  967.71277  92.1%  1944 61222s
+ 53829 32859 9066.95292   55 4739 12206.0000  967.75848  92.1%  1967 61896s
+ 54214 32948 10033.3333   55 1223 12206.0000  967.75848  92.1%  1986 62698s
+ 54497 33070 9976.69173   57 5078 12206.0000  967.93789  92.1%  1999 63337s
+ 54767 33286 9900.00000   56 1084 12206.0000  968.37005  92.1%  2019 64205s
+ 55112 33456 9982.70677   58 5114 12206.0000  969.19747  92.1%  2034 64853s
+ 55453 33646 10200.0000   57  967 12206.0000  969.19747  92.1%  2049 66118s
+ 55859 33867 10200.0000   58  362 12206.0000  969.29488  92.1%  2069 66715s
+ 56274 34243 2829.24689   74 6439 12206.0000  969.29488  92.1%  2096 67446s
+ 56874 34561 10728.4033  101 5912 12206.0000  969.29488  92.1%  2117 68099s
+ 57627 34923 11433.9695  107 6244 12206.0000  969.29488  92.1%  2148 68987s
+ 58488 35372 6028.40579   81 7046 12206.0000  969.29488  92.1%  2179 69859s
+ 59423 35534 2443.19446   83 6034 12206.0000  970.19560  92.1%  2213 70730s
+ 60089 35864 1151.49934   89 11719 12206.0000  970.99891  92.0%  2261 71853s
+ 61061 36034 2121.43984  100 5300 12206.0000  971.29336  92.0%  2306 72800s
+ 61828 36678 1696.24898  113 6009 12206.0000  972.20915  92.0%  2352 73849s
+ 62838 37790 2350.60978  166 5364 12206.0000  973.16407  92.0%  2401 75437s
+ 64594 38401 10200.0000  264  116 12206.0000  974.12101  92.0%  2474 76328s
+ 65970 38442 11964.6467  191 5306 12206.0000  974.12101  92.0%  2505 77328s
+ 66721 39109 2547.69101  136 4701 12206.0000  974.30538  92.0%  2539 78285s
+ 67754 39880 4129.99033  146 6831 12206.0000  974.30538  92.0%  2579 79205s
+ 68978 40429 5812.41425  157  213 12206.0000  974.30538  92.0%  2612 80329s
+ 70151 40864 6730.55259  170 6280 12206.0000  975.99788  92.0%  2644 81413s
+ 71122 41182 8680.55883  181 6704 12206.0000  976.66079  92.0%  2678 82765s
+ 72049 41603 2127.74984   73 5911 12206.0000  977.97305  92.0%  2712 84065s
+ 73177 42009 2341.89807  153 5469 12206.0000  978.77408  92.0%  2753 85078s
+ 74041 43468 5043.98113  161 5862 12206.0000  979.45988  92.0%  2810 86155s
+ 75950 43558 11000.0000  213  450 12206.0000  979.62419  92.0%  2837 86400s
+
+Cutting planes:
+  Learned: 10
+  Gomory: 155
+  Lift-and-project: 5
+  Cover: 1202
+  Implied bound: 840
+  Projected implied bound: 1
+  Clique: 31
+  MIR: 101
+  StrongCG: 3
+  Flow cover: 1450
+  GUB cover: 1583
+  Inf proof: 49
+  Zero half: 632
+  RLT: 3502
+  Relax-and-lift: 701
+  BQP: 205
+  PSD: 3
+
+Explored 76808 nodes (218325547 simplex iterations) in 86400.15 seconds (83707.14 work units)
+Thread count was 16 (of 256 available processors)
+
+Solution count 10: 12206 12806 12810 ... 13053
+
+Time limit reached
+Best objective 1.220600000000e+04, best bound 9.800000000000e+02, gap 91.9712%
+
+User-callback calls 25507737, time in user-callback 2.19 sec
+%%%mzn-stat: objective=12206
+%%%mzn-stat: objectiveBound=980
+%%%mzn-stat: nodes=76808
+%%%mzn-stat: openNodes=43272
+%%%mzn-stat: solveTime=808365.0590
+%%%mzn-stat-end
+upper_plaintext = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]
+upper_key = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_0_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_0_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_0_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_0_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_0_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_0_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_1_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_1_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_1_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_1_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_1_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_1_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_2_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_2_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_2_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_2_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_2_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_2_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_3_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_3_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_3_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_3_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_3_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_3_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_4_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_4_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_4_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_4_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_4_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_4_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_5_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_5_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_5_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_5_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_5_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_5_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_6_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_6_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_6_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_6_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_6_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_6_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_7_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_7_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_7_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_7_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_7_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_rot_7_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_cipher_output_13_37 = [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]
+lower_key = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_3 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_7 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_11 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_15 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_19 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_23 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_0_24 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_0_25 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_0_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 4.0
+upper_rot_0_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_0_28 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_0_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_0_30 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 4.0
+upper_rot_0_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_0_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_0_33 = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_0_34 = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 5.0
+upper_rot_0_35 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_0_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_1_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_1_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_1_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 2.0
+upper_rot_1_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_1_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_1_29 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_1_30 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 3.0
+upper_rot_1_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_1_32 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_1_33 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_1_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 4.0
+upper_rot_1_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_1_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_2_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_2_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_2_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_2_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_2_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_2_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_2_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_2_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_2_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_2_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_2_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_2_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_2_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_3_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_3_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_3_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 0.0
+upper_rot_3_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_3_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_3_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_3_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 0.0
+upper_rot_3_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_3_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_3_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_3_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_3_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_3_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_4_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_4_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_4_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 0.0
+upper_rot_4_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_4_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_4_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_4_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_4_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_4_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_4_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_4_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_4_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_4_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_5_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_5_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_5_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_5_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_5_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_5_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_5_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 2.0
+upper_rot_5_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+upper_xor_5_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_5_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_5_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_5_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_5_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_6_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_6_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+upper_modadd_6_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+upper probability = 3.0
+upper_rot_6_27 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_6_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+upper_xor_6_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_6_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+upper probability = 3.0
+upper_rot_6_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1]
+upper_xor_6_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_6_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_6_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper probability = 1.0
+upper_rot_6_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+upper_intermediate_output_6_37 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_7_24 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_xor_7_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1]
+upper_modadd_7_26 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1]
+middle probability = 0.02
+upper_rot_7_27 = [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+upper_xor_7_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1]
+upper_xor_7_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+upper_modadd_7_30 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1]
+middle probability = 0.01
+upper_rot_7_31 = [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+upper_xor_7_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+upper_xor_7_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+upper_modadd_7_34 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]
+middle probability = 0.03
+upper_rot_7_35 = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0]
+upper_intermediate_output_7_37 = [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_31 = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_7_35 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_7_24 = [0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_7_26 = [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_intermediate_output_7_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_7_25 = [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_7_28 = [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_7_30 = [0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_7_29 = [0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_7_32 = [0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_7_34 = [0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_7_33 = [0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_31 = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_8_35 = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_8_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_8_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_intermediate_output_8_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_8_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_8_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_8_30 = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 2.0
+lower_xor_8_29 = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_8_32 = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_8_34 = [0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 3.0
+lower_xor_8_33 = [0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_9_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_9_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_9_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_intermediate_output_9_37 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_9_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_9_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_9_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_xor_9_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_9_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_9_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_xor_9_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_27 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_10_35 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_10_24 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_10_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 0.0
+lower_intermediate_output_10_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_10_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_10_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_10_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 0.0
+lower_xor_10_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_10_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_10_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 0.0
+lower_xor_10_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_31 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_11_35 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_11_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_11_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_intermediate_output_11_37 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_11_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_11_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_11_30 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 0.0
+lower_xor_11_29 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_11_32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_11_34 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 0.0
+lower_xor_11_33 = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_27 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_31 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_12_35 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_12_24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_12_26 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_intermediate_output_12_37 = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_12_25 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_12_28 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_12_30 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 1.0
+lower_xor_12_29 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_12_32 = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_12_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 2.0
+lower_xor_12_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_13_24 = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_27 = [0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_rot_13_31 = [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+lower_rot_13_35 = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+lower_modadd_13_26 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 2.0
+lower_xor_13_25 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_xor_13_28 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower_modadd_13_30 = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+lower probability = 3.0
+lower_xor_13_29 = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+lower_xor_13_32 = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+lower_modadd_13_34 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+lower probability = 3.0
+lower_xor_13_33 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Upper weight = 39.0
+Lower weight = 22.0
+Middle weight = 0.06
+Trail weight = 122.06
+----------
+%%%mzn-stat: objective=12206
+%%%mzn-stat: objectiveBound=979.624194457
+%%%mzn-stat: nodes=76808
+%%%mzn-stat: solveTime=808365.0590
+%%%mzn-stat-end
+%%%mzn-stat: nSolutions=1
+%%%mzn-stat-end
+   Done (overall time 86412.90 s).
