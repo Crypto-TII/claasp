@@ -2,6 +2,7 @@
 
 import random
 import time
+from operator import index
 
 from claasp.cipher_modules.models.candidate_validation import (
     _boomerang_characteristic_constraints,
@@ -35,8 +36,14 @@ def measure_rectangle(cipher, alpha, beta, trials, *, key=None, seed=None,
     alpha, beta = int(alpha), int(beta)
     if not 0 < alpha < 1 << width or not 0 < beta < 1 << width:
         raise ValueError("Rectangle differences must be positive and fit the data width")
-    if not isinstance(trials, int) or trials <= 0:
+    try:
+        trials = index(trials)
+    except TypeError as exc:
+        raise ValueError("trials must be a positive integer") from exc
+    if trials <= 0:
         raise ValueError("trials must be a positive integer")
+    if seed is not None:
+        seed = index(seed)
     keyed = INPUT_KEY in cipher.inputs
     if keyed != (key is not None):
         raise ValueError("Supply one fixed key for a keyed cipher, and none for a permutation")
