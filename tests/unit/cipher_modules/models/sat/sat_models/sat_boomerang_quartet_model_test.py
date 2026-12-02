@@ -62,6 +62,22 @@ def test_partially_retained_middle_difference_matches_exhaustive_trail():
     assert exact["trail"]["successes"] == counted["approximate_count"] == 16
 
 
+def test_partially_retained_middle_difference_in_vectorized_validation():
+    cipher = Cipher("identity", "permutation", ["plaintext"], [8], 8)
+    cipher.add_round()
+    middle = cipher.add_round_output_component(["plaintext"], [list(range(8))], 8)
+    output = cipher.add_cipher_output_component([middle.id], [list(range(8))], 8)
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x01"},
+        f"lower_{middle.id}": {"value": "0x00", "retained_bit_positions": list(range(7))},
+        f"lower_{output.id}": {"value": "0x01"},
+    }}
+
+    result = validate_boomerang_trail(cipher, trail, 256, seed=1)
+
+    assert result["trail"]["successes"] == 256
+
+
 def test_nonreturning_count_matches_exhaustive_trail():
     pytest.importorskip("pyapproxmc")
     cipher, trail = _sbox_example()
