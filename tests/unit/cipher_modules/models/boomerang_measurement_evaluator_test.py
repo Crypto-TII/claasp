@@ -26,6 +26,7 @@ def test_numpy_is_default_and_records_key_scope():
     assert measured["full_quartets"] == 64
     assert measured["nondegenerate_quartets"] == 0
     assert measured["compile_seconds"] == 0
+    assert measured["elapsed_seconds"] >= measured["sampling_seconds"]
 
     cipher = _identity_model(keyed=True)
     uniform = cipher.measure_boomerang_differential(1, 1, 64, seed=3)
@@ -65,3 +66,5 @@ def test_cuda_selection_reuses_counter_and_separates_compilation(monkeypatch):
     assert first["compile_seconds"] == 1.25
     assert second["compile_seconds"] == 0
     assert first["differential"]["successes"] == 3
+    assert first["setup_seconds"] >= 0
+    assert first["verification_seconds"] >= 0

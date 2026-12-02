@@ -447,6 +447,7 @@ class MznHadipourBoomerangModel(MznModel):
             _boomerang_baseline, _boomerang_measurement,
         )
 
+        started = time.perf_counter()
         cipher = self.original_cipher
         keyed = INPUT_KEY in cipher.inputs
         if fixed_key is not None and not keyed:
@@ -475,10 +476,12 @@ class MznHadipourBoomerangModel(MznModel):
             self._differential_counters[cache_key] = counter
         counter = self._differential_counters[cache_key]
         fixed = {INPUT_KEY: int(fixed_key)} if fixed_key is not None else None
+        counting_started = time.perf_counter()
         raw = counter.count(
             int(input_pair_difference), int(output_cross_pair_difference),
             trials=int(trials), seed=int(seed), fixed_parameters=fixed,
         )
+        counted = time.perf_counter()
         hits = (raw["nondegenerate_hits"] if exclude_returning_quartets
                 else raw["full_hits"])
         probability = _boomerang_measurement(hits, raw["trials"], False)
@@ -490,6 +493,8 @@ class MznHadipourBoomerangModel(MznModel):
             "quartet_compile_seconds", raw["compiler"].get("compile_seconds", 0.0)
         )
         compilation = compilation if cold else 0.0
+        setup = max(0.0, counting_started - started - compilation)
+        verification = max(0.0, counted - counting_started - raw["sampling_seconds"])
         result = {
             "input_pair_difference": int(input_pair_difference),
             "output_cross_pair_difference": int(output_cross_pair_difference),
@@ -504,8 +509,10 @@ class MznHadipourBoomerangModel(MznModel):
             "nondegenerate_quartets": raw["nondegenerate_hits"],
             "returning_quartets": raw["returning_hits"],
             "compile_seconds": compilation,
+            "setup_seconds": setup,
             "sampling_seconds": raw["sampling_seconds"],
-            "elapsed_seconds": compilation + raw["sampling_seconds"],
+            "verification_seconds": verification,
+            "elapsed_seconds": time.perf_counter() - started,
             "counter": raw,
         }
         if baseline is not None:
