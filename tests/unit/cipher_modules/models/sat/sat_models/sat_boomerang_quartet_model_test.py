@@ -62,6 +62,38 @@ def test_partially_retained_middle_difference_matches_exhaustive_trail():
     assert exact["trail"]["successes"] == counted["approximate_count"] == 16
 
 
+def test_sat_build_constrains_only_retained_middle_bits():
+    cipher = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    cipher.add_round()
+    middle = cipher.add_round_output_component(["plaintext"], [list(range(4))], 4)
+    output = cipher.add_cipher_output_component([middle.id], [list(range(4))], 4)
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{middle.id}": {"value": "0x8", "retained_bit_positions": [1, 2, 3]},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+
+    clauses, projection, denominator_bits = SatBoomerangQuartetModel(cipher).build(trail)
+    middle_pairs = [
+        clause for clause in clauses
+        if f"quartet_0_{middle.id}_" in clause and f"quartet_2_{middle.id}_" in clause
+    ]
+
+    assert len(middle_pairs) == 6
+    assert all(f"{middle.id}_0" not in clause for clause in middle_pairs)
+    assert {position for position in range(1, 4)
+            if any(f"quartet_0_{middle.id}_{position}" in clause for clause in middle_pairs)} == {1, 2, 3}
+    assert len(projection) == denominator_bits == 4
+
+
+def test_sat_build_requires_fully_retained_endpoint_differences():
+    cipher, trail = _sbox_example()
+    trail["components_values"]["upper_plaintext"]["retained_bit_positions"] = [0, 1, 2]
+
+    with pytest.raises(ValueError, match="Endpoint differences must retain every bit"):
+        SatBoomerangQuartetModel(cipher).build(trail)
+
+
 def test_partially_retained_middle_difference_in_vectorized_validation():
     cipher = Cipher("identity", "permutation", ["plaintext"], [8], 8)
     cipher.add_round()

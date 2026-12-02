@@ -43,7 +43,7 @@ class CudaBoomerangCounter:
     """Count boomerang quartets with one fused kernel per sample.
 
     Sampling uses SplitMix64 independently for each trial index. The first
-    positive witness is independently replayed through CLAASP's C evaluator.
+    positive witness is independently replayed through CLAASP's graph evaluator.
     """
 
     def __init__(self, cipher, *, batch_size=1 << 20):
@@ -83,7 +83,7 @@ class CudaBoomerangCounter:
         p1 = p0 ^ delta
 
         def forward(plaintext):
-            return self.cipher.evaluate_using_c(
+            return self.cipher.evaluate(
                 [
                     plaintext if name == "plaintext" else named[name]
                     for name in self.cipher.inputs
@@ -98,13 +98,13 @@ class CudaBoomerangCounter:
                 inverse_inputs[name] = named[name]
             else:
                 inverse_inputs[name] = c2
-        p2 = self.inverse_graph.evaluate_using_c(
+        p2 = self.inverse_graph.evaluate(
             [inverse_inputs[name] for name in self.inverse_graph.inputs]
         )
         for name in self.inverse_graph.inputs:
             if name not in named:
                 inverse_inputs[name] = c3
-        p3 = self.inverse_graph.evaluate_using_c(
+        p3 = self.inverse_graph.evaluate(
             [inverse_inputs[name] for name in self.inverse_graph.inputs]
         )
         if forward(p2) != c2 or forward(p3) != c3 or p2 ^ p3 != delta or p3 == p0:
