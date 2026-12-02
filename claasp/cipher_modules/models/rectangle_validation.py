@@ -1,8 +1,9 @@
 """Count right rectangle quartets from independently sampled plaintext pairs."""
 
-import random
 import time
 from operator import index
+
+import numpy as np
 
 from claasp.cipher_modules.models.candidate_validation import (
     _boomerang_characteristic_constraints,
@@ -62,10 +63,13 @@ def measure_rectangle(cipher, alpha, beta, trials, *, key=None, seed=None,
         evaluate = _compiled_component_evaluator(cipher)
     else:
         constraints = evaluate = None
-    rng = random.Random(seed)
+    rng = np.random.default_rng(seed)
     differential_hits = trail_hits = 0
     for _ in range(trials):
-        x, y = rng.getrandbits(width), rng.getrandbits(width)
+        x, y = (
+            int.from_bytes(rng.bytes((width + 7) // 8), "big") & ((1 << width) - 1)
+            for _ in range(2)
+        )
         if exclude_returning_quartets and y in (x, x ^ alpha):
             continue
         states = (x, x ^ alpha, y, y ^ alpha)
