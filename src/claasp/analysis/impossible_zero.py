@@ -10,10 +10,10 @@ nonzero whole-hull correlation because linear trails may cancel.
 
 from __future__ import annotations
 
+import pathlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import product
-from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 from claasp.drivers.solvers import KissatSolver, SatStatus
@@ -61,7 +61,9 @@ class EndpointProof:
             file=stream,
         )
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot the two endpoint masks and proof state from retained data."""
         from claasp.drivers.renderers.presentation import (
             FigureArtifact,
@@ -90,7 +92,9 @@ class EndpointProof:
             DriverIdentity("matplotlib", DriverKind.RENDERER),
         )
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render this endpoint proof as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -130,7 +134,9 @@ class EndpointSearchResult:
         for proof in self.proofs:
             proof.to_terminal(file=stream)
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot endpoint weights for the retained verified pairs."""
         from claasp.drivers.renderers.presentation import (
             FigureArtifact,
@@ -155,7 +161,9 @@ class EndpointSearchResult:
             DriverIdentity("matplotlib", DriverKind.RENDERER),
         )
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -729,7 +737,9 @@ class LinearContradictionTrace:
         print(f"backward masks: {self.backward_masks}", file=stream)
         print(f"disjoint: {self.is_contradictory}", file=stream)
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot the two complete middle-mask frontiers."""
         from claasp.drivers.renderers.presentation import (
             FigureArtifact,
@@ -756,7 +766,9 @@ class LinearContradictionTrace:
             DriverIdentity("matplotlib", DriverKind.RENDERER),
         )
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -895,7 +907,9 @@ class TruncatedCluster:
             file=sys.stdout if file is None else file,
         )
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot fixed and unknown bits in the retained pair."""
         from claasp.drivers.renderers.presentation import (
             FigureArtifact,
@@ -918,7 +932,9 @@ class TruncatedCluster:
             DriverIdentity("matplotlib", DriverKind.RENDERER),
         )
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -952,13 +968,17 @@ class ClusterSearchResult:
         for cluster in self.clusters:
             cluster.to_terminal(file=stream)
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot the first retained optimal cluster."""
         if not self.clusters:
             raise ValueError("no cluster was found")
         return self.clusters[0].plot(show=show, save_to=save_to)
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -1094,13 +1114,17 @@ class TruncatedHullSearchResult:
         for item in self.patterns:
             item.to_terminal(file=stream)
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot the first retained wildcard pair."""
         if not self.patterns:
             raise ValueError("no truncated hull was found")
         return self.patterns[0].plot(show=show, save_to=save_to)
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -1198,13 +1222,17 @@ class LinearTraceSearchResult:
         for trace in self.traces:
             trace.to_terminal(file=stream)
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot the first retained complete-frontier trace."""
         if not self.traces:
             raise ValueError("no linear trace was found")
         return self.traces[0].plot(show=show, save_to=save_to)
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
@@ -1300,7 +1328,9 @@ class ZeroCorrelationBasis:
             file=sys.stdout if file is None else file,
         )
 
-    def plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Plot the active-bit weight of each verified generator."""
         from claasp.drivers.renderers.presentation import (
             FigureArtifact,
@@ -1323,7 +1353,9 @@ class ZeroCorrelationBasis:
             DriverIdentity("matplotlib", DriverKind.RENDERER),
         )
 
-    def to_plot(self, *, show: bool = True, save_to: str | Path | None = None) -> FigureArtifact:
+    def to_plot(
+        self, *, show: bool = True, save_to: str | pathlib.Path | None = None
+    ) -> FigureArtifact:
         """Render the retained result as a plot."""
         return self.plot(show=show, save_to=save_to)
 
