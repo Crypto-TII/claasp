@@ -94,9 +94,10 @@ def test_sat_build_constrains_only_retained_middle_bits():
 def test_sat_build_requires_fully_retained_endpoint_differences():
     cipher, trail = _sbox_example()
     trail["components_values"]["upper_plaintext"]["retained_bit_positions"] = [0, 1, 2]
+    model = SatBoomerangQuartetModel(cipher)
 
     with pytest.raises(ValueError, match="Endpoint differences must retain every bit"):
-        SatBoomerangQuartetModel(cipher).build(trail)
+        model.build(trail)
 
 
 def test_partially_retained_middle_difference_in_vectorized_validation():

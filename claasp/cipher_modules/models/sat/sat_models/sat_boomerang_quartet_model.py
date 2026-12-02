@@ -220,7 +220,7 @@ class SatBoomerangQuartetModel:
             raise ValueError("Trail needs upper input and lower output differences")
         if upper[1] != (1 << self.data_width) - 1 or lower[1] != (1 << self.data_width) - 1:
             raise ValueError("Endpoint differences must retain every bit")
-        alpha, beta = upper[0], lower[0]
+        alpha = upper[0]
         mask, value, scope = self._fixed_bits(fixed_input_bits, alpha)
         widths = dict(zip(self.cipher.inputs, self.cipher.inputs_bit_size))
         widths.update((component.id, component.output_bit_size)
@@ -248,9 +248,12 @@ class SatBoomerangQuartetModel:
                     expected, widths[name], retained_mask,
                 ))
         if fixed_input_bits is not None:
-            executions = (0,) if scope == "first_plaintext" else (
-                range(4) if scope == "quartet" else (0, 1)
-            )
+            if scope == "first_plaintext":
+                executions = (0,)
+            elif scope == "quartet":
+                executions = range(4)
+            else:
+                executions = (0, 1)
             for execution in executions:
                 name = f"quartet_{execution}_{self.data}"
                 clauses.extend(
