@@ -1038,6 +1038,241 @@ class Analysis:
             limit=limit,
         )
 
+    def verify_impossible_differential(
+        self, input_diff, output_diff, rounds=None, *, active_input=None, solver=None
+    ):
+        """Prove a fixed endpoint pair impossible by exact-support UNSAT.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> Identity(2).analysis.verify_impossible_differential(1, 2).verified
+            True
+        """
+        from claasp.analysis.impossible_zero import verify_impossible_differential
+
+        return verify_impossible_differential(
+            self.primitive,
+            input_diff,
+            output_diff,
+            rounds,
+            active_input=active_input,
+            solver=solver,
+        )
+
+    def verify_zero_correlation_linear_hull(
+        self, input_mask, output_mask, rounds=None, *, active_input=None, solver=None
+    ):
+        """Certify zero correlation when every nonzero linear trail is excluded.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> Identity(2).analysis.verify_zero_correlation_linear_hull(1, 2).verified
+            True
+        """
+        from claasp.analysis.impossible_zero import verify_zero_correlation_linear_hull
+
+        return verify_zero_correlation_linear_hull(
+            self.primitive,
+            input_mask,
+            output_mask,
+            rounds,
+            active_input=active_input,
+            solver=solver,
+        )
+
+    def find_impossible_differentials(self, **options):
+        """Enumerate proven concrete endpoint pairs over a bounded domain.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> result = Identity(2).analysis.find_impossible_differentials(limit=1)
+            >>> result.proofs[0].verified, result.complete
+            (True, False)
+        """
+        from claasp.analysis.impossible_zero import find_impossible_differentials
+
+        return find_impossible_differentials(self.primitive, **options)
+
+    def find_zero_correlation_linear_hulls(self, **options):
+        """Enumerate zero-correlation hulls certified by absent trail support.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> result = Identity(2).analysis.find_zero_correlation_linear_hulls(limit=1)
+            >>> result.proofs[0].verified, result.complete
+            (True, False)
+        """
+        from claasp.analysis.impossible_zero import find_zero_correlation_linear_hulls
+
+        return find_zero_correlation_linear_hulls(self.primitive, **options)
+
+    def find_impossible_differential(self, **options):
+        """Find one proven impossible endpoint pair, with optional weight order.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> Identity(2).analysis.find_impossible_differential().verified
+            True
+        """
+        from claasp.analysis.impossible_zero import find_impossible_differential
+
+        return find_impossible_differential(self.primitive, **options)
+
+    def find_zero_correlation_linear_hull(self, **options):
+        """Find one certified zero-correlation input/output mask pair.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> Identity(2).analysis.find_zero_correlation_linear_hull().verified
+            True
+        """
+        from claasp.analysis.impossible_zero import find_zero_correlation_linear_hull
+
+        return find_zero_correlation_linear_hull(self.primitive, **options)
+
+    def find_longest_impossible_differential(self, **options):
+        """Find the highest tested prefix with a proven impossible pair."""
+        from claasp.analysis.impossible_zero import find_longest_impossible_differential
+
+        return find_longest_impossible_differential(self.primitive, **options)
+
+    def find_longest_zero_correlation_linear_hull(self, **options):
+        """Find the highest tested prefix with a certified zero hull."""
+        from claasp.analysis.impossible_zero import find_longest_zero_correlation_linear_hull
+
+        return find_longest_zero_correlation_linear_hull(self.primitive, **options)
+
+    def find_truncated_impossible_differentials(self, **options):
+        """Find truncated impossible pairs with retained contradiction traces."""
+        from claasp.analysis.impossible_zero import find_truncated_impossible_differentials
+
+        return find_truncated_impossible_differentials(self.primitive, **options)
+
+    def find_impossible_differential_trail(self, **options):
+        """Find one round-by-round deterministic contradiction trace."""
+        from claasp.analysis.impossible_zero import find_impossible_differential_trail
+
+        return find_impossible_differential_trail(self.primitive, **options)
+
+    def find_impossible_differential_trails(self, **options):
+        """Enumerate round-by-round deterministic contradiction traces."""
+        from claasp.analysis.impossible_zero import find_impossible_differential_trails
+
+        return find_impossible_differential_trails(self.primitive, **options)
+
+    def find_differential_contradiction_point(
+        self,
+        input_diff,
+        output_diff,
+        rounds=None,
+        *,
+        middle_round=None,
+        active_input=None,
+        solver=None,
+    ):
+        """Locate a certified contradictory middle state, if found."""
+        from claasp.analysis.impossible_zero import find_differential_contradiction_point
+
+        return find_differential_contradiction_point(
+            self.primitive,
+            input_diff,
+            output_diff,
+            rounds,
+            middle_round=middle_round,
+            active_input=active_input,
+            solver=solver,
+        )
+
+    def find_zero_correlation_linear_trail(
+        self,
+        input_mask,
+        output_mask,
+        rounds=None,
+        *,
+        active_input=None,
+        solver=None,
+        maximum_middle_masks=256,
+    ):
+        """Find complete disjoint linear-mask frontiers at a round boundary."""
+        from claasp.analysis.impossible_zero import find_zero_correlation_linear_trail
+
+        return find_zero_correlation_linear_trail(
+            self.primitive,
+            input_mask,
+            output_mask,
+            rounds,
+            active_input=active_input,
+            solver=solver,
+            maximum_middle_masks=maximum_middle_masks,
+        )
+
+    def find_linear_contradiction_point(
+        self,
+        input_mask,
+        output_mask,
+        rounds=None,
+        *,
+        active_input=None,
+        solver=None,
+        maximum_middle_masks=256,
+    ):
+        """Locate a cut with disjoint complete forward/backward mask sets."""
+        from claasp.analysis.impossible_zero import find_linear_contradiction_point
+
+        return find_linear_contradiction_point(
+            self.primitive,
+            input_mask,
+            output_mask,
+            rounds,
+            active_input=active_input,
+            solver=solver,
+            maximum_middle_masks=maximum_middle_masks,
+        )
+
+    def find_impossible_differential_clusters(self, **options):
+        """Find exactly verified truncated clusters with maximal don't-cares."""
+        from claasp.analysis.impossible_zero import find_impossible_differential_clusters
+
+        return find_impossible_differential_clusters(self.primitive, **options)
+
+    def find_zero_correlation_linear_clusters(self, **options):
+        """Find exactly verified zero-correlation clusters with maximal don't-cares."""
+        from claasp.analysis.impossible_zero import find_zero_correlation_linear_clusters
+
+        return find_zero_correlation_linear_clusters(self.primitive, **options)
+
+    def find_multidimensional_zero_correlation_basis(self, candidates, **options):
+        """Build generators after certifying every nonzero XOR combination.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Identity
+            >>> Identity(2).analysis.find_multidimensional_zero_correlation_basis(
+            ...     ((1, 2), (2, 1))).dimension
+            1
+        """
+        from claasp.analysis.impossible_zero import find_multidimensional_zero_correlation_basis
+
+        return find_multidimensional_zero_correlation_basis(self.primitive, candidates, **options)
+
+    def find_truncated_zero_correlation_linear_hulls(self, **options):
+        """Find wildcard mask pairs whose every concrete expansion is zero."""
+        from claasp.analysis.impossible_zero import find_truncated_zero_correlation_linear_hulls
+
+        return find_truncated_zero_correlation_linear_hulls(self.primitive, **options)
+
+    def find_zero_correlation_linear_trails(self, **options):
+        """Enumerate complete-frontier linear contradiction traces."""
+        from claasp.analysis.impossible_zero import find_zero_correlation_linear_trails
+
+        return find_zero_correlation_linear_trails(self.primitive, **options)
+
     def find_optimal_xor_differential_linear_trail(
         self,
         *,
