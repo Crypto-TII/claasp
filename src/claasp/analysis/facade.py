@@ -2270,6 +2270,57 @@ _SMT_SOLVER_DRIVERS = ("mathsat", "yices", "z3")
 
 
 __catalogue__ = (
+    *(
+        _entry(
+            "analysis",
+            getattr(Analysis, name),
+            name=name,
+            kind="impossible_differential",
+            evidence="qualified",
+            representations=("word_differential_sat",),
+            drivers=_BOOLEAN_SOLVER_DRIVERS,
+            required_components=(),
+            primitives=(),
+            restriction="finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation",
+        )
+        for name in (
+            "verify_impossible_differential",
+            "find_impossible_differential",
+            "find_impossible_differentials",
+            "find_longest_impossible_differential",
+            "find_truncated_impossible_differentials",
+            "find_impossible_differential_trail",
+            "find_impossible_differential_trails",
+            "find_differential_contradiction_point",
+            "find_impossible_differential_clusters",
+        )
+    ),
+    *(
+        _entry(
+            "analysis",
+            getattr(Analysis, name),
+            name=name,
+            kind="zero_correlation_linear",
+            evidence="qualified",
+            representations=("word_linear_sat",),
+            drivers=_BOOLEAN_SOLVER_DRIVERS,
+            required_components=(),
+            primitives=(),
+            restriction="finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation",
+        )
+        for name in (
+            "verify_zero_correlation_linear_hull",
+            "find_zero_correlation_linear_hull",
+            "find_zero_correlation_linear_hulls",
+            "find_longest_zero_correlation_linear_hull",
+            "find_zero_correlation_linear_trail",
+            "find_zero_correlation_linear_trails",
+            "find_linear_contradiction_point",
+            "find_zero_correlation_linear_clusters",
+            "find_truncated_zero_correlation_linear_hulls",
+            "find_multidimensional_zero_correlation_basis",
+        )
+    ),
     _entry(
         "analysis",
         Analysis.circle_linear,
