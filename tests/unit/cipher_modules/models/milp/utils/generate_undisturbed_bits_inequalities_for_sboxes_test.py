@@ -1,10 +1,15 @@
 from sage.crypto.sbox import SBox
 
+from claasp.cipher_modules.models.milp.utils import generate_undisturbed_bits_inequalities_for_sboxes as cache_module
 from claasp.cipher_modules.models.milp.utils.generate_undisturbed_bits_inequalities_for_sboxes import *
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 
 
-def test_update_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits():
+def test_update_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        cache_module, "undisturbed_bit_sboxes_inequalities_file_path",
+        str(tmp_path / "undisturbed_bits.obj"),
+    )
     delete_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits()
     dict = get_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits()
     assert dict == {}
