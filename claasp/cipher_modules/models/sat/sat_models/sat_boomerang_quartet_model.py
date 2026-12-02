@@ -23,10 +23,12 @@ def _bit(name, position):
     return f"{name}_{position}"
 
 
-def _difference_clauses(left, right, value, width):
+def _difference_clauses(left, right, value, width, mask=None):
     """Fix the XOR of two MSB-first vectors without auxiliary variables."""
     clauses = []
     for position in range(width):
+        if mask is not None and not (mask >> (width - position - 1)) & 1:
+            continue
         a = _bit(left, position)
         b = _bit(right, position)
         if (value >> (width - position - 1)) & 1:
@@ -190,11 +192,14 @@ class SatBoomerangQuartetModel:
             if not 0 <= fixed_key < 1 << key_width:
                 raise ValueError("fixed_key does not fit the key width")
         differences = _boomerang_characteristic_constraints(self.cipher, trail)
-        endpoints = {(side, name): value for side, name, value in differences}
-        alpha = endpoints.get(("upper", self.data))
-        beta = endpoints.get(("lower", self.output.id))
-        if alpha is None or beta is None:
+        endpoints = {(side, name): (value, mask) for side, name, value, mask in differences}
+        upper = endpoints.get(("upper", self.data))
+        lower = endpoints.get(("lower", self.output.id))
+        if upper is None or lower is None:
             raise ValueError("Trail needs upper input and lower output differences")
+        if upper[1] != (1 << self.data_width) - 1 or lower[1] != (1 << self.data_width) - 1:
+            raise ValueError("Endpoint differences must retain every bit")
+        alpha, beta = upper[0], lower[0]
         mask, value, scope = self._fixed_bits(fixed_input_bits, alpha)
         widths = dict(zip(self.cipher.inputs, self.cipher.inputs_bit_size))
         widths.update((component.id, component.output_bit_size)
@@ -214,12 +219,12 @@ class SatBoomerangQuartetModel:
                 clauses.extend(_fixed_value_clauses(
                     f"quartet_{execution}_key", fixed_key, key_width,
                 ))
-        for side, name, expected in differences:
+        for side, name, expected, retained_mask in differences:
             pairs = ((0, 1), (2, 3)) if side == "upper" else ((0, 2), (1, 3))
             for left, right in pairs:
                 clauses.extend(_difference_clauses(
                     f"quartet_{left}_{name}", f"quartet_{right}_{name}",
-                    expected, widths[name],
+                    expected, widths[name], retained_mask,
                 ))
         if fixed_input_bits is not None:
             executions = range(4) if scope == "quartet" else (0, 1)

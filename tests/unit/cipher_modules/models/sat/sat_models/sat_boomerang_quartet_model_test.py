@@ -44,6 +44,24 @@ def test_four_execution_count_matches_exhaustive_trail():
     assert result["probability_interval_at_confidence"][1] >= 2 / 16
 
 
+def test_partially_retained_middle_difference_matches_exhaustive_trail():
+    pytest.importorskip("pyapproxmc")
+    cipher = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    cipher.add_round()
+    middle = cipher.add_round_output_component(["plaintext"], [list(range(4))], 4)
+    output = cipher.add_cipher_output_component([middle.id], [list(range(4))], 4)
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{middle.id}": {"value": "0x0", "retained_bit_positions": [0, 1, 2]},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+
+    exact = validate_boomerang_trail(cipher, trail, "exhaustive")
+    counted = SatBoomerangQuartetModel(cipher).count(trail)
+
+    assert exact["trail"]["successes"] == counted["approximate_count"] == 16
+
+
 def test_nonreturning_count_matches_exhaustive_trail():
     pytest.importorskip("pyapproxmc")
     cipher, trail = _sbox_example()
