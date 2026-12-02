@@ -30,6 +30,36 @@ def structure(top=1, middle=1, bottom=1):
     )
 
 
+def test_rectangle_probability_conversion_and_unavailable_middle():
+    model = object.__new__(MznHadipourBoomerangModel)
+    model.original_cipher = SimpleNamespace(output_bit_size=32)
+    trail = {"boomerang_probability_factors": {"log2_p_squared_q_squared_r": -12.5}}
+    rectangle = model._as_rectangle_trail(trail)
+    assert rectangle["rectangle_probability_factors"]["log2_probability"] == -44.5
+    assert rectangle["rectangle_probability_factors"]["probability"] == 2 ** -44.5
+    assert "rectangle_probability_factors" not in trail
+    unavailable = model._as_rectangle_trail({"boomerang_probability_factors": {
+        "log2_p_squared_q_squared_r": None}})
+    assert unavailable["rectangle_probability_factors"]["probability"] is None
+
+
+def test_rectangle_search_api_uses_boomerang_optimum(monkeypatch):
+    model = object.__new__(MznHadipourBoomerangModel)
+    model.original_cipher = SimpleNamespace(output_bit_size=16)
+    calls = []
+
+    def search(*args):
+        calls.append(args)
+        return {"total_weight": "7.0", "solver_status": "OPTIMAL_SOLUTION",
+                "boomerang_probability_factors": {"log2_p_squared_q_squared_r": -7.0}}
+
+    monkeypatch.setattr(model, "find_lowest_weight_boomerang_trail", search)
+    result = model.find_lowest_weight_rectangle_trail(optimize_round_split=True)
+    assert calls[0][-1] is True
+    assert result["rectangle_probability_factors"]["weight"] == 23.0
+    assert result["solver_status"] == "OPTIMAL_SOLUTION"
+
+
 def toy_modadd(rounds=1, operation="modadd"):
     cipher = Cipher("boomerang_test", "permutation", ["plaintext"], [4], 4)
     left, right = "plaintext", "plaintext"

@@ -2005,6 +2005,62 @@ class MznHadipourBoomerangModel(MznModel):
             all_solutions=False,
         )
 
+    def _as_rectangle_trail(self, result):
+        """Attach the per-quartet chosen-plaintext rectangle model estimate.
+
+        The two plaintext pairs are independently sampled. A uniform crossing
+        difference contributes 2^-n, where n is the cipher output width. The
+        result remains a characteristic estimate under the boomerang model's
+        local independence assumptions.
+        """
+        if result is None:
+            return None
+        if isinstance(result, list):
+            return [self._as_rectangle_trail(item) for item in result]
+        result = dict(result)
+        factors = result.get("boomerang_probability_factors") or {}
+        log2_boomerang = factors.get("log2_p_squared_q_squared_r")
+        n = self.original_cipher.output_bit_size
+        log2_rectangle = (log2_boomerang - n
+                          if log2_boomerang is not None else None)
+        result["rectangle_probability_factors"] = {
+            "probability": _probability_from_weight(-log2_rectangle)
+            if log2_rectangle is not None else None,
+            "log2_probability": log2_rectangle,
+            "weight": -log2_rectangle if log2_rectangle is not None else None,
+            "crossing_difference_bits": n,
+            "kind": "independent_pair_characteristic_estimate"
+            if log2_rectangle is not None else "middle_probability_unavailable",
+        }
+        return result
+
+    def find_one_rectangle_trail(self, fixed_values=None, solver_name=None,
+                                 timeout_in_seconds=None, processes=None):
+        """Find one rectangle characteristic and estimate its per-quartet probability.
+
+        Search constraints are those of :meth:`find_one_boomerang_trail`.
+        The returned ``rectangle_probability_factors`` apply the 2^-n
+        independent-pair crossing factor. They are unavailable in exact-middle
+        mode, where a quartet witness does not give a middle probability.
+        """
+        return self._as_rectangle_trail(self.find_one_boomerang_trail(
+            fixed_values, solver_name, timeout_in_seconds, processes))
+
+    def find_lowest_weight_rectangle_trail(
+        self, fixed_values=None, solver_name=None, timeout_in_seconds=None,
+        processes=None, optimize_round_split=False,
+    ):
+        """Minimize rectangle characteristic weight for a fixed cipher width.
+
+        The rectangle weight equals the boomerang model weight plus n, so the
+        optimum and solver proof status are inherited from the boomerang search.
+        ``optimize_round_split`` has the same semantics as in
+        :meth:`find_lowest_weight_boomerang_trail`.
+        """
+        return self._as_rectangle_trail(self.find_lowest_weight_boomerang_trail(
+            fixed_values, solver_name, timeout_in_seconds, processes,
+            optimize_round_split))
+
     def _find_optimal_round_split(
         self, fixed_values, solver_name, timeout_in_seconds, processes
     ):
