@@ -311,6 +311,23 @@ def test_named_boomerang_permutation_api_shares_endpoint_count():
     )
 
 
+def test_byte_aligned_boomerang_exhausts_restricted_input_space_vectorized():
+    cipher = Cipher("identity", "permutation", ["plaintext"], [8], 8)
+    cipher.add_round()
+    output = cipher.add_cipher_output_component(["plaintext"], [list(range(8))], 8)
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x01"},
+        f"lower_{output.id}": {"value": "0x01"},
+    }}
+    result = validate_boomerang_trail(
+        cipher, trail, "exhaustive",
+        fixed_input_bits={"mask": 0xf0, "value": 0xa0, "scope": "initial_pair"},
+    )
+    assert result["trials"] == 16
+    assert result["trail"]["successes"] == 16
+    assert result["trail"]["status"] == "EXACT"
+
+
 def test_named_boomerang_keyed_api_and_per_key_summary():
     cipher = SpeckBlockCipher(block_bit_size=16, key_bit_size=32,
                               number_of_rounds=2)
