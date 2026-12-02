@@ -146,6 +146,21 @@ def test_first_plaintext_scope_can_fix_a_changed_input_bit():
     assert result["probability"] == 0.5
 
 
+def test_first_plaintext_scope_builds_only_first_input_units():
+    cipher, trail = _sbox_example()
+    model = SatBoomerangQuartetModel(cipher)
+    fixed = {"mask": 0x7, "value": 0x2, "scope": "first_plaintext"}
+
+    clauses, projection, bits = model.build(trail, fixed_input_bits=fixed)
+
+    assert bits == 1
+    assert projection == ["quartet_0_plaintext_0"]
+    assert "quartet_0_plaintext_2" in clauses
+    assert "quartet_1_plaintext_2" not in clauses
+    with pytest.raises(ValueError, match="changes fixed input bits"):
+        model.build(trail, fixed_input_bits={**fixed, "scope": "initial_pair"})
+
+
 def test_missing_endpoint_difference_rejected():
     cipher, trail = _sbox_example()
     del trail["components_values"]["lower_cipher_output_1_1"]
