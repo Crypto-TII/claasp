@@ -30,6 +30,134 @@ def structure(top=1, middle=1, bottom=1):
     )
 
 
+def test_rectangle_probability_conversion_and_unavailable_middle():
+    model = object.__new__(MznHadipourBoomerangModel)
+    model.original_cipher = SimpleNamespace(output_bit_size=32)
+    trail = {"boomerang_probability_factors": {"log2_p_squared_q_squared_r": -12.5}}
+    rectangle = model._as_rectangle_trail(trail)
+    assert rectangle["rectangle_probability_factors"]["log2_probability"] == -44.5
+    assert rectangle["rectangle_probability_factors"]["probability"] == 2 ** -44.5
+    assert "rectangle_probability_factors" not in trail
+    unavailable = model._as_rectangle_trail({"boomerang_probability_factors": {
+        "log2_p_squared_q_squared_r": None}})
+    assert unavailable["rectangle_probability_factors"]["probability"] is None
+
+
+def test_rectangle_search_api_uses_boomerang_optimum(monkeypatch):
+    model = object.__new__(MznHadipourBoomerangModel)
+    model.original_cipher = SimpleNamespace(output_bit_size=16)
+    calls = []
+
+    def search(*args):
+        calls.append(args)
+        return {"total_weight": "7.0", "solver_status": "OPTIMAL_SOLUTION",
+                "boomerang_probability_factors": {"log2_p_squared_q_squared_r": -7.0}}
+
+    monkeypatch.setattr(model, "find_lowest_weight_boomerang_trail", search)
+    result = model.find_lowest_weight_rectangle_trail(optimize_round_split=True)
+    assert calls[0][-1] is True
+    assert result["rectangle_probability_factors"]["weight"] == 23.0
+    assert result["solver_status"] == "OPTIMAL_SOLUTION"
+
+
+def test_rectangle_count_conversion_preserves_counter_uncertainty():
+    model = object.__new__(MznHadipourBoomerangModel)
+    model.original_cipher = SimpleNamespace(output_bit_size=4)
+    counted = {"status": "ESTIMATED", "probability": 0.5,
+               "log2_probability": -1.0, "weight": 1.0,
+               "approximate_count": 8, "input_space_size": 16,
+               "probability_interval_at_confidence": [0.4, 0.6]}
+    result = model._as_rectangle_count(counted)
+    assert result["probability"] == 1 / 32
+    assert result["weight"] == 5
+    assert result["input_space_size"] == 256
+    assert result["probability_interval_at_confidence"] == [0.025, 0.0375]
+    assert counted["probability"] == 0.5
+
+
+def test_rectangle_measurement_samples_independent_pairs():
+    toy = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    toy.add_round()
+    output = toy.add_cipher_output_component(["plaintext"], [list(range(4))], 4)
+    model = MznHadipourBoomerangModel(toy, structure(top=0, middle=1, bottom=0))
+    result = model.measure_rectangle_differential_for_permutation(1, 1, 128, seed=7)
+    assert result["event"] == "independent_pair_rectangle"
+    assert result["differential"]["successes"] < result["trials"]
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+    measured = model.measure_rectangle_trail_for_permutation(trail, 128, seed=7)
+    assert measured["differential"]["successes"] == result["differential"]["successes"]
+    assert measured["trail"]["successes"] == result["differential"]["successes"]
+
+
+def test_rectangle_measurement_accepts_sage_integer_trials():
+    from sage.all import Integer
+
+    toy = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    toy.add_round()
+    toy.add_cipher_output_component(["plaintext"], [list(range(4))], 4)
+    model = MznHadipourBoomerangModel(toy, structure(top=0, middle=1, bottom=0))
+
+    result = model.measure_rectangle_differential_for_permutation(
+        1, 1, trials=Integer(32), seed=Integer(7),
+    )
+
+    assert result["trials"] == 32
+    assert result["seed"] == 7
+
+
+def test_keyed_rectangle_measurement_and_return_filter():
+    toy = Cipher("xor_key", "block_cipher", ["plaintext", "key"], [4, 4], 4)
+    toy.add_round()
+    mixed = toy.add_xor_component(
+        ["plaintext", "key"], [list(range(4)), list(range(4))], 4,
+    )
+    output = toy.add_cipher_output_component([mixed.id], [list(range(4))], 4)
+    model = MznHadipourBoomerangModel(toy, structure(top=0, middle=1, bottom=0))
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+
+    full = model.measure_rectangle_trail_for_fixed_key(trail, 3, 512, seed=3)
+    filtered = model.measure_rectangle_trail_for_fixed_key(
+        trail, 3, 512, seed=3, exclude_returning_quartets=True,
+    )
+
+    assert full["fixed_key"] == 3
+    assert full["differential"]["successes"] > 0
+    assert full["trail"]["successes"] == full["differential"]["successes"]
+    assert filtered["differential"]["successes"] == 0
+    with pytest.raises(ValueError, match="Key does not fit"):
+        model.measure_rectangle_differential_for_fixed_key(1, 1, 16, 8)
+
+
+def test_rectangle_measurement_rejects_invalid_inputs():
+    toy = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    toy.add_round()
+    output = toy.add_cipher_output_component(["plaintext"], [list(range(4))], 4)
+    model = MznHadipourBoomerangModel(toy, structure(top=0, middle=1, bottom=0))
+
+    with pytest.raises(ValueError, match="positive integer"):
+        model.measure_rectangle_differential_for_permutation(1, 1, 1.5)
+    with pytest.raises(ValueError, match="positive and fit"):
+        model.measure_rectangle_differential_for_permutation(0, 1, 8)
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x2"},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+    from claasp.cipher_modules.models.rectangle_validation import measure_rectangle
+
+    with pytest.raises(ValueError, match="Trail endpoints differ"):
+        measure_rectangle(toy, 1, 1, 8, trail=trail)
+    with pytest.raises(ValueError, match="none for a permutation"):
+        measure_rectangle(toy, 1, 1, 8, key=0)
+    with pytest.raises(ValueError, match="solved boomerang"):
+        measure_rectangle(toy, 1, 1, 8, trail={"model_type": "xor_differential"})
+
+
 def toy_modadd(rounds=1, operation="modadd"):
     cipher = Cipher("boomerang_test", "permutation", ["plaintext"], [4], 4)
     left, right = "plaintext", "plaintext"
