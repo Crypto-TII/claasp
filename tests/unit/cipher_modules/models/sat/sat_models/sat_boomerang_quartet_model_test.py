@@ -1,5 +1,9 @@
 """Independent small-domain checks for four-execution boomerang counting."""
 
+import sys
+from queue import Empty
+from types import ModuleType
+
 import pytest
 
 from claasp.cipher import Cipher
@@ -10,6 +14,7 @@ from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model imp
 from claasp.cipher_modules.models.sat.sat_models.sat_boomerang_quartet_model import (
     SatBoomerangQuartetModel,
 )
+import claasp.cipher_modules.models.sat.sat_models.sat_boomerang_quartet_model as sat_module
 
 
 def _sbox_example():
@@ -178,6 +183,108 @@ def test_feasibility_panel_keeps_each_key_result():
     assert result["keys"] == [0, 7]
     assert result["sat_keys"] == 2
     assert result["unsat_keys"] == result["timeout_keys"] == 0
+
+
+def test_feasibility_api_reports_solver_outcomes_without_optional_pysat(monkeypatch):
+    class Solver:
+        mode = "sat"
+
+        def __init__(self, name, bootstrap_with):
+            assert name == "cadical195"
+            self.variable_count = max(abs(literal) for clause in bootstrap_with for literal in clause)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            pass
+
+        def solve(self):
+            if self.mode == "error":
+                raise RuntimeError("solver error")
+            return self.mode == "sat"
+
+        def get_model(self):
+            return list(range(1, self.variable_count + 1))
+
+    class Queue:
+        def __init__(self):
+            self.items = []
+
+        def put(self, item):
+            self.items.append(item)
+
+        def get(self, timeout):
+            if not self.items:
+                raise Empty
+            return self.items.pop(0)
+
+        def close(self):
+            pass
+
+    class Process:
+        force_timeout = False
+        exitcode = 0
+
+        def __init__(self, target, args):
+            self.target, self.args = target, args
+
+        def start(self):
+            if not self.force_timeout:
+                self.target(*self.args)
+
+        def join(self, _timeout=None):
+            pass
+
+        def is_alive(self):
+            return self.force_timeout
+
+        def terminate(self):
+            self.force_timeout = False
+
+    class Context:
+        pass
+
+    Context.Queue = Queue
+    Context.Process = Process
+
+    package = ModuleType("pysat")
+    solvers = ModuleType("pysat.solvers")
+    solvers.Solver = Solver
+    monkeypatch.setitem(sys.modules, "pysat", package)
+    monkeypatch.setitem(sys.modules, "pysat.solvers", solvers)
+    monkeypatch.setattr(sat_module.multiprocessing, "get_context", lambda method: Context())
+    cipher, trail = _sbox_example()
+    model = SatBoomerangQuartetModel(cipher)
+
+    sat = model.check_feasibility(trail, timeout_in_seconds=10)
+    assert sat["status"] == "SATISFIABLE"
+    assert sat["first_plaintext"] == "0xf"
+    Solver.mode = "unsat"
+    assert model.check_feasibility(trail)["status"] == "UNSATISFIABLE"
+    keyed = Cipher("xor_key", "block_cipher", ["plaintext", "key"], [4, 4], 4)
+    keyed.add_round()
+    mixed = keyed.add_xor_component(
+        ["plaintext", "key"], [list(range(4)), list(range(4))], 4,
+    )
+    output = keyed.add_cipher_output_component([mixed.id], [list(range(4))], 4)
+    keyed_trail = {"components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+    keyed_model = SatBoomerangQuartetModel(keyed)
+    panel = keyed_model.check_feasibility_over_keys(keyed_trail, [0, 1], workers=2)
+    assert panel["unsat_keys"] == 2
+    assert panel["sat_keys"] == panel["timeout_keys"] == 0
+    Solver.mode = "error"
+    with pytest.raises(RuntimeError, match="solver error"):
+        model.check_feasibility(trail)
+    Process.force_timeout = True
+    assert model.check_feasibility(trail)["status"] == "TIMEOUT"
+    with pytest.raises(ValueError, match="positive"):
+        model.check_feasibility(trail, timeout_in_seconds=0)
+    with pytest.raises(ValueError, match="nonempty and distinct"):
+        keyed_model.check_feasibility_over_keys(keyed_trail, [0, 0])
 
 
 def test_first_plaintext_scope_builds_only_first_input_units():
