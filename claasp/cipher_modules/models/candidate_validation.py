@@ -955,7 +955,7 @@ def validate_boomerang_trail(
     )
     key_width = (cipher.inputs_bit_size[cipher.inputs.index(INPUT_KEY)]
                  if INPUT_KEY in cipher.inputs else 0)
-    if trials != "exhaustive" and width % 8 == 0 and key_width % 8 == 0:
+    if width % 8 == 0 and key_width % 8 == 0:
         differential_count, trail_count = _vectorized_boomerang_counts(
             cipher, inverse, inputs, width, total, alpha, beta, fixed_key,
             fixed_bits, exclude_returning_quartets, constraints,
