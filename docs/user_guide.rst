@@ -49,6 +49,7 @@ analysis guides for your own work.
    diffusion_and_randomness
    basic_algebraic_analysis
    basic_trail_search
+   impossible_zero_v5_tutorial
    neural_distinguishers
    input_recovery
    displaying_results

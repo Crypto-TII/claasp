@@ -6,12 +6,14 @@ The API authority uses ``__public_api_methods__`` to track their inherited
 methods on public receivers without exporting the internal mixin classes.
 """
 
+from typing import ClassVar
+
 
 class PlotMixin:
     """Share plot delegation without adding storage to slotted result classes."""
 
     __slots__ = ()
-    __public_api_methods__ = ("plot",)
+    __public_api_methods__: ClassVar[tuple[str, ...]] = ("plot",)
 
     def plot(self, *, details=False, value_format="hex", show=True, save_to=None):
         """Plot retained evidence without repeating a search.
@@ -43,7 +45,7 @@ class TerminalMixin:
     """Share terminal delegation while allowing specialized result overrides."""
 
     __slots__ = ()
-    __public_api_methods__ = ("to_terminal",)
+    __public_api_methods__: ClassVar[tuple[str, ...]] = ("to_terminal",)
 
     def to_terminal(self, *, details=False, value_format="hex", file=None):
         """Print retained evidence and status without repeating a search.
@@ -75,7 +77,7 @@ class ImpossibleTerminalMixin(TerminalMixin):
     """Share a binary terminal default across impossible-differential evidence."""
 
     __slots__ = ()
-    __public_api_methods__ = ("to_terminal",)
+    __public_api_methods__: ClassVar[tuple[str, ...]] = ("to_terminal",)
 
     def to_terminal(self, *, details=False, value_format="binary", include_key=False, file=None):
         """Print impossible evidence as MSB-first binary patterns by default.
@@ -122,7 +124,7 @@ class ImpossiblePlotMixin(PlotMixin):
     """Specialize impossible-trail plots without exposing key options elsewhere."""
 
     __slots__ = ()
-    __public_api_methods__ = ("plot",)
+    __public_api_methods__: ClassVar[tuple[str, ...]] = ("plot", "to_plot")
 
     def plot(
         self, *, details=False, value_format="hex", include_key=False, show=True, save_to=None
@@ -151,6 +153,31 @@ class ImpossiblePlotMixin(PlotMixin):
 
         return _plot(
             self,
+            details=details,
+            value_format=value_format,
+            include_key=include_key,
+            show=show,
+            save_to=save_to,
+        )
+
+    def to_plot(
+        self, *, details=False, value_format="hex", include_key=False, show=True, save_to=None
+    ):
+        """Alias for :meth:`plot` on retained impossible-trail evidence.
+
+        EXAMPLES::
+
+            >>> from claasp.semantics.cryptanalysis import (
+            ...     ImpossiblePropagationBoundary, TruncatedXorDifference)
+            >>> boundary = ImpossiblePropagationBoundary(
+            ...     TruncatedXorDifference.parse('01'), TruncatedXorDifference.parse('00'))
+            >>> artifact = boundary.to_plot(show=False)
+            >>> artifact.kind
+            'search_evidence'
+            >>> import matplotlib.pyplot as plt
+            >>> plt.close(artifact.figure)
+        """
+        return self.plot(
             details=details,
             value_format=value_format,
             include_key=include_key,
