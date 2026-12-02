@@ -1,5 +1,7 @@
 """Public NumPy and CUDA evaluator selection for boomerang measurements."""
 
+import pytest
+
 from claasp.cipher import Cipher
 from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model import (
     MznHadipourBoomerangModel,
@@ -68,3 +70,45 @@ def test_cuda_selection_reuses_counter_and_separates_compilation(monkeypatch):
     assert first["differential"]["successes"] == 3
     assert first["setup_seconds"] >= 0
     assert first["verification_seconds"] >= 0
+
+
+def test_numpy_counter_handles_partial_batches_and_nondegenerate_filter():
+    model = _identity_model()
+    measured = model.measure_boomerang_differential(
+        1, 1, 17, seed=4, evaluator="numpy", batch_size=7,
+        exclude_returning_quartets=True,
+    )
+
+    assert measured["full_quartets"] == 17
+    assert measured["nondegenerate_quartets"] == 0
+    assert measured["differential"]["successes"] == 0
+    assert measured["counter"]["compiler"]["batch_size"] == 7
+    assert model.measure_boomerang_differential(1, 1, 5, batch_size=7)["trials"] == 5
+
+
+def test_numpy_counter_rejects_invalid_arguments():
+    from claasp.cipher_modules.models.numpy_boomerang_counter import NumpyBoomerangCounter
+
+    cipher = _identity_model().original_cipher
+    with pytest.raises(ValueError, match="batch_size"):
+        NumpyBoomerangCounter(cipher, batch_size=0)
+    counter = NumpyBoomerangCounter(cipher)
+    for delta, nabla, trials, seed, fixed in (
+        (0, 1, 8, 0, None),
+        (1, 0, 8, 0, None),
+        (1, 1, 0, 0, None),
+        (1, 1, 8, -1, None),
+        (1, 1, 8, 0, {"plaintext": 0}),
+    ):
+        with pytest.raises(ValueError):
+            counter.count(delta, nabla, trials, seed=seed, fixed_parameters=fixed)
+
+
+def test_measurement_rejects_incompatible_evaluator_options():
+    model = _identity_model()
+    with pytest.raises(ValueError, match="no fixed_key"):
+        model.measure_boomerang_differential(1, 1, 8, fixed_key=0)
+    with pytest.raises(ValueError, match="evaluator must be"):
+        model.measure_boomerang_differential(1, 1, 8, evaluator="invalid")
+    with pytest.raises(ValueError, match="no batch_size option"):
+        model.measure_boomerang_differential(1, 1, 8, evaluator="native", batch_size=8)
