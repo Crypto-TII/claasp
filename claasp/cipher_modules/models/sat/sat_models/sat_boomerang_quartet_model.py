@@ -284,7 +284,7 @@ class SatBoomerangQuartetModel:
             raise ValueError("input_pair_difference changes fixed input bits")
         return mask, value, scope
 
-    def check_feasibility(self, trail, fixed_key=None,
+    def check_feasibility(self, trail, fixed_key=None, fixed_input_bits=None,
                           exclude_returning_quartets=False,
                           solver_name="cadical195", timeout_in_seconds=60):
         """Check whether a fixed key admits any exact retained-trail quartet.
@@ -301,7 +301,7 @@ class SatBoomerangQuartetModel:
             raise ImportError("Install python-sat to check quartet feasibility") from exc
         started = time.monotonic()
         clauses, _, _ = self.build(
-            trail, fixed_key=fixed_key,
+            trail, fixed_key=fixed_key, fixed_input_bits=fixed_input_bits,
             exclude_returning_quartets=exclude_returning_quartets,
         )
         names, numeric = create_numerical_cnf(clauses)
@@ -321,6 +321,7 @@ class SatBoomerangQuartetModel:
         metadata = {
             "event": "retained_boomerang_trail_feasibility",
             "fixed_key": fixed_key,
+            "fixed_input_bits": fixed_input_bits,
             "exclude_returning_quartets": exclude_returning_quartets,
             "solver_name": solver_name,
             "timeout_in_seconds": timeout_in_seconds,
@@ -349,7 +350,7 @@ class SatBoomerangQuartetModel:
                 "first_plaintext": hex(first_plaintext) if feasible else None,
                 "elapsed_seconds": time.monotonic() - started}
 
-    def check_feasibility_over_keys(self, trail, keys,
+    def check_feasibility_over_keys(self, trail, keys, fixed_input_bits=None,
                                     exclude_returning_quartets=False,
                                     solver_name="cadical195", timeout_in_seconds=60,
                                     workers=1):
@@ -362,7 +363,7 @@ class SatBoomerangQuartetModel:
 
         def check(key):
             return self.check_feasibility(
-                trail, fixed_key=key,
+                trail, fixed_key=key, fixed_input_bits=fixed_input_bits,
                 exclude_returning_quartets=exclude_returning_quartets,
                 solver_name=solver_name, timeout_in_seconds=timeout_in_seconds,
             )
@@ -372,6 +373,7 @@ class SatBoomerangQuartetModel:
         return {
             "event": "retained_boomerang_trail_feasibility_over_keys",
             "keys": keys, "number_of_keys": len(keys),
+            "fixed_input_bits": fixed_input_bits,
             "solver_name": solver_name,
             "timeout_in_seconds_per_key": timeout_in_seconds,
             "workers": workers,

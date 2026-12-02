@@ -159,6 +159,13 @@ def test_fixed_trail_feasibility_and_unsat_contradiction():
     assert feasible["status"] == "SATISFIABLE"
     assert int(feasible["first_plaintext"], 16) in (10, 11)
 
+    sliced = model.check_feasibility(
+        trail, fixed_input_bits={"mask": 0x7, "value": 0x2, "scope": "first_plaintext"},
+        timeout_in_seconds=10,
+    )
+    assert sliced["status"] == "SATISFIABLE"
+    assert sliced["first_plaintext"] == "0xa"
+
     trail["components_values"]["upper_sbox_0_0"]["value"] = "0x0"
     impossible = model.check_feasibility(trail, timeout_in_seconds=10)
     assert impossible["status"] == "UNSATISFIABLE"
