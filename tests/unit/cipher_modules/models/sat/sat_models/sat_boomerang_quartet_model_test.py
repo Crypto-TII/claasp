@@ -134,6 +134,18 @@ def test_fixed_input_bits_change_denominator_consistently():
     assert result["input_space_size"] == 8
 
 
+def test_first_plaintext_scope_can_fix_a_changed_input_bit():
+    pytest.importorskip("pyapproxmc")
+    cipher, trail = _sbox_example()
+    # Of the two choices 0x2 and 0xa, only 0xa follows this trail.
+    fixed = {"mask": 0x7, "value": 0x2, "scope": "first_plaintext"}
+    result = SatBoomerangQuartetModel(cipher).count(trail, fixed_input_bits=fixed)
+
+    assert result["approximate_count"] == 1
+    assert result["input_space_size"] == 2
+    assert result["probability"] == 0.5
+
+
 def test_missing_endpoint_difference_rejected():
     cipher, trail = _sbox_example()
     del trail["components_values"]["lower_cipher_output_1_1"]

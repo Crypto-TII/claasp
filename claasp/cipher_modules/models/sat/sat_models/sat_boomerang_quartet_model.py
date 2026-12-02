@@ -166,9 +166,10 @@ class SatBoomerangQuartetModel:
         ``trail`` is a solved boomerang result with physical upper/lower
         differences. ``fixed_key`` is mandatory for keyed ciphers and absent
         for permutations. ``fixed_input_bits`` has ``mask``, ``value`` and
-        ``scope`` (``'initial_pair'`` or ``'quartet'``), as in CLAASP's
-        validator. With quartet scope, returned inputs must also keep those
-        bits. ``exclude_returning_quartets`` requires the first and returned
+        ``scope`` (``'first_plaintext'``, ``'initial_pair'``, or ``'quartet'``).
+        The first scope fixes only the first input, including bits changed by
+        the input difference. With quartet scope, returned inputs must also
+        keep those bits. ``exclude_returning_quartets`` requires the first and returned
         plaintexts to differ. The output is ``(clauses, projection,
         denominator_bits)``; no solver is run.
 
@@ -227,7 +228,9 @@ class SatBoomerangQuartetModel:
                     expected, widths[name], retained_mask,
                 ))
         if fixed_input_bits is not None:
-            executions = range(4) if scope == "quartet" else (0, 1)
+            executions = (0,) if scope == "first_plaintext" else (
+                range(4) if scope == "quartet" else (0, 1)
+            )
             for execution in executions:
                 name = f"quartet_{execution}_{self.data}"
                 clauses.extend(
@@ -253,11 +256,11 @@ class SatBoomerangQuartetModel:
         mask = int(fixed_input_bits["mask"])
         value = int(fixed_input_bits["value"])
         scope = fixed_input_bits["scope"]
-        if scope not in ("initial_pair", "quartet"):
-            raise ValueError("scope must be 'initial_pair' or 'quartet'")
+        if scope not in ("first_plaintext", "initial_pair", "quartet"):
+            raise ValueError("scope must be 'first_plaintext', 'initial_pair' or 'quartet'")
         if not 0 <= mask < 1 << self.data_width or not 0 <= value < 1 << self.data_width or value & ~mask:
             raise ValueError("fixed input mask or value does not fit the data input")
-        if alpha & mask:
+        if scope != "first_plaintext" and alpha & mask:
             raise ValueError("input_pair_difference changes fixed input bits")
         return mask, value, scope
 
