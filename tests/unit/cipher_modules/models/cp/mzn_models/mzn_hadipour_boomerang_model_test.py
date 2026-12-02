@@ -60,6 +60,38 @@ def test_rectangle_search_api_uses_boomerang_optimum(monkeypatch):
     assert result["solver_status"] == "OPTIMAL_SOLUTION"
 
 
+def test_rectangle_count_conversion_preserves_counter_uncertainty():
+    model = object.__new__(MznHadipourBoomerangModel)
+    model.original_cipher = SimpleNamespace(output_bit_size=4)
+    counted = {"status": "ESTIMATED", "probability": 0.5,
+               "log2_probability": -1.0, "weight": 1.0,
+               "approximate_count": 8, "input_space_size": 16,
+               "probability_interval_at_confidence": [0.4, 0.6]}
+    result = model._as_rectangle_count(counted)
+    assert result["probability"] == 1 / 32
+    assert result["weight"] == 5
+    assert result["input_space_size"] == 256
+    assert result["probability_interval_at_confidence"] == [0.025, 0.0375]
+    assert counted["probability"] == 0.5
+
+
+def test_rectangle_measurement_samples_independent_pairs():
+    toy = Cipher("identity", "permutation", ["plaintext"], [4], 4)
+    toy.add_round()
+    output = toy.add_cipher_output_component(["plaintext"], [list(range(4))], 4)
+    model = MznHadipourBoomerangModel(toy, structure(top=0, middle=1, bottom=0))
+    result = model.measure_rectangle_differential_for_permutation(1, 1, 128, seed=7)
+    assert result["event"] == "independent_pair_rectangle"
+    assert result["differential"]["successes"] < result["trials"]
+    trail = {"model_type": "boomerang", "components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+    measured = model.measure_rectangle_trail_for_permutation(trail, 128, seed=7)
+    assert measured["differential"]["successes"] == result["differential"]["successes"]
+    assert measured["trail"]["successes"] == result["differential"]["successes"]
+
+
 def toy_modadd(rounds=1, operation="modadd"):
     cipher = Cipher("boomerang_test", "permutation", ["plaintext"], [4], 4)
     left, right = "plaintext", "plaintext"
