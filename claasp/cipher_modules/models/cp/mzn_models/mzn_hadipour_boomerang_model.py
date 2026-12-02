@@ -305,6 +305,7 @@ class MznHadipourBoomerangModel(MznModel):
         )
         self._value_witness_names = []
         self._native_counter_cache = None
+        self._differential_counters = {}
         keys = (
             "top_part_number_of_rounds",
             "middle_part_number_of_rounds",
@@ -418,6 +419,105 @@ class MznHadipourBoomerangModel(MznModel):
             result["differential_advantage_over_baseline"] = (
                 result["differential"]["probability"] - baseline[1]
             )
+        return result
+
+    def measure_boomerang_differential(
+        self, input_pair_difference, output_cross_pair_difference, trials,
+        seed=0, fixed_key=None, exclude_returning_quartets=False,
+        evaluator="numpy", batch_size=None,
+    ):
+        """Measure an external boomerang event with NumPy or CUDA.
+
+        A fixed ``fixed_key`` samples plaintexts under that master key; omit
+        it to sample a fresh uniform key on every trial of a block cipher.
+        Keyless permutations require no key. ``evaluator='numpy'`` is the
+        default reference path. ``evaluator='cuda'`` uses the fused quartet
+        kernel from :class:`CudaBoomerangCounter`, with one compilation per
+        cipher and batch size. ``evaluator='native'`` retains the C++ sampler.
+        Each evaluator samples its own documented seeded stream; probabilities
+        are comparable, but equal seeds need not select equal plaintexts.
+        This method measures the endpoint event, not an internal trail.
+
+        The result contains full and nondegenerate counts, a selected-event
+        probability, the raw counter output, and separate compilation and
+        sampling times. For CUDA, a positive witness is independently replayed
+        through CLAASP's C evaluator.
+        """
+        from claasp.cipher_modules.models.candidate_validation import (
+            _boomerang_baseline, _boomerang_measurement,
+        )
+
+        started = time.perf_counter()
+        cipher = self.original_cipher
+        keyed = INPUT_KEY in cipher.inputs
+        if fixed_key is not None and not keyed:
+            raise ValueError("A keyless permutation has no fixed_key")
+        if self.fixed_parameters:
+            raise ValueError("This measurement requires no model fixed parameters")
+        choices = {"numpy", "cuda", "native"}
+        if evaluator not in choices:
+            raise ValueError(f"evaluator must be one of {sorted(choices)}")
+        if batch_size is None:
+            batch_size = (1 << 14) if evaluator == "numpy" else (1 << 20)
+        if evaluator == "native" and batch_size != 1 << 20:
+            raise ValueError("The native evaluator has no batch_size option")
+        cache_key = (evaluator, batch_size)
+        cold = cache_key not in self._differential_counters
+        if cold:
+            if evaluator == "numpy":
+                from claasp.cipher_modules.models.numpy_boomerang_counter import NumpyBoomerangCounter
+                counter = NumpyBoomerangCounter(cipher, batch_size=batch_size)
+            elif evaluator == "cuda":
+                from claasp.cipher_modules.models.cuda_boomerang_counter import CudaBoomerangCounter
+                counter = CudaBoomerangCounter(cipher, batch_size=batch_size)
+            else:
+                from claasp.cipher_modules.models.native_boomerang_counter import NativeCounter
+                counter = NativeCounter(cipher)
+            self._differential_counters[cache_key] = counter
+        counter = self._differential_counters[cache_key]
+        fixed = {INPUT_KEY: int(fixed_key)} if fixed_key is not None else None
+        counting_started = time.perf_counter()
+        raw = counter.count(
+            int(input_pair_difference), int(output_cross_pair_difference),
+            trials=int(trials), seed=int(seed), fixed_parameters=fixed,
+        )
+        counted = time.perf_counter()
+        hits = (raw["nondegenerate_hits"] if exclude_returning_quartets
+                else raw["full_hits"])
+        probability = _boomerang_measurement(hits, raw["trials"], False)
+        baseline = _boomerang_baseline(
+            int(input_pair_difference), int(output_cross_pair_difference),
+            1 << counter.width, exclude_returning_quartets,
+        )
+        compilation = raw["compiler"].get(
+            "quartet_compile_seconds", raw["compiler"].get("compile_seconds", 0.0)
+        )
+        compilation = compilation if cold else 0.0
+        setup = max(0.0, counting_started - started - compilation)
+        verification = max(0.0, counted - counting_started - raw["sampling_seconds"])
+        result = {
+            "input_pair_difference": int(input_pair_difference),
+            "output_cross_pair_difference": int(output_cross_pair_difference),
+            "trials": raw["trials"], "seed": raw["seed"],
+            "fixed_key": fixed_key,
+            "sampling": "random_plaintexts" if fixed_key is not None or not keyed
+                        else "random_keys_and_plaintexts",
+            "evaluator": evaluator,
+            "exclude_returning_quartets": exclude_returning_quartets,
+            "differential": probability,
+            "full_quartets": raw["full_hits"],
+            "nondegenerate_quartets": raw["nondegenerate_hits"],
+            "returning_quartets": raw["returning_hits"],
+            "compile_seconds": compilation,
+            "setup_seconds": setup,
+            "sampling_seconds": raw["sampling_seconds"],
+            "verification_seconds": verification,
+            "elapsed_seconds": time.perf_counter() - started,
+            "counter": raw,
+        }
+        if baseline is not None:
+            result["random_permutation_baseline_probability"] = baseline[1]
+            result["differential_advantage_over_baseline"] = probability["probability"] - baseline[1]
         return result
 
     def _endpoint_trail(self, input_pair_difference, output_cross_pair_difference):
