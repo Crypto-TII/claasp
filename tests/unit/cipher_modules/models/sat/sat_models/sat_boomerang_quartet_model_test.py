@@ -146,6 +146,40 @@ def test_first_plaintext_scope_can_fix_a_changed_input_bit():
     assert result["probability"] == 0.5
 
 
+def test_fixed_trail_feasibility_and_unsat_contradiction():
+    pytest.importorskip("pysat.solvers")
+    cipher, trail = _sbox_example()
+    model = SatBoomerangQuartetModel(cipher)
+    feasible = model.check_feasibility(trail, timeout_in_seconds=10)
+    assert feasible["status"] == "SATISFIABLE"
+    assert int(feasible["first_plaintext"], 16) in (10, 11)
+
+    trail["components_values"]["upper_sbox_0_0"]["value"] = "0x0"
+    impossible = model.check_feasibility(trail, timeout_in_seconds=10)
+    assert impossible["status"] == "UNSATISFIABLE"
+    assert impossible["first_plaintext"] is None
+
+
+def test_feasibility_panel_keeps_each_key_result():
+    pytest.importorskip("pysat.solvers")
+    cipher = Cipher("xor_key", "block_cipher", ["plaintext", "key"], [4, 4], 4)
+    cipher.add_round()
+    mixed = cipher.add_xor_component(
+        ["plaintext", "key"], [list(range(4)), list(range(4))], 4,
+    )
+    output = cipher.add_cipher_output_component([mixed.id], [list(range(4))], 4)
+    trail = {"components_values": {
+        "upper_plaintext": {"value": "0x1"},
+        f"lower_{output.id}": {"value": "0x1"},
+    }}
+    result = SatBoomerangQuartetModel(cipher).check_feasibility_over_keys(
+        trail, [0, 7], workers=2, timeout_in_seconds=10,
+    )
+    assert result["keys"] == [0, 7]
+    assert result["sat_keys"] == 2
+    assert result["unsat_keys"] == result["timeout_keys"] == 0
+
+
 def test_first_plaintext_scope_builds_only_first_input_units():
     cipher, trail = _sbox_example()
     model = SatBoomerangQuartetModel(cipher)
