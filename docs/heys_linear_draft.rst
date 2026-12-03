@@ -244,8 +244,8 @@ The ``analysis`` module supports the following four methods:
 - ``find_all_xor_linear_trails_with_weight_at_most``: returns the list of all XOR linear trails up to a certain weight.
 - ``find_one_xor_linear_trail_with_fixed_weight``: returns one XOR linear trail of a user-specified weight.
 
-1) Find an optimal linear trail using CP
-----------------------------------------
+1) Find an optimal linear trail
+-------------------------------
 
 Just import the primitive and instantiate it with the desired number of rounds. Then run the search.
 
@@ -448,43 +448,7 @@ Let's now perform the same search, but with a fixed plaintext mask value:
 .. literalinclude:: _build/heys_linear_tutorial_constraint_trail_terminal.txt
    :language: text
 
-E) Finding linear trails with CLAASP on real cipher
-===================================================
-
-For the next example, we will use a reduced version of Speck, a well known primtive, to find a trail.
-
-.. plot::
-   :context: reset
-   :nofigs:
-   :include-source:
-
-   from claasp.primitives import ToySpeck
-
-   toy_speck = ToySpeck(number_of_rounds=4)
-   trail = toy_speck.analysis.find_lowest_weight_xor_linear_trail()
-
-.. code-block:: python
-
-   trail.to_terminal(value_format="dot_one")
-
-.. plot::
-   :context:
-   :nofigs:
-   :include-source: false
-
-   from io import StringIO
-   from pathlib import Path
-
-   output = StringIO()
-   trail.to_terminal(file=output, value_format="dot_one")
-
-   Path("_build").mkdir(exist_ok=True)
-   Path("_build/heys_linear_tutorial_speck_trail_terminal.txt").write_text(output.getvalue(), encoding="utf-8")
-
-.. literalinclude:: _build/heys_linear_tutorial_speck_trail_terminal.txt
-   :language: text
-
-F) Summary of Linear Cryptanalysis
+E) Summary of Linear Cryptanalysis
 ==================================
 
 Linear cryptanalysis is a powerful known-plaintext attack that exploits high-probability linear approximations of the cipher's internal operations. It was introduced by Mitsuru Matsui in 1993.
