@@ -68,7 +68,15 @@ To build the LAT of an S-box in CLAASP, use:
    sem = SBoxTransitionSemantics(HEYS_SBOX)
    lat = sem.linear_approximation_table()
 
-The returned object is a tuple of tuples, where each inner tuple represents a row of the table. This is the formatted result:
+The method returns the table as a tuple of tuples, one per row. To display it in a more
+readable tabular form, run:
+
+.. plot::
+   :context:
+   :nofigs:
+   :include-source:
+
+   print('\n'.join(', '.join('{:>2}'.format(n) for n in row) for row in lat))
 
 .. plot::
    :context:
@@ -79,7 +87,7 @@ The returned object is a tuple of tuples, where each inner tuple represents a ro
    from pathlib import Path
 
    output = StringIO()
-   lat_str = '\n'.join(', '.join('{:>2}'.format(n) for n in t) for t in lat)
+   lat_str = '\n'.join(', '.join('{:>2}'.format(n) for n in row) for row in lat)
    print(lat_str, file=output)
    Path("_build").mkdir(exist_ok=True)
    Path("_build/heys_linear_tutorial_lat.txt").write_text(output.getvalue(), encoding="utf-8")
