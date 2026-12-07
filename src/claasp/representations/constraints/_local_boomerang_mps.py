@@ -4,6 +4,8 @@ from collections import defaultdict
 from fractions import Fraction
 from io import StringIO
 
+_INTEGER_MARKER = "'MARKER'"
+
 
 def _require(condition, message):
     if not condition:
@@ -42,7 +44,7 @@ def _mps_columns(lines):
     inside_marker = False
     for line in lines:
         column, *entries = line.split()
-        if entries[0] == "'MARKER'":
+        if entries[0] == _INTEGER_MARKER:
             inside_marker = entries[1] == "'INTORG'"
             continue
         if inside_marker:
@@ -225,7 +227,7 @@ def _linearized_columns(columns, coefficients):
         yield line
         column, first, *_ = line.split()
         next_column = columns[index + 1].split()[0] if index + 1 < len(columns) else None
-        if first != "'MARKER'" and column != next_column and column in coefficients:
+        if first != _INTEGER_MARKER and column != next_column and column in coefficients:
             for row, value in coefficients[column].items():
                 yield f"    {column}  {row}  {value}"
             inserted.add(column)
@@ -279,7 +281,7 @@ def _original_columns(columns, new_rows):
     previous_column = None
     for line in columns:
         column, first, *_ = line.split()
-        if first == "'MARKER'":
+        if first == _INTEGER_MARKER:
             previous_column = None
             original_columns.append(line)
             continue
