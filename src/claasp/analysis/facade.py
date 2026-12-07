@@ -126,6 +126,12 @@ class Analysis:
         input_basis=None,
         output_basis=None,
         maximum_candidates=1 << 16,
+        output_mask=None,
+        decomposition="components",
+        component_bases=None,
+        operand_bases=None,
+        maximum_component_inputs=1 << 12,
+        maximum_component_entries=1 << 20,
     ):
         """Find a circle-linear characteristic in the selected search scope.
 
@@ -134,12 +140,14 @@ class Analysis:
         Unsupported graphs or operations are rejected by the model; this
         query does not claim unrestricted circle-linear optimality.
 
-        ``backend='sat'`` (or ``'smt'`` / ``'milp'``) uses the generic XOR
-        optimizer on an exact circle-coordinate graph, with all auxiliary
-        inputs explicitly fixed. It includes non-perfect transitions and
-        supports the same binary components as ordinary XOR trail search.
-        Its weight is minus log2 of the absolute component-correlation product,
-        using the same convention as the subgroup and ordinary XOR backends.
+        ``backend='sat'`` (or ``'smt'``, ``'milp'``, ``'cp'``) constrains each
+        complete native component's circle correlation and every structural
+        map. All auxiliary inputs must be explicitly fixed. Affine maps use
+        quadratic Gauss elimination; other supported functions use bounded
+        complete local tables. Weight is minus log2 of the absolute component
+        correlation product. Shared graph, solver and presentation machinery
+        is reused. ``decomposition='expanded'`` explicitly selects the older
+        gate decomposition, whose individual trail optimum can differ.
 
         EXAMPLES::
 
@@ -163,16 +171,28 @@ class Analysis:
                 input_name=input_name,
                 fixed_inputs=fixed_inputs,
                 input_pattern=input_mask,
+                output_pattern=output_mask,
                 backend=backend,
                 solver=solver,
+                decomposition=decomposition,
+                component_bases=component_bases,
+                operand_bases=operand_bases,
+                maximum_component_inputs=maximum_component_inputs,
+                maximum_component_entries=maximum_component_entries,
             )
         if (
             (solver is not None and backend != "perfect_subgroup_sat")
             or input_mask is not None
             or input_basis is not None
             or output_basis is not None
+            or output_mask is not None
+            or component_bases is not None
+            or operand_bases is not None
+            or decomposition != "components"
+            or maximum_component_inputs != 1 << 12
+            or maximum_component_entries != 1 << 20
         ):
-            raise ValueError("solver and explicit masks/bases require a general solver backend")
+            raise ValueError("solver, masks and component options require a general solver backend")
         return self.circle_linear_trail_model(
             bibrace=bibrace,
             input_name=input_name,
@@ -199,6 +219,11 @@ class Analysis:
         maximum_inputs=1 << 16,
         backend="concrete",
         solver=None,
+        decomposition="components",
+        component_bases=None,
+        operand_bases=None,
+        maximum_component_inputs=1 << 12,
+        maximum_component_entries=1 << 20,
     ):
         """Find a concrete circle trail or a solver-backed characteristic.
 
@@ -209,12 +234,14 @@ class Analysis:
         budget is enforced before execution; this is not a solver query or a
         search over all input differences. Omitting operations selects XOR.
 
-        Select ``backend='sat'`` (or ``'smt'`` / ``'milp'``) for generic
-        characteristic optimization without plaintext enumeration. Omitting
-        ``input_difference`` then searches all nonzero input differences.
-        All other inputs must be explicitly fixed. This result is a component
-        DDT product in the derived coordinate graph, requiring separate
-        concrete verification before using it as a distinguisher probability.
+        Select ``backend='sat'`` (or ``'smt'``, ``'milp'``, ``'cp'``) for direct
+        native-component circle constraints without plaintext enumeration.
+        Omitting ``input_difference`` then searches all nonzero differences.
+        Other inputs must be fixed explicitly. Quadratic coordinate maps use
+        derivative-rank constraints; other supported functions use bounded
+        complete local tables. The result optimizes a component probability
+        product; evaluate the actual endpoint probability separately.
+        ``decomposition='expanded'`` explicitly selects the older gate model.
 
         EXAMPLES::
 
@@ -241,11 +268,24 @@ class Analysis:
                 output_pattern=output_difference,
                 backend=backend,
                 solver=solver,
+                decomposition=decomposition,
+                component_bases=component_bases,
+                operand_bases=operand_bases,
+                maximum_component_inputs=maximum_component_inputs,
+                maximum_component_entries=maximum_component_entries,
             )
         if input_difference is None:
             raise ValueError("concrete search requires input_difference")
         if solver is not None:
             raise ValueError("solver requires a general solver backend")
+        if (
+            decomposition != "components"
+            or component_bases is not None
+            or operand_bases is not None
+            or maximum_component_inputs != 1 << 12
+            or maximum_component_entries != 1 << 20
+        ):
+            raise ValueError("component decomposition options require a general solver backend")
         return self.circle_differential(
             bibrace=bibrace,
             input_basis=input_basis,

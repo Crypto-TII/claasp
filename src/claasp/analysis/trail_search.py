@@ -461,34 +461,9 @@ def _optimize_probability_characteristic(
             raise RuntimeError("probability objective disagrees with independent transition counts")
         return product.numerator, characteristic
 
-    lower, upper, best = 0, denominator, None
-    while lower < upper:
-        candidate = (lower + upper + 1) // 2
-        feasible = solve(candidate)
-        if feasible is None:
-            upper = candidate - 1
-        else:
-            lower, best = feasible
-            if lower > upper:
-                raise RuntimeError("probability witness contradicts an earlier UNSAT bound")
-            # Dense lookup products can have hundreds of denominator bits.
-            # A witness may already be optimal even while the integer search
-            # interval remains enormous. Certify that immediately rather than
-            # bisecting every unused numerator between it and the upper bound.
-            if lower < denominator:
-                improvement = solve(lower + 1)
-                if improvement is None:
-                    upper = lower
-                    break
-                lower, best = improvement
-                if lower > upper:
-                    raise RuntimeError("probability witness contradicts an earlier UNSAT bound")
-    if best is None:
-        raise RuntimeError(
-            f"no nonzero {kind.value} characteristic exists for {primitive.family_name!r}"
-        )
-    if lower < denominator and solve(lower + 1) is not None:
-        raise RuntimeError("strictly improving probability bound was not proved UNSAT")
+    from claasp.representations.constraints.sat._optimization import maximize_integer
+
+    lower, best = maximize_integer(solve, denominator)
     trail = _trail(primitive, kind, policy.nonzero_input, best)
     components, rounds = _evidence(primitive, kind, model._shared, best)
     version = getattr(solver, "version", None)
@@ -541,14 +516,15 @@ def _status(result):
     return None
 
 
-def _constraint_models(sat_models, backend, kind):
+def _constraint_models(sat_models, backend, kind, *, semantics=None):
     if backend in ("auto", "sat"):
         return sat_models
     selected = ConstraintBackend(backend)
+    meaning = kind.value if semantics is None else semantics
     translated = _direct_model(
         selected,
-        f"ExactEncodedGraph{kind.value.title().replace('_', '')}{backend.upper()}Adapter",
-        kind.value,
+        f"ExactEncodedGraph{meaning.title().replace('_', '')}{backend.upper()}Adapter",
+        meaning,
         "exact translation of the shared Boolean characteristic relation",
         "The backend consumes a semantics-checked CNF relation through an exact "
         f"Boolean-to-{backend.upper()} translation.",

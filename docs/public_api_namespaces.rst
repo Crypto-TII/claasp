@@ -13,6 +13,12 @@ claasp.analysis
 .. automodule:: claasp.analysis
    :no-index:
 
+claasp.analysis.circle_component_trails
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.analysis.circle_component_trails
+   :no-index:
+
 claasp.analysis.circle_differential
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -787,6 +793,18 @@ claasp.representations.constraints.sat
 .. automodule:: claasp.representations.constraints.sat
    :no-index:
 
+claasp.representations.constraints.sat.circle
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.representations.constraints.sat.circle
+   :no-index:
+
+claasp.representations.constraints.sat.circle_components
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.representations.constraints.sat.circle_components
+   :no-index:
+
 claasp.representations.constraints.sat.components
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -953,6 +971,12 @@ claasp.semantics.cryptanalysis.bibrace
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: claasp.semantics.cryptanalysis.bibrace
+   :no-index:
+
+claasp.semantics.cryptanalysis.circle_components
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.semantics.cryptanalysis.circle_components
    :no-index:
 
 claasp.semantics.cryptanalysis.circle_differential

@@ -6,7 +6,7 @@ It validates the required S-box subgroup and diffusion structure when the
 model is built. ``trail(output_code)`` reconstructs the canonical compatible
 mask sequence, derives each round contribution and intersects its affine key
 conditions. This is restricted canonical-trail reconstruction; it is not a
-general independent ``check_characteristic()`` API for arbitrary circle trails.
+the direct component solver interface.
 
 .. doctest::
 
@@ -38,3 +38,27 @@ including their signs and zero contributions outside their local key classes:
 These operations validate or reconstruct the selected subgroup characteristic.
 They do not prove a lower bound on the actual endpoint correlation. See
 :doc:`basic_circle_linear_correlations` for exact and sampled endpoint evaluation.
+
+Direct component solver witnesses
+----------------------------------
+
+``CircleLinearSATModel`` retains the complete original-component relations.
+``decode_characteristic(assignment)`` checks the Boolean constraints and then
+independently recomputes each signed circle correlation from the complete
+component function. ``check_characteristic(witness)`` repeats this check on the
+retained assignment and verifies the decoded patterns and coefficients.
+
+.. doctest::
+
+   >>> from claasp.primitives import BitVectorSBox
+   >>> from claasp.representations.constraints.sat import CircleLinearSATModel
+   >>> from claasp.drivers.solvers import KissatSolver
+   >>> direct_model = CircleLinearSATModel(BitVectorSBox(2, (0, 1, 3, 2)), input_name="input")
+   >>> solved = KissatSolver().solve(direct_model.cnf_formula())
+   >>> witness = direct_model.decode_characteristic(solved.assignment)
+   >>> direct_model.check_characteristic(witness)
+   True
+
+The witness uses internal coordinate labels; a search result reports original
+packed differences and character masks. Validation certifies the local
+component product. Endpoint correlation evaluation uses the original primitive.

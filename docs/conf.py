@@ -79,7 +79,6 @@ else:
             "advanced_circle_linear.rst",
             "truncated_differences.rst",
             "impossible_differentials.rst",
-            "impossible_zero_v5_tutorial.rst",
             "differential_linear.rst",
             "boomerang.rst",
             "quasi_differential.rst",

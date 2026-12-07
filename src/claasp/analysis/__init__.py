@@ -30,6 +30,7 @@ from claasp.analysis.boomerang_search import (
     BoomerangSearchResult,
     BoomerangSearchStatus,
 )
+from claasp.analysis.circle_component_trails import CircleComponentTrailSearchResult
 from claasp.analysis.circle_differential import (
     CircleDifferentialAnalysis,
     CircleDifferentialProbability,
@@ -262,6 +263,7 @@ def __getattr__(name):
 
 
 __all__ = [
+    "CircleComponentTrailSearchResult",
     "SpnStructure",
     "SubstitutionBox",
     "SubstitutionLayer",

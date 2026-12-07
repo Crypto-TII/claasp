@@ -41,28 +41,29 @@ modular addition. It does not assert that the primitive itself is linear.
 Circle-linear trail search uses
 ``primitive.analysis.find_lowest_weight_circle_linear_trail(...)``. Advanced
 callers can inspect ``CircleLinearTrailModel`` through
-``primitive.analysis.circle_linear_trail_model(...)``. The current backend
-is reported as ``perfect_subgroup_spn`` and its result states the restricted
-search scope. Endpoint correlations remain available through
-``primitive.analysis.circle_linear(...)``. These are direct API renames;
-the earlier v5 spellings are not retained as aliases. Update imports and
-call sites when moving from an earlier v5 checkout.
+``primitive.analysis.circle_linear_trail_model(...)``. The default backend,
+``perfect_subgroup_spn``, searches a restricted class of trails. Measure
+endpoint correlations with ``primitive.analysis.circle_linear(...)``. When
+moving from an earlier v5 checkout, update imports and call sites to use the
+current API names.
 
 The user guide's **Trail search and verification** group now separates search guides from
 characteristic validation, concrete realizability and actual endpoint
 probability/correlation evaluation. Each Verification page states the
 capabilities currently available for its analysis.
 
-Circle differentials
---------------------
+Circle trail search
+-------------------
 
-``primitive.analysis.find_lowest_weight_circle_differential_trail(...)`` searches
-bounded concrete trails. ``primitive.analysis.circle_differential(...)`` measures alternative-difference
-probabilities through the standard evaluator. It supplies exact circle-DDTs
-using the shared XOR-DDT semantics, bounded concrete-trail search, and exact or
-sampled endpoint and trail verification at explicitly fixed keys and tweaks.
-Reported trail factors are conditioned on actual preceding events. The module
-does not add a solver-based circle-differential characteristic backend or
-assume that independent local DDT probabilities give a fixed-key trail's
-probability. Basic, Advanced and Verification guides are available in the
-**Trail search and verification** group.
+Circle-linear and circle-differential search both support direct component
+constraints with ``backend="sat"``, ``"smt"``, ``"milp"`` or ``"cp"``. These
+backends search complete component transitions with the other primitive
+inputs fixed explicitly. The result reports a product of local probabilities
+or correlations. Endpoint evaluation measures the relationship through the
+complete primitive.
+
+The default circle-differential search enumerates concrete trails on bounded
+input domains. Its reported probabilities are conditioned on the preceding
+observations. Use ``primitive.analysis.circle_differential(...)`` for exact or
+sampled endpoint and trail verification. The **Trail search and verification**
+chapter of the user guide has advanced examples for both analyses.

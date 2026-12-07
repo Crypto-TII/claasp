@@ -191,13 +191,19 @@ def find_circle_characteristic(
     output_pattern=None,
     backend="sat",
     solver=None,
+    decomposition="components",
+    component_bases=None,
+    operand_bases=None,
+    maximum_component_inputs=1 << 12,
+    maximum_component_entries=1 << 20,
 ):
-    """Optimize a general circle characteristic with existing solver rules.
+    """Optimize direct circle relations with shared graph and solver machinery.
 
-    Unlike the specialized perfect-subgroup SPN search this does not assume
-    uniform rounds, cell diffusion or an affine key schedule. Non-perfect S-box
-    transitions are included. Backend capability checks remain those of XOR
-    search; unsupported components are reported explicitly.
+    The default constrains complete native components and structural maps.
+    Affine elimination and bounded local tables include non-perfect
+    transitions. Unsupported sizes fail explicitly. All auxiliary inputs are
+    fixed. ``decomposition='expanded'`` retains the earlier coordinate-graph
+    model, whose individual trails can split a complete component relation.
 
     EXAMPLES::
 
@@ -211,6 +217,36 @@ def find_circle_characteristic(
     """
     if kind not in (TrailKind.XOR_LINEAR, TrailKind.XOR_DIFFERENTIAL):
         raise ValueError("circle characteristic kind must be XOR_LINEAR or XOR_DIFFERENTIAL")
+    kind = TrailKind(kind)
+    if decomposition == "components":
+        from claasp.analysis.circle_component_trails import find_direct_circle_characteristic
+
+        return find_direct_circle_characteristic(
+            primitive,
+            kind,
+            backend=backend,
+            solver=solver,
+            bibrace=bibrace,
+            input_basis=input_basis,
+            output_basis=output_basis,
+            input_name=input_name,
+            fixed_inputs=fixed_inputs,
+            input_pattern=input_pattern,
+            output_pattern=output_pattern,
+            component_bases=component_bases,
+            operand_bases=operand_bases,
+            maximum_inputs=maximum_component_inputs,
+            maximum_entries=maximum_component_entries,
+        )
+    if decomposition != "expanded":
+        raise ValueError("choose decomposition='components' or 'expanded'")
+    if (
+        component_bases is not None
+        or operand_bases is not None
+        or maximum_component_inputs != 1 << 12
+        or maximum_component_entries != 1 << 20
+    ):
+        raise ValueError("component bases and local budgets require direct component decomposition")
     graph = circle_coordinate_graph(
         primitive,
         bibrace=bibrace,
@@ -260,6 +296,7 @@ def _example_result():
         TrailKind.XOR_DIFFERENTIAL,
         input_name="input",
         input_pattern=1,
+        decomposition="expanded",
     )
 
 
