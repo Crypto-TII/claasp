@@ -11,10 +11,10 @@ and step approximation capped at 32 bits. It follows Wang, Wang and Sun,
 <https://doi.org/10.46586/tosc.v2023.i1.152-191>`_. The defaults use zero key
 differences, nonzero endpoint differences, and local connectivity.
 
-Pass the saved MiniZinc/SCIP quadratic MPS from legacy commit ``a85365fa``
-to ``SpeckLocalBoomerangModel``. It checks 224 or 448 quadratic rows for
-the 2/1/1 or 4/2/4 split and verifies the structure of each product.
-The same request yields the original MPS, an exact MILP and a Z3 threshold.
+Use ``SpeckLocalBoomerangModel.from_split`` to compile the bundled model for
+2/1/1 or 4/2/4 with the MiniZinc SCIP target. Model generation runs the
+MiniZinc compiler only. It checks the 224 or 448 quadratic rows and verifies
+the structure of each product before producing the exact MILP and SMT exports.
 
 .. code-block:: python
 
@@ -23,9 +23,8 @@ The same request yields the original MPS, an exact MILP and a Z3 threshold.
        SpeckLocalBoomerangModel,
    )
 
-   model = SpeckLocalBoomerangModel(
-       Path("boomerang-2-1-1.mps").read_text(), split=(2, 1, 1)
-   )
+   model = SpeckLocalBoomerangModel.from_split((2, 1, 1))
+   Path("local.mps").write_text(model.quadratic_mps())
    Path("exact.mps").write_text(model.linear_mps())
    Path("threshold.smt2").write_text(model.smt_threshold("20.25"))
 
@@ -37,10 +36,9 @@ extend or project with the same objective. The SMT export retains the real
 variables. Kissat, Chuffed and CP-SAT require an additional finite-domain
 proof before they can support these thresholds.
 
-The alternate constructor ``from_minizinc(source, split=...)`` compiles the
-assembled legacy formulation with MiniZinc in compile-only mode. It
-uses the same quadratic MPS writer as the differential–linear exporter.
-This route generates the 224 and 448 product rows without running SCIP.
-The legacy source can be obtained with
-``MznHadipourBoomerangModel(..., middle_model="local")`` after calling
-``build_hadipour_boomerang_model()`` and ``assemble_model()``.
+The bundled MiniZinc models were assembled from legacy commit ``a85365fa``.
+The sources use indexed constraints for bit wiring and retain the legacy
+switch tables and score. To reproduce an existing quadratic benchmark file,
+pass its MPS text to ``SpeckLocalBoomerangModel(source_mps, split=...)``.
+The alternate constructor ``from_minizinc(source, split=...)`` accepts a
+custom assembled source with the same model structure.

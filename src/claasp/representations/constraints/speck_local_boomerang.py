@@ -1,11 +1,19 @@
 """Portable exports of a local Hadipour SPECK32/64 reference formulation."""
 
 from fractions import Fraction
+from importlib.resources import files
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
 
 from claasp.representations.constraints._local_boomerang_mps import _linearize, _read_mps
+
+_PRODUCT_COUNTS = {(2, 1, 1): 224, (4, 2, 4): 448}
+
+
+def _validate_split(split):
+    if split not in _PRODUCT_COUNTS:
+        raise ValueError("supported SPECK32/64 splits are 2/1/1 and 4/2/4")
 
 
 def _number(value):
@@ -63,21 +71,28 @@ class SpeckLocalBoomerangModel:
     """
 
     def __init__(self, source_mps, *, split):
-        sizes = {(2, 1, 1): 224, (4, 2, 4): 448}
-        if split not in sizes:
-            raise ValueError("supported SPECK32/64 splits are 2/1/1 and 4/2/4")
+        _validate_split(split)
         _, products, *_ = _read_mps(source_mps)
-        if len(products) != sizes[split]:
+        if len(products) != _PRODUCT_COUNTS[split]:
             raise ValueError("quadratic row count does not match the reference split")
         self.split = split
         self._source = source_mps
         self._linear = _linearize(source_mps)
 
     @classmethod
+    def from_split(cls, split, *, executable="minizinc"):
+        """Compile the bundled single-key benchmark for the specified round split."""
+        _validate_split(split)
+        filename = "speck_local_" + "-".join(map(str, split)) + ".mzn"
+        source = files(__package__).joinpath("data", filename).read_text(encoding="utf-8")
+        return cls.from_minizinc(source, split=split, executable=executable)
+
+    @classmethod
     def from_minizinc(cls, source, *, split, executable="minizinc"):
         """Compile an assembled legacy local model to MPS without solving."""
         from claasp.representations.constraints._speck_dl_mps import _native_mps
 
+        _validate_split(split)
         with TemporaryDirectory(prefix="claasp-local-boomerang-") as directory:
             root = Path(directory)
             model = root / "local.mzn"
