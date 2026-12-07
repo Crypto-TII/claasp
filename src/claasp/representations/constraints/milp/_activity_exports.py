@@ -37,17 +37,21 @@ def _at_most(literals, bound, fresh, emit):
     elif bound == len(literals) - 1:
         emit(tuple(-literal for literal in literals))
     elif bound < len(literals):
-        previous: tuple[int, ...] = ()
-        for position, literal in enumerate(literals):
-            current = tuple(fresh() for _ in range(min(position + 1, bound)))
-            emit((-literal, current[0]))
-            for count, earlier in enumerate(previous):
-                emit((-earlier, current[count]))
-                if count + 1 < len(current):
-                    emit((-literal, -earlier, current[count + 1]))
-            if len(previous) == bound:
-                emit((-literal, -previous[-1]))
-            previous = current
+        _prefix_counter(literals, bound, fresh, emit)
+
+
+def _prefix_counter(literals, bound, fresh, emit):
+    previous: tuple[int, ...] = ()
+    for position, literal in enumerate(literals):
+        current = tuple(fresh() for _ in range(min(position + 1, bound)))
+        emit((-literal, current[0]))
+        for count, earlier in enumerate(previous):
+            emit((-earlier, current[count]))
+            if count + 1 < len(current):
+                emit((-literal, -earlier, current[count + 1]))
+        if len(previous) == bound:
+            emit((-literal, -previous[-1]))
+        previous = current
 
 
 def _cnf(model, maximum_activity):

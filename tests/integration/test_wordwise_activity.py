@@ -83,9 +83,11 @@ def test_one_round_activity_threshold_matches_concrete_reference(family, backend
             pytest.skip(f"MiniZinc solver {backend} is not installed")
         cp_driver = MiniZincSolver(backend, timeout_seconds=30)
         optimum = cp_driver.solve(model.minizinc_model())
-        assert optimum.status is CPStatus.SATISFIED and "==========" in optimum.stdout
+        assert optimum.status is CPStatus.SATISFIED
+        assert "==========" in optimum.stdout
         milp = model.milp_model()
-        assert optimum.assignment is not None and milp.is_feasible(optimum.assignment)
+        assert optimum.assignment is not None
+        assert milp.is_feasible(optimum.assignment)
         assert milp.objective.evaluate(optimum.assignment) == 1
     # In one round, the bijective S-box layer cannot have zero active cells
     # on a nonzero plaintext difference. The highest input nibble can attain one.
