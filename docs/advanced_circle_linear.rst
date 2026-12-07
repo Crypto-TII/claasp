@@ -11,26 +11,23 @@ the standard search-and-report workflow, following the XOR trail-query naming.
 For model inspection and supplied-mask trails, construct
 ``primitive.analysis.circle_linear_trail_model(...)`` explicitly. The default
 query uses that restricted model. General solver search, described below,
-uses a coordinate transformation and the ordinary XOR trail engine.
+uses direct circle constraints on the original components.
 
 General characteristic search
 -----------------------------
 
-Select ``backend="sat"``, ``"smt"`` or ``"milp"`` to search an exact
-circle-coordinate component graph. For fixed auxiliary inputs, it computes
-:math:`G=\theta_{out}\circ E\circ\theta_{in}`. Circle-linear masks on the
-original primitive are ordinary linear masks on :math:`G`. CLAASP rewrites
-the graph using ``GraphPropagation`` and reuses the existing XOR optimizer,
-component relations, independent characteristic checker, solver drivers and
-trail presentation. The existing primitive graph supplies all component behavior.
+Select ``backend="sat"``, ``"smt"``, ``"milp"`` or ``"cp"`` for direct
+component search. The default ``decomposition="components"`` constrains the
+complete circle correlation of each native component and each structural
+map. It reuses ``GraphPropagation`` for graph order and selections, the scalar
+evaluator for component behavior, Boolean constraint builders, exact objective
+optimization, solver drivers and trail presentation. SMT, MILP and CP consume
+exact translations of the same Boolean relation.
 
-This path accepts different S-boxes in different rounds, bit permutations,
-general binary affine layers, Feistel wiring and nonlinear key schedules,
-subject to the existing XOR backend's component capabilities. Every auxiliary
-input, including the complete key and tweak if present, must have an explicit
-value. The real schedule is evaluated at those inputs; its round keys are
-never assumed independent. Binary extension-field encodings are accepted;
-odd-prime fields do not define the binary operations used here.
+Every auxiliary input, including the complete key and tweak if present, must
+have an explicit value. The real key schedule is evaluated at those inputs.
+Binary extension-field encodings are accepted; odd-prime fields do not define
+the binary circle operations used here.
 
 For example, the four-bit CRAFT lookup can be searched outside the perfect
 subgroup, including a check whose best absolute correlation is only 1/2:
@@ -50,20 +47,38 @@ subgroup, including a check whose best absolute correlation is only 1/2:
    Fraction(1, 2)
 
 Use ``result.to_terminal()`` and ``result.plot()`` as with XOR trails.
-``result.coordinates.primitive`` retains the derived graph, and
-``result.search_result`` retains the ordinary checked solver result. Its
-internal masks belong to that graph. Endpoint masks remain circle character
-labels. ``input_basis`` and ``output_basis`` accept different ``CircleBasis``
-layouts when ``bibrace`` is omitted.
+``result.model`` retains the original primitive, fixed inputs, and the actual
+``input_basis``, ``output_basis``, ``component_bases`` and ``operand_bases``.
+``result.search_result`` retains the checked trail and model provenance.
+Reports show native components and explicit structural maps. Independent
+parallel units are combined into their native component coefficient.
 
-Matching S-boxes are conjugated as whole lookup tables, preserving their exact
-circle-LATs. Inverse coordinate changes cancel through structural wiring;
-orphan changes are pruned before search. Small coordinate maps use lookup
-tables; larger maps use quadratic Boolean circuits. General diffusion stays
-in its existing graph representation. Consequently this is an optimum for
-the **derived component decomposition**, not necessarily the best decomposition
-or full-round circle correlation. Splitting a function into components can
-introduce multiple trails whose signed contributions must be summed.
+By default, internal widths divisible by the supplied bibrace width use
+parallel copies of that operation; other widths use XOR. A uniform explicit
+``input_basis`` supplies the same default when ``bibrace`` is omitted.
+Heterogeneous input bases have no implicit common operation, so internal
+widths default to XOR. Override any output with
+``component_bases={component_id: CircleBasis(...)}`` and any operand with
+``operand_bases={(component_id, operand_index): CircleBasis(...)}``.
+Indices start at zero, and each basis must match the complete encoded width.
+Selections that split or rearrange circle cells receive their own exact
+structural relation. Linear fanout combines consumer masks by XOR.
+
+Affine native maps use their complete quadratic character sums, evaluated
+symbolically by Gauss elimination, without dense tables. Other functions use
+complete local tables under ``maximum_component_inputs`` (default 4096) and
+``maximum_component_entries`` (default :math:`2^{20}`). This includes small
+S-box, arithmetic, variable-control and feedback components supported by the
+scalar evaluator. Parallel independent units can be factored when circle-cell
+boundaries align. Word addition and subtraction with XOR bases reuse the
+existing carry constraints. A wide nonlinear component with a nontrivial
+circle operation can exceed the table budget and is rejected before allocation.
+
+For comparison, ``decomposition="expanded"`` explicitly selects the earlier
+coordinate-graph model. It searches individual XOR trails through coordinate
+changes. A complete native component coefficient can sum several such trails,
+so their optimum can differ. Direct search never silently falls back to that
+model.
 
 The weight is :math:`-\log_2|C_{trail}|`, as in ordinary XOR-linear search.
 ``result.evaluate_endpoint()`` evaluates the original primitive exactly under
@@ -71,6 +86,45 @@ the usual finite input budget; ``samples=...`` instead gives seeded sampling
 evidence. Endpoint evaluation retains the fixed inputs used for the search;
 the characteristic optimum and measured endpoint correlation describe
 different quantities.
+
+Why complete component relations matter
+---------------------------------------
+
+Consider three-bit words :math:`x=(x_2,x_1,x_0)` with
+:math:`x\circ y=x\oplus y\oplus(x_0y_1\oplus x_1y_0)(100)_2`.
+Then :math:`\theta(x)=(x_2\oplus x_0x_1,x_1,x_0)`.
+For the component :math:`F(x)=x\oplus1`, its coordinate function is
+:math:`G(u)=(u_2\oplus u_1,u_1,u_0\oplus1)`.
+The input mask ``110`` and output mask ``100`` therefore have correlation 1.
+
+.. doctest::
+
+   >>> from claasp import PrimitiveBuilder, UnitArrayType
+   >>> from claasp.components import Constant, Xor
+   >>> from claasp.unit_types import Word
+   >>> operation3 = BinaryBibrace(3, ((2, 1, 0),), (4,))
+   >>> array3 = UnitArrayType(Word(3), (1,))
+   >>> builder = PrimitiveBuilder("flip_low_bit", {"plaintext": array3})
+   >>> _ = builder.add_round()
+   >>> one = builder.add_component(Constant(array3, (1,)))
+   >>> flipped = builder.build(builder.add_component(Xor((builder.input("plaintext"), one))))
+   >>> direct = flipped.analysis.find_lowest_weight_circle_linear_trail(
+   ...     bibrace=operation3, backend="sat", input_mask=6, output_mask=4)
+   >>> direct.weight, direct.evaluate_endpoint()
+   (0.0, Fraction(1, 1))
+   >>> expanded = flipped.analysis.find_lowest_weight_circle_linear_trail(
+   ...     bibrace=operation3, backend="sat", input_mask=6, decomposition="expanded")
+   >>> expanded.weight
+   2.0
+   >>> differential = flipped.analysis.find_lowest_weight_circle_differential_trail(
+   ...     bibrace=operation3, backend="sat", input_difference=2, output_difference=6)
+   >>> differential.weight, differential.evaluate_endpoint().probability
+   (0.0, Fraction(1, 1))
+
+The expanded linear model has four trails through intermediate masks 4, 5, 6
+and 7, each contributing :math:`1/4`; their sum is 1. The direct model encodes
+that sum as the complete component correlation. The regression tests verify
+both the four signed contributions and the direct differential probability.
 
 The operation used in the introductory example
 ----------------------------------------------
@@ -198,8 +252,8 @@ following custom four-bit addition is
 For trail search, pass the selected operation as
 ``primitive.analysis.circle_linear_trail_model(bibrace=operation, ...)``.
 Every supplied operation is validated. The endpoint tools support the valid
-binary bibraces represented by this API; the current optimised trail backend
-additionally requires its perfect-subgroup structure. An operation rejected
+binary bibraces represented by this API; the perfect-subgroup SPN backend
+additionally requires its subgroup structure. An operation rejected
 by that backend can still be evaluated with the endpoint tools.
 
 Compare operations with a stated objective
@@ -321,8 +375,8 @@ graph, including modular arithmetic and finite unrolled feedback. An
 **LFSR** is a linear-feedback shift register; its finite sequence of updates
 can be represented as a graph and measured here. There is no primitive-name
 filter. Variable-control operations are measurable when the concrete
-evaluator supports them; there is no dedicated symbolic carry/control search
-backend.
+evaluator supports them. Direct circle search handles these components within
+the capabilities and local budgets described above.
 
 Fix every nonvarying input, including public tweaks. The varying input must
 be public; keys are never silently averaged.

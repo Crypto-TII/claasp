@@ -125,7 +125,7 @@ def test_generic_solver_optimum_matches_direct_circle_ddt_and_lat(kind, input_pa
     assert measured == probability
     text = StringIO()
     result.to_terminal(file=text)
-    assert "circle-coordinate component graph" in text.getvalue()
+    assert "complete native components" in text.getvalue()
     assert "Proved optimal" in text.getvalue()
 
 
@@ -213,7 +213,7 @@ def test_output_difference_constraint_is_applied_in_circle_coordinates():
     )
     assert result.input_pattern == 1 and result.output_pattern == 11
     assert result.evaluate_endpoint().probability > 0
-    with pytest.raises(RuntimeError, match="no nonzero"):
+    with pytest.raises(RuntimeError, match="no feasible nonzero"):
         p.analysis.find_lowest_weight_circle_differential_trail(
             bibrace=OPERATION,
             input_name="input",
@@ -233,6 +233,14 @@ def test_solver_characteristics_are_checked_for_spn_and_feistel_graphs(
     p = factory(number_of_rounds=1)
     fixed = {name: 0 for name in p.graph.input_arrays if name != "plaintext"}
     for kind, expected in (("differential", differential_weight), ("linear", linear_weight)):
+        if factory is Simon and kind == "differential":
+            from claasp.analysis.trail_search import TrailSearchCapabilityError
+
+            with pytest.raises(TrailSearchCapabilityError, match="no expanded-graph fallback"):
+                p.analysis.find_lowest_weight_circle_differential_trail(
+                    bibrace=OPERATION, fixed_inputs=fixed, backend="sat"
+                )
+            continue
         result = getattr(p.analysis, f"find_lowest_weight_circle_{kind}_trail")(
             bibrace=OPERATION,
             fixed_inputs=fixed,
@@ -254,6 +262,7 @@ def test_circle_plot_reuses_shared_series_and_declares_its_graph_scope():
         backend="sat",
     )
     artifact = result.plot(show=False)
-    assert "coordinate graph" in cast(Any, artifact.figure).axes[0].get_title()
-    assert artifact.series == result.search_result.plot(show=False).series
+    assert "Direct circle" in cast(Any, artifact.figure).axes[0].get_title()
+    assert cast(Any, artifact.figure).axes[0].get_xlabel() == "Component / structural map"
+    assert artifact.series[1][1][-1] == result.weight
     plt.close("all")

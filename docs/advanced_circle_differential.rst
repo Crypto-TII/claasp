@@ -254,13 +254,12 @@ rather than certifying a global optimum. See :doc:`verification_circle_different
 Solver-backed characteristic search
 -----------------------------------
 
-Select ``backend="sat"`` (or ``"smt"`` / ``"milp"``) in
-``find_lowest_weight_circle_differential_trail`` to reuse the ordinary XOR
-optimizer on :math:`G=\theta_{out}\circ E\circ\theta_{in}`. All auxiliary
-inputs must be fixed explicitly. The graph transformation follows the shared
-``GraphPropagation`` schedule and retains existing component rules, including
-supported binary arithmetic and nonlinear key schedules. It does not require
-uniform SPN rounds or boundaries immediately after S-boxes.
+Select ``backend="sat"`` (or ``"smt"``, ``"milp"``, ``"cp"``) in
+``find_lowest_weight_circle_differential_trail`` for direct native-component
+circle constraints. Every auxiliary input must be explicitly fixed.
+``GraphPropagation`` supplies the common traversal and wiring, while the
+shared scalar evaluator supplies component behavior. Solver drivers and exact
+objective optimization are shared with XOR search.
 
 .. doctest::
 
@@ -277,18 +276,33 @@ endpoint patterns remain original packed circle differences; the solver's
 XOR differences are converted through the declared coordinate maps. Call
 ``result.to_terminal()`` and ``result.plot()`` for the shared trail report.
 
-This search does not enumerate plaintexts and is not limited by
-``maximum_inputs``. Its limits are solver resources, dense local lookup
-budgets and the ordinary XOR backend's supported components. Unsupported
-operations raise a capability error; they are not replaced by approximate
-rules. Graph composition preserves final layers, bitsliced wiring and
-nonlinear key schedules.
+This search constructs local transition relations rather than enumerating the
+full primitive domain. For each component :math:`F`, it constrains the exact
+DDT of :math:`\theta_{out}\circ F\circ\theta_{in}`. A quadratic coordinate
+map uses symbolic derivative-rank constraints: a consistent derivative system
+of rank :math:`r` has probability :math:`2^{-r}`. More general functions use
+complete local tables, bounded by ``maximum_component_inputs`` (4096 by
+default) and ``maximum_component_entries`` (:math:`2^{20}`). Independent
+parallel units may be factored when the declared circle cells align.
+Addition and subtraction with XOR bases reuse existing carry constraints.
 
-The result optimizes a **component DDT product in the derived graph**.
-That product need not be the probability of a concrete trail through the full primitive:
-component events can be dependent at a fixed key. Use
-``result.evaluate_endpoint()`` to enumerate the actual endpoint probability,
-or ``result.evaluate_endpoint(samples=..., seed=...)`` for sampling evidence.
-The :doc:`advanced circle-linear guide <advanced_circle_linear>` explains
-coordinate-map simplification and why the component decomposition matters.
+The bounded table path supports small arithmetic, variable-control and
+feedback components through their existing evaluator. A wide component whose
+coordinate map has degree greater than two can exceed these bounds, including
+some bit rotations under a nontrivial circle operation. It raises a capability
+error before dense allocation. There is no automatic expanded-graph fallback.
+Large local components with nontrivial circle operations still need additional
+scalable direct models.
+
+The result optimizes a **native-component circle probability product**,
+including explicit structural relations when wiring changes circle cells.
+Component events can be dependent at a fixed key, so evaluate the actual
+endpoint probability with ``result.evaluate_endpoint()`` or use
+``result.evaluate_endpoint(samples=..., seed=...)`` for sampling evidence.
 Concrete boundary-history constraints remain part of the concrete backend.
+
+The :doc:`advanced circle-linear guide <advanced_circle_linear>` describes
+internal basis selection, ``component_bases`` and ``operand_bases`` overrides,
+and the explicit ``decomposition="expanded"`` comparison mode. That older mode
+optimizes individual gate trails and can split one complete component
+transition into several contributions.
