@@ -49,7 +49,7 @@ search bounds the size of the middle-mask domain with
 ``trace.to_plot(show=False)`` to inspect the differential trace.
 
 Six-round SPECK32/64
-~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
 
 Search for a deterministic truncated contradiction in SPECK32/64:
 
