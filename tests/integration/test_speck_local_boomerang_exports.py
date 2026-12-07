@@ -1,0 +1,73 @@
+"""Check local products against rational arithmetic before testing benchmarks."""
+
+import os
+from fractions import Fraction
+from pathlib import Path
+from shutil import which
+from subprocess import run
+
+import pytest
+
+from claasp.representations.constraints._local_boomerang_mps import _linearize, _read_mps
+from claasp.representations.constraints.speck_local_boomerang import SpeckLocalBoomerangModel, _smt
+
+pytestmark = pytest.mark.external
+
+
+_PRODUCT = """NAME product
+OBJSENSE
+ MIN
+ROWS
+ N Obj
+ E alias
+ E product
+ E choose
+ E probability
+COLUMNS
+ MARK0 'MARKER' 'INTORG'
+ k alias -1 choose 1
+ MARK1 'MARKER' 'INTEND'
+ c alias 1
+ p probability 1
+ z product -1 Obj 1
+RHS
+ RHS choose 3 probability 0.125
+BOUNDS
+ UP BND k 4
+ UP BND c 4
+ UP BND p 1
+ UP BND z 4
+QCMATRIX product
+ p c 0.5
+ c p 0.5
+ENDATA
+"""
+
+
+def test_selector_model_preserves_exact_product_and_objective_threshold():
+    if which("z3") is None:
+        pytest.skip("Z3 executable required")
+    linear = _linearize(_PRODUCT)
+    assert not _read_mps(linear)[1]
+    exact_product = 3 * Fraction("0.125") / 100
+    for bound, status in ((exact_product - Fraction(1, 100000), "unsat"), (exact_product, "sat")):
+        result = run(
+            ["z3", "-in"], input=_smt(linear, bound), capture_output=True, text=True, check=True
+        )
+        assert result.stdout.strip() == status
+
+
+@pytest.mark.parametrize("split", [(2, 1, 1), (4, 2, 4)])
+def test_reference_exports_parse_without_optimization(split):
+    directory = os.environ.get("CLAASP_LOCAL_BOOMERANG_REFERENCE")
+    if directory is None or which("z3") is None:
+        pytest.skip("reference MPS directory and Z3 required")
+    source = Path(directory) / ("boomerang-" + "-".join(map(str, split)) + ".mps")
+    request = SpeckLocalBoomerangModel(source.read_text(encoding="utf-8"), split=split)
+    assert request.quadratic_mps() == source.read_text(encoding="utf-8")
+    assert not _read_mps(request.linear_mps())[1]
+    query = request.smt_threshold("16").removesuffix("(check-sat)\n")
+    result = run(
+        ["z3", "-in"], input=query + '(echo "parsed")\n', capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "parsed"
