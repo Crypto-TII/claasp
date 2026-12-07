@@ -17,9 +17,11 @@ def test_seeded_numpy_quartet_counts_match_scalar():
         x = int(value)
         y = x ^ alpha
         a, b = (cipher.evaluate(state, key) for state in (x, y))
-        assert isinstance(a, int) and isinstance(b, int)
+        assert isinstance(a, int)
+        assert isinstance(b, int)
         p, q = (inverse.evaluate(state ^ beta, key) for state in (a, b))
-        assert isinstance(p, int) and isinstance(q, int)
+        assert isinstance(p, int)
+        assert isinstance(q, int)
         hit = p ^ q == alpha
         full += hit
         nondegenerate += hit and p not in (x, y)
@@ -36,6 +38,7 @@ def test_rectangle_endpoint_count_distinguishes_retained_trail_event():
     parameters = dict(trials=100, seed=11)
     match = measure_rectangle(primitive, 1, 2, retained=(("upper", source, 0, 6),), **parameters)
     miss = measure_rectangle(primitive, 1, 2, retained=(("upper", source, 0, 7),), **parameters)
-    assert match["hits"] == miss["hits"] > 0
+    assert match["hits"] == miss["hits"]
+    assert match["hits"] > 0
     assert match["trail_hits"] == match["hits"]
     assert miss["trail_hits"] == 0
