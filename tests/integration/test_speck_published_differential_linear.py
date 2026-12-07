@@ -33,6 +33,32 @@ solve minimize weight;
     assert result.stdout.strip() == expected
 
 
+@pytest.mark.parametrize(("condition", "value"), [("true", "0.25"), ("false", "0.75")])
+def test_gecode_native_conditional_preserves_the_selected_weight(condition, value):
+    from fractions import Fraction
+
+    if which("z3") is None:
+        pytest.skip("Z3 executable required")
+    source = f"""
+var 0.0..1.0: weight;
+var bool: selected;
+constraint gecode_bool_ite({condition},true,false,selected);
+constraint gecode_float_ite(selected,0.25,0.75,weight);
+constraint gecode_float_rel_imp_fzn(weight,4,0.5,selected);
+solve minimize weight;
+"""
+    exact = Fraction(value)
+    for bound, expected in ((exact - Fraction(1, 100), "unsat"), (exact, "sat")):
+        result = run(
+            ["z3", "-in"],
+            input=_threshold(source, bound),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert result.stdout.strip() == expected
+
+
 @pytest.mark.parametrize("top", (2, 3, 4))
 def test_pinned_instance_compiles_and_parses(top):
     directory = os.environ.get("CLAASP_SPECK_DL_REFERENCE")

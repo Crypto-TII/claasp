@@ -75,7 +75,20 @@ def _predicate(name, arguments, arrays):
     if name == "float_times":
         left, right, result = map(_atom, arguments)
         return f"(= {result} (* {left} {right}))"
+    if name in ("gecode_float_ite", "gecode_bool_ite"):
+        condition, when_true, when_false, result = map(_atom, arguments)
+        return f"(= {result} (ite {condition} {when_true} {when_false}))"
+    if name == "gecode_float_rel_imp_fzn":
+        return _gecode_implication(arguments)
     raise ValueError(f"unsupported FlatZinc predicate: {name}")
+
+
+def _gecode_implication(arguments):
+    left, relation, right, condition = arguments
+    operator = {"1": "=", "2": "distinct", "3": "<=", "4": "<"}.get(relation)
+    if operator is None:
+        raise ValueError(f"unsupported Gecode relation: {relation}")
+    return f"(=> {_atom(condition)} ({operator} {_atom(left)} {_atom(right)}))"
 
 
 def _domain(name, domain):
