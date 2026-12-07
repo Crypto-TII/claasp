@@ -1,10 +1,8 @@
 Boomerang analysis: advanced
 ============================
 
-**TODO**
-
 Local SPECK32/64 benchmark exports
----------------------------------
+----------------------------------
 
 The local Hadipour benchmark minimizes twice each outer differential weight
 plus the sum of local switch weights. The switch uses the hundredth-bit secant
