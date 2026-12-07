@@ -38,3 +38,11 @@ The parts sum to ``p`` and their weighted sum is ``z``. Feasible assignments
 extend or project with the same objective. The SMT export retains the real
 variables. Kissat, Chuffed and CP-SAT require an additional finite-domain
 proof before they can support these thresholds.
+
+The alternate constructor ``from_minizinc(source, split=...)`` compiles the
+assembled legacy formulation with MiniZinc in compile-only mode. It
+uses the same quadratic MPS writer as the differential–linear exporter.
+This route generates the 224 and 448 product rows without running SCIP.
+The legacy source can be obtained with
+``MznHadipourBoomerangModel(..., middle_model="local")`` after calling
+``build_hadipour_boomerang_model()`` and ``assemble_model()``.

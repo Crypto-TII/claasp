@@ -1,6 +1,9 @@
 """Portable exports of a local Hadipour SPECK32/64 reference formulation."""
 
 from fractions import Fraction
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
 
 from claasp.representations.constraints._local_boomerang_mps import _linearize, _read_mps
 
@@ -69,6 +72,36 @@ class SpeckLocalBoomerangModel:
         self.split = split
         self._source = source_mps
         self._linear = _linearize(source_mps)
+
+    @classmethod
+    def from_minizinc(cls, source, *, split, executable="minizinc"):
+        """Compile an assembled legacy local model to MPS without solving."""
+        from claasp.representations.constraints._speck_dl_mps import _native_mps
+
+        with TemporaryDirectory(prefix="claasp-local-boomerang-") as directory:
+            root = Path(directory)
+            model = root / "local.mzn"
+            target = root / "local.fzn"
+            model.write_text(source, encoding="utf-8")
+            completed = run(
+                [
+                    executable,
+                    "--compile",
+                    "-O0",
+                    "--solver",
+                    "scip",
+                    "--output-fzn-to-file",
+                    str(target),
+                    str(model),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if completed.returncode:
+                raise RuntimeError(f"MiniZinc compilation failed: {completed.stderr.strip()}")
+            return cls(_native_mps(target.read_text(encoding="utf-8")), split=split)
 
     def quadratic_mps(self):
         """Return the original SCIP/Gurobi quadratic MPS text."""
