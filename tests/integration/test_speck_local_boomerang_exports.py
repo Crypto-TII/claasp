@@ -31,12 +31,12 @@ COLUMNS
  p probability 1
  z product -1 Obj 1
 RHS
- RHS choose 3 probability 0.125
+ rhs_set choose 3 probability 0.125
 BOUNDS
- UP BND k 4
- UP BND c 4
- UP BND p 1
- UP BND z 4
+ UP custom_bounds k 4
+ UP custom_bounds c 4
+ UP custom_bounds p 1
+ UP custom_bounds z 4
 QCMATRIX product
  p c 0.5
  c p 0.5
@@ -48,7 +48,10 @@ def test_selector_model_preserves_exact_product_and_objective_threshold():
     if which("z3") is None:
         pytest.skip("Z3 executable required")
     linear = _linearize(_PRODUCT)
-    assert not _read_mps(linear)[1]
+    blocks, products, *_ = _read_mps(linear)
+    assert not products
+    assert {line.split()[0] for line in blocks["RHS"]} == {"rhs_set"}
+    assert {line.split()[1] for line in blocks["BOUNDS"]} == {"custom_bounds"}
     exact_product = 3 * Fraction("0.125") / 100
     for bound, status in ((exact_product - Fraction(1, 100000), "unsat"), (exact_product, "sat")):
         result = run(

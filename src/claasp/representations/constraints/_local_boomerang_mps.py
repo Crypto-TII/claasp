@@ -196,13 +196,18 @@ def _linearize(source):
             continue
         for row, value in entries.items():
             emit(f"    {column}  {row}  {value}")
+    rhs_names = {line.split()[0] for line in blocks["RHS"]}
+    bound_names = {line.split()[1] for line in blocks["BOUNDS"]}
+    _require(len(rhs_names) <= 1 and len(bound_names) <= 1, "expected one MPS RHS and bound set")
+    rhs_name = next(iter(rhs_names), "RHS")
+    bound_name = next(iter(bound_names), "Bound")
     emit("RHS", *blocks["RHS"])
     for row, (_, right) in new_rows.items():
         if right:
-            emit(f"    RHS  {row}  {right}")
+            emit(f"    {rhs_name}  {row}  {right}")
     emit("BOUNDS", *blocks["BOUNDS"])
     for column in sorted(binary):
-        emit(f" BV Bound  {column}")
+        emit(f" BV {bound_name}  {column}")
     emit("ENDATA")
 
     # Independently read the emitted file and check the original model plus certificates.
