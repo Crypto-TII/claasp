@@ -432,6 +432,11 @@ jobs:
       - name: Check portable trail-query routing
         run: CLAASP_QUERY_BACKENDS=minizinc python -m pytest -m external tests/integration/test_portable_trail_queries.py -q
 
+      - name: Check direct circle trails with MiniZinc
+        run: |
+          command -v minizinc
+          python -m pytest tests/unit/analysis/test_circle_component_trails.py::test_direct_regression_uses_shared_solver_backends -k cp-minizinc -q
+
   dieharder-execution:
     if: github.event_name != 'pull_request' || github.base_ref == 'claasp-v5' || github.head_ref == 'claasp-v5' || startsWith(github.base_ref, 'feat/') || startsWith(github.base_ref, 'codex/') || github.base_ref == 'fix/aes-impossible' || github.base_ref == 'fix/published-round-boundaries'
     name: Dieharder execution integration
