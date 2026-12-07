@@ -111,8 +111,8 @@ def _smt_variable(line, declarations, assertions):
 
 
 def _threshold(flatzinc, maximum_weight, *, positive_correlation=False):
-    declarations = []
-    assertions = []
+    declarations: list[str] = []
+    assertions: list[str] = []
     arrays: dict[str, tuple[str, ...]] = {}
     objective = None
     for line in flatzinc.splitlines():

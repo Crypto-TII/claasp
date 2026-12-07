@@ -50,3 +50,14 @@ def test_pinned_instance_compiles_and_parses(top):
         check=True,
     )
     assert result.stdout.strip() == "parsed"
+
+
+@pytest.mark.parametrize("top", (2, 3, 4))
+def test_pinned_instance_generates_native_quadratic_model(top):
+    directory = os.environ.get("CLAASP_SPECK_DL_REFERENCE")
+    if directory is None or which("minizinc") is None:
+        pytest.skip("pinned MiniZinc source and the MiniZinc SCIP target required")
+    request = SpeckDifferentialLinearModel(directory, split=(top, 2, 3))
+    mps = request.quadratic_mps().splitlines()
+    assert sum(line.startswith("QCMATRIX ") for line in mps) == 215
+    assert mps[-1] == "ENDATA"
