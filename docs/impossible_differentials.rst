@@ -1,5 +1,5 @@
-Impossible XOR differentials
-============================
+Impossible differentials and zero-correlation hulls
+===================================================
 
 .. toctree::
    :maxdepth: 2
