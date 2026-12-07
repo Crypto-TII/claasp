@@ -17,6 +17,42 @@ def _packed(value, width, label):
     return value
 
 
+def _masked_bits(names, value, mask, label):
+    value = _packed(value, len(names), f"{label} value")
+    mask = _packed(mask, len(names), f"{label} mask")
+    return [(name, value >> bit & 1) for bit, name in enumerate(reversed(names)) if mask >> bit & 1]
+
+
+def _fixed_clauses(indices, names, value, mask, executions):
+    bits = _masked_bits(names, value, mask, "fixed")
+    for execution in executions:
+        for name, value_bit in bits:
+            variable = indices[f"quartet_{execution}_{name}"]
+            yield (variable if value_bit else -variable,)
+
+
+def _difference_clauses(indices, names, value, mask, pairs):
+    bits = _masked_bits(names, value, mask, "retained")
+    for left, right in pairs:
+        for name, value_bit in bits:
+            a, b = (indices[f"quartet_{i}_{name}"] for i in (left, right))
+            a = a if value_bit else -a
+            yield (a, b)
+            yield (-a, -b)
+
+
+def _distinct_clauses(indices, names, data_names):
+    for returning in (0, 1):
+        bits = []
+        for bit, name in enumerate(data_names):
+            a, b = (indices[f"quartet_{i}_{name}"] for i in (returning, 2))
+            names.append(f"quartet_distinct_{returning}_{bit}")
+            d = len(names)
+            bits.append(d)
+            yield from ((-a, -b, -d), (a, b, -d), (-a, b, d), (a, -b, d))
+        yield tuple(bits)
+
+
 class BoomerangQuartetModel:
     """Encode four concrete executions with shared fixed non-data inputs.
 
@@ -137,46 +173,24 @@ class BoomerangQuartetModel:
             for run in range(4)
             for row in source.clauses
         ]
-        labels = list(source.provenance) * 4
+        boundary = list(self._boundary_clauses(indices))
+        if self._exclude_returning:
+            boundary.extend(_distinct_clauses(indices, names, self._names(self._data)))
+        labels = source.provenance * 4 + ("quartet_boundary",) * len(boundary)
+        return CNFFormula(tuple(names), tuple(clauses + boundary), labels)
 
-        def add(row):
-            clauses.append(row)
-            labels.append("quartet_boundary")
-
-        def fixed(selection, value, mask, executions):
-            variables = self._names(selection)
-            value = _packed(value, len(variables), "fixed value")
-            mask = _packed(mask, len(variables), "fixed mask")
-            for execution in executions:
-                for position, name in enumerate(reversed(variables)):
-                    if mask >> position & 1:
-                        variable = indices[f"quartet_{execution}_{name}"]
-                        add((variable if value >> position & 1 else -variable,))
-
-        def difference(selection, value, mask, pairs):
-            variables = self._names(selection)
-            value = _packed(value, len(variables), "retained value")
-            mask = _packed(mask, len(variables), "retained mask")
-            for left, right in pairs:
-                for position, name in enumerate(reversed(variables)):
-                    if mask >> position & 1:
-                        a, b = (indices[f"quartet_{i}_{name}"] for i in (left, right))
-                        if value >> position & 1:
-                            add((a, b))
-                            add((-a, -b))
-                        else:
-                            add((-a, b))
-                            add((a, -b))
-
+    def _boundary_clauses(self, indices):
         mask = (1 << len(self.projection)) - 1
-        difference(self._data, self.alpha, mask, _UPPER)
-        difference(self._output, self.beta, mask, _LOWER)
+        yield from _difference_clauses(indices, self._names(self._data), self.alpha, mask, _UPPER)
+        yield from _difference_clauses(indices, self._names(self._output), self.beta, mask, _LOWER)
         for direction, selection, value, retained_mask in self._terms:
             pairs = {"upper": _UPPER, "lower": _LOWER}[direction]
-            difference(selection, value, retained_mask, pairs)
+            yield from _difference_clauses(
+                indices, self._names(selection), value, retained_mask, pairs
+            )
         for name, value in self._parameters.items():
-            selection = self._primitive.graph.input(name)[:]
-            fixed(selection, value, (1 << len(self._names(selection))) - 1, range(4))
+            names = self._names(self._primitive.graph.input(name)[:])
+            yield from _fixed_clauses(indices, names, value, (1 << len(names)) - 1, range(4))
         if self._fixed is not None:
             retained_mask, value, scope = self._fixed
             executions = {"first_plaintext": (0,), "initial_pair": (0, 1), "quartet": range(4)}
@@ -184,19 +198,29 @@ class BoomerangQuartetModel:
                 raise ValueError("unknown fixed-input scope")
             if scope != "first_plaintext" and self.alpha & retained_mask:
                 raise ValueError("input pair difference changes shared fixed bits")
-            fixed(self._data, value, retained_mask, executions[scope])
-        if self._exclude_returning:
-            for returning in (0, 1):
-                bits = []
-                for bit, name in enumerate(self._names(self._data)):
-                    a, b = (indices[f"quartet_{i}_{name}"] for i in (returning, 2))
-                    names.append(f"quartet_distinct_{returning}_{bit}")
-                    d = len(names)
-                    bits.append(d)
-                    for row in ((-a, -b, -d), (a, b, -d), (-a, b, d), (a, -b, d)):
-                        add(row)
-                add(tuple(bits))
-        return CNFFormula(tuple(names), tuple(clauses), tuple(labels))
+            yield from _fixed_clauses(
+                indices, self._names(self._data), value, retained_mask, executions[scope]
+            )
+
+
+def _rectangle_trial(query, x, y):
+    primitive = query._primitive
+    alpha = query.alpha
+    data = query._data.source.source_id
+    inputs = tuple({**query._parameters, data: state} for state in (x, x ^ alpha, y, y ^ alpha))
+    if query._terms:
+        traces = tuple(primitive.evaluate_with_trace(item) for item in inputs)
+        outputs = tuple(
+            primitive._encode_boundary(item.output, query._output.array_type) for item in traces
+        )
+    else:
+        traces = ()
+        outputs = tuple(primitive.evaluate(item) for item in inputs)
+    if any(type(value) is not int for value in outputs):
+        raise ValueError("rectangle evaluation requires packed integer outputs")
+    a, b, c, d = outputs
+    hit = (a ^ c) == query.beta and (b ^ d) == query.beta
+    return hit, hit and bool(traces) and _matches_retained(query, traces)
 
 
 def measure_rectangle(
@@ -233,30 +257,15 @@ def measure_rectangle(
         raise ValueError("trials must be positive")
     rng = np.random.default_rng(seed)
     width = len(query.projection)
-    data = query._data.source.source_id
     mask = (1 << width) - 1
     hits = trail_hits = 0
     for _ in range(trials):
         x, y = (int.from_bytes(rng.bytes((width + 7) // 8), "big") & mask for _ in range(2))
         if exclude_returning and y in (x, x ^ alpha):
             continue
-        inputs = tuple({**query._parameters, data: state} for state in (x, x ^ alpha, y, y ^ alpha))
-        if query._terms:
-            traces = tuple(primitive.evaluate_with_trace(item) for item in inputs)
-            outputs = tuple(
-                primitive._encode_boundary(item.output, query._output.array_type) for item in traces
-            )
-        else:
-            traces = ()
-            outputs = tuple(primitive.evaluate(item) for item in inputs)
-        a, b, c, d = outputs
-        if any(type(value) is not int for value in outputs):
-            raise ValueError("rectangle evaluation requires packed integer outputs")
-        if (a ^ c) != beta or (b ^ d) != beta:
-            continue
-        hits += 1
-        if traces and _matches_retained(query, traces):
-            trail_hits += 1
+        hit, trail_hit = _rectangle_trial(query, x, y)
+        hits += hit
+        trail_hits += trail_hit
     result = {
         "event": "independent_pair_rectangle",
         "trials": trials,
