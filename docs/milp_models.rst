@@ -508,3 +508,35 @@ until a typed uBlock catalogue primitive can independently reproduce it:
 
 Permanently license-skipped proprietary expectations are not promoted to test
 oracles.
+
+Portable wordwise activity bounds
+---------------------------------
+
+The branch-number activity model has one objective for MILP, SAT, SMT and
+MiniZinc. Its optimum is a lower bound on the minimum number of active
+S-boxes in a concrete differential trail because the branch relations may
+admit additional activity patterns. By default the plaintext difference is
+nonzero and all other external differences are zero, including the CRAFT tweak.
+
+.. doctest::
+
+   >>> from claasp.analysis import WordwiseActivityAnalysis
+   >>> from claasp.primitives import Craft
+   >>> request = WordwiseActivityAnalysis(Craft(number_of_rounds=2)).model()
+   >>> request.cnf_formula(maximum_activity=3).clause_count > 0
+   True
+   >>> request.smt_formula(maximum_activity=3).assertion_count > 0
+   True
+   >>> request.minizinc_model().solve.startswith("solve minimize")
+   True
+
+SAT and SMT answer the inclusive objective threshold. The MiniZinc program
+uses bounded integer variables and supports minimization or the same threshold
+as a feasibility query. Exporting a resolved request does not run a solver.
+Models for mixed graphs requiring branch-number certificates can resolve those
+certificates separately before exporting.
+
+The CRAFT and Midori-64 benchmark rows for 8, 12 and 16 rounds are covered by
+generation tests. A one-round threshold test checks both sides of the independently
+known minimum of one active S-box. It also checks MiniZinc optimum and interprets
+a returned assignment against the original affine rows.
