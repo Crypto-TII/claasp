@@ -66,6 +66,12 @@ class BoomerangQuartetModel:
         if set(self._parameters) != set(graph.input_arrays) - {data_input}:
             raise ValueError("fix each non-data input explicitly")
         self._terms = tuple(retained)
+        for direction, selection, expected, mask in self._terms:
+            if direction not in ("upper", "lower"):
+                raise ValueError("retained direction must be upper or lower")
+            width = len(self._names(selection))
+            _packed(expected, width, "retained value")
+            _packed(mask, width, "retained mask")
         self._fixed = fixed_input_bits
         self._exclude_returning = exclude_returning
 
@@ -194,7 +200,15 @@ class BoomerangQuartetModel:
 
 
 def measure_rectangle(
-    primitive, alpha, beta, *, trials, seed=0, fixed_parameters=None, exclude_returning=False
+    primitive,
+    alpha,
+    beta,
+    *,
+    trials,
+    seed=0,
+    fixed_parameters=None,
+    retained=(),
+    exclude_returning=False,
 ):
     """Estimate the crossed-output event from two independent plaintext pairs.
 
@@ -212,6 +226,7 @@ def measure_rectangle(
         alpha,
         beta,
         fixed_parameters=fixed_parameters,
+        retained=retained,
         exclude_returning=exclude_returning,
     )
     if type(trials) is not int or trials < 1:
@@ -220,20 +235,29 @@ def measure_rectangle(
     width = len(query.projection)
     data = query._data.source.source_id
     mask = (1 << width) - 1
-    hits = 0
+    hits = trail_hits = 0
     for _ in range(trials):
         x, y = (int.from_bytes(rng.bytes((width + 7) // 8), "big") & mask for _ in range(2))
         if exclude_returning and y in (x, x ^ alpha):
             continue
-        outputs = tuple(
-            primitive.evaluate({**query._parameters, data: state})
-            for state in (x, x ^ alpha, y, y ^ alpha)
-        )
+        inputs = tuple({**query._parameters, data: state} for state in (x, x ^ alpha, y, y ^ alpha))
+        if query._terms:
+            traces = tuple(primitive.evaluate_with_trace(item) for item in inputs)
+            outputs = tuple(
+                primitive._encode_boundary(item.output, query._output.array_type) for item in traces
+            )
+        else:
+            traces = ()
+            outputs = tuple(primitive.evaluate(item) for item in inputs)
         a, b, c, d = outputs
         if any(type(value) is not int for value in outputs):
             raise ValueError("rectangle evaluation requires packed integer outputs")
-        hits += (a ^ c) == beta and (b ^ d) == beta
-    return {
+        if (a ^ c) != beta or (b ^ d) != beta:
+            continue
+        hits += 1
+        if traces and _matches_retained(query, traces):
+            trail_hits += 1
+    result = {
         "event": "independent_pair_rectangle",
         "trials": trials,
         "hits": hits,
@@ -241,6 +265,27 @@ def measure_rectangle(
         "zero_hit_upper_95": -expm1(log(0.05) / trials) if hits == 0 else None,
         "seed": seed,
     }
+    if query._terms:
+        result.update(
+            trail_hits=trail_hits,
+            trail_probability=trail_hits / trials,
+            trail_zero_hit_upper_95=-expm1(log(0.05) / trials) if trail_hits == 0 else None,
+        )
+    return result
+
+
+def _matches_retained(query, traces):
+    for direction, selection, expected, retained_mask in query._terms:
+        observed = tuple(
+            query._primitive._encode_boundary(
+                query._primitive._resolve_selection(selection, trace.values), selection.array_type
+            )
+            for trace in traces
+        )
+        pairs = {"upper": _UPPER, "lower": _LOWER}[direction]
+        if any((observed[a] ^ observed[b] ^ expected) & retained_mask for a, b in pairs):
+            return False
+    return True
 
 
 def measure_speck_boomerang(alpha, beta, *, rounds, key, trials, seed=0, backend="numpy"):

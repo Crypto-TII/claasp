@@ -25,3 +25,17 @@ def test_seeded_numpy_quartet_counts_match_scalar():
         nondegenerate += hit and p not in (x, y)
     result = measure_speck_boomerang(alpha, beta, rounds=rounds, key=key, trials=trials, seed=seed)
     assert (result["full_hits"], result["nondegenerate_hits"]) == (full, nondegenerate)
+
+
+def test_rectangle_endpoint_count_distinguishes_retained_trail_event():
+    from claasp.analysis.boomerang_quartets import measure_rectangle
+    from claasp.primitives import Identity
+
+    primitive = Identity(3)
+    source = next(iter(primitive.graph.input_arrays.values()))[:]
+    parameters = dict(trials=100, seed=11)
+    match = measure_rectangle(primitive, 1, 2, retained=(("upper", source, 0, 6),), **parameters)
+    miss = measure_rectangle(primitive, 1, 2, retained=(("upper", source, 0, 7),), **parameters)
+    assert match["hits"] == miss["hits"] > 0
+    assert match["trail_hits"] == match["hits"]
+    assert miss["trail_hits"] == 0
