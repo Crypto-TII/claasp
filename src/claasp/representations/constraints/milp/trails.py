@@ -1,5 +1,6 @@
 """Exact weighted trail lowering to the portable MILP representation."""
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import cast
 
@@ -704,14 +705,7 @@ class WordXorDifferentialMILPModel:
         from claasp.representations.constraints.milp.lowering import cnf_to_milp
 
         translated = cnf_to_milp(self._sat_model.cnf_formula())
-        objective = LinearExpression.from_terms(
-            {
-                variable.name: 1
-                for variable in translated.variables
-                if variable.name.startswith("weight_")
-                and not variable.name.startswith(("weight_complement", "weight_counter"))
-            }
-        )
+        objective = LinearExpression.from_terms(Counter(self._sat_model._shared._weight_names))
         self._model = MILPModel(
             translated.variables,
             translated.constraints,
@@ -1373,13 +1367,7 @@ class WordXorLinearMILPModel:
         from claasp.representations.constraints.milp.lowering import cnf_to_milp
 
         translated = cnf_to_milp(self._sat_model.cnf_formula())
-        objective = LinearExpression.from_terms(
-            {
-                variable.name: 1
-                for variable in translated.variables
-                if "_weight_" in variable.name and not variable.name.startswith("__")
-            }
-        )
+        objective = LinearExpression.from_terms(Counter(self._sat_model._shared._weight_names))
         self._model = MILPModel(
             translated.variables,
             translated.constraints,
