@@ -1653,6 +1653,11 @@ class MznHadipourBoomerangModel(MznModel):
             result["middle_weight"] = None
             result["weight_type"] = "outer_characteristic_weight"
         else:
+            if self.enforce_value_compatibility:
+                for name, item in components.items():
+                    item["retained_bit_positions"] = sorted(
+                        self._value_difference_bits.get(name, ())
+                    )
             result["weight_type"] = "local_characteristic_weight_estimate"
         return result
 
