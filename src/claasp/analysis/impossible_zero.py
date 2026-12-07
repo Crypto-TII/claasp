@@ -22,6 +22,10 @@ if TYPE_CHECKING:
     from claasp.drivers.renderers.presentation import FigureArtifact
 
 
+_IMPOSSIBLE_DIFFERENTIAL = "impossible differential"
+_LIMIT_POSITIVE = "limit must be positive"
+
+
 @dataclass(frozen=True, slots=True)
 class EndpointProof:
     """One fixed endpoint pair and a completed support-model SAT query.
@@ -184,9 +188,10 @@ def _selected_primitive(primitive, rounds):
 def _active_input(primitive, active_input):
     names = tuple(primitive.graph.input_arrays)
     if active_input is None:
-        active_input = (
-            "plaintext" if "plaintext" in names else names[0] if len(names) == 1 else None
-        )
+        if "plaintext" in names:
+            active_input = "plaintext"
+        elif len(names) == 1:
+            active_input = names[0]
     if active_input not in names:
         raise ValueError(f"active_input must name one of {names!r}")
     return active_input
@@ -240,7 +245,7 @@ def _verify(primitive, source, target, *, rounds, active_input, solver, linear):
     run = (KissatSolver() if solver is None else solver).solve(formula)
     if run.status is SatStatus.UNSATISFIABLE:
         return EndpointProof(
-            "zero-correlation linear hull" if linear else "impossible differential",
+            "zero-correlation linear hull" if linear else _IMPOSSIBLE_DIFFERENTIAL,
             source,
             target,
             rounds,
@@ -255,7 +260,7 @@ def _verify(primitive, source, target, *, rounds, active_input, solver, linear):
     if not model.check_characteristic(counterexample):
         raise RuntimeError("endpoint witness failed independent validation")
     return EndpointProof(
-        "zero-correlation linear hull" if linear else "impossible differential",
+        "zero-correlation linear hull" if linear else _IMPOSSIBLE_DIFFERENTIAL,
         source,
         target,
         rounds,
@@ -312,13 +317,31 @@ def verify_zero_correlation_linear_hull(
     )
 
 
-def _candidates(width, selected):
+def _nonzero_endpoint_domain(width, selected):
+    end = 1 << width
     if selected is None:
-        return range(1 << width)
-    values = (selected,) if type(selected) is int else tuple(selected)
-    if any(type(value) is not int or not 0 <= value < 1 << width for value in values):
+        return range(1, end), end - 1
+    supplied = (selected,) if type(selected) is int else tuple(selected)
+    if any(type(value) is not int or not 0 <= value < end for value in supplied):
         raise ValueError(f"candidate patterns must fit {width} bits")
-    return tuple(sorted(set(values)))
+    values = tuple(sorted(set(supplied) - {0}))
+    return values, len(values)
+
+
+def _bounded_endpoint_pairs(
+    input_width, output_width, input_candidates, output_candidates, maximum_pairs
+):
+    if type(maximum_pairs) is not int or maximum_pairs <= 0:
+        raise ValueError("maximum_pairs must be a positive integer")
+    sources, input_count = _nonzero_endpoint_domain(input_width, input_candidates)
+    targets, output_count = _nonzero_endpoint_domain(output_width, output_candidates)
+    count = input_count * output_count
+    if count > maximum_pairs:
+        raise ValueError(
+            "candidate domain exceeds maximum_pairs; restrict input_candidates or output_candidates"
+        )
+    pairs: Iterable[tuple[int, int]] = product(sources, targets) if count else ()
+    return pairs, count
 
 
 def _find_pairs(
@@ -337,21 +360,11 @@ def _find_pairs(
     selected, rounds = _selected_primitive(primitive, rounds)
     active_input = _active_input(selected, active_input)
     input_width, output_width = _widths(selected, active_input)
-    sources = _candidates(input_width, input_candidates)
-    targets = _candidates(output_width, output_candidates)
-    # Trivial zero endpoints are valid identities, but are not useful
-    # distinguishers and would otherwise dominate a minimum-weight search.
-    sources = tuple(value for value in sources if value != 0)
-    targets = tuple(value for value in targets if value != 0)
-    if type(maximum_pairs) is not int or maximum_pairs <= 0:
-        raise ValueError("maximum_pairs must be a positive integer")
-    if len(sources) * len(targets) > maximum_pairs:
-        raise ValueError(
-            "candidate domain exceeds maximum_pairs; restrict input_candidates or output_candidates"
-        )
+    pairs, count = _bounded_endpoint_pairs(
+        input_width, output_width, input_candidates, output_candidates, maximum_pairs
+    )
     if limit is not None and (type(limit) is not int or limit <= 0):
         raise ValueError("limit must be a positive integer or None")
-    pairs: Iterable[tuple[int, int]] = product(sources, targets)
     if minimize_weight:
         pairs = iter(
             sorted(pairs, key=lambda pair: (pair[0].bit_count() + pair[1].bit_count(), pair))
@@ -372,7 +385,7 @@ def _find_pairs(
         if proof.verified:
             proofs.append(proof)
             if limit is not None and len(proofs) >= limit:
-                complete = examined == len(sources) * len(targets)
+                complete = examined == count
                 return EndpointSearchResult(
                     tuple(proofs), examined, complete, "exhausted" if complete else "result limit"
                 )
@@ -773,6 +786,49 @@ class LinearContradictionTrace:
         return self.plot(show=show, save_to=save_to)
 
 
+def _checked_middle_boundary(primitive, middle, rounds, maximum_middle_masks):
+    from claasp.transformations.slicing import slice_rounds
+
+    prefix = slice_rounds(primitive, 0, middle - 1).primitive
+    suffix = slice_rounds(primitive, middle, rounds - 1).primitive
+    state = suffix.graph.input_arrays.get("state")
+    output = prefix.graph.output
+    if state is None or output is None:
+        raise NotImplementedError("linear middle search requires a published state input")
+    width = output.array_type.encoded_bit_size
+    state_width = state.array_type.encoded_bit_size
+    if width is None or state_width is None:
+        raise ValueError("linear middle-state widths must be fixed")
+    if width != state_width:
+        raise ValueError("linear middle-state widths do not align")
+    if (1 << width) > maximum_middle_masks:
+        raise ValueError("middle mask domain exceeds maximum_middle_masks")
+    return prefix, suffix, width
+
+
+def _linear_mask_supported(primitive, masks, output_mask, solver):
+    from claasp.representations.constraints.sat import WordXorLinearSATModel
+
+    model = WordXorLinearSATModel(
+        primitive, maximum_weight=None, fixed_input_masks=masks, output_mask=output_mask
+    )
+    status = solver.solve(model.cnf_formula()).status
+    if status not in (SatStatus.SATISFIABLE, SatStatus.UNSATISFIABLE):
+        raise RuntimeError("linear frontier search requires completed SAT queries")
+    return status is SatStatus.SATISFIABLE
+
+
+def _linear_frontiers(prefix, suffix, width, active_input, input_mask, output_mask, solver):
+    forward = []
+    backward = []
+    for mask in range(1 << width):
+        if _linear_mask_supported(prefix, {active_input: input_mask}, mask, solver):
+            forward.append(mask)
+        if _linear_mask_supported(suffix, {"state": mask}, output_mask, solver):
+            backward.append(mask)
+    return tuple(forward), tuple(backward)
+
+
 def find_zero_correlation_linear_trail(
     primitive,
     input_mask,
@@ -795,9 +851,6 @@ def find_zero_correlation_linear_trail(
         >>> find_zero_correlation_linear_trail(ToySpeck(2), 1, 2).is_contradictory
         True
     """
-    from claasp.representations.constraints.sat import WordXorLinearSATModel
-    from claasp.transformations.slicing import slice_rounds
-
     selected, rounds = _selected_primitive(primitive, rounds)
     active_input = _active_input(selected, active_input)
     _validate_pair(selected, active_input, input_mask, output_mask)
@@ -807,41 +860,13 @@ def find_zero_correlation_linear_trail(
         return None
     driver = KissatSolver() if solver is None else solver
     for middle in range(1, rounds):
-        prefix = slice_rounds(selected, 0, middle - 1).primitive
-        suffix = slice_rounds(selected, middle, rounds - 1).primitive
-        state = suffix.graph.input_arrays.get("state")
-        output = prefix.graph.output
-        if state is None or output is None:
-            raise NotImplementedError("linear middle search requires a published state input")
-        width = output.array_type.encoded_bit_size
-        state_width = state.array_type.encoded_bit_size
-        if width is None or state_width is None:
-            raise ValueError("linear middle-state widths must be fixed")
-        if width != state_width:
-            raise ValueError("linear middle-state widths do not align")
-        if (1 << width) > maximum_middle_masks:
-            raise ValueError("middle mask domain exceeds maximum_middle_masks")
-        forward: list[int] = []
-        backward: list[int] = []
-        for mask in range(1 << width):
-            for target_mask, masks, collector in (
-                (mask, {active_input: input_mask}, forward),
-                (output_mask, {"state": mask}, backward),
-            ):
-                model = WordXorLinearSATModel(
-                    prefix if collector is forward else suffix,
-                    maximum_weight=None,
-                    fixed_input_masks=masks,
-                    output_mask=target_mask,
-                )
-                run = driver.solve(model.cnf_formula())
-                if run.status is SatStatus.SATISFIABLE:
-                    collector.append(mask)
-                elif run.status is not SatStatus.UNSATISFIABLE:
-                    raise RuntimeError("linear frontier search requires completed SAT queries")
-        trace = LinearContradictionTrace(
-            middle, tuple(forward), tuple(backward), input_mask, output_mask, rounds
+        prefix, suffix, width = _checked_middle_boundary(
+            selected, middle, rounds, maximum_middle_masks
         )
+        forward, backward = _linear_frontiers(
+            prefix, suffix, width, active_input, input_mask, output_mask, driver
+        )
+        trace = LinearContradictionTrace(middle, forward, backward, input_mask, output_mask, rounds)
         if trace.is_contradictory:
             return trace
     return None
@@ -994,6 +1019,28 @@ def _pattern_expansions(pattern):
     return values
 
 
+def _checked_pattern_count(input_width, output_width, maximum_patterns):
+    if type(maximum_patterns) is not int or maximum_patterns <= 0:
+        raise ValueError("maximum_patterns must be positive")
+    count = (3**input_width - 2**input_width) * (3**output_width - 2**output_width)
+    if count > maximum_patterns:
+        raise ValueError("ternary pattern domain exceeds maximum_patterns")
+    return count
+
+
+def _ternary_patterns(width):
+    return ("".join(chars) for chars in product("01?", repeat=width) if "1" in chars)
+
+
+def _is_certified_pattern(source_pattern, target_pattern, proven):
+    return all(
+        (source, target) in proven
+        for source, target in product(
+            _pattern_expansions(source_pattern), _pattern_expansions(target_pattern)
+        )
+    )
+
+
 def _find_clusters(
     primitive,
     *,
@@ -1008,14 +1055,9 @@ def _find_clusters(
     selected, rounds = _selected_primitive(primitive, rounds)
     active_input = _active_input(selected, active_input)
     input_width, output_width = _widths(selected, active_input)
-    if type(maximum_patterns) is not int or maximum_patterns <= 0:
-        raise ValueError("maximum_patterns must be positive")
     if type(limit) is not int or limit <= 0:
-        raise ValueError("limit must be positive")
-    input_pattern_count = 3**input_width - 2**input_width
-    output_pattern_count = 3**output_width - 2**output_width
-    if input_pattern_count * output_pattern_count > maximum_patterns:
-        raise ValueError("ternary pattern domain exceeds maximum_patterns")
+        raise ValueError(_LIMIT_POSITIVE)
+    _checked_pattern_count(input_width, output_width, maximum_patterns)
     pairs = _find_pairs(
         selected,
         linear=linear,
@@ -1024,22 +1066,16 @@ def _find_clusters(
         maximum_pairs=maximum_pairs,
     ).require_complete()
     proven = {(item.input_pattern, item.output_pattern) for item in pairs.proofs}
-    input_patterns = tuple(
-        "".join(chars) for chars in product("01?", repeat=input_width) if "1" in chars
-    )
-    output_patterns = tuple(
-        "".join(chars) for chars in product("01?", repeat=output_width) if "1" in chars
-    )
     best = -1
     clusters = []
-    kind = "zero-correlation linear" if linear else "impossible differential"
-    for source_pattern, target_pattern in product(input_patterns, output_patterns):
+    kind = "zero-correlation linear" if linear else _IMPOSSIBLE_DIFFERENTIAL
+    for source_pattern, target_pattern in product(
+        _ternary_patterns(input_width), _ternary_patterns(output_width)
+    ):
         unknown = source_pattern.count("?") + target_pattern.count("?")
         if unknown < best:
             continue
-        sources = _pattern_expansions(source_pattern)
-        targets = _pattern_expansions(target_pattern)
-        if all((source, target) in proven for source, target in product(sources, targets)):
+        if _is_certified_pattern(source_pattern, target_pattern, proven):
             cluster = TruncatedCluster(source_pattern, target_pattern, unknown, kind)
             if unknown > best:
                 best = unknown
@@ -1155,12 +1191,8 @@ def find_truncated_zero_correlation_linear_hulls(
     active_input = _active_input(selected, active_input)
     input_width, output_width = _widths(selected, active_input)
     if type(limit) is not int or limit <= 0:
-        raise ValueError("limit must be positive")
-    if type(maximum_patterns) is not int or maximum_patterns <= 0:
-        raise ValueError("maximum_patterns must be positive")
-    pattern_count = (3**input_width - 2**input_width) * (3**output_width - 2**output_width)
-    if pattern_count > maximum_patterns:
-        raise ValueError("ternary pattern domain exceeds maximum_patterns")
+        raise ValueError(_LIMIT_POSITIVE)
+    pattern_count = _checked_pattern_count(input_width, output_width, maximum_patterns)
     exact = _find_pairs(
         selected,
         linear=True,
@@ -1169,31 +1201,25 @@ def find_truncated_zero_correlation_linear_hulls(
         maximum_pairs=maximum_pairs,
     ).require_complete()
     proven = {(item.input_pattern, item.output_pattern) for item in exact.proofs}
-    sources = ("".join(chars) for chars in product("01?", repeat=input_width) if "1" in chars)
-    targets = tuple("".join(chars) for chars in product("01?", repeat=output_width) if "1" in chars)
     retained = []
     examined = 0
-    for source in sources:
-        for target in targets:
-            examined += 1
-            if "?" not in source + target:
-                continue
-            if all(
-                (a, b) in proven
-                for a, b in product(_pattern_expansions(source), _pattern_expansions(target))
-            ):
-                retained.append(
-                    TruncatedCluster(
-                        source,
-                        target,
-                        source.count("?") + target.count("?"),
-                        "zero-correlation linear",
-                    )
+    for source, target in product(_ternary_patterns(input_width), _ternary_patterns(output_width)):
+        examined += 1
+        if "?" not in source + target:
+            continue
+        if _is_certified_pattern(source, target, proven):
+            retained.append(
+                TruncatedCluster(
+                    source,
+                    target,
+                    source.count("?") + target.count("?"),
+                    "zero-correlation linear",
                 )
-                if len(retained) == limit:
-                    return TruncatedHullSearchResult(
-                        tuple(retained), examined, examined == pattern_count
-                    )
+            )
+            if len(retained) == limit:
+                return TruncatedHullSearchResult(
+                    tuple(retained), examined, examined == pattern_count
+                )
     return TruncatedHullSearchResult(tuple(retained), examined, True)
 
 
@@ -1262,7 +1288,7 @@ def find_zero_correlation_linear_trails(
         True
     """
     if type(limit) is not int or limit <= 0:
-        raise ValueError("limit must be positive")
+        raise ValueError(_LIMIT_POSITIVE)
     selected, _ = _selected_primitive(primitive, rounds)
     pairs = _find_pairs(
         selected,

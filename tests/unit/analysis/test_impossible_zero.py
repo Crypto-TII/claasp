@@ -26,7 +26,8 @@ def test_bounded_discovery_distinguishes_limit_from_complete_exhaustion():
         primitive.analysis.find_zero_correlation_linear_hulls,
     ):
         bounded = method(limit=1)
-        assert len(bounded.proofs) == 1 and not bounded.complete
+        assert len(bounded.proofs) == 1
+        assert not bounded.complete
         assert bounded.proofs[0].input_pattern != 0
         assert bounded.proofs[0].output_pattern != 0
         with pytest.raises(RuntimeError, match="incomplete"):
@@ -44,7 +45,8 @@ def test_bounded_discovery_distinguishes_limit_from_complete_exhaustion():
 def test_minimum_endpoint_weight_and_candidate_guards():
     primitive = Identity(3)
     pair = primitive.analysis.find_zero_correlation_linear_hull(minimize_weight=True)
-    assert pair is not None and pair.verified
+    assert pair is not None
+    assert pair.verified
     assert pair.input_pattern.bit_count() + pair.output_pattern.bit_count() == 2
     assert (
         primitive.analysis.find_impossible_differential(
@@ -58,19 +60,31 @@ def test_minimum_endpoint_weight_and_candidate_guards():
         primitive.analysis.verify_impossible_differential(8, 1)
 
 
+def test_large_endpoint_domains_are_bounded_before_enumeration():
+    analysis = Identity(128).analysis
+    with pytest.raises(ValueError, match="maximum_pairs"):
+        analysis.find_impossible_differentials()
+    empty = analysis.find_impossible_differentials(input_candidates=())
+    assert empty.complete
+    assert empty.examined_pairs == 0
+
+
 def test_toy_speck_exact_proof_and_round_by_round_contradiction():
     primitive = ToySpeck(2)
     proof = primitive.analysis.verify_impossible_differential(1, 2)
     assert proof.verified
     trail = primitive.analysis.find_impossible_differential_trail(input_diff=1, output_diff=2)
-    assert trail is not None and trail.boundary.is_impossible
-    assert trail.forward_rounds and trail.backward_rounds
+    assert trail is not None
+    assert trail.boundary.is_impossible
+    assert trail.forward_rounds
+    assert trail.backward_rounds
     assert primitive.analysis.find_differential_contradiction_point(1, 2) == (
         trail.middle_round,
         trail.boundary.contradictory_positions,
     )
     result = primitive.analysis.find_impossible_differential_trails(limit=1)
-    assert result.found and not result.complete
+    assert result.found
+    assert not result.complete
     assert result.candidates[0].trail.boundary.is_impossible
 
 
@@ -85,7 +99,8 @@ def test_zero_hull_sat_witness_does_not_claim_nonzero_hull():
 def test_linear_middle_frontiers_are_complete_and_disjoint():
     primitive = ToySpeck(2)
     trace = primitive.analysis.find_zero_correlation_linear_trail(1, 2)
-    assert trace is not None and trace.is_contradictory
+    assert trace is not None
+    assert trace.is_contradictory
     assert trace.middle_round == 1
     assert set(trace.forward_masks).isdisjoint(trace.backward_masks)
     assert primitive.analysis.find_linear_contradiction_point(1, 2) == 1
@@ -101,7 +116,8 @@ def test_cluster_optimization_checks_every_concrete_expansion():
         primitive.analysis.find_zero_correlation_linear_clusters,
     ):
         result = method(limit=10)
-        assert result.complete and result.maximum_unknown_count == 1
+        assert result.complete
+        assert result.maximum_unknown_count == 1
         assert result.clusters
         for cluster in result.clusters:
             assert cluster.unknown_count == 1
@@ -133,7 +149,8 @@ def test_multidimensional_basis_rechecks_the_entire_linear_span():
 
 def test_truncated_zero_hulls_prove_all_wildcard_expansions():
     result = Identity(2).analysis.find_truncated_zero_correlation_linear_hulls()
-    assert result.complete and result.patterns
+    assert result.complete
+    assert result.patterns
     assert all(item.unknown_count > 0 for item in result.patterns)
     assert {("01", "1?"), ("10", "?1")} <= {
         (item.input_pattern, item.output_pattern) for item in result.patterns
@@ -144,5 +161,49 @@ def test_linear_trace_enumeration_is_bounded_and_checked():
     result = ToySpeck(2).analysis.find_zero_correlation_linear_trails(
         input_candidates=(1,), output_candidates=(2,), limit=1
     )
-    assert result.complete and len(result.traces) == 1
+    assert result.complete
+    assert len(result.traces) == 1
     assert result.traces[0].is_contradictory
+
+
+def test_saved_result_reports_preserve_the_endpoint_and_trace_evidence():
+    pyplot = pytest.importorskip("matplotlib.pyplot")
+    identity = Identity(2).analysis
+    speck = ToySpeck(2).analysis
+    results = (
+        (identity.verify_impossible_differential(1, 2), "verified", "endpoint_proof"),
+        (identity.find_impossible_differentials(limit=1), "verified pairs", "endpoint_search"),
+        (
+            identity.find_impossible_differential_clusters(),
+            "maximum unknown bits",
+            "truncated_cluster",
+        ),
+        (
+            identity.find_truncated_zero_correlation_linear_hulls(),
+            "truncated zero hulls",
+            "truncated_cluster",
+        ),
+        (speck.find_zero_correlation_linear_trail(1, 2), "forward masks", "linear_contradiction"),
+        (
+            speck.find_zero_correlation_linear_trails(
+                input_candidates=(1,), output_candidates=(2,)
+            ),
+            "linear traces",
+            "linear_contradiction",
+        ),
+        (
+            identity.find_multidimensional_zero_correlation_basis(((1, 2), (3, 1))),
+            "dimension",
+            "zero_correlation_basis",
+        ),
+    )
+    for result, fragment, kind in results:
+        assert result is not None
+        stream = StringIO()
+        result.to_terminal(file=stream)
+        assert fragment in stream.getvalue()
+        artifact = result.to_plot(show=False)
+        try:
+            assert artifact.kind == kind
+        finally:
+            pyplot.close(artifact.figure)
