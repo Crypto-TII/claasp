@@ -74,3 +74,15 @@ def test_reference_exports_parse_without_optimization(split):
         ["z3", "-in"], input=query + '(echo "parsed")\n', capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "parsed"
+
+
+@pytest.mark.parametrize(("split", "products"), [((2, 1, 1), 224), ((4, 2, 4), 448)])
+def test_local_minizinc_compiles_to_native_mps_with_expected_products(split, products):
+    directory = os.environ.get("CLAASP_LOCAL_BOOMERANG_REFERENCE")
+    if directory is None or which("minizinc") is None:
+        pytest.skip("assembled reference models and MiniZinc required")
+    filename = "boomerang-" + "-".join(map(str, split)) + ".mzn"
+    source = (Path(directory) / filename).read_text(encoding="utf-8")
+    request = SpeckLocalBoomerangModel.from_minizinc(source, split=split)
+    assert len(_read_mps(request.quadratic_mps())[1]) == products
+    assert not _read_mps(request.linear_mps())[1]
