@@ -444,3 +444,39 @@ active transitions require an explicit finite ``maximum_active`` bound.
 
 .. automodule:: claasp.drivers.solvers.minizinc
    :members:
+
+Published SPECK32/64 differential–linear formulation
+----------------------------------------------------
+
+``SpeckDifferentialLinearModel`` accepts the ``model`` directory from the
+authors' `pinned MiniZinc source
+<https://github.com/Crypto-TII/MILP_MIQCP-differential-linear_key-recovery_speck32/tree/b661c18399c495322dec54cf05a92149fafc4629/model>`_.
+It verifies the source digests and compiles the 2/2/3, 3/2/3 and 4/2/3 splits.
+The model uses discrete outer trails, two rounds of the continuous carry
+recurrence, and the published piecewise middle objective including its
+fallback value of one. The correlation computation uses the independence
+assumptions in Bellini et al., `Fully Automated Differential-Linear
+Attacks Against ARX Ciphers <https://doi.org/10.1007/978-3-031-30872-7_10>`_.
+The legacy model in commit ``3aacc275`` and v5's fixed-input continuous
+SPECK model use the same XOR, majority and rotation equations. The pinned
+source supplies the outer-trail coupling and the objective.
+
+.. code-block:: python
+
+   from pathlib import Path
+   from claasp.representations.constraints.speck_differential_linear import (
+       SpeckDifferentialLinearModel,
+   )
+
+   model = SpeckDifferentialLinearModel("reference/model", split=(2, 2, 3))
+   Path("speck-223.mps").write_text(model.quadratic_mps())
+   Path("speck-223.smt2").write_text(model.smt_threshold("12.5"))
+
+MiniZinc flattens the model without starting a solver. The MPS preserves
+the numerical MIP flattening, including how the compiler handles strict
+float conditions. Gurobi requires nonconvex quadratic support. The SMT
+program interprets emitted decimals as exact rationals, retains the strict
+positive-correlation requirement, and enumerates each discrete variable's
+finite values by disjunction. The two backends may differ at numerical
+branch boundaries. The SMT certificate applies to the approximate objective
+under this rational interpretation.
