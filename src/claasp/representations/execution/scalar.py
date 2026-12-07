@@ -137,17 +137,11 @@ class ScalarExecutionDriver:
         def validate(name, value, array_type):
             self._validate_value(name, value, array_type.unit_count, array_type.unit_type)
 
-        def rule(component, operands):
-            try:
-                handler = self._handlers[type(component)]
-            except KeyError as error:
-                raise NotImplementedError(
-                    f"ScalarEvaluator does not support {type(component).__name__}"
-                ) from error
-            return handler(component, operands)
-
         propagated = GraphPropagation(primitive).run(
-            inputs, rule, validate=validate, materialize_bindings=True
+            inputs,
+            lambda c, operands: self.evaluate_component(c, operands, validate=False),
+            validate=validate,
+            materialize_bindings=True,
         )
         values, binding_cache, output = propagated.values, propagated.bindings, propagated.output
         annotation = GraphAnnotation.from_values(primitive, CONCRETE, values, output=output)
@@ -157,6 +151,44 @@ class ScalarExecutionDriver:
             ExecutionTrace(annotation),
             ResultProvenance.for_primitive(primitive, self.identity),
         )
+
+    def evaluate_component(
+        self, component: Component, operands: tuple[RuntimeValue, ...], *, validate=True
+    ) -> RuntimeValue:
+        """Evaluate one component using the registered scalar execution rules.
+
+        Operand values use the component's declared logical units. This is the
+        same dispatch used by graph evaluation, including registered handlers.
+
+        EXAMPLES::
+
+            >>> from claasp.components import Constant
+            >>> from claasp.graph import UnitArrayType
+            >>> from claasp.unit_types import Word
+            >>> ScalarExecutionDriver().evaluate_component(Constant(UnitArrayType(Word(3), (1,)), (5,)), ())
+            (5,)
+        """
+        if len(operands) != len(component.inputs):
+            raise ValueError("operand count must match the component inputs")
+        if validate:
+            for index, (selection, value) in enumerate(zip(component.inputs, operands)):
+                array = selection.array_type
+                self._validate_value(str(index), value, array.unit_count, array.unit_type)
+        try:
+            handler = self._handlers[type(component)]
+        except KeyError as error:
+            raise NotImplementedError(
+                f"ScalarEvaluator does not support {type(component).__name__}"
+            ) from error
+        result = tuple(handler(component, operands))
+        if validate:
+            self._validate_value(
+                str(component.component_id),
+                result,
+                component.output_type.unit_count,
+                component.output_type.unit_type,
+            )
+        return result
 
     @staticmethod
     def _validate_value(source_id: str, value: RuntimeValue, size: int, unit_type: object) -> None:

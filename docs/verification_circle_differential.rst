@@ -12,9 +12,16 @@ Characteristic validation
 ``CircleDifferentialTrail`` validates widths, matching boundary metadata and
 nonincreasing prefix counts. Its conditional factors are derived from those
 counts. This structural validation alone does not certify a user-constructed
-result against a primitive. This module has no separate solver-witness or
-standalone local-DDT characteristic checker. Recompute a supplied sequence
-with ``trail_probability()`` to test it on actual executions.
+result against a primitive. Recompute a supplied sequence with
+``trail_probability()`` to test it on actual executions.
+
+For direct solver characteristics, ``CircleDifferentialSATModel`` provides
+``decode_characteristic(assignment)`` and ``check_characteristic(witness)``.
+They check the constraints, recompute every complete local circle-DDT
+coefficient independently and compare the exact encoded objective with their
+product. The model retains the fixed auxiliary inputs and every component
+and operand operation. This validates the characteristic's local probability
+product; concrete realizability still requires actual paired executions.
 
 Concrete trail realizability
 ----------------------------

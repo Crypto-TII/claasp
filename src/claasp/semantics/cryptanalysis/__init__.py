@@ -10,6 +10,7 @@ from claasp.semantics.cryptanalysis.activity import (
     possible_active_sbox_counts,
 )
 from claasp.semantics.cryptanalysis.bitwise import BitwiseAndSemantics, BitwiseOrSemantics
+from claasp.semantics.cryptanalysis.circle_components import CircleComponentRelation
 from claasp.semantics.cryptanalysis.composed import (
     BoomerangConnectivity,
     BoomerangSwitchBoundary,
@@ -90,6 +91,7 @@ from claasp.semantics.cryptanalysis.truncated import (
 )
 
 __all__ = [
+    "CircleComponentRelation",
     "QuasidifferentialSemantics",
     "QuasidifferentialTransition",
     "AESTwoRoundXorDifferentialEvidence",

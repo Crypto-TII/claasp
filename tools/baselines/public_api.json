@@ -517,6 +517,12 @@
       "qualified_name": "claasp.analysis.CircleApproximation"
     },
     {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.CircleComponentTrailSearchResult"
+    },
+    {
       "canonical_name": "claasp.analysis._circle_coordinates.CircleCoordinateGraph",
       "defined_in": "claasp.analysis._circle_coordinates",
       "kind": "dataclass",
@@ -1898,6 +1904,87 @@
       "defined_in": "claasp.analysis.composed",
       "kind": "function",
       "qualified_name": "claasp.analysis.check_speck32_xor_differential_linear_fixture"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "module",
+      "qualified_name": "claasp.analysis.circle_component_trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.__init__",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "documented_by": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.evaluate_endpoint",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.evaluate_endpoint"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.input_pattern",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.input_pattern"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.is_optimal",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.is_optimal"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.model",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "documented_by": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.model"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.output_pattern",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.output_pattern"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.plot",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.scope",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.scope"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.search_result",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "documented_by": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.search_result"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.weight",
+      "defined_in": "claasp.analysis.circle_component_trails",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.circle_component_trails.CircleComponentTrailSearchResult.weight"
     },
     {
       "canonical_name": "claasp.analysis._circle_coordinates.circle_coordinate_graph",
@@ -29562,6 +29649,24 @@
       "qualified_name": "claasp.representations.constraints.sat.CNFFormula"
     },
     {
+      "canonical_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel",
+      "defined_in": "claasp.representations.constraints.sat.circle_components",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.CircleComponentSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.CircleDifferentialSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.CircleLinearSATModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.sat.exporters.dimacs.CryptoMiniSatDimacsExporter",
       "defined_in": "claasp.representations.constraints.sat.exporters.dimacs",
       "kind": "class",
@@ -29983,6 +30088,175 @@
       "defined_in": "claasp.representations.constraints.sat.boomerang",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.boomerang.BoomerangSATModel.decode"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.sat.circle"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.check_characteristic",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.check_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.component_bases",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.component_bases"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.decode_characteristic",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.decode_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.fixed_inputs",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.fixed_inputs"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.input_basis",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.input_basis"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.operand_bases",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.operand_bases"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.output_basis",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleDifferentialSATModel.output_basis"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.check_characteristic",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.check_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.component_bases",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.component_bases"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.decode_characteristic",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.decode_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.fixed_inputs",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.fixed_inputs"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.input_basis",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.input_basis"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.operand_bases",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.operand_bases"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.output_basis",
+      "defined_in": "claasp.representations.constraints.sat.circle",
+      "documented_by": "claasp.representations.constraints.sat.circle.CircleLinearSATModel",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.circle.CircleLinearSATModel.output_basis"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle_components",
+      "defined_in": "claasp.representations.constraints.sat.circle_components",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.sat.circle_components"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel",
+      "defined_in": "claasp.representations.constraints.sat.circle_components",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.circle_components",
+      "documented_by": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.circle_components",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.circle_components.CircleComponentSATModel.cnf_formula"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components",
@@ -33335,6 +33609,12 @@
       "qualified_name": "claasp.representations.execution.scalar.ScalarExecutionDriver.evaluate"
     },
     {
+      "canonical_name": "claasp.representations.execution.scalar.ScalarExecutionDriver.evaluate_component",
+      "defined_in": "claasp.representations.execution.scalar",
+      "kind": "method",
+      "qualified_name": "claasp.representations.execution.scalar.ScalarExecutionDriver.evaluate_component"
+    },
+    {
       "canonical_name": "claasp.representations.execution.scalar.ScalarExecutionDriver.register",
       "defined_in": "claasp.representations.execution.scalar",
       "kind": "method",
@@ -34072,6 +34352,12 @@
       "qualified_name": "claasp.semantics.cryptanalysis.BoomerangTrail"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "dataclass",
+      "qualified_name": "claasp.semantics.cryptanalysis.CircleComponentRelation"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.monomial.ComponentMonomialSemantics",
       "defined_in": "claasp.semantics.cryptanalysis.monomial",
       "kind": "class",
@@ -34581,6 +34867,84 @@
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
       "qualified_name": "claasp.semantics.cryptanalysis.check_probabilistic_truncated_modular_add"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "module",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "dataclass",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.__init__",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "documented_by": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "kind": "constructor",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.__init__"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.coefficient",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.coefficient"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.coordinate_coefficient",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.coordinate_coefficient"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.coordinate_table",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.coordinate_table"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.evaluate",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.evaluate"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.input_basis",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "documented_by": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.input_basis"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.offset",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "documented_by": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.offset"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.output_basis",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "documented_by": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.output_basis"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.rows",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "documented_by": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.rows"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.table",
+      "defined_in": "claasp.semantics.cryptanalysis.circle_components",
+      "documented_by": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.circle_components.CircleComponentRelation.table"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.circle_differential",

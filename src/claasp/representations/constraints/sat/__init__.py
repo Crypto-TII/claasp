@@ -77,6 +77,9 @@ from claasp.representations.constraints.sat.trails import (
 )
 
 __all__ = [
+    "CircleDifferentialSATModel",
+    "CircleLinearSATModel",
+    "CircleComponentSATModel",
     "KeyScheduleMinimaxSATModel",
     "PartitionedDifferentialTrail",
     "BinaryFieldFunctionalSATModel",
@@ -270,3 +273,24 @@ __catalogue__ = (
         scope="generic_graph",
     ),
 )
+
+
+def __getattr__(name):
+    """Load direct circle models after the common SAT/SMT modules initialize."""
+    modules = {
+        "CircleLinearSATModel": "claasp.representations.constraints.sat.circle",
+        "CircleDifferentialSATModel": "claasp.representations.constraints.sat.circle",
+        "CircleComponentSATModel": "claasp.representations.constraints.sat.circle_components",
+    }
+    if name not in modules:
+        raise AttributeError(name)
+    from importlib import import_module
+
+    value = getattr(import_module(modules[name]), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    """Include lazy public models in standard module discovery."""
+    return sorted(set(globals()) | set(__all__))

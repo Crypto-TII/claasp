@@ -160,7 +160,12 @@ def _property_evidence(result: ComponentPropertyResult) -> PresentationEvidence:
 
 
 def trail_section(
-    result: Trail | TrailSearchResult, *, details: bool = False, value_format="hex"
+    result: Trail | TrailSearchResult,
+    *,
+    details: bool = False,
+    value_format="hex",
+    kind_label=None,
+    component_boundaries=False,
 ) -> ReportSection:
     """Present round boundaries by default, or complete component evidence.
 
@@ -177,7 +182,14 @@ def trail_section(
 
     _validate_value_format(value_format)
     if not details:
-        return _trail_overview_section(result, value_format=value_format)
+        section = _trail_overview_section(
+            result, value_format=value_format, component_boundaries=component_boundaries
+        )
+        if kind_label is not None:
+            from dataclasses import replace
+
+            section = replace(section, title=kind_label)
+        return section
 
     trail = result.trail if isinstance(result, TrailSearchResult) else result
     constraint_models = result.constraint_models if isinstance(result, TrailSearchResult) else ()
@@ -188,7 +200,7 @@ def trail_section(
     }
     show_references = bool(constraint_models)
     summary_rows = [
-        TableRow((_text("kind"), _text(trail.kind.value))),
+        TableRow((_text("kind"), _text(kind_label or trail.kind.value))),
         TableRow((_text("input"), _text(_bit_pattern(trail.input_pattern, value_format)))),
         TableRow((_text("output"), _text(_bit_pattern(trail.output_pattern, value_format)))),
         TableRow((_text("total weight"), _number(trail.total_weight, ValueKind.WEIGHT))),
@@ -335,7 +347,7 @@ def trail_section(
 
 
 def _trail_overview_section(
-    result: Trail | TrailSearchResult, *, value_format="hex"
+    result: Trail | TrailSearchResult, *, value_format="hex", component_boundaries=False
 ) -> ReportSection:
     trail = result.trail if isinstance(result, TrailSearchResult) else result
     is_differential = trail.kind.value == "xor_differential"
@@ -354,7 +366,31 @@ def _trail_overview_section(
     cumulative = Fraction(1)
     cumulative_sign = 1
     round_transitions = result.round_transitions if isinstance(result, TrailSearchResult) else ()
-    if round_transitions:
+    if component_boundaries and isinstance(result, TrailSearchResult):
+        for component in result.component_transitions:
+            local = component.local_transition
+            if local is None:
+                continue
+            relative = Fraction(local.numerator, local.denominator)
+            cumulative *= relative
+            cumulative_sign *= local.sign
+            relative_text = _ratio(relative.numerator, relative.denominator)
+            cumulative_text = _ratio(cumulative.numerator, cumulative.denominator)
+            if not is_differential and local.sign < 0:
+                relative_text = "-" + relative_text
+            if not is_differential and cumulative_sign < 0:
+                cumulative_text = "-" + cumulative_text
+            rows.append(
+                TableRow(
+                    (
+                        _text(component.component_id),
+                        _text(_bit_pattern(component.output_pattern, value_format)),
+                        _text(relative_text),
+                        _text(cumulative_text),
+                    )
+                )
+            )
+    elif round_transitions:
         for transition in round_transitions:
             relative = Fraction(transition.numerator, transition.denominator)
             cumulative *= relative
@@ -393,7 +429,13 @@ def _trail_overview_section(
         notes.insert(0, "Proved optimal." if result.is_optimal else "Optimality not proved.")
     from claasp.presentation._trail import round_table
 
-    table = round_table(rows, pattern=pattern, quantity=quantity, notes=notes)
+    table = round_table(
+        rows,
+        pattern=pattern,
+        quantity=quantity,
+        notes=notes,
+        boundary_label="Component / structural map" if component_boundaries else "Round",
+    )
     return ReportSection("Trail", tables=(table, *_named_inputs(result, value_format=value_format)))
 
 
