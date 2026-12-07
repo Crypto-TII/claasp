@@ -84,7 +84,11 @@ class SpeckLocalBoomerangModel:
         """Compile the bundled single-key benchmark for the specified round split."""
         _validate_split(split)
         filename = "speck_local_" + "-".join(map(str, split)) + ".mzn"
-        source = files(__package__).joinpath("data", filename).read_text(encoding="utf-8")
+        source = (
+            files(__package__)
+            .joinpath("local_boomerang_models", filename)
+            .read_text(encoding="utf-8")
+        )
         return cls.from_minizinc(source, split=split, executable=executable)
 
     @classmethod

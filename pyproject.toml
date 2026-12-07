@@ -145,6 +145,7 @@ ignore_missing_imports = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-"*" = ["data/*.json", "data/*.dat", "data/*.md", "data/*.mzn"]
+"*" = ["data/*.json", "data/*.dat", "data/*.md"]
 
 "claasp.analysis" = ["nist_sts_templates/*"]
+"claasp.representations.constraints" = ["local_boomerang_models/*.mzn"]
