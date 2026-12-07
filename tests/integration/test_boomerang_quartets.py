@@ -50,7 +50,10 @@ def test_rectangle_search_reports_crossing_factor_separately_from_the_outer_scor
     trail = result["search"].trail
     assert trail is not None
     estimate = result["characteristic_estimate"]
-    width = primitive.graph.output.array_type.encoded_bit_size
+    output = primitive.graph.output
+    assert output is not None
+    width = output.array_type.encoded_bit_size
+    assert width is not None
     expected = prod(probability for _, _, probability in trail.switches) * 2 ** (
         -2 * trail.outer_weight - width
     )
