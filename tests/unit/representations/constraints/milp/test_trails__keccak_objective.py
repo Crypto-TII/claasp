@@ -9,8 +9,8 @@ from claasp.representations.constraints.milp.trails import (
 
 def test_keccak_800_objectives_include_chi_weights_with_multiplicity():
     primitive = KeccakSbox(number_of_rounds=1, word_size=32)
-    linear = WordXorLinearMILPModel(primitive, maximum_weight=10).milp_model()
-    differential = WordXorDifferentialMILPModel(primitive, maximum_weight=10).milp_model()
+    linear = WordXorLinearMILPModel(primitive, maximum_weight=None).milp_model()
+    differential = WordXorDifferentialMILPModel(primitive, maximum_weight=None).milp_model()
 
     # Chi acts on 5-bit rows, 5 per slice with 32 slices. Its nonzero LAT
     # magnitudes are 32, 16 and 8, giving two distinct unary weight bits.
