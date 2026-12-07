@@ -702,17 +702,7 @@ class WordXorDifferentialMILPModel:
     def milp_model(self) -> MILPModel:
         """Return the exact portable MILP formulation."""
 
-        from claasp.representations.constraints.milp.lowering import cnf_to_milp
-
-        translated = cnf_to_milp(self._sat_model.cnf_formula())
-        objective = LinearExpression.from_terms(Counter(self._sat_model._shared._weight_names))
-        self._model = MILPModel(
-            translated.variables,
-            translated.constraints,
-            objective,
-            ObjectiveSense.MINIMIZE,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
+        self._model = _direct_word_milp(self._sat_model, self.model_provenance)
         return self._model
 
     def decode_characteristic(self, assignment):
@@ -1364,17 +1354,7 @@ class WordXorLinearMILPModel:
     def milp_model(self) -> MILPModel:
         """Return the exact portable MILP formulation."""
 
-        from claasp.representations.constraints.milp.lowering import cnf_to_milp
-
-        translated = cnf_to_milp(self._sat_model.cnf_formula())
-        objective = LinearExpression.from_terms(Counter(self._sat_model._shared._weight_names))
-        self._model = MILPModel(
-            translated.variables,
-            translated.constraints,
-            objective,
-            ObjectiveSense.MINIMIZE,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
+        self._model = _direct_word_milp(self._sat_model, self.model_provenance)
         return self._model
 
     def decode_characteristic(self, assignment):
@@ -1392,6 +1372,20 @@ class WordXorLinearMILPModel:
         if self._model is None:
             raise ValueError("build the MILP model before checking")
         return self._sat_model.check_characteristic(trail)
+
+
+def _direct_word_milp(sat_model, provenance) -> MILPModel:
+    from claasp.representations.constraints.milp.lowering import cnf_to_milp
+
+    translated = cnf_to_milp(sat_model.cnf_formula())
+    weights = Counter(sat_model._shared._weight_names)
+    return MILPModel(
+        translated.variables,
+        translated.constraints,
+        LinearExpression.from_terms(weights),
+        ObjectiveSense.MINIMIZE,
+        (ConstraintModelApplication(provenance),),
+    )
 
 
 def _equal(terms, rhs):
