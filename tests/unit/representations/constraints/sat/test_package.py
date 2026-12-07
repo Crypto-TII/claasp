@@ -259,3 +259,12 @@ def test_cnf_rejects_incomplete_assignments_and_invalid_literals():
         formula.is_satisfied({})
     with pytest.raises(ValueError, match="undeclared"):
         CNFFormula(("x",), ((2,),), ("bad",))
+
+
+def test_lazy_circle_model_exports_are_visible_to_api_discovery():
+    from claasp.representations.constraints import sat
+
+    names = {"CircleLinearSATModel", "CircleDifferentialSATModel", "CircleComponentSATModel"}
+    assert names <= set(dir(sat))
+    for name in names:
+        assert getattr(sat, name).__name__ == name

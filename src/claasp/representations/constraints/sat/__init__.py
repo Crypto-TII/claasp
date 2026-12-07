@@ -289,3 +289,8 @@ def __getattr__(name):
     value = getattr(import_module(modules[name]), name)
     globals()[name] = value
     return value
+
+
+def __dir__():
+    """Include lazy public models in standard module discovery."""
+    return sorted(set(globals()) | set(__all__))
