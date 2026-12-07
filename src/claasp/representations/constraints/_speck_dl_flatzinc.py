@@ -3,7 +3,7 @@
 import re
 from fractions import Fraction
 
-_NAME = r"[A-Za-z_][A-Za-z_0-9]*"
+_NAME = r"[A-Za-z_](?a:\w*)"
 _NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
 
 
@@ -99,6 +99,17 @@ def _groups(pattern, line):
     return match.groups()
 
 
+def _smt_variable(line, declarations, assertions):
+    domain, name = _groups(rf"^var\s+([^:]+):\s*({_NAME})", line)
+    sort, constraint = _domain(name, domain)
+    declarations.append(f"(declare-fun {name} () {sort})")
+    if constraint:
+        assertions.append(constraint)
+    if " = " in line:
+        value = _atom(line.rsplit(" = ", 1)[1].removesuffix(";"))
+        assertions.append(f"(= {name} {value})")
+
+
 def _threshold(flatzinc, maximum_weight, *, positive_correlation=False):
     declarations = []
     assertions = []
@@ -112,14 +123,7 @@ def _threshold(flatzinc, maximum_weight, *, positive_correlation=False):
             name, values = _groups(rf":\s*({_NAME}).*?=\s*(\[.*\]);$", line)
             arrays[name] = _array(values)
         elif line.startswith("var "):
-            domain, name = _groups(rf"^var\s+([^:]+):\s*({_NAME})", line)
-            sort, constraint = _domain(name, domain)
-            declarations.append(f"(declare-fun {name} () {sort})")
-            if constraint:
-                assertions.append(constraint)
-            if " = " in line:
-                value = _atom(line.rsplit(" = ", 1)[1].removesuffix(";"))
-                assertions.append(f"(= {name} {value})")
+            _smt_variable(line, declarations, assertions)
         elif line.startswith("constraint "):
             name, arguments = _groups(rf"^constraint ({_NAME})\((.*?)\)(?:\s*::|;)", line)
             assertions.append(_predicate(name, _arguments(arguments), arrays))
