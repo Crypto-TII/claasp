@@ -376,6 +376,29 @@ class WordwiseBranchNumberActiveSBoxesMILPModel:
         self._model: MILPModel | None = None
         self._sbox_variables: tuple[str, ...] = ()
 
+    def cnf_formula(self, *, maximum_activity=None):
+        """Encode the binary activity rows and an optional inclusive objective bound.
+
+        The clauses preserve feasibility of the branch-number abstraction.
+        Use Kissat with ``maximum_activity`` to ask a decision question.
+        Generation does not invoke a solver.
+        """
+        from claasp.representations.constraints.milp._activity_exports import _cnf
+
+        return _cnf(self.milp_model(), maximum_activity)
+
+    def smt_formula(self, *, maximum_activity=None):
+        """Return portable Boolean SMT assertions for the same activity threshold."""
+        from claasp.representations.constraints.smt.model import SMTFormula
+
+        return SMTFormula.from_cnf(self.cnf_formula(maximum_activity=maximum_activity))
+
+    def minizinc_model(self, *, maximum_activity=None):
+        """Return integer MiniZinc rows with minimization or threshold feasibility."""
+        from claasp.representations.constraints.milp._activity_exports import _minizinc
+
+        return _minizinc(self.milp_model(), maximum_activity)
+
     @staticmethod
     def _name(owner: str, position: int) -> str:
         return f"activity_{owner}_{position}"

@@ -61,3 +61,57 @@ def test_consolidated_ublock_preserves_legacy_relaxation_bounds_and_branch_cache
 def test_existing_field_wordwise_aes_still_has_the_same_public_workflow():
     result = ToyAES(number_of_rounds=2).analysis.find_lowest_number_of_active_sboxes()
     assert result.complete and result.lower_bound == 5
+
+
+@pytest.mark.parametrize("family", ("Craft", "Midori"))
+@pytest.mark.parametrize("backend", ("kissat", "z3", "gecode", "chuffed", "cp-sat"))
+def test_one_round_activity_threshold_matches_concrete_reference(family, backend):
+    from shutil import which
+    from subprocess import run
+
+    from claasp import primitives
+    from claasp.drivers.solvers import CPStatus, KissatSolver, MiniZincSolver, Z3Solver
+
+    executable = backend if backend in ("kissat", "z3") else "minizinc"
+    if not which(executable):
+        pytest.skip(f"{executable} is not installed")
+    primitive = getattr(primitives, family)(number_of_rounds=1)
+    model = WordwiseActivityAnalysis(primitive).model()
+    if executable == "minizinc":
+        minizinc = run(["minizinc", "--solvers"], capture_output=True, text=True, check=True)
+        if backend not in minizinc.stdout:
+            pytest.skip(f"MiniZinc solver {backend} is not installed")
+        cp_driver = MiniZincSolver(backend, timeout_seconds=30)
+        optimum = cp_driver.solve(model.minizinc_model())
+        assert optimum.status is CPStatus.SATISFIED
+        assert "==========" in optimum.stdout
+        milp = model.milp_model()
+        assert optimum.assignment is not None
+        assert milp.is_feasible(optimum.assignment)
+        assert milp.objective.evaluate(optimum.assignment) == 1
+    # In one round, the bijective S-box layer cannot have zero active cells
+    # on a nonzero plaintext difference. The highest input nibble can attain one.
+    inputs = {name: 0 for name in primitive.graph.input_arrays}
+    original = primitive.evaluate(inputs)
+    assert isinstance(original, int)
+    inputs["plaintext"] = 1 << 60
+    modified = primitive.evaluate(inputs)
+    assert isinstance(modified, int)
+    difference = original ^ modified
+    assert sum(bool(difference & (15 << shift)) for shift in range(0, 64, 4)) == 1
+    # Ubuntu's packaged Gecode can crash on this satisfiability-only query.
+    # Gecode is used here for the minimization check above.
+    if backend == "gecode":
+        return
+    for bound in (0, 1):
+        if backend == "kissat":
+            status = KissatSolver().solve(model.cnf_formula(maximum_activity=bound)).status.value
+        elif backend == "z3":
+            status = Z3Solver().solve(model.smt_formula(maximum_activity=bound)).status.value
+        else:
+            status = (
+                MiniZincSolver(backend, timeout_seconds=30)
+                .solve(model.minizinc_model(maximum_activity=bound))
+                .status.value
+            )
+        assert status in ({"satisfied", "satisfiable"} if bound else {"unsatisfiable"})
