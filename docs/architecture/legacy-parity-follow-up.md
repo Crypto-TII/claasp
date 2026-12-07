@@ -74,3 +74,24 @@ blanket semantic or legacy string-API equivalence.
 
 The frozen v4 inventory is unchanged. All four newly added source/test modules
 have explicit delta records. No external notebooks or new RST pages are added.
+
+## Solver and boomerang alignment, 7 December 2026
+
+The v5 base is `5b691b8d`, the develop reference is `69b8b5cd`, and the
+benchmark reference `1ef1007b` belongs to the separate impossible and
+zero-correlation PR. Existing v5 coverage includes Matsui bounds, SPN extraction,
+HiGHS integration, exact Speck inverse round trips, continuous carry equations,
+and restricted boomerang switch search.
+
+| Develop PR | V5 coverage in this series |
+| --- | --- |
+| #737 | Use typed v5 boomerang switch search and concrete quartet constraints. The local SPECK benchmark model retains the legacy MiniZinc score and defaults in its separate export PR. |
+| #751 | Retain only selected XOR difference bits. Support first-plaintext, initial-pair, and quartet input restrictions. Check feasibility and count small projections by blocking projected witnesses. |
+| #752 and #750 | Fixed-key SPECK32/64 endpoint evaluation uses the same NumPy plaintext stream on CPU or optional CuPy CUDA. CPU counts are checked against scalar encryption and inversion. Generic reusable CUDA graph compilation remains separate. |
+| #753 | Reuse the v5 restricted local search and label its per-quartet independent-pair estimate. Provide bounded exact rectangle projection and independent-pair measurement. |
+
+The exact one-round SPECK32/64 and Keccak-800 differential and linear
+MiniZinc queries compile for CP-SAT and agree with the trivial threshold
+reference on the tested endpoint pairs. These checks cover acceptance and
+small threshold correctness. They do not measure performance or establish
+support for the real-valued local boomerang formulation.
