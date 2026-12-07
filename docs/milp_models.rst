@@ -533,8 +533,11 @@ nonzero and all other external differences are zero, including the CRAFT tweak.
 SAT and SMT answer the inclusive objective threshold. The MiniZinc program
 uses bounded integer variables and supports minimization or the same threshold
 as a feasibility query. Exporting a resolved request does not run a solver.
-Models for mixed graphs requiring branch-number certificates can resolve those
-certificates separately before exporting.
+For mixed graphs such as Midori-64, supply exact branch-number certificates
+with the ``branch_numbers`` argument of
+``WordwiseBranchNumberActiveSBoxesMILPModel``. The convenience analysis method
+``WordwiseActivityAnalysis.model()`` can first compute those certificates
+through its branch-number driver.
 
 The CRAFT and Midori-64 benchmark rows for 8, 12 and 16 rounds are covered by
 generation tests. A one-round threshold test checks both sides of the independently

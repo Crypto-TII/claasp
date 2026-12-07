@@ -114,13 +114,40 @@ def test_activity_encoders_preserve_a_small_weighted_binary_model():
             assert feasible == (2 * x >= y and x + y <= bound)
 
 
+class _EnumeratedWordBranches:
+    """Certify the small, replicated binary matrix used by Midori-64."""
+
+    def analyze(self, component, request):
+        from itertools import product
+
+        from claasp.analysis.component_properties import ComponentPropertyResult, PropertyClaim
+        from claasp.drivers.analysis.branch_number import _identical_word_strands, _identity
+
+        strand = _identical_word_strands(component.matrix, request.option_map["word_size"])
+        assert strand is not None
+        assert len(strand[0]) == 4
+
+        def weight(bits):
+            return sum(bits) + sum(
+                sum(a * b for a, b in zip(row, bits, strict=True)) % 2 for row in strand
+            )
+
+        # Independent identical strands share their minimum word weight.
+        # Their combined nonzero word positions contain the support of each strand.
+        value = min(weight(bits) for bits in product((0, 1), repeat=4) if any(bits))
+        provenance = _identity(component, request, None, "exhaustive_binary_strand")
+        return ComponentPropertyResult(request, PropertyClaim.EXACT, value, True, provenance)
+
+
 @pytest.mark.parametrize("rounds", (8, 12, 16))
 def test_benchmark_activity_models_generate_without_solver_execution(rounds):
     from claasp.primitives import Craft, Midori
     from claasp.representations.constraints.smt.exporter import SMTLibExporter
 
     for primitive in (Craft(number_of_rounds=rounds), Midori(number_of_rounds=rounds)):
-        analysis = WordwiseActivityAnalysis(primitive).model(active_input="plaintext")
+        analysis = WordwiseActivityAnalysis(primitive).model(
+            active_input="plaintext", branch_driver=_EnumeratedWordBranches()
+        )
         assert set(analysis.zero_difference_inputs) == set(primitive.graph.input_arrays) - {
             "plaintext"
         }
