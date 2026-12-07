@@ -67,23 +67,23 @@ class _NumericalMIP:
         else:
             raise ValueError(f"unsupported numerical FlatZinc predicate: {name}")
 
+    def _column_lines(self, integer):
+        for name, (lower, upper) in self.variables.items():
+            if integer != (lower.lstrip("-").isdigit() and upper.lstrip("-").isdigit()):
+                continue
+            for row, coefficient in self.columns[name].items():
+                yield f"    {name}  {row}  {_mps_number(coefficient)}"
+            yield f"    {name}  obj  {int(name == self.objective)}"
+
     def serialize(self):
         if self.objective not in self.variables:
             raise ValueError("missing numerical minimization objective")
         lines = ["NAME          speck_dl", "OBJSENSE", " MIN", "ROWS", " N  obj"]
         lines.extend(f" {sense}  {row}" for row, (sense, _) in self.rows.items())
-        lines.append("COLUMNS")
-        for integer in (True, False):
-            if integer:
-                lines.append("    MARK0  'MARKER'  'INTORG'")
-            for name, (lower, upper) in self.variables.items():
-                if integer != (lower.lstrip("-").isdigit() and upper.lstrip("-").isdigit()):
-                    continue
-                for row, coefficient in self.columns[name].items():
-                    lines.append(f"    {name}  {row}  {_mps_number(coefficient)}")
-                lines.append(f"    {name}  obj  {int(name == self.objective)}")
-            if integer:
-                lines.append("    MARK1  'MARKER'  'INTEND'")
+        lines.extend(("COLUMNS", "    MARK0  'MARKER'  'INTORG'"))
+        lines.extend(self._column_lines(integer=True))
+        lines.append("    MARK1  'MARKER'  'INTEND'")
+        lines.extend(self._column_lines(integer=False))
         lines.append("RHS")
         lines.extend(
             f"    rhs  {row}  {_mps_number(rhs)}" for row, (_, rhs) in self.rows.items() if rhs
@@ -101,6 +101,19 @@ class _NumericalMIP:
         return "\n".join((*lines, "ENDATA", ""))
 
 
+def _declare_variable(model, line):
+    if line.startswith("var bool:"):
+        (name,) = _groups(rf"^var bool:\s*({_NAME})", line)
+        lower, upper = "0", "1"
+    else:
+        lower, upper, name = _groups(rf"^var\s+({_NUMBER})\.\.({_NUMBER}):\s*({_NAME})", line)
+    model.variables[name] = (lower, upper)
+    if " = " not in line:
+        return None
+    value = line.rsplit(" = ", 1)[1].removesuffix(";")
+    return name, {"true": "1", "false": "0"}.get(value, value)
+
+
 def _native_mps(flatzinc):
     model = _NumericalMIP()
     aliases = []
@@ -113,17 +126,9 @@ def _native_mps(flatzinc):
             name, values = _groups(rf":\s*({_NAME}).*?=\s*(\[.*\]);$", line)
             model.arrays[name] = _array(values)
         elif line.startswith("var "):
-            if line.startswith("var bool:"):
-                (name,) = _groups(rf"^var bool:\s*({_NAME})", line)
-                lower, upper = "0", "1"
-            else:
-                lower, upper, name = _groups(
-                    rf"^var\s+({_NUMBER})\.\.({_NUMBER}):\s*({_NAME})", line
-                )
-            model.variables[name] = (lower, upper)
-            if " = " in line:
-                value = line.rsplit(" = ", 1)[1].removesuffix(";")
-                aliases.append((name, {"true": "1", "false": "0"}.get(value, value)))
+            alias = _declare_variable(model, line)
+            if alias is not None:
+                aliases.append(alias)
         elif line.startswith("constraint "):
             predicate, arguments = _groups(rf"^constraint ({_NAME})\((.*?)\)(?:\s*::|;)", line)
             predicates.append((predicate, _arguments(arguments)))
