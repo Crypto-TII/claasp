@@ -631,7 +631,7 @@ def _compiled_component_evaluator(cipher):
 
 def _compiled_vectorized_component_evaluator(cipher, constraints):
     """Compile a batch evaluator returning only retained component values."""
-    names = sorted({physical for _, physical, _ in constraints})
+    names = sorted({physical for _, physical, _, _ in constraints})
     code = code_generator.generate_byte_based_vectorized_python_code_string(cipher)
     lines = code.splitlines()
     terminal = lines.pop()
@@ -656,16 +656,17 @@ def _vectorized_trail_matches(cipher, evaluator, constraints, states, key_bytes)
     arguments = [key if name == INPUT_KEY else combined for name in cipher.inputs]
     _, traces = evaluator(arguments)
     matched = np.ones(size, dtype=bool)
-    for side, physical, expected in constraints:
+    for side, physical, expected, mask in constraints:
         values = traces[physical]
         if values.shape[1] == 1:
             values = np.broadcast_to(values, (values.shape[0], 4 * size))
         first, second, third, fourth = np.split(values, 4, axis=1)
         target = np.frombuffer(expected.to_bytes(values.shape[0], "big"), dtype=np.uint8)[:, None]
+        retained = np.frombuffer(mask.to_bytes(values.shape[0], "big"), dtype=np.uint8)[:, None]
         pairs = ((first, second), (third, fourth)) if side == "upper" else (
             (first, third), (second, fourth))
         for left, right in pairs:
-            matched &= np.all((left ^ right) == target, axis=0)
+            matched &= np.all(((left ^ right) & retained) == (target & retained), axis=0)
         if not np.any(matched):
             break
     return int(np.count_nonzero(matched))
@@ -692,15 +693,20 @@ def _boomerang_characteristic_constraints(cipher, candidate):
         value = _as_int(item["value"])
         if not 0 <= value < 1 << widths[physical]:
             raise ValueError(f"Difference does not fit {physical}")
-        constraints.append((side, physical, value))
+        positions = item.get("retained_bit_positions", range(widths[physical]))
+        if any(not isinstance(position, int) or not 0 <= position < widths[physical]
+               for position in positions):
+            raise ValueError(f"Invalid retained bit position for {physical}")
+        mask = sum(1 << (widths[physical] - position - 1) for position in set(positions))
+        constraints.append((side, physical, value, mask))
     return constraints
 
 
 def _matches_boomerang_characteristic(traces, constraints):
     """Require each retained difference on both copies of its path."""
-    for side, physical, expected in constraints:
+    for side, physical, expected, mask in constraints:
         pairs = ((0, 1), (2, 3)) if side == "upper" else ((0, 2), (1, 3))
-        if any(traces[a][physical] ^ traces[b][physical] != expected
+        if any(((traces[a][physical] ^ traces[b][physical] ^ expected) & mask) != 0
                for a, b in pairs):
             return False
     return True
@@ -949,7 +955,7 @@ def validate_boomerang_trail(
     )
     key_width = (cipher.inputs_bit_size[cipher.inputs.index(INPUT_KEY)]
                  if INPUT_KEY in cipher.inputs else 0)
-    if trials != "exhaustive" and width % 8 == 0 and key_width % 8 == 0:
+    if width % 8 == 0 and key_width % 8 == 0:
         differential_count, trail_count = _vectorized_boomerang_counts(
             cipher, inverse, inputs, width, total, alpha, beta, fixed_key,
             fixed_bits, exclude_returning_quartets, constraints,
