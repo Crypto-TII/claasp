@@ -8,6 +8,7 @@ models projected onto the first data input. A local trail weight is not used.
 import math
 import multiprocessing
 import time
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from queue import Empty
 
@@ -23,10 +24,12 @@ def _bit(name, position):
     return f"{name}_{position}"
 
 
-def _difference_clauses(left, right, value, width):
+def _difference_clauses(left, right, value, width, mask=None):
     """Fix the XOR of two MSB-first vectors without auxiliary variables."""
     clauses = []
     for position in range(width):
+        if mask is not None and not (mask >> (width - position - 1)) & 1:
+            continue
         a = _bit(left, position)
         b = _bit(right, position)
         if (value >> (width - position - 1)) & 1:
@@ -80,6 +83,25 @@ def _count_worker(numeric, projection, epsilon, delta, seed, output):
         for clause in numeric:
             counter.add_clause([int(literal) for literal in clause.split()])
         output.put(("ok", counter.count(projection)))
+    except Exception as exc:  # Child exceptions must be reported to the caller.
+        output.put(("error", repr(exc)))
+
+
+def _feasibility_worker(numeric, input_ids, solver_name, output):
+    """Solve the exact quartet CNF in a child so a timeout can stop it."""
+    try:
+        from pysat.solvers import Solver
+
+        clauses = [[int(literal) for literal in clause.split()] for clause in numeric]
+        with Solver(name=solver_name, bootstrap_with=clauses) as solver:
+            feasible = solver.solve()
+            assignment = {abs(literal): literal > 0 for literal in solver.get_model()} if feasible else {}
+        first_plaintext = sum(
+            (1 << (len(input_ids) - position - 1))
+            for position, identifier in enumerate(input_ids)
+            if assignment.get(identifier, False)
+        ) if feasible else None
+        output.put(("ok", feasible, first_plaintext))
     except Exception as exc:  # Child exceptions must be reported to the caller.
         output.put(("error", repr(exc)))
 
@@ -164,9 +186,10 @@ class SatBoomerangQuartetModel:
         ``trail`` is a solved boomerang result with physical upper/lower
         differences. ``fixed_key`` is mandatory for keyed ciphers and absent
         for permutations. ``fixed_input_bits`` has ``mask``, ``value`` and
-        ``scope`` (``'initial_pair'`` or ``'quartet'``), as in CLAASP's
-        validator. With quartet scope, returned inputs must also keep those
-        bits. ``exclude_returning_quartets`` requires the first and returned
+        ``scope`` (``'first_plaintext'``, ``'initial_pair'``, or ``'quartet'``).
+        The first scope fixes only the first input, including bits changed by
+        the input difference. With quartet scope, returned inputs must also
+        keep those bits. ``exclude_returning_quartets`` requires the first and returned
         plaintexts to differ. The output is ``(clauses, projection,
         denominator_bits)``; no solver is run.
 
@@ -190,11 +213,14 @@ class SatBoomerangQuartetModel:
             if not 0 <= fixed_key < 1 << key_width:
                 raise ValueError("fixed_key does not fit the key width")
         differences = _boomerang_characteristic_constraints(self.cipher, trail)
-        endpoints = {(side, name): value for side, name, value in differences}
-        alpha = endpoints.get(("upper", self.data))
-        beta = endpoints.get(("lower", self.output.id))
-        if alpha is None or beta is None:
+        endpoints = {(side, name): (value, mask) for side, name, value, mask in differences}
+        upper = endpoints.get(("upper", self.data))
+        lower = endpoints.get(("lower", self.output.id))
+        if upper is None or lower is None:
             raise ValueError("Trail needs upper input and lower output differences")
+        if upper[1] != (1 << self.data_width) - 1 or lower[1] != (1 << self.data_width) - 1:
+            raise ValueError("Endpoint differences must retain every bit")
+        alpha = upper[0]
         mask, value, scope = self._fixed_bits(fixed_input_bits, alpha)
         widths = dict(zip(self.cipher.inputs, self.cipher.inputs_bit_size))
         widths.update((component.id, component.output_bit_size)
@@ -214,15 +240,20 @@ class SatBoomerangQuartetModel:
                 clauses.extend(_fixed_value_clauses(
                     f"quartet_{execution}_key", fixed_key, key_width,
                 ))
-        for side, name, expected in differences:
+        for side, name, expected, retained_mask in differences:
             pairs = ((0, 1), (2, 3)) if side == "upper" else ((0, 2), (1, 3))
             for left, right in pairs:
                 clauses.extend(_difference_clauses(
                     f"quartet_{left}_{name}", f"quartet_{right}_{name}",
-                    expected, widths[name],
+                    expected, widths[name], retained_mask,
                 ))
         if fixed_input_bits is not None:
-            executions = range(4) if scope == "quartet" else (0, 1)
+            if scope == "first_plaintext":
+                executions = (0,)
+            elif scope == "quartet":
+                executions = range(4)
+            else:
+                executions = (0, 1)
             for execution in executions:
                 name = f"quartet_{execution}_{self.data}"
                 clauses.extend(
@@ -248,13 +279,112 @@ class SatBoomerangQuartetModel:
         mask = int(fixed_input_bits["mask"])
         value = int(fixed_input_bits["value"])
         scope = fixed_input_bits["scope"]
-        if scope not in ("initial_pair", "quartet"):
-            raise ValueError("scope must be 'initial_pair' or 'quartet'")
+        if scope not in ("first_plaintext", "initial_pair", "quartet"):
+            raise ValueError("scope must be 'first_plaintext', 'initial_pair' or 'quartet'")
         if not 0 <= mask < 1 << self.data_width or not 0 <= value < 1 << self.data_width or value & ~mask:
             raise ValueError("fixed input mask or value does not fit the data input")
-        if alpha & mask:
+        if scope != "first_plaintext" and alpha & mask:
             raise ValueError("input_pair_difference changes fixed input bits")
         return mask, value, scope
+
+    def check_feasibility(self, trail, fixed_key=None, fixed_input_bits=None,
+                          exclude_returning_quartets=False,
+                          solver_name="cadical195", timeout_in_seconds=60):
+        """Check whether a fixed key admits any exact retained-trail quartet.
+
+        A SAT result includes the first plaintext of one witness. UNSAT is a
+        proof for this key and retained trail; TIMEOUT makes no feasibility
+        claim. The optional PySAT package supplies the named SAT solver.
+        """
+        if timeout_in_seconds is not None and timeout_in_seconds <= 0:
+            raise ValueError("timeout_in_seconds must be positive or None")
+        try:
+            from pysat.solvers import Solver  # noqa: F401 - optional dependency check
+        except ImportError as exc:
+            raise ImportError("Install python-sat to check quartet feasibility") from exc
+        started = time.monotonic()
+        clauses, _, _ = self.build(
+            trail, fixed_key=fixed_key, fixed_input_bits=fixed_input_bits,
+            exclude_returning_quartets=exclude_returning_quartets,
+        )
+        names, numeric = create_numerical_cnf(clauses)
+        identifiers = {name: index + 1 for index, name in enumerate(names)}
+        input_ids = [identifiers[_bit(f"quartet_0_{self.data}", position)]
+                     for position in range(self.data_width)]
+        # Panel checks invoke this method from threads; spawning avoids
+        # forking a multithreaded Python process.
+        context = multiprocessing.get_context("spawn")
+        output = context.Queue()
+        process = context.Process(
+            target=_feasibility_worker,
+            args=(numeric, input_ids, solver_name, output),
+        )
+        process.start()
+        process.join(timeout_in_seconds)
+        metadata = {
+            "event": "retained_boomerang_trail_feasibility",
+            "fixed_key": fixed_key,
+            "fixed_input_bits": fixed_input_bits,
+            "exclude_returning_quartets": exclude_returning_quartets,
+            "solver_name": solver_name,
+            "timeout_in_seconds": timeout_in_seconds,
+            "clauses": len(clauses),
+            "variables": len(names),
+        }
+        if process.is_alive():
+            process.terminate()
+            process.join()
+            output.close()
+            return {**metadata, "status": "TIMEOUT", "first_plaintext": None,
+                    "elapsed_seconds": time.monotonic() - started}
+        try:
+            outcome, *payload = output.get(timeout=1)
+        except Empty as exc:
+            raise RuntimeError(
+                f"SAT process exited without a result: {process.exitcode}"
+            ) from exc
+        finally:
+            output.close()
+        if outcome != "ok":
+            raise RuntimeError(f"SAT solver failed: {payload[0]}")
+        feasible, first_plaintext = payload
+        return {**metadata,
+                "status": "SATISFIABLE" if feasible else "UNSATISFIABLE",
+                "first_plaintext": hex(first_plaintext) if feasible else None,
+                "elapsed_seconds": time.monotonic() - started}
+
+    def check_feasibility_over_keys(self, trail, keys, fixed_input_bits=None,
+                                    exclude_returning_quartets=False,
+                                    solver_name="cadical195", timeout_in_seconds=60,
+                                    workers=1):
+        """Check one fixed trail over a prespecified panel of distinct keys."""
+        keys = [int(key) for key in keys]
+        if not keys or len(keys) != len(set(keys)):
+            raise ValueError("keys must be nonempty and distinct")
+        if not 0 < workers <= len(keys):
+            raise ValueError("workers must be between one and the number of keys")
+
+        def check(key):
+            return self.check_feasibility(
+                trail, fixed_key=key, fixed_input_bits=fixed_input_bits,
+                exclude_returning_quartets=exclude_returning_quartets,
+                solver_name=solver_name, timeout_in_seconds=timeout_in_seconds,
+            )
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            per_key = list(pool.map(check, keys))
+        return {
+            "event": "retained_boomerang_trail_feasibility_over_keys",
+            "keys": keys, "number_of_keys": len(keys),
+            "fixed_input_bits": fixed_input_bits,
+            "solver_name": solver_name,
+            "timeout_in_seconds_per_key": timeout_in_seconds,
+            "workers": workers,
+            "per_key": per_key,
+            "sat_keys": sum(item["status"] == "SATISFIABLE" for item in per_key),
+            "unsat_keys": sum(item["status"] == "UNSATISFIABLE" for item in per_key),
+            "timeout_keys": sum(item["status"] == "TIMEOUT" for item in per_key),
+        }
 
     def count(self, trail, fixed_key=None, fixed_input_bits=None,
               exclude_returning_quartets=False, epsilon=0.3, delta=0.05,
