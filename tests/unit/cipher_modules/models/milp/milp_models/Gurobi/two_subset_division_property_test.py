@@ -60,6 +60,10 @@ def test_unsupported_component_raises():
         milp.add_fsr_constraints(None)
     with pytest.raises(NotImplementedError):
         milp.add_modmul_constraints(None)
+    with pytest.raises(NotImplementedError):
+        milp.add_variable_rotate_constraints(None)
+    with pytest.raises(NotImplementedError):
+        milp.add_variable_shift_constraints(None)
 
 
 @pytest.mark.skip(reason="Requires Gurobi license")

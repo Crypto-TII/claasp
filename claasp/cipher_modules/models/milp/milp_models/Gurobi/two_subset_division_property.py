@@ -49,7 +49,8 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
     (:meth:`add_modadd_constraints`) and ``NOT`` (:meth:`add_not_constraints`, transparent)
     have their two-subset rules, and constants are transparent
     (:meth:`add_constant_constraints`); the components without a 2SDP rule yet
-    (MODMUL, FSR) raise :class:`NotImplementedError` until an override is added.
+    (MODMUL, FSR, and the rotation and shift by a variable amount) raise :class:`NotImplementedError`
+    until an override is added.
     Requires a Gurobi license.
     """
 
@@ -290,6 +291,12 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
 
     def add_fsr_constraints(self, component):
         self._unsupported("FSR")
+
+    def add_variable_rotate_constraints(self, component):
+        self._unsupported("ROTATE_BY_VARIABLE_AMOUNT")
+
+    def add_variable_shift_constraints(self, component):
+        self._unsupported("SHIFT_BY_VARIABLE_AMOUNT")
 
     def _keyless_submodel(self, keep_round_key_injection):
         """2SDP sub-model on the key-schedule-removed cipher, carrying the solver params and encoding."""
