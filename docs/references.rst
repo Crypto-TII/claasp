@@ -136,6 +136,11 @@
         Cryptology ePrint Archive, Paper 2022/837,
         https://eprint.iacr.org/2022/837)
 
+.. [BNS2026]
+        Beyne T., Neyt A., Sajjad A. : *Differential Cryptanalysis of
+        ARADI* : In IACR Transactions on Symmetric Cryptology 2026(3) :
+        https://doi.org/10.46586/tosc.avomjbv793gq
+
 .. [BGHR2023]
         Bellini E., Gerault D., Hambitzer A., Rossi M. : *A Cipher-Agnostic
         Neural Training Pipeline with Automated Finding of Good Input
