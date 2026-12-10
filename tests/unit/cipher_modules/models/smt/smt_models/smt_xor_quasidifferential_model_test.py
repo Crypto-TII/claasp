@@ -1,4 +1,6 @@
 
+import io
+from contextlib import redirect_stdout
 from fractions import Fraction
 
 import pytest
@@ -648,22 +650,25 @@ def test_unused_internal_output_bits_do_not_create_fixed_key_trails(producer):
         assert observed==estimated==1.0
 
 
-def test_trail_basis_average_hint_and_weight_without_characteristic(capsys):
+def test_trail_basis_average_hint_and_weight_without_characteristic():
     # 0x1f -> 0x29 over two rounds: four characteristics of weight 8, none lighter, two of them
-    # with 16 deterministic trails, so listing prints the hint.
+    # with 16 deterministic trails, so listing prints the hint. The output is caught with
+    # redirect_stdout, since capsys is not available with pytest-isolate.
     cipher = ToySPN1(number_of_rounds=2)
     fixed_values = [
         set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
         set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x1F, 6, "big")),
         set_fixed_variables("cipher_output_1_6", "equal", range(6), integer_to_bit_list(0x29, 6, "big")),
     ]
-    listed, with_basis = (
-        SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
-            8, min_weight=8, fixed_values=fixed_values, use_trail_basis=use_trail_basis
+    output = io.StringIO()
+    with redirect_stdout(output):
+        listed, with_basis = (
+            SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+                8, min_weight=8, fixed_values=fixed_values, use_trail_basis=use_trail_basis
+            )
+            for use_trail_basis in (False, True)
         )
-        for use_trail_basis in (False, True)
-    )
-    assert "deterministic trails" in capsys.readouterr().out
+    assert "deterministic trails" in output.getvalue()
     assert listed["estimated_probability"] == with_basis["estimated_probability"] == 2.0**-6
 
     smt = SmtXorQuasidifferentialModel(cipher)
