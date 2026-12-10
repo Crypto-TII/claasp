@@ -17,11 +17,17 @@
 
 import time
 from collections import defaultdict
+from fractions import Fraction
 
 from claasp.cipher_modules.models.smt import solvers
 from claasp.cipher_modules.models.smt.smt_model import SmtModel
 from claasp.cipher_modules.models.smt.utils import constants, utils
-from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values, set_component_solution
+from claasp.cipher_modules.models.utils import (
+    get_single_key_scenario_format_for_fixed_values,
+    integer_to_bit_list,
+    set_component_solution,
+    set_fixed_variables,
+)
 
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
@@ -36,6 +42,10 @@ from claasp.name_mappings import (
     WORD_OPERATION,
     XOR_QUASIDIFFERENTIAL,
 )
+
+# The basis costs d + 3 solver calls per characteristic and listing 2^d, so from 2^d = 16 on the basis
+# might be cheaper.
+BASIS_HINT_TRAILS = 16
 
 
 class SmtXorQuasidifferentialModel(SmtModel):
@@ -52,6 +62,12 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
     The trail whose masks are all zero IS the differential characteristic, with the same weight, so
     the lowest weight found here always equals the one the differential model finds.
+
+    The deterministic quasidifferential trails of a characteristic, those of its own weight, form a
+    vector space, so a basis of d of them gives the sum of all 2^d for any key ([BNS2026]_).
+    ``estimate_fixed_key_probability`` with ``use_trail_basis=True`` uses such bases and lists only
+    the heavier trails; ``estimate_fixed_key_probability_distribution`` uses only the bases and
+    returns ``{probability: share of keys}``.
 
     INPUT:
 
@@ -1473,6 +1489,9 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         Ninety-six trails at weight 0 on one round of 8-bit Speck: they share the characteristic and
         differ in their masks, which is what makes a trail finer than a characteristic.
+
+        At the weight of a characteristic its trails form a vector space, so listing them is not
+        needed: ``find_deterministic_xor_quasidifferential_trail_basis`` finds a basis of them.
         """
         solutions, _ = self._solutions_at_weight(fixed_weight, fixed_values, fixed_masks or [], solver_name, None, None)
 
@@ -1524,6 +1543,437 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         return solutions_list
 
+    def find_deterministic_xor_quasidifferential_trail_basis(
+        self, fixed_weight, fixed_values=[], fixed_masks=None, solver_name=solvers.SOLVER_DEFAULT
+    ):
+        """
+        Return a basis of the deterministic trails of one characteristic, and its weak-key class.
+
+        The deterministic trails, those of the characteristic's own weight w, form a vector space,
+        so a basis of d of them stands for all 2^d ([BR2022]_, Theorem 4.2 (1); [BNS2026]_,
+        Section 3.1). It costs d + 2 solver calls (the characteristic, d trails, a last empty one):
+        each new trail has a zero mask on the leading bit of every trail found so far and a
+        non-zero mask elsewhere, so it lies outside their span, and none is left exactly when the
+        span is complete.
+
+        A basis trail with key mask m and sign s gives the key equation m . k = 1 if s = -1, else 0.
+        For keys solving every equation the 2^d trails add up to 2^(d - w), an estimate of the
+        characteristic's probability since heavier trails are left out; for every other key they
+        cancel and the probability is exactly zero ([BR2022]_, Theorem 4.2 (2)). The differences
+        come from the trail with all masks zero, so the basis belongs to that one characteristic.
+
+        INPUT:
+
+        - ``fixed_weight`` -- **integer**; the weight of the characteristic (above it the trails are
+          not a vector space)
+        - ``fixed_values`` -- **list** (default: `[]`); the differences of the characteristic, built
+          with ``set_fixed_variables``
+        - ``fixed_masks`` -- **list** (default: `None`); the boundary masks, which must be zero; with
+          ``None`` they come from ``boundary_masks``
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+
+        Returns a dict with:
+
+        - ``"characteristic"``: the trail with all masks zero;
+        - ``"trails"``: the basis, one solution per trail;
+        - ``"dimension"``: d, the number of basis trails;
+        - ``"key_equations"``: one ``(key_mask, value)`` pair per basis trail;
+        - ``"key_rank"``: the rank of the key equations;
+        - ``"weak_key_fraction"``: the share of keys solving them, 2^-key_rank, or 0 if no key does;
+        - ``"probability_in_class"``: 2^(d - w) for those keys, or 0 if no key solves them.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: toyspn = ToySPN1(number_of_rounds=2)
+            sage: differences = {INPUT_PLAINTEXT: 0x09, 'intermediate_output_0_5': 0x3d, 'cipher_output_1_6': 0x29}
+            sage: fixed_values = [set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6)] + [
+            ....:     set_fixed_variables(component_id, 'equal', range(6), integer_to_bit_list(difference, 6, 'big'))
+            ....:     for component_id, difference in differences.items()]
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: basis = smt.find_deterministic_xor_quasidifferential_trail_basis(8, fixed_values=fixed_values)
+            sage: basis['dimension'], basis['key_rank'], basis['weak_key_fraction'], basis['probability_in_class']
+            (3, 3, Fraction(1, 8), 0.03125)
+
+        The 2^3 trails of this weight-8 characteristic come from 5 solver calls, and give 2^-5 to one
+        key in 8 and 0 to the others.
+        """
+        if fixed_masks is None:
+            fixed_masks = self.boundary_masks()
+
+        self.build_xor_quasidifferential_trail_model(weight=fixed_weight, fixed_variables=fixed_values)
+        self._constrain_weight_exactly(fixed_weight)
+        self._apply_fixed_masks(fixed_masks)
+        model = self._model_constraints[: -len(constants.MODEL_SUFFIX)]
+        mask_ids = self._mask_ids()
+
+        self._model_constraints = (
+            model + [utils.smt_assert(utils.smt_not(mask_id)) for mask_id in mask_ids] + constants.MODEL_SUFFIX
+        )
+        characteristic = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+
+        if characteristic["total_weight"] is None:
+            raise ValueError(
+                f"No characteristic of weight {fixed_weight} satisfies fixed_values with zero masks: "
+                "the basis exists only at the weight of the characteristic."
+            )
+
+        model += [
+            utils.smt_assert(bit if value else utils.smt_not(bit))
+            for bit, value in self._difference_bits(characteristic)
+        ]
+
+        key_input_names = self._key_inputs()
+        trails = []
+        key_equations = []
+        leading_bits = set()
+
+        while len(leading_bits) < len(mask_ids):
+            outside_span = [utils.smt_assert(utils.smt_not(mask_ids[bit])) for bit in leading_bits]
+            others = [mask_id for bit, mask_id in enumerate(mask_ids) if bit not in leading_bits]
+            outside_span.append(utils.smt_assert(utils.smt_or(others)))
+            self._model_constraints = model + outside_span + constants.MODEL_SUFFIX
+            solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+
+            if solution["total_weight"] is None:
+                break
+
+            masks = solution["qdt_variable_assignment"]
+            leading_bits.add(max(bit for bit, mask_id in enumerate(mask_ids) if masks.get(mask_id, 0)))
+            record = self._trail_record(solution, key_input_names, 0)
+            key_equations.append((record["key_mask"], int(record["sign"] == -1)))
+            trails.append(solution)
+
+        key_rank, solvable = self._gf2_rank(key_equations)
+
+        return {
+            "characteristic": characteristic,
+            "trails": trails,
+            "dimension": len(trails),
+            "key_equations": key_equations,
+            "key_rank": key_rank,
+            "weak_key_fraction": Fraction(1, 2**key_rank) if solvable else Fraction(0),
+            "probability_in_class": 2.0 ** (len(trails) - int(fixed_weight)) if solvable else 0.0,
+        }
+
+    @staticmethod
+    def combine_deterministic_xor_quasidifferential_trail_bases(bases):
+        """
+        Return ``{probability: share of keys}`` from the bases of a differential's characteristics.
+
+        For one key the probability of the differential is the sum of its characteristics', and each
+        characteristic adds its ``probability_in_class`` only for the keys of its own weak-key class
+        ([BNS2026]_, Section 3.2). The share of keys that falls in exactly a given set of classes
+        comes from the ranks of the joined key equations, by inclusion-exclusion over the subsets of
+        characteristics, so the cost grows as 2^(number of characteristics).
+
+        INPUT:
+
+        - ``bases`` -- **list**; results of ``find_deterministic_xor_quasidifferential_trail_basis``,
+          for characteristics of the same differential of the same cipher
+
+        Returns a dict from each probability to the share of keys that get it.
+
+        EXAMPLES:
+
+        The two characteristics of [BNS2026]_, Example 2, with K1 = k0 + k1, K2 = k2 + k3 and
+        K3 = k4: the first gives 2^-7 when K1 + K2 = 1, and the second 2^-9 when K1 = 0, K2 = 1 and
+        K3 = 0::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: first = {'key_equations': [(0b01111, 1)], 'probability_in_class': float(2**-7)}
+            sage: second = {'key_equations': [(0b00011, 0), (0b01100, 1), (0b10000, 0)],
+            ....:           'probability_in_class': float(2**-9)}
+            sage: SmtXorQuasidifferentialModel.combine_deterministic_xor_quasidifferential_trail_bases([first, second])
+            {0.0: Fraction(1, 2), 0.0078125: Fraction(3, 8), 0.009765625: Fraction(1, 8)}
+        """
+        number_of_subsets = 1 << len(bases)
+
+        # Start from the share of keys solving the equations of AT LEAST the characteristics in a
+        # subset, and turn it into EXACTLY those characteristics by Mobius inversion.
+        shares = []
+        for subset in range(number_of_subsets):
+            equations = [
+                equation
+                for index, basis in enumerate(bases)
+                if subset >> index & 1
+                for equation in basis["key_equations"]
+            ]
+            rank, solvable = SmtXorQuasidifferentialModel._gf2_rank(equations)
+            shares.append(Fraction(1, 2**rank) if solvable else Fraction(0))
+
+        for index in range(len(bases)):
+            for subset in range(number_of_subsets):
+                if not subset >> index & 1:
+                    shares[subset] -= shares[subset | 1 << index]
+
+        distribution = defaultdict(Fraction)
+        for subset, share in enumerate(shares):
+            if share:
+                probability = sum(
+                    (basis["probability_in_class"] for index, basis in enumerate(bases) if subset >> index & 1), 0.0
+                )
+                distribution[probability] += share
+
+        return dict(sorted(distribution.items()))
+
+    @staticmethod
+    def _gf2_rank(equations):
+        """
+        Return the rank of a linear system over GF(2), and whether it has a solution.
+
+        INPUT:
+
+        - ``equations`` -- **list**; ``(row, value)`` pairs, each row an integer read as a bit vector
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: SmtXorQuasidifferentialModel._gf2_rank([(0b011, 1), (0b110, 0), (0b101, 1)])
+            (2, True)
+            sage: SmtXorQuasidifferentialModel._gf2_rank([(0b011, 1), (0b110, 0), (0b101, 0)])
+            (2, False)
+        """
+        pivots = {}
+        solvable = True
+
+        for row, value in equations:
+            row, value = int(row), int(value)
+
+            while row:
+                leading_bit = row.bit_length() - 1
+
+                if leading_bit not in pivots:
+                    pivots[leading_bit] = (row, value)
+                    break
+
+                pivot_row, pivot_value = pivots[leading_bit]
+                row ^= pivot_row
+                value ^= pivot_value
+
+            if not row and value:
+                solvable = False
+
+        return len(pivots), solvable
+
+    def estimate_fixed_key_probability_distribution(
+        self, max_weight, fixed_values=[], fixed_masks=None, solver_name=solvers.SOLVER_DEFAULT
+    ):
+        """
+        Return how the fixed-key probability of a differential spreads over the keys ([BNS2026]_).
+
+        Each characteristic of weight at most ``max_weight`` gets a basis of its deterministic trails
+        (``find_deterministic_xor_quasidifferential_trail_basis``), and their weak-key classes are
+        joined by ``combine_deterministic_xor_quasidifferential_trail_bases``, at a cost of
+        2^(number of characteristics). Heavier trails are left out, so this is an estimate, and a
+        probability 0 means 0 from the characteristics found. For one key with the heavier trails
+        too, use ``estimate_fixed_key_probability``.
+
+        INPUT:
+
+        - ``max_weight`` -- **integer**; the highest weight of a characteristic
+        - ``fixed_values`` -- **list** (default: `[]`); the differential, built with
+          ``set_fixed_variables``: the input and output differences, and the key difference
+        - ``fixed_masks`` -- **list** (default: `None`); the boundary masks, which must be zero; with
+          ``None`` they come from ``boundary_masks``
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+
+        Returns a dict with:
+
+        - ``"bases"``: the result of ``find_deterministic_xor_quasidifferential_trail_basis`` for
+          each characteristic;
+        - ``"distribution"``: a dict from each probability to the share of keys that get it.
+
+        EXAMPLES:
+
+        The differential 0x09 -> 0x29 over two rounds of ToySPN1 has four characteristics of weight
+        8, each worth 2^-5 to its own eighth of the keys::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: toyspn = ToySPN1(number_of_rounds=2)
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: result = smt.estimate_fixed_key_probability_distribution(8, fixed_values=fixed_values)
+            sage: [(basis['dimension'], basis['weak_key_fraction']) for basis in result['bases']]
+            [(3, Fraction(1, 8)), (3, Fraction(1, 8)), (3, Fraction(1, 8)), (3, Fraction(1, 8))]
+            sage: result['distribution']
+            {0.0: Fraction(23, 32), 0.03125: Fraction(1, 8), 0.0625: Fraction(1, 8), 0.125: Fraction(1, 32)}
+
+        Counting over all 64 plaintexts for each of the 64 keys gives the same distribution, while
+        the average over the keys is 4 * 2^-8 = 2^-6 for this differential.
+
+        The estimate is not always exact. Over three rounds, 0x04 -> 0x14 has one characteristic of
+        weight 6 with d = 1, so the basis gives 2^-5 to the 32 keys of its class. Counting gives 0
+        to 8 of them, 2^-5 to 16 and 2^-4 to 8, because of four trails of weight 7 that the basis
+        leaves out.
+        """
+        bases = [
+            self._basis_of(characteristic, fixed_masks, solver_name)
+            for characteristic in self._characteristics(max_weight, fixed_values, solver_name)
+        ]
+        return {"bases": bases, "distribution": self.combine_deterministic_xor_quasidifferential_trail_bases(bases)}
+
+    def _characteristics(self, max_weight, fixed_values, solver_name):
+        """
+        Return every characteristic of weight at most ``max_weight``, one solver call each.
+
+        A characteristic is a trail whose masks are all zero.
+
+        INPUT:
+
+        - ``max_weight`` -- **integer**; the highest weight of a characteristic
+        - ``fixed_values`` -- **list**; can be created using ``set_fixed_variables`` method
+        - ``solver_name`` -- **string**; the name of the solver
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: [c['total_weight'] for c in smt._characteristics(8, fixed_values, 'Z3_EXT')]
+            [8.0, 8.0, 8.0, 8.0]
+        """
+        self.build_xor_quasidifferential_trail_model(weight=max_weight, fixed_variables=fixed_values)
+        model = self._model_constraints[: -len(constants.MODEL_SUFFIX)] + [
+            utils.smt_assert(utils.smt_not(mask_id)) for mask_id in self._mask_ids()
+        ]
+        characteristics = []
+        self._model_constraints = model + constants.MODEL_SUFFIX
+        solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+
+        while solution["total_weight"] is not None:
+            characteristics.append(solution)
+            model.append(utils.smt_assert(utils.smt_or(self._blocking_clause_operands(solution))))
+            self._model_constraints = model + constants.MODEL_SUFFIX
+            solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+
+        return characteristics
+
+    def _basis_of(self, characteristic, fixed_masks, solver_name):
+        """
+        Return ``find_deterministic_xor_quasidifferential_trail_basis`` for one characteristic.
+
+        Every difference of the characteristic is fixed, which also lets the S-boxes keep only the
+        transitions of the characteristic.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; a trail with all masks zero, as ``_characteristics``
+          returns it
+        - ``fixed_masks`` -- **list**; the boundary masks, or ``None`` for ``boundary_masks``
+        - ``solver_name`` -- **string**; the name of the solver
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
+            sage: smt._basis_of(characteristic, None, 'Z3_EXT')['dimension']
+            3
+        """
+        return self.find_deterministic_xor_quasidifferential_trail_basis(
+            int(characteristic["total_weight"]),
+            fixed_values=self._pinned_differences(characteristic),
+            fixed_masks=fixed_masks,
+            solver_name=solver_name,
+        )
+
+    def _pinned_differences(self, characteristic):
+        """
+        Return the ``fixed_values`` fixing every input and component difference of a characteristic.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; a trail with all masks zero, as ``_characteristics``
+          returns it
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
+            sage: pinned = smt._pinned_differences(characteristic)
+            sage: pinned[0]['component_id'], pinned[0]['bit_values'], pinned[-1]['component_id']
+            ('plaintext', [0, 0, 1, 0, 0, 1], 'cipher_output_1_6')
+        """
+        return [
+            set_fixed_variables(
+                id_,
+                "equal",
+                range(size),
+                integer_to_bit_list(int(characteristic["components_values"][id_]["value"], 16), size, "big"),
+            )
+            for id_, size in list(zip(self._cipher.inputs, self._cipher.inputs_bit_size))
+            + [(component.id, component.output_bit_size) for component in self._cipher.all_components()]
+        ]
+
+    def _heavier_trail_searches(self, characteristics, min_weight, max_weight):
+        """
+        Return the ``(fixed_values, weight)`` searches for each characteristic's heavier trails.
+
+        Each search pins the characteristic's differences and runs from just above its weight (or
+        from ``min_weight``) up to ``max_weight``.
+
+        INPUT:
+
+        - ``characteristics`` -- **list**; every characteristic of weight at most ``max_weight``, as
+          ``_characteristics`` returns them
+        - ``min_weight`` -- **integer**; the lowest weight to list
+        - ``max_weight`` -- **integer**; the highest weight to list
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristics = smt._characteristics(10, fixed_values, 'Z3_EXT')
+            sage: [weight for _, weight in smt._heavier_trail_searches(characteristics, 0, 10)]
+            [9, 10, 9, 10, 9, 10, 9, 10]
+        """
+        searches = []
+
+        for characteristic in characteristics:
+            pinned = self._pinned_differences(characteristic)
+            lowest = max(min_weight, int(characteristic["total_weight"]) + 1)
+            searches += [(pinned, weight) for weight in range(lowest, max_weight + 1)]
+
+        return searches
+
     def estimate_fixed_key_probability(
         self,
         max_weight,
@@ -1534,6 +1984,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         key=None,
         max_trails_per_weight=None,
         timeout_per_weight=None,
+        use_trail_basis=False,
     ):
         """
         Estimate a probability by summing the signed correlations of quasidifferential trails.
@@ -1587,9 +2038,13 @@ class SmtXorQuasidifferentialModel(SmtModel):
         - ``key`` -- **integer** (default: `None`); the key whose fixed-key probability is returned,
           or ``None`` for the average over all keys
         - ``max_trails_per_weight`` -- **integer** (default: `None`); stop enumerating a weight
-          after this many trails.
+          after this many trails. With ``use_trail_basis`` it applies to each characteristic's
+          search at each weight.
         - ``timeout_per_weight`` -- **integer** (default: `None`); stop enumerating a weight after
-          this many seconds. Checked between solver calls, so one slow call can overrun it.
+          this many seconds. Checked between solver calls, so one slow call can overrun it. With
+          ``use_trail_basis`` it applies to each characteristic's search at each weight.
+        - ``use_trail_basis`` -- **boolean** (default: `False`); take the deterministic trails of each
+          characteristic from a basis ([BNS2026]_) instead of listing them. Same result, see below.
 
         A weight is reported truncated whenever a bound stopped the loop, even if no further trail
         existed: telling the two apart would take the very solver call the bound was there to avoid.
@@ -1614,19 +2069,40 @@ class SmtXorQuasidifferentialModel(SmtModel):
         characteristic, as in rectangle.py's own reference script), leaving primarily masks to
         enumerate.
 
+        The trails at a characteristic's own weight w (none weighs less) are its deterministic
+        trails: 2^d of them, a vector space ([BR2022]_, Theorem 4.2), adding up to 2^(d - w) or 0
+        for a fixed key. With ``use_trail_basis=True`` the sum takes three steps:
+
+        1. find every characteristic of weight at most ``max_weight`` (all masks zero);
+        2. for each one, find a basis of its deterministic trails, and add 2^(d - w) if ``key``
+           solves its key equations;
+        3. list its heavier trails, with its differences pinned, up to ``max_weight``.
+
+        Both ways give the same value when nothing is truncated; the bounds apply to step 3 only. A
+        characteristic costs d + 3 solver calls with the basis against 2^d without: cheaper for
+        large d, two calls more for d = 0 or 1, which is why it is not the default. Without it, a
+        hint is printed when a characteristic has ``BASIS_HINT_TRAILS`` deterministic trails. For
+        every key at once, from the deterministic trails only, see
+        ``estimate_fixed_key_probability_distribution``.
+
         Returns a dict with:
 
         - ``"trails"``: one entry per summed trail, with its ``"sign"``, ``"weight"``,
-          ``"key_mask"``, ``"key_mask_per_input"`` and signed ``"correlation"``;
+          ``"key_mask"``, ``"key_mask_per_input"`` and signed ``"correlation"``; with
+          ``use_trail_basis`` the deterministic trails are not listed here but in ``"bases"``;
         - ``"estimated_probability"``: the sum of all signed correlations;
         - ``"num_trails"``: how many trails were summed;
         - ``"num_trails_found"``: how many trails were found, including the ones that averaging over
           the keys discards;
         - ``"key"``: the ``key`` argument;
         - ``"averaged_over_keys"``: whether ``key`` was ``None``;
-        - ``"truncated"``: whether a bound cut any weight short, i.e. whether
-          ``"estimated_probability"`` is a partial sum;
-        - ``"truncated_weights"``: the weights it cut short.
+        - ``"truncated"``: whether ``max_trails_per_weight`` or ``timeout_per_weight`` cut a weight
+          short; trails above ``max_weight`` are never searched, so ``False`` does not mean the sum
+          is complete;
+        - ``"truncated_weights"``: the weights it cut short;
+        - ``"bases"``: with ``use_trail_basis``, the result of
+          ``find_deterministic_xor_quasidifferential_trail_basis`` for each characteristic, else
+          ``[]``.
 
         EXAMPLES::
 
@@ -1670,23 +2146,59 @@ class SmtXorQuasidifferentialModel(SmtModel):
             2 0.0 False
 
         Both values are exact: counting over all 64 plaintexts gives 0.25 for key 0 and 0 for key 2.
+
+        The differential 0x1f -> 0x29 has four characteristics of weight 8, with 2^4, 2^3, 2^3 and
+        2^4 deterministic trails. Listing them prints the hint, and the basis gives the same sum with
+        no trail listed (27 solver calls instead of 49; counting also gives 2^-4 for this key):
+
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x1f, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big')),
+            ....: ]
+            sage: listed = SmtXorQuasidifferentialModel(toyspn).estimate_fixed_key_probability(
+            ....:     max_weight=8, min_weight=8, fixed_values=fixed_values, key=0x2a)
+            A characteristic of weight 8 has at least 16 deterministic trails. With use_trail_basis=True, ...
+            sage: with_basis = SmtXorQuasidifferentialModel(toyspn).estimate_fixed_key_probability(
+            ....:     max_weight=8, min_weight=8, fixed_values=fixed_values, key=0x2a, use_trail_basis=True)
+            sage: listed['estimated_probability'], with_basis['estimated_probability']
+            (0.0625, 0.0625)
+            sage: len(listed['trails']), len(with_basis['trails']), sorted(b['dimension'] for b in with_basis['bases'])
+            (48, 0, [3, 3, 4, 4])
         """
         if fixed_masks is None:
             fixed_masks = self.boundary_masks()
 
         key_input_names = self._key_inputs()
         trails = []
-        total = 0.0
-        num_trails = 0
-        num_trails_found = 0
         truncated_weights = []
+        characteristics = self._characteristics(max_weight, fixed_values, solver_name) if use_trail_basis else []
+        bases = [
+            self._basis_of(characteristic, fixed_masks, solver_name)
+            for characteristic in characteristics
+            if characteristic["total_weight"] >= min_weight
+        ]
+        total, num_trails, num_trails_found = self._sum_of_deterministic_trails(bases, key)
 
-        for weight in range(min_weight, max_weight + 1):
+        # Without the basis: every trail of the differential, weight by weight. With it: only the heavier
+        # trails, one characteristic at a time with its differences pinned.
+        if use_trail_basis:
+            searches = self._heavier_trail_searches(characteristics, min_weight, max_weight)
+        else:
+            searches = [(fixed_values, weight) for weight in range(min_weight, max_weight + 1)]
+
+        for values, weight in searches:
             solutions, truncated = self._solutions_at_weight(
-                weight, fixed_values, fixed_masks, solver_name, max_trails_per_weight, timeout_per_weight
+                weight,
+                values,
+                fixed_masks,
+                solver_name,
+                max_trails_per_weight,
+                timeout_per_weight,
+                suggest_basis=not use_trail_basis,
             )
 
-            if truncated:
+            if truncated and weight not in truncated_weights:
                 truncated_weights.append(weight)
 
             num_trails_found += len(solutions)
@@ -1709,8 +2221,51 @@ class SmtXorQuasidifferentialModel(SmtModel):
             "key": key,
             "averaged_over_keys": key is None,
             "truncated": bool(truncated_weights),
-            "truncated_weights": truncated_weights,
+            "truncated_weights": sorted(truncated_weights),
+            "bases": bases,
         }
+
+    @staticmethod
+    def _sum_of_deterministic_trails(bases, key):
+        """
+        Return the sum of the deterministic trails of some characteristics, from their bases.
+
+        The 2^d trails of a basis add up to 2^(d - w) for the keys of its class and to 0 for the
+        others. Averaged over the keys only the trails with a zero key mask count: there are
+        2^(d - key_rank) of them, and they add up to 2^(d - w) times the share of the class.
+
+        INPUT:
+
+        - ``bases`` -- **list**; results of ``find_deterministic_xor_quasidifferential_trail_basis``
+        - ``key`` -- **integer**; the key, or ``None`` to average over all keys
+
+        Returns the sum, the number of trails summed, and the number of trails the bases stand for,
+        as ``estimate_fixed_key_probability`` counts them.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from fractions import Fraction
+            sage: one_trail = {'dimension': 1, 'key_rank': 1, 'key_equations': [(0b11, 1)],
+            ....:              'probability_in_class': float(2**-7), 'weak_key_fraction': Fraction('1/2')}
+            sage: [SmtXorQuasidifferentialModel._sum_of_deterministic_trails([one_trail], key) for key in (0b01, 0b11, None)]
+            [(0.0078125, 2, 2), (0.0, 2, 2), (0.00390625, 1, 2)]
+        """
+        total = 0.0
+        num_trails = 0
+        num_trails_found = 0
+
+        for basis in bases:
+            num_trails_found += 2 ** basis["dimension"]
+            if key is None:
+                num_trails += 2 ** (basis["dimension"] - basis["key_rank"])
+                total += basis["probability_in_class"] * basis["weak_key_fraction"]
+            else:
+                num_trails += 2 ** basis["dimension"]
+                if all(bin(mask & key).count("1") % 2 == value for mask, value in basis["key_equations"]):
+                    total += basis["probability_in_class"]
+
+        return total, num_trails, num_trails_found
 
     def boundary_masks(self):
         """
@@ -1793,7 +2348,14 @@ class SmtXorQuasidifferentialModel(SmtModel):
             )
 
     def _solutions_at_weight(
-        self, weight, fixed_values, fixed_masks, solver_name, max_trails_per_weight, timeout_per_weight
+        self,
+        weight,
+        fixed_values,
+        fixed_masks,
+        solver_name,
+        max_trails_per_weight,
+        timeout_per_weight,
+        suggest_basis=False,
     ):
         """
         Return every trail of exactly ``weight``, and whether a bound cut the enumeration short.
@@ -1810,6 +2372,9 @@ class SmtXorQuasidifferentialModel(SmtModel):
         - ``solver_name`` -- **string**; the name of the solver
         - ``max_trails_per_weight`` -- **integer**; stop after this many trails, or ``None``
         - ``timeout_per_weight`` -- **integer**; stop after this many seconds, or ``None``
+        - ``suggest_basis`` -- **boolean** (default: `False`); print a hint once a characteristic of
+          weight ``weight`` has ``BASIS_HINT_TRAILS`` trails here, i.e. at least that many
+          deterministic trails
 
         EXAMPLES::
 
@@ -1833,6 +2398,8 @@ class SmtXorQuasidifferentialModel(SmtModel):
         self._constrain_weight_exactly(weight)
         self._apply_fixed_masks(fixed_masks)
         building_time = time.time() - start_building_time
+        mask_ids = self._mask_ids()
+        trails_per_characteristic = {}
         solutions = []
         started_at = time.time()
         solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
@@ -1840,6 +2407,9 @@ class SmtXorQuasidifferentialModel(SmtModel):
         while solution["total_weight"] is not None:
             solution["building_time_seconds"] = building_time
             solutions.append(solution)
+
+            if suggest_basis and self._count_trail_and_hint(solution, weight, mask_ids, trails_per_characteristic):
+                suggest_basis = False
 
             if max_trails_per_weight is not None and len(solutions) >= max_trails_per_weight:
                 return solutions, True
@@ -1856,6 +2426,50 @@ class SmtXorQuasidifferentialModel(SmtModel):
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
         return solutions, False
+
+    def _count_trail_and_hint(self, solution, weight, mask_ids, trails_per_characteristic):
+        """
+        Count a trail under its characteristic; print the hint and return ``True`` once that has
+        ``BASIS_HINT_TRAILS`` trails at its own weight, known when its all-zero-mask trail shows up.
+
+        INPUT:
+
+        - ``solution`` -- **dictionary**; a trail of weight ``weight``
+        - ``weight`` -- **integer**; the weight being listed
+        - ``mask_ids`` -- **list**; the mask variables, as ``_mask_ids`` returns them
+        - ``trails_per_characteristic`` -- **dictionary**; updated here: characteristic -> (number
+          of trails, whether ``weight`` is its own weight)
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x08, 6, 'big'))]
+            sage: characteristic = smt._characteristics(2, fixed_values, 'Z3_EXT')[0]
+            sage: counts = {}
+            sage: smt._count_trail_and_hint(characteristic, 2, smt._mask_ids(), counts), list(counts.values())
+            (False, [(1, True)])
+        """
+        differences = tuple(value for _, value in self._difference_bits(solution))
+        count, own_weight = trails_per_characteristic.get(differences, (0, False))
+        count += 1
+        own_weight = own_weight or not any(solution["qdt_variable_assignment"].get(mask_id) for mask_id in mask_ids)
+        trails_per_characteristic[differences] = (count, own_weight)
+
+        if own_weight and count >= BASIS_HINT_TRAILS:
+            print(
+                f"A characteristic of weight {weight} has at least {BASIS_HINT_TRAILS} deterministic trails. "
+                "With use_trail_basis=True, estimate_fixed_key_probability gets the same sum from a basis "
+                "of d trails in d + 2 solver calls, instead of listing all 2^d of them."
+            )
+            return True
+
+        return False
 
     def _key_inputs(self):
         """
@@ -1880,6 +2494,60 @@ class SmtXorQuasidifferentialModel(SmtModel):
             for input_id in self._cipher.inputs
             if input_id == INPUT_KEY or input_id.startswith(f"{INPUT_KEY}_")
         ]
+
+    def _mask_ids(self):
+        """
+        Return the mask variables of the model just built, without the ``qdt_dummy_`` copies.
+
+        INPUT:
+
+        - None
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: smt.build_xor_quasidifferential_trail_model()
+            sage: 'qdt_plaintext_0' in smt._mask_ids(), any(m.startswith('qdt_dummy_') for m in smt._mask_ids())
+            (True, False)
+        """
+        return [
+            variable_id
+            for variable_id in self._variables_list
+            if variable_id.startswith("qdt_") and not variable_id.startswith("qdt_dummy_")
+        ]
+
+    def _difference_bits(self, solution):
+        """
+        Return the difference bits of a trail (its characteristic) as ``(variable, value)`` pairs.
+
+        INPUT:
+
+        - ``solution`` -- **dictionary**; a solution returned by ``solve``
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import set_fixed_variables
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: smt.build_xor_quasidifferential_trail_model(weight=2, fixed_variables=[
+            ....:     set_fixed_variables('plaintext', 'equal', range(6), [0, 0, 1, 0, 0, 0])])
+            sage: smt._difference_bits(smt.solve('xor_quasidifferential'))[:3]
+            [('plaintext_0', 0), ('plaintext_1', 0), ('plaintext_2', 1)]
+        """
+        assignment = solution["qdt_variable_assignment"]
+        bits = [
+            f"{id_}_{position}"
+            for id_, bit_size in zip(self._cipher.inputs, self._cipher.inputs_bit_size)
+            for position in range(bit_size)
+        ] + [
+            f"{component.id}_{position}"
+            for component in self._cipher.all_components()
+            for position in range(component.output_bit_size)
+        ]
+        return [(bit, assignment[bit]) for bit in bits if bit in assignment]
 
     def _trail_record(self, solution, key_input_names, key):
         """
