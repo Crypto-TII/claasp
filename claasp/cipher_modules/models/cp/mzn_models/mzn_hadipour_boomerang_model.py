@@ -305,6 +305,7 @@ class MznHadipourBoomerangModel(MznModel):
         )
         self._value_witness_names = []
         self._native_counter_cache = None
+        self._differential_counters = {}
         keys = (
             "top_part_number_of_rounds",
             "middle_part_number_of_rounds",
@@ -418,6 +419,105 @@ class MznHadipourBoomerangModel(MznModel):
             result["differential_advantage_over_baseline"] = (
                 result["differential"]["probability"] - baseline[1]
             )
+        return result
+
+    def measure_boomerang_differential(
+        self, input_pair_difference, output_cross_pair_difference, trials,
+        seed=0, fixed_key=None, exclude_returning_quartets=False,
+        evaluator="numpy", batch_size=None,
+    ):
+        """Measure an external boomerang event with NumPy or CUDA.
+
+        A fixed ``fixed_key`` samples plaintexts under that master key; omit
+        it to sample a fresh uniform key on every trial of a block cipher.
+        Keyless permutations require no key. ``evaluator='numpy'`` is the
+        default reference path. ``evaluator='cuda'`` uses the fused quartet
+        kernel from :class:`CudaBoomerangCounter`, with one compilation per
+        cipher and batch size. ``evaluator='native'`` retains the C++ sampler.
+        Each evaluator samples its own documented seeded stream; probabilities
+        are comparable, but equal seeds need not select equal plaintexts.
+        This method measures the endpoint event, not an internal trail.
+
+        The result contains full and nondegenerate counts, a selected-event
+        probability, the raw counter output, and separate compilation and
+        sampling times. For CUDA, a positive witness is independently replayed
+        through CLAASP's C evaluator.
+        """
+        from claasp.cipher_modules.models.candidate_validation import (
+            _boomerang_baseline, _boomerang_measurement,
+        )
+
+        started = time.perf_counter()
+        cipher = self.original_cipher
+        keyed = INPUT_KEY in cipher.inputs
+        if fixed_key is not None and not keyed:
+            raise ValueError("A keyless permutation has no fixed_key")
+        if self.fixed_parameters:
+            raise ValueError("This measurement requires no model fixed parameters")
+        choices = {"numpy", "cuda", "native"}
+        if evaluator not in choices:
+            raise ValueError(f"evaluator must be one of {sorted(choices)}")
+        if batch_size is None:
+            batch_size = (1 << 14) if evaluator == "numpy" else (1 << 20)
+        if evaluator == "native" and batch_size != 1 << 20:
+            raise ValueError("The native evaluator has no batch_size option")
+        cache_key = (evaluator, batch_size)
+        cold = cache_key not in self._differential_counters
+        if cold:
+            if evaluator == "numpy":
+                from claasp.cipher_modules.models.numpy_boomerang_counter import NumpyBoomerangCounter
+                counter = NumpyBoomerangCounter(cipher, batch_size=batch_size)
+            elif evaluator == "cuda":
+                from claasp.cipher_modules.models.cuda_boomerang_counter import CudaBoomerangCounter
+                counter = CudaBoomerangCounter(cipher, batch_size=batch_size)
+            else:
+                from claasp.cipher_modules.models.native_boomerang_counter import NativeCounter
+                counter = NativeCounter(cipher)
+            self._differential_counters[cache_key] = counter
+        counter = self._differential_counters[cache_key]
+        fixed = {INPUT_KEY: int(fixed_key)} if fixed_key is not None else None
+        counting_started = time.perf_counter()
+        raw = counter.count(
+            int(input_pair_difference), int(output_cross_pair_difference),
+            trials=int(trials), seed=int(seed), fixed_parameters=fixed,
+        )
+        counted = time.perf_counter()
+        hits = (raw["nondegenerate_hits"] if exclude_returning_quartets
+                else raw["full_hits"])
+        probability = _boomerang_measurement(hits, raw["trials"], False)
+        baseline = _boomerang_baseline(
+            int(input_pair_difference), int(output_cross_pair_difference),
+            1 << counter.width, exclude_returning_quartets,
+        )
+        compilation = raw["compiler"].get(
+            "quartet_compile_seconds", raw["compiler"].get("compile_seconds", 0.0)
+        )
+        compilation = compilation if cold else 0.0
+        setup = max(0.0, counting_started - started - compilation)
+        verification = max(0.0, counted - counting_started - raw["sampling_seconds"])
+        result = {
+            "input_pair_difference": int(input_pair_difference),
+            "output_cross_pair_difference": int(output_cross_pair_difference),
+            "trials": raw["trials"], "seed": raw["seed"],
+            "fixed_key": fixed_key,
+            "sampling": "random_plaintexts" if fixed_key is not None or not keyed
+                        else "random_keys_and_plaintexts",
+            "evaluator": evaluator,
+            "exclude_returning_quartets": exclude_returning_quartets,
+            "differential": probability,
+            "full_quartets": raw["full_hits"],
+            "nondegenerate_quartets": raw["nondegenerate_hits"],
+            "returning_quartets": raw["returning_hits"],
+            "compile_seconds": compilation,
+            "setup_seconds": setup,
+            "sampling_seconds": raw["sampling_seconds"],
+            "verification_seconds": verification,
+            "elapsed_seconds": time.perf_counter() - started,
+            "counter": raw,
+        }
+        if baseline is not None:
+            result["random_permutation_baseline_probability"] = baseline[1]
+            result["differential_advantage_over_baseline"] = probability["probability"] - baseline[1]
         return result
 
     def _endpoint_trail(self, input_pair_difference, output_cross_pair_difference):
@@ -1653,6 +1753,11 @@ class MznHadipourBoomerangModel(MznModel):
             result["middle_weight"] = None
             result["weight_type"] = "outer_characteristic_weight"
         else:
+            if self.enforce_value_compatibility:
+                for name, item in components.items():
+                    item["retained_bit_positions"] = sorted(
+                        self._value_difference_bits.get(name, ())
+                    )
             result["weight_type"] = "local_characteristic_weight_estimate"
         return result
 
@@ -2004,6 +2109,199 @@ class MznHadipourBoomerangModel(MznModel):
             processes,
             all_solutions=False,
         )
+
+    def _as_rectangle_trail(self, result):
+        """Attach the per-quartet chosen-plaintext rectangle model estimate.
+
+        The two plaintext pairs are independently sampled. A uniform crossing
+        difference contributes 2^-n, where n is the cipher output width. The
+        result remains a characteristic estimate under the boomerang model's
+        local independence assumptions.
+        """
+        if result is None:
+            return None
+        if isinstance(result, list):
+            return [self._as_rectangle_trail(item) for item in result]
+        result = dict(result)
+        factors = result.get("boomerang_probability_factors") or {}
+        log2_boomerang = factors.get("log2_p_squared_q_squared_r")
+        n = self.original_cipher.output_bit_size
+        log2_rectangle = (log2_boomerang - n
+                          if log2_boomerang is not None else None)
+        result["rectangle_probability_factors"] = {
+            "probability": _probability_from_weight(-log2_rectangle)
+            if log2_rectangle is not None else None,
+            "log2_probability": log2_rectangle,
+            "weight": -log2_rectangle if log2_rectangle is not None else None,
+            "crossing_difference_bits": n,
+            "kind": "independent_pair_characteristic_estimate"
+            if log2_rectangle is not None else "middle_probability_unavailable",
+        }
+        return result
+
+    def find_one_rectangle_trail(self, fixed_values=None, solver_name=None,
+                                 timeout_in_seconds=None, processes=None):
+        """Find one rectangle characteristic and estimate its per-quartet probability.
+
+        Search constraints are those of :meth:`find_one_boomerang_trail`.
+        The returned ``rectangle_probability_factors`` apply the 2^-n
+        independent-pair crossing factor. They are unavailable in exact-middle
+        mode, where a quartet witness does not give a middle probability.
+        """
+        return self._as_rectangle_trail(self.find_one_boomerang_trail(
+            fixed_values, solver_name, timeout_in_seconds, processes))
+
+    def find_lowest_weight_rectangle_trail(
+        self, fixed_values=None, solver_name=None, timeout_in_seconds=None,
+        processes=None, optimize_round_split=False,
+    ):
+        """Minimize rectangle characteristic weight for a fixed cipher width.
+
+        The rectangle weight equals the boomerang model weight plus n, so the
+        optimum and solver proof status are inherited from the boomerang search.
+        ``optimize_round_split`` has the same semantics as in
+        :meth:`find_lowest_weight_boomerang_trail`.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+            sage: from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model import MznHadipourBoomerangModel
+            sage: cipher = SimonBlockCipher(number_of_rounds=3)
+            sage: split = dict(top_part_number_of_rounds=1, middle_part_number_of_rounds=1, bottom_part_number_of_rounds=1)
+            sage: model = MznHadipourBoomerangModel(cipher, split)
+            sage: result = model.find_lowest_weight_rectangle_trail(solver_name='gecode', timeout_in_seconds=10)  # optional - minizinc
+            sage: result['rectangle_probability_factors']['crossing_difference_bits'] == cipher.output_bit_size  # optional - minizinc
+            True
+        """
+        return self._as_rectangle_trail(self.find_lowest_weight_boomerang_trail(
+            fixed_values, solver_name, timeout_in_seconds, processes,
+            optimize_round_split))
+
+    def _as_rectangle_count(self, counted):
+        """Convert a four-path SAT projection to an independent-pair event."""
+        result = dict(counted)
+        n = self.original_cipher.output_bit_size
+        result["event"] = "retained_independent_pair_rectangle_trail"
+        result["crossing_difference_bits"] = n
+        result["counted_projection"] = "first_plaintext; one matching second plaintext per first"
+        if counted.get("probability") is not None:
+            result["boomerang_probability"] = counted["probability"]
+            result["probability"] = counted["probability"] * 2.0 ** -n
+            result["input_space_size"] = counted["input_space_size"] * (1 << n)
+            log2_value = counted.get("log2_probability")
+            result["log2_probability"] = log2_value - n if log2_value is not None else None
+            result["weight"] = -result["log2_probability"] if log2_value is not None else None
+            if interval := counted.get("probability_interval_at_confidence"):
+                result["probability_interval_at_confidence"] = [
+                    bound * 2.0 ** -n for bound in interval]
+        return result
+
+    def estimate_rectangle_trail_probability_for_fixed_key(
+        self, trail, key, epsilon=0.3, delta=0.05, seed=1,
+        timeout_in_seconds=120, inverse_cipher=None,
+    ):
+        """SAT-count a retained rectangle trail for two independent pairs.
+
+        The four-execution projected count is over the first plaintext. For
+        each satisfying first plaintext, exactly one second plaintext gives
+        the specified cross-ciphertext difference. The denominator is thus
+        enlarged by 2^n. The ApproxMC tolerance and confidence are inherited
+        from :meth:`estimate_boomerang_trail_probability_for_fixed_key`.
+        """
+        counted = self.estimate_boomerang_trail_probability_for_fixed_key(
+            trail, key, epsilon=epsilon, delta=delta, seed=seed,
+            timeout_in_seconds=timeout_in_seconds, inverse_cipher=inverse_cipher)
+        return self._as_rectangle_count(counted)
+
+    def estimate_rectangle_trail_probability_for_permutation(
+        self, trail, epsilon=0.3, delta=0.05, seed=1,
+        timeout_in_seconds=120, inverse_cipher=None,
+    ):
+        """SAT-count a keyless retained rectangle trail under independent pairs.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher import Cipher
+            sage: from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model import MznHadipourBoomerangModel
+            sage: toy = Cipher('identity', 'permutation', ['plaintext'], [4], 4)
+            sage: toy.add_round()
+            sage: _ = toy.add_cipher_output_component(['plaintext'], [list(range(4))], 4)
+            sage: model = MznHadipourBoomerangModel(toy, dict(top_part_number_of_rounds=0, middle_part_number_of_rounds=1, bottom_part_number_of_rounds=0))
+            sage: trail = {'components_values': {'upper_plaintext': {'value': '0x1'}, 'lower_cipher_output_0_0': {'value': '0x1'}}}
+            sage: model.estimate_rectangle_trail_probability_for_permutation(trail)['probability']  # optional - pyapproxmc
+            0.0625
+        """
+        counted = self.estimate_boomerang_trail_probability_for_permutation(
+            trail, epsilon=epsilon, delta=delta, seed=seed,
+            timeout_in_seconds=timeout_in_seconds, inverse_cipher=inverse_cipher)
+        return self._as_rectangle_count(counted)
+
+    def _measure_rectangle(self, alpha, beta, trials, key, seed, trail,
+                           exclude_returning_quartets):
+        from claasp.cipher_modules.models.rectangle_validation import measure_rectangle
+        return measure_rectangle(
+            self.original_cipher, alpha, beta, trials, key=key, seed=seed,
+            trail=trail, exclude_returning_quartets=exclude_returning_quartets)
+
+    def measure_rectangle_differential_for_fixed_key(
+        self, input_pair_difference, output_cross_pair_difference, key, trials,
+        seed=None, exclude_returning_quartets=False,
+    ):
+        """Measure a rectangle differential with independent plaintext pairs.
+
+        Every trial evaluates four forward paths. The returned ``differential``
+        rate is a measured per-pair quartet probability with a Wilson 95%
+        interval; zero hits also report a one-sided upper bound.
+        """
+        self._require_key_mode(True)
+        return self._measure_rectangle(
+            input_pair_difference, output_cross_pair_difference, trials,
+            key, seed, None, exclude_returning_quartets)
+
+    def measure_rectangle_differential_for_permutation(
+        self, input_pair_difference, output_cross_pair_difference, trials,
+        seed=None, exclude_returning_quartets=False,
+    ):
+        """Measure a keyless rectangle differential with independent pairs.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher import Cipher
+            sage: from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model import MznHadipourBoomerangModel
+            sage: toy = Cipher('identity', 'permutation', ['plaintext'], [4], 4)
+            sage: toy.add_round()
+            sage: _ = toy.add_cipher_output_component(['plaintext'], [list(range(4))], 4)
+            sage: model = MznHadipourBoomerangModel(toy, dict(top_part_number_of_rounds=0, middle_part_number_of_rounds=1, bottom_part_number_of_rounds=0))
+            sage: result = model.measure_rectangle_differential_for_permutation(1, 1, trials=32, seed=7)
+            sage: (result['trials'], result['differential']['successes'] <= 32)
+            (32, True)
+        """
+        self._require_key_mode(False)
+        return self._measure_rectangle(
+            input_pair_difference, output_cross_pair_difference, trials,
+            None, seed, None, exclude_returning_quartets)
+
+    def measure_rectangle_trail_for_fixed_key(
+        self, trail, key, trials, seed=None, exclude_returning_quartets=False,
+    ):
+        """Measure a retained rectangle trail and its endpoint differential."""
+        from claasp.cipher_modules.models.candidate_validation import _as_int, _endpoints
+        self._require_key_mode(True)
+        _, alpha, _, beta = _endpoints(self.original_cipher, trail, "boomerang_scalar", {})
+        return self._measure_rectangle(
+            _as_int(alpha), _as_int(beta), trials, key, seed, trail,
+            exclude_returning_quartets)
+
+    def measure_rectangle_trail_for_permutation(
+        self, trail, trials, seed=None, exclude_returning_quartets=False,
+    ):
+        """Measure a keyless retained rectangle trail and its differential."""
+        from claasp.cipher_modules.models.candidate_validation import _as_int, _endpoints
+        self._require_key_mode(False)
+        _, alpha, _, beta = _endpoints(self.original_cipher, trail, "boomerang_scalar", {})
+        return self._measure_rectangle(
+            _as_int(alpha), _as_int(beta), trials, None, seed, trail,
+            exclude_returning_quartets)
 
     def _find_optimal_round_split(
         self, fixed_values, solver_name, timeout_in_seconds, processes

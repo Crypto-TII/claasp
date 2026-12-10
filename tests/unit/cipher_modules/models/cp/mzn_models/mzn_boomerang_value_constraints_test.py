@@ -89,6 +89,11 @@ def test_exact_graph_replays_on_seven_primitive_families(factory):
     assert result["status"] == "SATISFIABLE"
     assert result["value_compatibility"] == "full_cipher"
     replay(cipher, result)
+    retained = result["retained_difference_bits"]
+    assert all(
+        item["retained_bit_positions"] == retained.get(name, [])
+        for name, item in result["components_values"].items()
+    )
     assert cipher.as_python_dictionary() == before
     assert not any(name.startswith("quartet_") for name in result["components_values"])
 

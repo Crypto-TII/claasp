@@ -24,6 +24,33 @@ Supported word operations are modular addition and subtraction, XOR, AND, OR, NO
 
 The counter result includes the cipher identifier, seed, fixed parameters, trial and hit counts, elapsed sampling time, GPU model, CUDA version, compiler time, and the independently verified witness when one is found. Callers can record their experiment configuration alongside this result.
 
+## Model measurement interface
+
+`MznHadipourBoomerangModel.measure_boomerang_differential` selects the evaluator without requiring callers to construct a counter. NumPy is the default; `evaluator="cuda"` calls `CudaBoomerangCounter`, while `evaluator="native"` selects the existing C++ sampler. A model instance reuses its counter for subsequent calls with the same evaluator and batch size.
+
+```python
+from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+from claasp.cipher_modules.models.cp.mzn_models.mzn_hadipour_boomerang_model import MznHadipourBoomerangModel
+
+cipher = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
+model = MznHadipourBoomerangModel(cipher, {
+    "top_part_number_of_rounds": 2,
+    "middle_part_number_of_rounds": 1,
+    "bottom_part_number_of_rounds": 1,
+})
+result = model.measure_boomerang_differential(
+    input_pair_difference=1,
+    output_cross_pair_difference=1,
+    trials=1 << 30,
+    seed=7,
+    fixed_key=0,
+    evaluator="cuda",
+)
+print(result["differential"], result["sampling_seconds"])
+```
+
+Omit `fixed_key` to sample a fresh uniform master key per trial of a block cipher. Keyless permutations require no key. `exclude_returning_quartets=True` selects the nondegenerate event; otherwise the reported probability includes returning quartets. The result retains both hit counts and reports `compile_seconds`, `setup_seconds` (including graph and inverse construction), `sampling_seconds`, `verification_seconds`, and total `elapsed_seconds`. Compilation can be near zero when the source cache is warm. The method measures the full-cipher endpoint event; it does not check the internal differences of a trail. NumPy and CUDA use different seeded random streams, so matching seeds do not imply matching sampled inputs. CUDA requires an NVIDIA GPU and `nvcc` as described above.
+
 ## Reproducing checks and benchmarks
 
 On a CUDA host with CLAASP's Sage dependencies installed:
