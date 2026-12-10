@@ -25,12 +25,12 @@ The user is asked to use one of the following MILP solver, some need to be insta
 Available MILP solvers are:
 
     * `Use Solver through Sage <https://doc.sagemath.org/html/en/thematic_tutorials/linear_programming.html>`_
-    * `GLPK`_ (integrated in sage by default, poor performance)
-    * `Gurobi`_ (show better performance, but you need to get a license beforehand)
-    * `CBC`_
-    * `CVXOPT`_
-    * `CPLEX`_
-    * `PPL`_
+    * `GLPK <https://www.gnu.org/software/glpk/>`_ (integrated in sage by default, poor performance)
+    * `Gurobi <https://www.gurobi.com/>`_ (show better performance, but you need to get a license beforehand)
+    * `CBC <https://github.com/coin-or/Cbc>`_
+    * `CVXOPT <https://cvxopt.org/>`_
+    * `CPLEX <https://www.ibm.com/products/ilog-cplex-optimization-studio>`_
+    * `PPL <https://www.bugseng.com/ppl>`_
 
 The default choice is HiGHS (``HIGHS_EXT``, an external solver), while the models are built with GLPK.
 
@@ -45,6 +45,7 @@ import tracemalloc
 
 from sage.numerical.mip import MIPSolverException, MixedIntegerLinearProgram
 
+from claasp.cipher_modules.models.candidate_validation import CandidateValidationMixin
 from claasp.cipher_modules.models.milp.solvers import (
     MILP_SOLVERS_EXTERNAL,
     MILP_SOLVERS_INTERNAL,
@@ -52,7 +53,9 @@ from claasp.cipher_modules.models.milp.solvers import (
     SOLVER_DEFAULT,
     SOLVER_INTERNAL_DEFAULT,
 )
-from claasp.cipher_modules.models.milp.utils.milp_name_mappings import MILP_DEFAULT_WEIGHT_PRECISION
+from claasp.cipher_modules.models.milp.utils.milp_name_mappings import (
+    MILP_DEFAULT_WEIGHT_PRECISION,
+)
 from claasp.cipher_modules.models.milp.utils.utils import (
     _get_data,
     _parse_external_solver_output,
@@ -161,10 +164,11 @@ def _run_and_stream_output(command, process_line):
         return "".join(output_lines), errors_file.read()
 
 
-class MilpModel:
+class MilpModel(CandidateValidationMixin):
     """Build MILP models for ciphers using Cipher."""
 
     def __init__(self, cipher, n_window_heuristic=None, verbose=False):
+        self._validation_cipher = cipher
         self._cipher = cipher
         self._variables_list = []
         self._model_constraints = []
@@ -245,10 +249,12 @@ class MilpModel:
                         a = x[f"{comp_id}_{pos}"]
                         b = x[f"{var_vals[i][0]}_{var_vals[i][1]}"]
 
-                        constraints.append(lhs <= a + b)
-                        constraints.append(lhs >= a - b)
-                        constraints.append(lhs >= b - a)
-                        constraints.append(lhs + a + b <= 2)
+                        constraints.extend([
+                            lhs <= a + b,
+                            lhs >= a - b,
+                            lhs >= b - a,
+                            lhs + a + b <= 2,
+                        ])
 
                     constraints.append(sum(x[f"{comp_id}{p}_not_equal_{n_trails}"] for p in bit_pos) >= 1)
             else:
@@ -292,17 +298,18 @@ class MilpModel:
 
         return self.weight_range_constraints(weight, weight, weight_precision)
 
-    def weight_range_constraints(self, min_weight, max_weight, weight_precision=MILP_DEFAULT_WEIGHT_PRECISION):
+    def weight_range_constraints(self, min_weight=None, max_weight=None, weight_precision=MILP_DEFAULT_WEIGHT_PRECISION):
         """
-        Return a list of variables and a list of constraints that bound the total weight to ``[min_weight, max_weight]``.
+        Return a list of variables and a list of constraints that bound the total weight.
 
-        Unlike :py:meth:`weight_constraints`, which pins the weight to a single value, this bounds it to a
-        range. Setting ``min_weight == max_weight`` is equivalent to fixing the weight.
+        If both bounds are provided, this bounds the weight to ``[min_weight, max_weight]``. Setting
+        ``min_weight == max_weight`` is equivalent to fixing the weight. If only one bound is provided, only that
+        side of the range is constrained. If neither bound is provided, no weight constraint is returned.
 
         INPUT:
 
-        - ``min_weight`` -- **integer**; lower bound on the total weight
-        - ``max_weight`` -- **integer**; upper bound on the total weight
+        - ``min_weight`` -- **integer** or ``None`` (default: ``None``); lower bound on the total weight
+        - ``max_weight`` -- **integer** or ``None`` (default: ``None``); upper bound on the total weight
         - ``weight_precision`` -- **integer** (default: `2`); the number of decimals to use when rounding the weight of the trail.
 
         EXAMPLES::
@@ -319,16 +326,39 @@ class MilpModel:
             [300 <= x_0, x_0 <= 1000]
             sage: milp.weight_range_constraints(5, 5)[1]
             [x_0 == 500]
+
+            sage: from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+            sage: from claasp.cipher_modules.models.milp.milp_model import MilpModel
+            sage: simon = SimonBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+            sage: milp = MilpModel(simon)
+            sage: milp.init_model_in_sage_milp_class()
+            sage: milp.weight_range_constraints(3, None)[1]
+            [300 <= x_0]
+
+            sage: from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+            sage: from claasp.cipher_modules.models.milp.milp_model import MilpModel
+            sage: simon = SimonBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+            sage: milp = MilpModel(simon)
+            sage: milp.init_model_in_sage_milp_class()
+            sage: milp.weight_range_constraints(None, 5)[1]
+            [x_0 <= 500]
         """
+        if min_weight is None and max_weight is None:
+            return [], []
+        if min_weight is not None and max_weight is not None and min_weight > max_weight:
+            raise ValueError("lower_bound must be <= upper_bound")
+
         p = self._integer_variable
         prec = 10**weight_precision
         variables = [("p[probability]", p["probability"])]
         if min_weight == max_weight:
             constraints = [p["probability"] == prec * min_weight]
         else:
-            constraints = [p["probability"] <= prec * max_weight]
-            if min_weight > 0:
-                constraints.insert(0, p["probability"] >= prec * min_weight)
+            constraints = []
+            if min_weight is not None:
+                constraints.append(p["probability"] >= prec * min_weight)
+            if max_weight is not None:
+                constraints.append(p["probability"] <= prec * max_weight)
 
         return variables, constraints
 

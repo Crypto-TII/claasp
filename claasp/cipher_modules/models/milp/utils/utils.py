@@ -16,8 +16,10 @@
 # ****************************************************************************
 
 import datetime
+import os
 import pickle
 import re
+import tempfile
 from subprocess import run
 
 from bitstring import BitArray
@@ -173,18 +175,29 @@ def generate_product_of_sum_from_espresso(valid_points):
 
 def output_espresso_dictionary(file_path):
     try:
-        read_file = open(file_path, "rb")
-        dictio = pickle.load(read_file)
-        read_file.close()
-        return dictio
-    except OSError:
+        with open(file_path, "rb") as read_file:
+            return pickle.load(read_file)
+    except (OSError, EOFError):
         return {}
 
 
+def save_espresso_dictionary(file_path, values):
+    """Atomically replace a pickle cache so parallel readers see a complete file."""
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=os.path.dirname(file_path), delete=False
+        ) as temporary_file:
+            temporary_path = temporary_file.name
+            pickle.dump(values, temporary_file)
+        os.replace(temporary_path, file_path)
+    finally:
+        if temporary_path is not None and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
 def delete_espresso_dictionary(file_path):
-    write_file = open(file_path, "wb")
-    pickle.dump({}, write_file)
-    write_file.close()
+    save_espresso_dictionary(file_path, {})
 
 
 ### -------------------------MILP usual operations------------------------- ###
@@ -589,21 +602,21 @@ def milp_xor_truncated(model, input_1, input_2, output):
     in the deterministic truncated XOR differential model.
 
     This method uses a binary encoding (where each variable v is seen as a binary tuple (v0, v1), where v0 is the MSB) to
-    model the result c of the truncated XOR between inputs a and b.
+    model the result c of the truncated XOR between inputs a and b::
 
-    _______________
-     a  |  b  |  c
-    _______________
-     0  |  0  |  0
-     0  |  1  |  1
-     0  |  2  |  2
-     1  |  0  |  1
-     1  |  1  |  0
-     1  |  2  |  2
-     2  |  0  |  2
-     2  |  1  |  2
-     2  |  2  |  2
-    _______________
+        _______________
+         a  |  b  |  c
+        _______________
+         0  |  0  |  0
+         0  |  1  |  1
+         0  |  2  |  2
+         1  |  0  |  1
+         1  |  1  |  0
+         1  |  2  |  2
+         2  |  0  |  2
+         2  |  1  |  2
+         2  |  2  |  2
+        _______________
 
     The table can be obtained with the following lines:
 
@@ -644,29 +657,29 @@ def milp_xor_truncated_wordwise(model, input_1, input_2, output):
     in deterministic truncated XOR differential model.
 
     This method uses a binary encoding (where each variable v is seen as a binary tuple (v0, v1), where v0 is the MSB) to
-    model the result c of the truncated XOR between inputs a and b.
+    model the result c of the truncated XOR between inputs a and b::
 
-    _______________
-     a  |  b  |  c
-    _______________
-     0  |  0  |  0
-     0  |  1  |  1
-     0  |  2  |  2
-     0  |  3  |  3
-     1  |  0  |  1
-     1  |  1  |  0
-     1  |  1  |  1
-     1  |  2  |  3
-     1  |  3  |  3
-     2  |  0  |  2
-     2  |  1  |  3
-     2  |  2  |  3
-     2  |  3  |  3
-     3  |  0  |  3
-     3  |  1  |  3
-     3  |  2  |  3
-     3  |  3  |  3
-    _______________
+        _______________
+         a  |  b  |  c
+        _______________
+         0  |  0  |  0
+         0  |  1  |  1
+         0  |  2  |  2
+         0  |  3  |  3
+         1  |  0  |  1
+         1  |  1  |  0
+         1  |  1  |  1
+         1  |  2  |  3
+         1  |  3  |  3
+         2  |  0  |  2
+         2  |  1  |  3
+         2  |  2  |  3
+         2  |  3  |  3
+         3  |  0  |  3
+         3  |  1  |  3
+         3  |  2  |  3
+         3  |  3  |  3
+        _______________
 
 
     Espresso was used to reduce the number of constraints to 91 inequalities.

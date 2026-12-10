@@ -50,6 +50,7 @@ class CipherOutput(Component):
         sage: print(component.description)
         ['cipher_output']
     """
+
     def __init__(
         self,
         current_round_number,
@@ -242,6 +243,23 @@ class CipherOutput(Component):
 
     def cp_xor_differential_propagation_constraints(self, model):
         return self.cp_constraints()
+    
+    def cp_xor_differential_propagation_constraints_boomerang(self, model=None):
+        """Return XOR difference constraints for a boomerang arm's output.
+
+        INPUT: ``model`` -- optional model, forwarded to the ordinary linear builder.
+
+        OUTPUT: pair of MiniZinc string lists (declarations, constraints),
+        identical to ordinary output difference propagation.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: component = SpeckBlockCipher(number_of_rounds=1).all_components()[-1]
+            sage: component.cp_xor_differential_propagation_constraints_boomerang() == component.cp_constraints()
+            True
+        """
+        return self.cp_xor_differential_propagation_constraints(model)
 
     def cp_xor_linear_mask_propagation_constraints(self, model=None):
         """
@@ -290,29 +308,23 @@ class CipherOutput(Component):
         component_id = self.id
         ninputs = self.input_bit_size
         num_links = len(self.input_id_links)
-        
+
         cp_declarations = []
         cp_constraints = []
-        
+
         for i in range(num_links):
             link_size = len(self.input_bit_positions[i])
-            cp_declarations.append(
-                f"array[0..{link_size - 1}] of var -1.0..1.0: x{i+1}_{component_id};"
-            )
-        
-        cp_declarations.append(
-            f"array[0..{ninputs - 1}] of var -1.0..1.0: {component_id};"
-        )
-        
+            cp_declarations.append(f"array[0..{link_size - 1}] of var -1.0..1.0: x{i + 1}_{component_id};")
+
+        cp_declarations.append(f"array[0..{ninputs - 1}] of var -1.0..1.0: {component_id};")
+
         output_idx = 0
         for i in range(num_links):
             link_size = len(self.input_bit_positions[i])
             for j in range(link_size):
-                cp_constraints.append(
-                    f"constraint {component_id}[{output_idx}] = x{i+1}_{component_id}[{j}];"
-                )
+                cp_constraints.append(f"constraint {component_id}[{output_idx}] = x{i + 1}_{component_id}[{j}];")
                 output_idx += 1
-        
+
         return cp_declarations, cp_constraints
 
     def get_byte_based_vectorized_python_code(self, params):
@@ -743,3 +755,68 @@ class CipherOutput(Component):
             constraints.append(smt_utils.smt_assert(equation))
 
         return output_bit_ids + input_bit_ids, constraints
+
+    def smt_xor_quasidifferential_propagation_constraints(
+        self,
+        model,
+    ):
+        """
+        Return SMT constraints for CIPHER OUTPUT quasidifferential propagation.
+
+        A cipher output (and, unless overridden for fork-handling,
+        an intermediate output -- see IntermediateOutput) is a pure
+        copy of its input. For an identity map, Theorem 3.2 (5) gives
+        trivial propagation for BOTH the difference and the mask:
+        b = a and u = v, with weight 0.
+
+        NOTE: if this component's input wire is also consumed
+        elsewhere (a "fork" in the cipher's data-flow graph), the
+        mask-propagation rule is NOT plain equality but an
+        XOR-combination of all the branches' masks (the dual of the
+        XOR-of-differences rule at a join point). The input mask read
+        here is then this component's own branch mask, given by
+        ``model._qdt_input_bit_ids``, and the model ties the branches to
+        the source in ``SmtXorQuasidifferentialModel._fork_constraints``.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SmtXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.constant_cipher import ConstantCipher
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: cipher = ConstantCipher(output_bit_size=3, value=2)
+            sage: output = cipher.component_from_id('cipher_output_0_1')
+            sage: variables, constraints = output.smt_xor_quasidifferential_propagation_constraints(SmtXorQuasidifferentialModel(cipher))
+            sage: constraints
+            ['(assert (= cipher_output_0_1_0 constant_0_0_0))',
+             '(assert (= cipher_output_0_1_1 constant_0_0_1))',
+             '(assert (= cipher_output_0_1_2 constant_0_0_2))',
+             '(assert (= qdt_cipher_output_0_1_0 qdt_constant_0_0_0))',
+             '(assert (= qdt_cipher_output_0_1_1 qdt_constant_0_0_1))',
+             '(assert (= qdt_cipher_output_0_1_2 qdt_constant_0_0_2))']
+        """
+
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+
+        constraints = []
+
+        for output_bit_id, input_bit_id in zip(output_bit_ids, input_bit_ids):
+            equation = smt_utils.smt_equivalent([output_bit_id, input_bit_id])
+            constraints.append(smt_utils.smt_assert(equation))
+
+        for output_bit_id, input_bit_id in zip(qdt_output_bit_ids, qdt_input_bit_ids):
+            equation = smt_utils.smt_equivalent([output_bit_id, input_bit_id])
+            constraints.append(smt_utils.smt_assert(equation))
+
+        variables = output_bit_ids + qdt_output_bit_ids
+
+        return (
+            variables,
+            constraints,
+        )

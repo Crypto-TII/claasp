@@ -49,6 +49,7 @@ class Rotate(Component):
         sage: print(component.description)
         ['ROTATE', -1]
     """
+
     def __init__(
         self,
         current_round_number,
@@ -165,7 +166,6 @@ class Rotate(Component):
         return cp_declarations, cp_constraints
 
     def cp_continuous_differential_propagation_constraints(self, model):
-
         output_id_link = self.id
         input_len = self.output_bit_size
         rot_val = self.description[1]
@@ -173,12 +173,8 @@ class Rotate(Component):
         cp_declarations = []
         cp_constraints = []
 
-        cp_declarations.append(
-            f"array[0..{input_len - 1}] of var -1.0..1.0: x1_{output_id_link};"
-        )
-        cp_declarations.append(
-            f"array[0..{input_len - 1}] of var -1.0..1.0: {output_id_link};"
-        )
+        cp_declarations.append(f"array[0..{input_len - 1}] of var -1.0..1.0: x1_{output_id_link};")
+        cp_declarations.append(f"array[0..{input_len - 1}] of var -1.0..1.0: {output_id_link};")
 
         if rot_val > 0:
             cp_constraints.append(
@@ -190,7 +186,7 @@ class Rotate(Component):
             )
 
         return cp_declarations, cp_constraints
-        
+
     def cp_deterministic_truncated_xor_differential_trail_constraints(self):
         return self.cp_constraints()
 
@@ -327,6 +323,24 @@ class Rotate(Component):
     def cp_xor_differential_propagation_constraints(self, model=None):
         return self.cp_constraints()
 
+    def cp_xor_differential_propagation_constraints_boomerang(self, model=None):
+        """Return the linear XOR difference propagation constraints for one arm.
+
+        INPUT: ``model`` -- optional model, forwarded to the ordinary linear builder.
+
+        OUTPUT: a pair of MiniZinc declarations and constraints, identical to
+        ``cp_xor_differential_propagation_constraints``. The arm is determined
+        by the component's prefixed ID and input links.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: component = SpeckBlockCipher(number_of_rounds=1).component_from(0, 0)
+            sage: component.cp_xor_differential_propagation_constraints_boomerang() == component.cp_constraints()
+            True
+        """
+        return self.cp_xor_differential_propagation_constraints(model)
+    
     def cp_xor_differential_propagation_first_step_constraints(self, model):
         return self.cp_xor_differential_first_step_constraints(model)
 
@@ -840,3 +854,50 @@ class Rotate(Component):
             constraints.append(smt_utils.smt_assert(equation))
 
         return input_bit_ids + output_bit_ids, constraints
+
+    def smt_xor_quasidifferential_propagation_constraints(
+        self,
+        model,
+    ):
+        """
+        Return SMT constraints for ROTATE quasidifferential propagation.
+
+        Rotation amounts are reduced modulo the word width, including negative
+        amounts and amounts larger than one word, as in the exact SMT encoder.
+        A bit rotation is a permutation matrix, hence orthogonal and
+        self-dual (P^{-1} = P^T): per Beyne & Rijmen, Theorem 3.2 (5)
+        and Section 4.3, mask and difference propagate through the
+        SAME rotation. This mirrors
+        Permutation.smt_xor_quasidifferential_propagation_constraints,
+        and is exactly what rectangle.py's own permute_bits() does
+        (applying the same bit permutation to both differences and
+        masks) for RECTANGLE's row rotations.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a model instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.rotate_cipher import RotateCipher
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: cipher = RotateCipher(bit_size=2, rotation_amount=1)
+            sage: rotate_component = cipher.component_from_id('rot_0_0')
+            sage: smt = SmtXorQuasidifferentialModel(cipher)
+            sage: variables, constraints = rotate_component.smt_xor_quasidifferential_propagation_constraints(smt)
+            sage: variables
+            ['rot_0_0_0', 'rot_0_0_1', 'qdt_rot_0_0_0', 'qdt_rot_0_0_1']
+            sage: constraints
+            ['(assert (= rot_0_0_0 plaintext_1))',
+             '(assert (= rot_0_0_1 plaintext_0))',
+             '(assert (= qdt_rot_0_0_0 qdt_plaintext_1))',
+             '(assert (= qdt_rot_0_0_1 qdt_plaintext_0))']
+        """
+
+        # Use the same width-normalized permutation for masks and differences.
+        rotation = self._rotation_amount()
+        positions = list(range(self.input_bit_size))
+
+        return model._bit_moving_propagation_constraints(
+            self, list(zip(range(self.output_bit_size), positions[-rotation:] + positions[:-rotation]))
+        )

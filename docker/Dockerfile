@@ -5,6 +5,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG COPY_CLAASP_LIBRARY=false
 ARG INSTALL_CLAASP_LIBRARY=false
 ARG TARGETARCH
+ARG JOBS=4
 
 # Install dependencies with apt-get
 RUN apt-get -q update && \
@@ -53,7 +54,7 @@ RUN set -eux; \
 
 ENV GUROBI_HOME=/opt/gurobi
 ENV PATH="/opt/gurobi/bin:${PATH}"
-ENV LD_LIBRARY_PATH="/opt/gurobi/lib:${LD_LIBRARY_PATH}"
+ENV LD_LIBRARY_PATH="/opt/gurobi/lib"
 
 # Installing Soplex (for SCIP)
 RUN wget https://github.com/scipopt/soplex/archive/refs/tags/release-716.tar.gz \
@@ -68,12 +69,18 @@ RUN wget https://github.com/scipopt/soplex/archive/refs/tags/release-716.tar.gz 
 ENV SOPLEX_HOME="/opt/soplex-release-716/build"
 
 # Installing HiGHS
+# Under emulation (BUILDPLATFORM != TARGETPLATFORM, e.g. amd64 on Apple Silicon), gcc's parallel LTO link fails
+# ("write jobserver: Bad file descriptor"), so LTO is turned off there. Native builds are unchanged.
+ARG BUILDPLATFORM
+ARG TARGETPLATFORM
 RUN wget https://github.com/ERGO-Code/HiGHS/releases/download/v1.15.1/source-archive.tar.gz \
     && tar -xf source-archive.tar.gz \
     && rm source-archive.tar.gz \
     && cd HiGHS \
-    && cmake -B build -S . \
-    && cmake --build build -- -j4
+    && LTO="" \
+    && if [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then LTO="-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF"; fi \
+    && cmake -B build -S . $LTO \
+    && cmake --build build -- -j${JOBS}
 
 ENV PATH="/opt/HiGHS/build/bin:${PATH}"
 
@@ -83,7 +90,7 @@ RUN git clone --depth 1 https://github.com/tinycthread/tinycthread.git \
     && mkdir build \
     && cd build \
     && cmake .. -DCMAKE_PREFIX_PATH=/usr/local \
-    && make -j$(nproc) \
+    && make -j${JOBS} \
     && cp libtinycthread.a /usr/local/lib/ \
     && cp ../source/tinycthread.h /usr/local/include/ \
     && ldconfig
@@ -96,7 +103,7 @@ RUN wget https://github.com/scipopt/scip/archive/refs/tags/v924.tar.gz \
     && mkdir build \
     && cd build \
     && cmake .. -DAUTOBUILD=on -DSOPLEX_DIR=${SOPLEX_HOME} -DTPI=tny -DCMAKE_PREFIX_PATH=/usr/local \
-    && make -j$(nproc)
+    && make -j${JOBS}
 
 ENV PATH="${PATH}:/opt/scip-924/build/bin"
 ENV LD_LIBRARY_PATH="/opt/scip-924/build/lib:/usr/local/lib:${LD_LIBRARY_PATH}"
@@ -150,7 +157,7 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
         && tar -xf 2.9.4.tar.gz \
         && rm 2.9.4.tar.gz \
         && cmake -B libminizinc-2.9.4/build -S libminizinc-2.9.4 -DCMAKE_INSTALL_PREFIX=/MiniZinc \
-        && cmake --build libminizinc-2.9.4/build -j$(nproc) \
+        && cmake --build libminizinc-2.9.4/build -j${JOBS} \
         && cmake --install libminizinc-2.9.4/build \
         && rm -rf libminizinc-2.9.4; \
     else \
@@ -355,7 +362,7 @@ RUN wget https://github.com/SRI-CSL/yices2/archive/refs/tags/yices-2.7.0.tar.gz 
     && cd yices2-yices-2.7.0 \
     && autoconf \
     && ./configure --enable-thread-safety \
-    && make -j4 \
+    && make -j${JOBS} \
     && ln -sf /opt/yices2-yices-2.7.0/build/*/dist/bin/* /usr/local/bin/
 
 COPY required_dependencies/sage_numerical_backends_gurobi-9.3.1.tar.gz /opt/
@@ -367,8 +374,23 @@ RUN sage -python -m pip install sage-numerical-backends-coin==9.0b12
 # Installing Mallob (SAT engine only: SMT, MaxSAT and Satsuma are disabled).
 # SATWITHPRE must stay enabled, otherwise the minimal build does not compile.
 # Building with an absolute build directory lets Mallob find its sub-process
-# executables from any working directory. The sed widens the per-thread clause
-# producer bit (an int "1 << id") so that thread ids >= 31 are handled correctly.
+# executables from any working directory. The first sed (Mallob bug, may be
+# reported upstream) widens the per-thread clause producer bit (an int "1 << id")
+# so that thread ids >= 31 are handled correctly.
+# Mallob fetches YalSAT with a bare "curl -L" (no retry, no checksum) and skips
+# the fetch when the sources are already in lib/yalsat, so YalSAT 03v is fetched
+# here with bounded retries, verified against a pinned SHA-256 and extracted.
+# The second sed (Mallob bug, may be reported upstream) fixes the solver
+# configurations shipped by Mallob: in config/sat/base/satisfiable.json some
+# integer settings are written as strings (e.g. "eliminate": "0" for Kissat,
+# "inprocessing": "0" for CaDiCaL). Mallob stores them as strings, but the
+# Kissat and CaDiCaL backends read "set" values as integers, so the solver
+# threads receiving them crash with std::bad_variant_access. Mallob still exits
+# 0 and reports a result, so the crash is easy to miss. The sed unquotes values
+# made only of digits; strings such as "sat" are left untouched. The grep after
+# it is a guard: it fails the build if any numeric value is still quoted (e.g. a
+# float such as "0.5" added by a newer Mallob version), instead of silently
+# shipping configurations that crash solver threads.
 RUN apt-get -q update \
     && apt-get install --no-install-recommends -y libopenmpi-dev openmpi-bin gdb
 
@@ -380,6 +402,17 @@ RUN wget -O /opt/mallob.tar.gz https://github.com/domschrei/mallob/archive/aa168
     && sed -i 's/1 << \(c\.producerId\|localId\)/(cls_producers_bitset) 1 << \1/' \
         src/app/sat/sharing/filter/produced_clause_filter_commons.hpp \
         src/app/sat/sharing/filter/exact_clause_filter.hpp src/app/sat/sharing/filter/importing_solver.hpp \
+    && sed -i -E 's/"value": "(-?[0-9]+)"/"value": \1/' config/sat/base/*.json \
+    && ! grep -qE '"value": "-?[0-9.]+"' config/sat/base/*.json \
+    && curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 600 \
+        --connect-timeout 30 --max-time 300 \
+        -o lib/yalsat/yalsat.zip https://fmv.jku.at/yalsat/yalsat-03v.zip \
+    && echo "596ad9eb729ddfd67c2256adb20ff8d4d9d7018004d838f6b4e449b8b5be426a  lib/yalsat/yalsat.zip" \
+        | sha256sum -c - \
+    && unzip -q lib/yalsat/yalsat.zip -d lib/yalsat \
+    && mv lib/yalsat/yalsat-03v/* lib/yalsat/ \
+    && rmdir lib/yalsat/yalsat-03v \
+    && rm lib/yalsat/yalsat.zip \
     && MALLOB_MINIMAL=1 bash scripts/setup/cmake-make.sh /opt/mallob/build \
         -DMALLOB_APP_SATWITHPRE=1 -DMALLOB_USE_SATSUMA=0 -DMALLOB_USE_JEMALLOC=1 \
         -DMALLOB_USE_CADICAL=1 -DMALLOB_USE_KISSAT=1 -DMALLOB_USE_LINGELING=1 \
@@ -394,6 +427,12 @@ RUN printf '%s\n' \
     'exec /opt/mallob/build/mallob -sat-config-dirs=/opt/mallob/config/sat/base -preprocess-config=/opt/mallob/config/satwithpre/actors_default.json "$@"' \
     > /usr/local/bin/mallob \
     && chmod +x /usr/local/bin/mallob
+
+
+# Modular boomerang probabilities require a float-capable solver. Use matching
+# Gecode binaries and MiniZinc definitions when the image has none installed.
+COPY docker/install_gecode.sh /usr/local/bin/install-gecode
+RUN bash /usr/local/bin/install-gecode
 
 
 FROM claasp-base AS claasp-lib

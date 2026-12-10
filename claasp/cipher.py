@@ -407,6 +407,26 @@ class Cipher:
         """
         return evaluator.evaluate_using_c(self, inputs, intermediate_output, verbosity)
 
+    def cuda_evaluator(self, inverse=False, cache_dir=None):
+        """Return a reusable CUDA evaluator for this graph (or its valid inverse).
+
+        CUDA is optional. The first call compiles the graph; subsequent calls on
+        this cipher instance reuse the loaded library. Compilation duration is
+        available as ``compile_seconds`` on the returned evaluator.
+        """
+        from claasp.cipher_modules.cuda_evaluator import get_cached_evaluator
+
+        return get_cached_evaluator(self, inverse=inverse, cache_dir=cache_dir)
+
+    def evaluate_using_cuda(self, cipher_input, inverse=False):
+        """Evaluate uint8 input matrices and return sample-major output bytes.
+
+        Each input has shape ``(input_bytes, samples)`` as in
+        :meth:`evaluate_vectorized`. The output has shape
+        ``(samples, output_bytes)`` with most significant byte first.
+        """
+        return self.cuda_evaluator(inverse=inverse).evaluate(cipher_input)
+
     def cipher_inverse(self):
         """
         Return the graph representation of the inverse of the cipher under analysis
@@ -460,7 +480,7 @@ class Cipher:
                 else:
                     unprocessed_components.append(c)
             if len(unprocessed_components) == len(cipher_components_tmp):
-                raise Error(_inversion_stall_message(cipher_components_tmp))
+                raise ValueError(_inversion_stall_message(cipher_components_tmp))
             cipher_components_tmp = unprocessed_components
 
         # STEP 3 - rebuild cipher
@@ -540,7 +560,7 @@ class Cipher:
             f"{self.family_name}_partial_{start_round}_to_{end_round}",
             f"{self.type}",
             inputs,
-            self._inputs_bit_size,
+            deepcopy(self._inputs_bit_size),
             self.output_bit_size,
         )
         for round in self.rounds_as_list:
@@ -654,8 +674,8 @@ class Cipher:
         - ``verbosity`` -- **boolean** (default: `False`); set this flag to True in order to print the input/output of
           each component
         - ``evaluate_api`` -- **boolean** (default: `False`); if set to True, takes integer inputs (as the evaluate function)
-        and returns integer inputs; it is expected that cipher.evaluate(x) == cipher.evaluate_vectorized(x, evaluate_api = True)
-        is True.
+          and returns integer inputs; it is expected that
+          cipher.evaluate(x) == cipher.evaluate_vectorized(x, evaluate_api = True) is True.
 
         EXAMPLES::
 
@@ -1315,6 +1335,54 @@ class Cipher:
             print("'cipher_reference_code': None,")
         print("}")
 
+    def add_prefix(self, prefix='upper_'):
+        """Prepend ``prefix`` in component IDs and input links, in place.
+
+        INPUT: ``prefix`` -- string (default: ``'upper_'``). This namespaces
+        the graph for analyses such as boomerang searches. Round numbers and
+        bit positions are preserved. The caller must avoid ID collisions.
+
+        OUTPUT: None. IDs and links are updated; cryptographic values are
+        unaffected. A nonmatching prefix is left unchanged when removing.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: obj = SpeckBlockCipher(number_of_rounds=1)
+            sage: obj.add_prefix()
+            sage: obj.inputs[0]
+            'upper_plaintext'
+            sage: obj.remove_prefix()
+            sage: obj.inputs[0]
+            'plaintext'
+        """
+        self._rounds.add_prefix(prefix)
+        self._inputs = [prefix + i for i in self._inputs]
+
+    def remove_prefix(self, prefix='upper_'):
+        """Remove one leading occurrence of ``prefix`` in component IDs and input links, in place.
+
+        INPUT: ``prefix`` -- string (default: ``'upper_'``). This namespaces
+        the graph for analyses such as boomerang searches. Round numbers and
+        bit positions are preserved. The caller must avoid ID collisions.
+
+        OUTPUT: None. IDs and links are updated; cryptographic values are
+        unaffected. A nonmatching prefix is left unchanged when removing.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: obj = SpeckBlockCipher(number_of_rounds=1)
+            sage: obj.add_prefix()
+            sage: obj.inputs[0]
+            'upper_plaintext'
+            sage: obj.remove_prefix()
+            sage: obj.inputs[0]
+            'plaintext'
+        """
+        self._rounds.remove_prefix(prefix)
+        self._inputs = [i[len(prefix):] if i.startswith(prefix) else i for i in self._inputs]
+
     def print_as_python_dictionary_to_file(self, file_name=""):
         """
         Use this function to print the cipher as a python dictionary to a file.
@@ -1524,7 +1592,7 @@ class Cipher:
         OUTPUT:
 
         - ``test_result`` -- output of the testing. True if all the cipher.evaluate(input)=output for every input
-        test vectors, and False, otherwise.
+          test vectors, and False, otherwise.
 
         EXAMPLES::
 
@@ -1559,7 +1627,7 @@ class Cipher:
 
     def find_impossible_property(self, type, technique="sat", solver="kissat", scenario="single-key"):
         """
-        From [SGLYTQH2017] : Finds impossible differentials or zero-correlation linear approximations (based on type)
+        From [SGLYTQH2017]_ : Finds impossible differentials or zero-correlation linear approximations (based on type)
         by fixing the input and output iteratively to all possible Hamming weight 1 value, and asking the solver
         to find a solution; if none is found, then the propagation is impossible.
         Return a list of impossible differentials or zero_correlation linear approximations if there are any; otherwise return an empty list

@@ -232,6 +232,7 @@ def add_fsr_component(cipher, input_id_links, input_bit_positions, output_bit_si
     Use this function to create and add an lfsr/nlfsr component to editor.
 
     INPUT:
+
     - ``cipher`` -- **Cipher object**; an instance of the object cipher
     - ``input_id_links`` -- **list**; the list of input_id links
     - ``input_bit_positions`` -- **list**; the list of input_bits corresponding to the input_id links
@@ -253,7 +254,7 @@ def add_fsr_component(cipher, input_id_links, input_bit_positions, output_bit_si
       The last entry in the description list represents the word size which is 1-bit in this example.
       By default, the registers clock one time.
 
-    EXAMPLES:
+    EXAMPLES::
 
         sage: from claasp.cipher import Cipher
         sage: cipher = Cipher("cipher_name", "fsr", ["input"], [12], 12)
@@ -1880,7 +1881,7 @@ def remove_key_schedule(cipher, keep_round_key_injection=True):
 
     - ``cipher`` -- **Cipher object**; an instance of a cipher.
     - ``keep_round_key_injection`` -- **bool** (default: True); if False, removes components corresponding to the
-    round key injection.
+      round key injection.
 
     EXAMPLES::
 
@@ -1923,7 +1924,7 @@ def remove_key_schedule(cipher, keep_round_key_injection=True):
     if not keep_round_key_injection:
         components_to_remove = {}
         for round_ in cipher_without_key_schedule.rounds_as_list:
-            for component in round_.components:
+            for component in round_.components[:]:  # copy: components may be removed while iterating
                 key_indices = [
                     i
                     for i, link in enumerate(component.input_id_links)
@@ -1936,16 +1937,35 @@ def remove_key_schedule(cipher, keep_round_key_injection=True):
 
                     component._input._bit_size = sum(len(positions) for positions in component.input_bit_positions)
 
-                    if len(component.input_bit_positions) == 1:
-                        components_to_remove[component.id] = component.input_id_links[0]
+                    is_single_word_xor = (
+                        component.type == "word_operation"
+                        and component.description[0] == "XOR"
+                        and component.input_bit_size == component.output_bit_size
+                    )
+                    if len(component.input_bit_positions) == 1 or is_single_word_xor:
+                        # One logical word can span several source links (e.g. uBlock's two halves).
+                        components_to_remove[component.id] = [
+                            (input_id, position)
+                            for input_id, positions in zip(component.input_id_links, component.input_bit_positions)
+                            for position in positions
+                        ]
                         cipher_without_key_schedule.remove_round_component_from_id(round_.id, component.id)
 
         for round_ in cipher_without_key_schedule.rounds_as_list:
             for component in round_.components:
-                for i, input_id in enumerate(component.input_id_links):
-                    while input_id in components_to_remove:
-                        input_id = components_to_remove[input_id]
-                    component.input_id_links[i] = input_id
+                input_links = []
+                input_positions = []
+                for input_id, positions in zip(component.input_id_links, component.input_bit_positions):
+                    for position in positions:
+                        source_id, source_position = input_id, position
+                        while source_id in components_to_remove:
+                            source_id, source_position = components_to_remove[source_id][source_position]
+                        if not input_links or input_links[-1] != source_id:
+                            input_links.append(source_id)
+                            input_positions.append([])
+                        input_positions[-1].append(source_position)
+                component.input_id_links[:] = input_links
+                component.input_bit_positions[:] = input_positions
 
                 component._input._bit_size = sum(len(positions) for positions in component.input_bit_positions)
 
@@ -2239,11 +2259,13 @@ def _remap_positions_into_output(target_link, target_bit_positions, intermediate
             intermediate_output_position_links[(input_id_link, i)] = current_bit_position
             current_bit_position += 1
 
-    return [
-        intermediate_output_position_links[(target_link, bit)]
-        for bit in target_bit_positions
-        if (target_link, bit) in intermediate_output_position_links
-    ]
+    missing = [bit for bit in target_bit_positions if (target_link, bit) not in intermediate_output_position_links]
+    if missing:
+        raise ValueError(
+            f"Boundary output {intermediate_output.id!r} does not carry all requested bits "
+            f"of {target_link!r}: {missing}"
+        )
+    return [intermediate_output_position_links[(target_link, bit)] for bit in target_bit_positions]
 
 
 def _get_most_recent_intermediate_output(target_link, intermediate_outputs):
@@ -2295,7 +2317,7 @@ def _prune_components_outside_round_range(cipher, start_round, end_round, keep_k
     discarded_rounds = cipher.rounds_as_list[:start_round] + cipher.rounds_as_list[end_round + 1 :]
     key_schedule_component_ids = get_key_schedule_component_ids(cipher)
     key_schedule_components = [
-        cipher.component_from_id(id) for id in key_schedule_component_ids if INPUT_KEY not in id
+        cipher.component_from_id(id) for id in key_schedule_component_ids if id not in cipher.inputs
     ]
 
     if not keep_key_schedule:
@@ -2308,7 +2330,10 @@ def _rewire_partial_cipher_inputs_from_start_round(
     cipher, partial_cipher, start_round, end_round, removed_components_ids, intermediate_outputs
 ):
     """Replace the partial cipher's initial inputs with the previous round output and rewire links."""
-    for input_type in {cipher_input for cipher_input in cipher.inputs if INPUT_KEY not in cipher_input}:
+    for input_type in {
+        cipher_input for cipher_input in cipher.inputs
+        if INPUT_KEY not in cipher_input and INPUT_TWEAK not in cipher_input
+    }:
         removed_components_ids.append(input_type)
         input_index = partial_cipher.inputs.index(input_type)
         partial_cipher.inputs.pop(input_index)

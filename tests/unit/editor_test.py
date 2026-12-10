@@ -1,4 +1,6 @@
 import io
+
+import pytest
 from contextlib import redirect_stdout
 from random import getrandbits
 
@@ -82,6 +84,28 @@ def test_remove_key_schedule_without_round_key_injection_evaluate():
     output_with_zero_injections = removed_with_injection.evaluate(zero_round_key_inputs, intermediate_output=True)[0]
 
     assert output_without_injection == output_with_zero_injections
+
+
+@pytest.mark.parametrize("block_bits,key_bits", [(128, 128), (128, 256), (256, 256)])
+def test_remove_split_round_key_injections(block_bits, key_bits):
+    cipher = UblockBlockCipher(block_bit_size=block_bits, key_bit_size=key_bits, number_of_rounds=2)
+    without_keys = cipher.remove_key_schedule(keep_round_key_injection=False)
+    with_keys = cipher.remove_key_schedule(keep_round_key_injection=True)
+    assert without_keys.inputs == ["plaintext"]
+    assert not any(
+        component.type == "word_operation"
+        and component.description[0] == "XOR"
+        and component.input_bit_size == component.output_bit_size
+        for component in without_keys.all_components()
+    )
+    for plaintext in (0, 1, 1 << (block_bits - 1), (1 << block_bits) - 1):
+        assert without_keys.evaluate([plaintext]) == with_keys.evaluate(
+            [plaintext] + [0] * (len(with_keys.inputs) - 1)
+        )
+    # Previously the retained one-word XOR crashed the SAT encoder.
+    for component in without_keys.all_components():
+        if component.type == "word_operation" and component.description[0] == "XOR":
+            component.sat_constraints()
 
 
 def test_replace_bit_reordering_components_as_direct_wiring_for_permutations():
@@ -236,3 +260,25 @@ def test_add_components_without_round_returns_none():
         assert cipher.add_cipher_output_component(["input"], [[0, 1, 2, 3]], 4) is None
 
     assert "please run self.add_round()" in stdout.getvalue()
+
+
+def test_partial_boundary_rejects_missing_bits_instead_of_dropping_them():
+    from types import SimpleNamespace
+    import pytest
+    from claasp.editor import _remap_positions_into_output
+
+    boundary = SimpleNamespace(id="boundary", input_id_links=["source"], input_bit_positions=[[0, 2]])
+    assert _remap_positions_into_output("source", [2, 0], boundary) == [1, 0]
+    with pytest.raises(ValueError, match="does not carry all requested bits"):
+        _remap_positions_into_output("source", [0, 1, 2], boundary)
+
+
+def test_partial_threefish_preserves_tweak_as_shared_input():
+    from claasp.ciphers.block_ciphers.threefish_block_cipher import ThreefishBlockCipher
+    cipher = ThreefishBlockCipher(number_of_rounds=4)
+    for start, end in [(0, 2), (1, 3)]:
+        for keep_keys in [False, True]:
+            partial = cipher.get_partial_cipher(start, end, keep_key_schedule=keep_keys)
+            assert "input_tweak" in partial.inputs
+            available = set(partial.inputs) | set(partial.all_components_ids())
+            assert all(link in available for c in partial.all_components() for link in c.input_id_links if link)
