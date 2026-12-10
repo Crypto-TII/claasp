@@ -120,3 +120,10 @@ def test_round_search_accepts_sage_integers():
     assert report["test_name"] == "rotational_diffusion_rounds_tests"
     assert report["validation_seed"] == 6
     assert report["rounds"][0]["distinguisher_found"]
+
+
+@pytest.mark.parametrize("significance_level", [0, 1, -0.5, 1.5, float("nan"), "level"])
+def test_round_search_rejects_significance_levels_outside_the_open_unit_interval(significance_level):
+    identity = RotationalDiffusionTests(IdentityCipher(block_bit_size=16))
+    with pytest.raises(ValueError, match="significance_level"):
+        identity.rotational_diffusion_rounds_tests(word_size=8, significance_level=significance_level)

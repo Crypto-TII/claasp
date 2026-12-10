@@ -30,6 +30,7 @@ word partition is cryptographically meaningful for a particular cipher.
 """
 
 import heapq
+import itertools
 import math
 import numbers
 
@@ -211,9 +212,7 @@ class RotationalDiffusionTests:
             (1, True)
         """
 
-        if not 0 < significance_level < 1:
-            raise ValueError("significance_level must be between zero and one")
-        significance_level = float(significance_level)
+        significance_level = self._validate_significance_level(significance_level)
         tags = ("round_output", CIPHER_OUTPUT)
         parameters = self._validate_parameters(number_of_samples, word_size, rotations, input_index,
                                                output_word_size, tags, top, validation_samples,
@@ -323,31 +322,11 @@ class RotationalDiffusionTests:
                                 "word_size must be an integer greater than one")
         output_word_size = word_size if output_word_size is None else output_word_size
         output_word_size = _to_integer(output_word_size, 2, "output_word_size must be an integer greater than one")
-        input_index = _to_integer(input_index, 0, "input_index is outside the cipher input list")
-        if input_index >= len(self._cipher.inputs):
-            raise ValueError("input_index is outside the cipher input list")
-        if self._cipher.inputs_bit_size[input_index] % word_size:
-            raise ValueError("word_size must divide the selected input bit size")
+        input_index = self._validate_input_index(input_index, word_size)
         if not tags or any(not isinstance(tag, str) for tag in tags):
             raise ValueError("output_tags must contain at least one string")
-
-        if seed is not None:
-            seed = _to_integer(seed, 0, "seed must be a nonnegative integer or None")
-        if validation_seed is not None:
-            validation_seed = _to_integer(validation_seed, 0, "validation_seed must be a nonnegative integer or None")
-        elif validation_samples and seed is not None:
-            validation_seed = seed + 1
-        if validation_samples and seed is not None and validation_seed == seed:
-            raise ValueError("validation_seed must differ from the discovery seed")
-
-        values = range(1, word_size) if rotations is None else rotations
-        try:
-            values = tuple(dict.fromkeys(values))
-        except TypeError as error:
-            raise ValueError("rotations must be an iterable of integers") from error
-        if not values or any(not _is_integer(value) or not 1 <= value < word_size for value in values):
-            raise ValueError("rotations must be nonempty integers in 1..word_size-1")
-        rotations = tuple(dict.fromkeys(int(value) for value in values))
+        seed, validation_seed = self._validate_seeds(seed, validation_seed, validation_samples)
+        rotations = self._validate_rotations(rotations, word_size)
 
         return {
             "number_of_samples": number_of_samples,
@@ -360,6 +339,48 @@ class RotationalDiffusionTests:
             "validation_seed": validation_seed,
             "rotations": rotations,
         }
+
+    def _validate_input_index(self, input_index, word_size):
+        input_index = _to_integer(input_index, 0, "input_index is outside the cipher input list")
+        if input_index >= len(self._cipher.inputs):
+            raise ValueError("input_index is outside the cipher input list")
+        if self._cipher.inputs_bit_size[input_index] % word_size:
+            raise ValueError("word_size must divide the selected input bit size")
+        return input_index
+
+    @staticmethod
+    def _validate_seeds(seed, validation_seed, validation_samples):
+        if seed is not None:
+            seed = _to_integer(seed, 0, "seed must be a nonnegative integer or None")
+        if validation_seed is not None:
+            validation_seed = _to_integer(validation_seed, 0, "validation_seed must be a nonnegative integer or None")
+        elif validation_samples and seed is not None:
+            validation_seed = seed + 1
+        if validation_samples and seed is not None and validation_seed == seed:
+            raise ValueError("validation_seed must differ from the discovery seed")
+        return seed, validation_seed
+
+    @staticmethod
+    def _validate_rotations(rotations, word_size):
+        values = range(1, word_size) if rotations is None else rotations
+        try:
+            values = tuple(dict.fromkeys(values))
+        except TypeError as error:
+            raise ValueError("rotations must be an iterable of integers") from error
+        if not values or any(not _is_integer(value) or not 1 <= value < word_size for value in values):
+            raise ValueError("rotations must be nonempty integers in 1..word_size-1")
+        return tuple(dict.fromkeys(int(value) for value in values))
+
+    @staticmethod
+    def _validate_significance_level(significance_level):
+        try:
+            significance_level = float(significance_level)
+        except (TypeError, ValueError) as error:
+            raise ValueError("significance_level must be a number between zero and one") from error
+        # Written without a chained comparison so that NaN is rejected too.
+        if math.isnan(significance_level) or significance_level <= 0 or significance_level >= 1:
+            raise ValueError("significance_level must be a number between zero and one")
+        return significance_level
 
     def _output_descriptors(self, tags, output_word_size):
         descriptors = {tag: [] for tag in tags}
@@ -443,7 +464,7 @@ class RotationalDiffusionTests:
         """
         evaluated = compiled_evaluator(inputs)
         heaps = {group: [] for group in tests_by_group}
-        sequence = 0
+        sequence = itertools.count()
         number_of_samples = inputs[0].shape[1]
 
         for rotation in rotations:
@@ -460,27 +481,33 @@ class RotationalDiffusionTests:
                         descriptor["output_bit_size"], output_word_size, rotation
                     )
                     counts = np.count_nonzero(differences, axis=0)
-                    deviations = np.abs(counts / number_of_samples - 0.5)
-                    local_top = min(top, descriptor["output_bit_size"])
-                    indexes = np.argpartition(deviations, -local_top)[-local_top:]
                     group = group_of(descriptor)
-                    heap = heaps[group]
-                    for output_bit in indexes:
+                    for output_bit in self._most_biased_bits(counts, number_of_samples, top):
                         record = self._candidate_record(
                             rotation, tag, occurrence, descriptor, int(output_bit), int(counts[output_bit]),
                             number_of_samples, output_word_size, tests_by_group[group]
                         )
-                        item = (record["absolute_bias"], sequence, record)
-                        sequence += 1
-                        if len(heap) < top:
-                            heapq.heappush(heap, item)
-                        elif item[:2] > heap[0][:2]:
-                            heapq.heapreplace(heap, item)
+                        self._push_bounded(heaps[group], (record["absolute_bias"], next(sequence), record), top)
 
         return {
             group: [item[2] for item in sorted(heap, key=lambda value: (-value[0], value[1]))]
             for group, heap in heaps.items()
         }
+
+    @staticmethod
+    def _most_biased_bits(counts, number_of_samples, top):
+        """Return the indexes of the ``top`` counts farthest from one half."""
+        deviations = np.abs(counts / number_of_samples - 0.5)
+        local_top = min(top, len(counts))
+        return np.argpartition(deviations, -local_top)[-local_top:]
+
+    @staticmethod
+    def _push_bounded(heap, item, size):
+        """Keep the ``size`` largest ``(absolute_bias, sequence, record)`` items in ``heap``."""
+        if len(heap) < size:
+            heapq.heappush(heap, item)
+        elif item[:2] > heap[0][:2]:
+            heapq.heapreplace(heap, item)
 
     @staticmethod
     def _tests_per_round(descriptors, number_of_rotations):
