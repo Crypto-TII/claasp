@@ -31,6 +31,7 @@ word partition is cryptographically meaningful for a particular cipher.
 
 import heapq
 import math
+import numbers
 
 import numpy as np
 
@@ -38,15 +39,27 @@ from claasp.cipher_modules import evaluator
 from claasp.name_mappings import CIPHER_OUTPUT, INTERMEDIATE_OUTPUT
 
 
-class RotationalTests:
+def _is_integer(value):
+    # Sage ``Integer`` and NumPy integer scalars are registered as
+    # ``numbers.Integral``; ``bool`` is excluded because it is not a count.
+    return isinstance(value, numbers.Integral) and not isinstance(value, bool)
+
+
+def _to_integer(value, minimum, message):
+    if not _is_integer(value) or value < minimum:
+        raise ValueError(message)
+    return int(value)
+
+
+class RotationalDiffusionTests:
     """Search a CLAASP cipher for word-wise rotational output biases."""
 
     def __init__(self, cipher):
         self._cipher = cipher
 
-    def rotational_tests(self, number_of_samples=1024, word_size=None, rotations=None, input_index=0,
-                         output_word_size=None, output_tags=None, seed=None, top=10,
-                         validation_samples=0, validation_seed=None):
+    def rotational_diffusion_tests(self, number_of_samples=1024, word_size=None, rotations=None, input_index=0,
+                                   output_word_size=None, output_tags=None, seed=None, top=10,
+                                   validation_samples=0, validation_seed=None):
         """Return the most biased single-bit rotational comparisons.
 
         ``word_size`` partitions the selected input into consecutive words.
@@ -82,23 +95,31 @@ class RotationalTests:
 
         EXAMPLES::
 
-            sage: from claasp.cipher_modules.rotational_diffusion_tests import RotationalTests
+            sage: from claasp.cipher_modules.rotational_diffusion_tests import RotationalDiffusionTests
             sage: from claasp.ciphers.permutations.keccak_permutation import KeccakPermutation
             sage: keccak = KeccakPermutation(number_of_rounds=4)
-            sage: result = RotationalTests(keccak).rotational_tests(
+            sage: result = RotationalDiffusionTests(keccak).rotational_diffusion_tests(
             ....:     number_of_samples=32, word_size=64, rotations=[63], seed=1, top=1)
             sage: result["cipher"] == keccak.id
             True
+            sage: result["tested_candidates"]
+            1600
         """
 
-        word_size = self._resolve_word_size(word_size)
-        output_word_size = word_size if output_word_size is None else output_word_size
         tags = (CIPHER_OUTPUT,) if output_tags is None else tuple(output_tags)
-        if validation_samples and validation_seed is None and seed is not None:
-            validation_seed = seed + 1
-        rotations = self._validate_parameters(number_of_samples, word_size, rotations, input_index,
-                                              output_word_size, tags, top, validation_samples,
-                                              validation_seed, seed)
+        parameters = self._validate_parameters(number_of_samples, word_size, rotations, input_index,
+                                               output_word_size, tags, top, validation_samples,
+                                               seed, validation_seed)
+        number_of_samples = parameters["number_of_samples"]
+        word_size = parameters["word_size"]
+        output_word_size = parameters["output_word_size"]
+        rotations = parameters["rotations"]
+        input_index = parameters["input_index"]
+        top = parameters["top"]
+        validation_samples = parameters["validation_samples"]
+        seed = parameters["seed"]
+        validation_seed = parameters["validation_seed"]
+
         descriptors = self._output_descriptors(tags, output_word_size)
         total_tests = len(rotations) * sum(
             descriptor["output_bit_size"] for values in descriptors.values() for descriptor in values
@@ -111,7 +132,8 @@ class RotationalTests:
         rng = np.random.default_rng(seed)
         inputs = self._generate_random_inputs(number_of_samples, rng)
         candidates = self._scan(inputs, rotations, input_index, word_size, output_word_size,
-                                descriptors, top, total_tests, compiled_evaluator)
+                                descriptors, top, {None: total_tests}, lambda descriptor: None,
+                                compiled_evaluator)[None]
 
         if validation_samples:
             validation_rng = np.random.default_rng(validation_seed)
@@ -121,7 +143,7 @@ class RotationalTests:
 
         return {
             "cipher": self._cipher.id,
-            "test_name": "rotational_tests",
+            "test_name": "rotational_diffusion_tests",
             "input": self._cipher.inputs[input_index],
             "input_index": input_index,
             "input_bit_size": self._cipher.inputs_bit_size[input_index],
@@ -139,9 +161,9 @@ class RotationalTests:
             "candidates": candidates,
         }
 
-    def rotational_rounds_tests(self, number_of_samples=1024, word_size=None, rotations=None, input_index=0,
-                                output_word_size=None, seed=None, top=5, validation_samples=4096,
-                                validation_seed=None, significance_level=0.01):
+    def rotational_diffusion_rounds_tests(self, number_of_samples=1024, word_size=None, rotations=None,
+                                          input_index=0, output_word_size=None, seed=None, top=5,
+                                          validation_samples=4096, validation_seed=None, significance_level=0.01):
         """Search consecutive round outputs until no validated distinguisher is found.
 
         The supplied cipher must expose its consecutive states through canonical
@@ -159,20 +181,55 @@ class RotationalTests:
         - preserves the discovery event direction on validation data.
 
         Returned round results end at the first round that fails this rule.
+
+        INPUT:
+
+        - ``number_of_samples`` -- positive integer; discovery pair count
+        - ``word_size`` -- positive integer; input word size in bits.  When
+          omitted, common CLAASP cipher word-size attributes are inspected
+        - ``rotations`` -- iterable of offsets in ``1..word_size-1``; defaults
+          to every nonzero offset
+        - ``input_index`` -- index of the cipher input to rotate
+        - ``output_word_size`` -- output alignment word size; defaults to
+          ``word_size``
+        - ``seed`` -- NumPy random seed for discovery
+        - ``top`` -- number of candidates retained per round
+        - ``validation_samples`` -- positive integer; independent validation
+          pair count
+        - ``validation_seed`` -- validation seed; must differ from ``seed``
+        - ``significance_level`` -- corrected p-value threshold in ``(0, 1)``
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.rotational_diffusion_tests import RotationalDiffusionTests
+            sage: from claasp.ciphers.permutations.keccak_permutation import KeccakPermutation
+            sage: keccak = KeccakPermutation(number_of_rounds=3)
+            sage: report = RotationalDiffusionTests(keccak).rotational_diffusion_rounds_tests(
+            ....:     number_of_samples=32, word_size=64, rotations=[63], seed=5, top=1,
+            ....:     validation_samples=64, validation_seed=6)
+            sage: report["rounds"][0]["round"], report["rounds"][0]["distinguisher_found"]
+            (1, True)
         """
 
-        if not validation_samples:
-            raise ValueError("validation_samples must be positive for a round stopping search")
         if not 0 < significance_level < 1:
             raise ValueError("significance_level must be between zero and one")
-        word_size = self._resolve_word_size(word_size)
-        output_word_size = word_size if output_word_size is None else output_word_size
+        significance_level = float(significance_level)
         tags = ("round_output", CIPHER_OUTPUT)
-        if validation_seed is None and seed is not None:
-            validation_seed = seed + 1
-        rotations = self._validate_parameters(number_of_samples, word_size, rotations, input_index,
-                                              output_word_size, tags, top, validation_samples,
-                                              validation_seed, seed)
+        parameters = self._validate_parameters(number_of_samples, word_size, rotations, input_index,
+                                               output_word_size, tags, top, validation_samples,
+                                               seed, validation_seed)
+        if not parameters["validation_samples"]:
+            raise ValueError("validation_samples must be positive for a round stopping search")
+        number_of_samples = parameters["number_of_samples"]
+        word_size = parameters["word_size"]
+        output_word_size = parameters["output_word_size"]
+        rotations = parameters["rotations"]
+        input_index = parameters["input_index"]
+        top = parameters["top"]
+        validation_samples = parameters["validation_samples"]
+        seed = parameters["seed"]
+        validation_seed = parameters["validation_seed"]
+
         descriptors = self._output_descriptors(tags, output_word_size)
         tests_per_round = self._tests_per_round(descriptors, len(rotations))
         compiled_evaluator = evaluator.create_vectorized_evaluator(
@@ -181,9 +238,9 @@ class RotationalTests:
 
         discovery_rng = np.random.default_rng(seed)
         discovery_inputs = self._generate_random_inputs(number_of_samples, discovery_rng)
-        candidates_by_round = self._scan_by_round(
+        candidates_by_round = self._scan(
             discovery_inputs, rotations, input_index, word_size, output_word_size,
-            descriptors, top, tests_per_round, compiled_evaluator
+            descriptors, top, tests_per_round, lambda descriptor: descriptor["round"], compiled_evaluator
         )
         all_candidates = [
             candidate
@@ -222,7 +279,7 @@ class RotationalTests:
 
         return {
             "cipher": self._cipher.id,
-            "test_name": "rotational_rounds_tests",
+            "test_name": "rotational_diffusion_rounds_tests",
             "input": self._cipher.inputs[input_index],
             "input_index": input_index,
             "input_bit_size": self._cipher.inputs_bit_size[input_index],
@@ -244,31 +301,42 @@ class RotationalTests:
             return word_size
         for attribute in ("word_bit_size", "word_size"):
             value = getattr(self._cipher, attribute, None)
-            if type(value) is int and value > 1:
-                return value
+            if _is_integer(value) and value > 1:
+                return int(value)
         value = self._cipher.is_power_of_2_word_based()
-        if type(value) is int and value > 1:
-            return value
+        if _is_integer(value) and value > 1:
+            return int(value)
         raise ValueError("word_size is required when it cannot be inferred from the cipher")
 
     def _validate_parameters(self, number_of_samples, word_size, rotations, input_index,
-                             output_word_size, tags, top, validation_samples, validation_seed, seed):
-        if type(number_of_samples) is not int or number_of_samples <= 0:
-            raise ValueError("number_of_samples must be a positive integer")
-        if type(validation_samples) is not int or validation_samples < 0:
-            raise ValueError("validation_samples must be a nonnegative integer")
-        if type(top) is not int or top <= 0:
-            raise ValueError("top must be a positive integer")
-        if type(word_size) is not int or word_size <= 1:
-            raise ValueError("word_size must be an integer greater than one")
-        if type(output_word_size) is not int or output_word_size <= 1:
-            raise ValueError("output_word_size must be an integer greater than one")
-        if type(input_index) is not int or not 0 <= input_index < len(self._cipher.inputs):
+                             output_word_size, tags, top, validation_samples, seed, validation_seed):
+        """Validate the public arguments and return them as Python ``int`` values.
+
+        Sage preparses integer literals into ``Integer``, so every integral
+        argument is accepted through ``numbers.Integral`` and normalized here.
+        """
+        number_of_samples = _to_integer(number_of_samples, 1, "number_of_samples must be a positive integer")
+        validation_samples = _to_integer(validation_samples, 0,
+                                         "validation_samples must be a nonnegative integer")
+        top = _to_integer(top, 1, "top must be a positive integer")
+        word_size = _to_integer(self._resolve_word_size(word_size), 2,
+                                "word_size must be an integer greater than one")
+        output_word_size = word_size if output_word_size is None else output_word_size
+        output_word_size = _to_integer(output_word_size, 2, "output_word_size must be an integer greater than one")
+        input_index = _to_integer(input_index, 0, "input_index is outside the cipher input list")
+        if input_index >= len(self._cipher.inputs):
             raise ValueError("input_index is outside the cipher input list")
         if self._cipher.inputs_bit_size[input_index] % word_size:
             raise ValueError("word_size must divide the selected input bit size")
-        if not tags or any(type(tag) is not str for tag in tags):
+        if not tags or any(not isinstance(tag, str) for tag in tags):
             raise ValueError("output_tags must contain at least one string")
+
+        if seed is not None:
+            seed = _to_integer(seed, 0, "seed must be a nonnegative integer or None")
+        if validation_seed is not None:
+            validation_seed = _to_integer(validation_seed, 0, "validation_seed must be a nonnegative integer or None")
+        elif validation_samples and seed is not None:
+            validation_seed = seed + 1
         if validation_samples and seed is not None and validation_seed == seed:
             raise ValueError("validation_seed must differ from the discovery seed")
 
@@ -277,9 +345,21 @@ class RotationalTests:
             values = tuple(dict.fromkeys(values))
         except TypeError as error:
             raise ValueError("rotations must be an iterable of integers") from error
-        if not values or any(type(value) is not int or not 1 <= value < word_size for value in values):
+        if not values or any(not _is_integer(value) or not 1 <= value < word_size for value in values):
             raise ValueError("rotations must be nonempty integers in 1..word_size-1")
-        return values
+        rotations = tuple(dict.fromkeys(int(value) for value in values))
+
+        return {
+            "number_of_samples": number_of_samples,
+            "validation_samples": validation_samples,
+            "top": top,
+            "word_size": word_size,
+            "output_word_size": output_word_size,
+            "input_index": input_index,
+            "seed": seed,
+            "validation_seed": validation_seed,
+            "rotations": rotations,
+        }
 
     def _output_descriptors(self, tags, output_word_size):
         descriptors = {tag: [] for tag in tags}
@@ -344,8 +424,8 @@ class RotationalTests:
 
     @staticmethod
     def _aligned_disagreements(base_values, partner_values, output_bit_size, output_word_size, rotation):
-        base_bits = RotationalTests._unpack_output(base_values, output_bit_size)
-        partner_bits = RotationalTests._unpack_output(partner_values, output_bit_size)
+        base_bits = RotationalDiffusionTests._unpack_output(base_values, output_bit_size)
+        partner_bits = RotationalDiffusionTests._unpack_output(partner_values, output_bit_size)
         partner_words = partner_bits.reshape((partner_bits.shape[0], -1, output_word_size))
         # In MSB-first arrays, rotating the integer word right by n is a
         # positive np.roll.  This maps partner bit z+n back onto base bit z.
@@ -353,9 +433,16 @@ class RotationalTests:
         return base_bits ^ aligned_partner
 
     def _scan(self, inputs, rotations, input_index, word_size, output_word_size,
-              descriptors, top, total_tests, compiled_evaluator):
+              descriptors, top, tests_by_group, group_of, compiled_evaluator):
+        """Return the ``top`` most biased candidates of every candidate group.
+
+        ``group_of`` maps an output descriptor to a key of ``tests_by_group``;
+        the matching value is the hypothesis count used for its Bonferroni
+        correction.  A single ``None`` group gives one global ranking, and
+        grouping by ``descriptor["round"]`` gives one ranking per round.
+        """
         evaluated = compiled_evaluator(inputs)
-        heap = []
+        heaps = {group: [] for group in tests_by_group}
         sequence = 0
         number_of_samples = inputs[0].shape[1]
 
@@ -376,10 +463,12 @@ class RotationalTests:
                     deviations = np.abs(counts / number_of_samples - 0.5)
                     local_top = min(top, descriptor["output_bit_size"])
                     indexes = np.argpartition(deviations, -local_top)[-local_top:]
+                    group = group_of(descriptor)
+                    heap = heaps[group]
                     for output_bit in indexes:
                         record = self._candidate_record(
                             rotation, tag, occurrence, descriptor, int(output_bit), int(counts[output_bit]),
-                            number_of_samples, output_word_size, total_tests
+                            number_of_samples, output_word_size, tests_by_group[group]
                         )
                         item = (record["absolute_bias"], sequence, record)
                         sequence += 1
@@ -388,7 +477,10 @@ class RotationalTests:
                         elif item[:2] > heap[0][:2]:
                             heapq.heapreplace(heap, item)
 
-        return [item[2] for item in sorted(heap, key=lambda value: (-value[0], value[1]))]
+        return {
+            group: [item[2] for item in sorted(heap, key=lambda value: (-value[0], value[1]))]
+            for group, heap in heaps.items()
+        }
 
     @staticmethod
     def _tests_per_round(descriptors, number_of_rotations):
@@ -400,49 +492,6 @@ class RotationalTests:
                     number_of_rotations * descriptor["output_bit_size"]
                 )
         return tests_per_round
-
-    def _scan_by_round(self, inputs, rotations, input_index, word_size, output_word_size,
-                       descriptors, top, tests_per_round, compiled_evaluator):
-        evaluated = compiled_evaluator(inputs)
-        heaps = {round_id: [] for round_id in tests_per_round}
-        sequence = 0
-        number_of_samples = inputs[0].shape[1]
-
-        for rotation in rotations:
-            partner_inputs = self._rotate_selected_input(
-                inputs, input_index, self._cipher.inputs_bit_size[input_index], word_size, rotation
-            )
-            evaluated_partner = compiled_evaluator(partner_inputs)
-            for tag, tag_descriptors in descriptors.items():
-                base_occurrences = self._evaluated_occurrences(evaluated, tag)
-                partner_occurrences = self._evaluated_occurrences(evaluated_partner, tag)
-                for occurrence, descriptor in enumerate(tag_descriptors):
-                    differences = self._aligned_disagreements(
-                        base_occurrences[occurrence], partner_occurrences[occurrence],
-                        descriptor["output_bit_size"], output_word_size, rotation
-                    )
-                    counts = np.count_nonzero(differences, axis=0)
-                    deviations = np.abs(counts / number_of_samples - 0.5)
-                    local_top = min(top, descriptor["output_bit_size"])
-                    indexes = np.argpartition(deviations, -local_top)[-local_top:]
-                    round_id = descriptor["round"]
-                    heap = heaps[round_id]
-                    for output_bit in indexes:
-                        record = self._candidate_record(
-                            rotation, tag, occurrence, descriptor, int(output_bit), int(counts[output_bit]),
-                            number_of_samples, output_word_size, tests_per_round[round_id]
-                        )
-                        item = (record["absolute_bias"], sequence, record)
-                        sequence += 1
-                        if len(heap) < top:
-                            heapq.heappush(heap, item)
-                        elif item[:2] > heap[0][:2]:
-                            heapq.heapreplace(heap, item)
-
-        return {
-            round_id: [item[2] for item in sorted(heap, key=lambda value: (-value[0], value[1]))]
-            for round_id, heap in heaps.items()
-        }
 
     @staticmethod
     def _candidate_record(rotation, tag, occurrence, descriptor, output_bit, count,
@@ -479,7 +528,7 @@ class RotationalTests:
             "null_z_score": z_score,
             "normal_two_sided_p": p_value,
             "bonferroni_p": min(1.0, p_value * total_tests),
-            "wilson_95": RotationalTests._wilson_interval(count, number_of_samples),
+            "wilson_95": RotationalDiffusionTests._wilson_interval(count, number_of_samples),
         }
 
     def _validate_candidates(self, inputs, candidates, input_index, word_size,
