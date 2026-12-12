@@ -6,6 +6,14 @@ import pytest
 from claasp.drivers.solvers import MaxSATSolver, MaxSATStatus
 
 
+def test_can_describe_a_replay_with_a_relative_executable():
+    assert MaxSATSolver("bin/open-wbo", options=("-rnd-seed=33",)).command("model.wcnf") == [
+        "bin/open-wbo",
+        "-rnd-seed=33",
+        "model.wcnf",
+    ]
+
+
 @pytest.mark.parametrize("witness", ("v 101\n", "v 1 -2\nv 3 0\n"))
 def test_decodes_competition_and_signed_literal_witnesses(witness):
     result = MaxSATSolver.parse_dimacs_result(

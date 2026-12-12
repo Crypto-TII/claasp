@@ -79,19 +79,14 @@ class MaxSATSolver:
         self.timeout_seconds = timeout_seconds
 
     def command(self, source: str | Path) -> list[str]:
-        """Return a command for an existing WCNF file without modifying it.
+        """Build the command for a WCNF path without accessing the file or binary.
 
         EXAMPLES::
 
-            >>> from unittest.mock import patch
-            >>> with patch("shutil.which", return_value="/bin/open-wbo"):
-            ...     MaxSATSolver("open-wbo", options=("-verbosity=0",)).command("model.wcnf")
-            ['/bin/open-wbo', '-verbosity=0', 'model.wcnf']
+            >>> MaxSATSolver("bin/open-wbo", options=("-verbosity=0",)).command("model.wcnf")
+            ['bin/open-wbo', '-verbosity=0', 'model.wcnf']
         """
-        executable = shutil.which(self.executable)
-        if executable is None:
-            raise FileNotFoundError(f"MaxSAT executable {self.executable!r} was not found")
-        return [executable, *self.options, str(source)]
+        return [self.executable, *self.options, str(source)]
 
     def solve(self, source: str | Path) -> MaxSATResult:
         """Run a top-weight WCNF file and check any witness against it.
@@ -115,6 +110,10 @@ class MaxSATSolver:
         """
         model = Path(source)
         command = self.command(model)
+        executable = shutil.which(command[0])
+        if executable is None:
+            raise FileNotFoundError(f"MaxSAT executable {command[0]!r} was not found")
+        command[0] = executable
         variables = weighted_dimacs_variable_count(model)
         started = monotonic()
         completed = subprocess.run(
@@ -159,52 +158,9 @@ class MaxSATSolver:
         """
         if type(variables) is not int or variables < 0:
             raise ValueError("variables must be a nonnegative integer")
-        status = MaxSATStatus.UNKNOWN
-        objective = None
-        values: list[str] = []
-        for line in stdout.splitlines():
-            if line.startswith("s "):
-                status = {
-                    "OPTIMUM FOUND": MaxSATStatus.OPTIMAL,
-                    "SATISFIABLE": MaxSATStatus.FEASIBLE,
-                    "UNSATISFIABLE": MaxSATStatus.INFEASIBLE,
-                }.get(line[2:].strip(), MaxSATStatus.UNKNOWN)
-            elif line.startswith("o "):
-                objective = int(line[2:].strip())
-            elif line.startswith("v "):
-                values.extend(line[2:].split())
-
-        expected_exit = {
-            10: MaxSATStatus.FEASIBLE,
-            20: MaxSATStatus.INFEASIBLE,
-            30: MaxSATStatus.OPTIMAL,
-        }
-        if returncode is not None and returncode != 0:
-            if returncode not in expected_exit:
-                raise RuntimeError(
-                    f"MaxSAT solver failed with exit code {returncode}: {stderr.strip() or stdout.strip()}"
-                )
-            if status is not expected_exit[returncode]:
-                raise RuntimeError("MaxSAT exit code and reported status disagree")
-
-        assignment = None
-        if len(values) == 1 and len(values[0]) == variables and set(values[0]) <= {"0", "1"}:
-            assignment = tuple(
-                index if bit == "1" else -index for index, bit in enumerate(values[0], 1)
-            )
-        elif values:
-            assignment = tuple(int(literal) for literal in values if literal != "0")
-        elif variables == 0 and status in (MaxSATStatus.OPTIMAL, MaxSATStatus.FEASIBLE):
-            assignment = ()
-
-        if assignment is not None:
-            indices = {abs(literal) for literal in assignment}
-            if len(indices) != len(assignment) or any(
-                not 1 <= index <= variables for index in indices
-            ):
-                raise ValueError("MaxSAT result contains unknown or duplicate witness variables")
-        if objective is not None and objective < 0:
-            raise ValueError("MaxSAT objective must be nonnegative")
+        status, objective, values = _read_output(stdout)
+        _check_exit_status(returncode, status, stderr or stdout)
+        assignment = _decode_assignment(values, variables, status)
         if status is MaxSATStatus.OPTIMAL and (
             objective is None or assignment is None or (variables > 0 and not assignment)
         ):
@@ -216,6 +172,60 @@ class MaxSATSolver:
                 else MaxSATStatus.UNKNOWN
             )
         return MaxSATResult(status, objective, assignment, runtime_seconds, stdout, stderr)
+
+
+def _read_output(stdout: str) -> tuple[MaxSATStatus, int | None, list[str]]:
+    statuses = {
+        "OPTIMUM FOUND": MaxSATStatus.OPTIMAL,
+        "SATISFIABLE": MaxSATStatus.FEASIBLE,
+        "UNSATISFIABLE": MaxSATStatus.INFEASIBLE,
+    }
+    status = MaxSATStatus.UNKNOWN
+    objective = None
+    values: list[str] = []
+    for line in stdout.splitlines():
+        marker, _, contents = line.partition(" ")
+        if marker == "s":
+            status = statuses.get(contents.strip(), MaxSATStatus.UNKNOWN)
+        elif marker == "o":
+            objective = int(contents)
+        elif marker == "v":
+            values.extend(contents.split())
+    if objective is not None and objective < 0:
+        raise ValueError("MaxSAT objective must be nonnegative")
+    return status, objective, values
+
+
+def _check_exit_status(returncode: int | None, status: MaxSATStatus, diagnostics: str) -> None:
+    if returncode in (None, 0):
+        return
+    expected = {
+        10: MaxSATStatus.FEASIBLE,
+        20: MaxSATStatus.INFEASIBLE,
+        30: MaxSATStatus.OPTIMAL,
+    }.get(returncode)
+    if expected is None:
+        raise RuntimeError(
+            f"MaxSAT solver failed with exit code {returncode}: {diagnostics.strip()}"
+        )
+    if status is not expected:
+        raise RuntimeError("MaxSAT exit code and reported status disagree")
+
+
+def _decode_assignment(
+    values: list[str], variables: int, status: MaxSATStatus
+) -> tuple[int, ...] | None:
+    if not values:
+        if variables == 0 and status in (MaxSATStatus.OPTIMAL, MaxSATStatus.FEASIBLE):
+            return ()
+        return None
+    if len(values) == 1 and len(values[0]) == variables and set(values[0]) <= {"0", "1"}:
+        return tuple(index if bit == "1" else -index for index, bit in enumerate(values[0], 1))
+    assignment = tuple(int(literal) for literal in values if literal != "0")
+    indices = {abs(literal) for literal in assignment}
+    if len(indices) != len(assignment) or any(not 1 <= index <= variables for index in indices):
+        raise ValueError("MaxSAT result contains unknown or duplicate witness variables")
+    return assignment
 
 
 __catalogue__ = tuple(
