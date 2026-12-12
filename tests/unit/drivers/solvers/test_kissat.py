@@ -6,13 +6,14 @@ from claasp.representations.constraints.sat import CNFFormula
 
 def test_kissat_result_parser_maps_dimacs_literals_to_names():
     text = "s SATISFIABLE\nv 1 -2 0\n"
-    status, assignment = KissatSolver._parse_result(text, ("x", "y"))
+    status, literals = KissatSolver.parse_dimacs_result(text, returncode=10)
     assert status is SatStatus.SATISFIABLE
-    assert assignment == {"x": 1, "y": 0}
+    assert literals == (1, -2)
+    assert KissatSolver._named_assignment(literals, ("x", "y")) == {"x": 1, "y": 0}
 
 
 def test_kissat_result_parser_handles_unsatisfiable_result():
-    assert KissatSolver._parse_result("s UNSATISFIABLE\n", ("x",)) == (
+    assert KissatSolver.parse_dimacs_result("s UNSATISFIABLE\n", returncode=20) == (
         SatStatus.UNSATISFIABLE,
         None,
     )
@@ -20,9 +21,28 @@ def test_kissat_result_parser_handles_unsatisfiable_result():
 
 def test_kissat_result_parser_rejects_malformed_or_incomplete_results():
     with pytest.raises(RuntimeError, match="unrecognized"):
-        KissatSolver._parse_result("s UNKNOWN\n", ("x",))
+        KissatSolver.parse_dimacs_result("s UNKNOWN\n", returncode=10)
     with pytest.raises(RuntimeError, match="incomplete"):
-        KissatSolver._parse_result("s SATISFIABLE\nv 1 0\n", ("x", "y"))
+        KissatSolver._named_assignment((1,), ("x", "y"))
+    with pytest.raises(RuntimeError, match="status disagree"):
+        KissatSolver.parse_dimacs_result("s UNSATISFIABLE\n", returncode=10)
+    with pytest.raises(RuntimeError, match="bad input"):
+        KissatSolver.parse_dimacs_result("", returncode=1, stderr="bad input")
+
+
+def test_kissat_builds_command_from_staged_input(tmp_path, monkeypatch):
+    monkeypatch.setattr("claasp.drivers.solvers.kissat.shutil.which", lambda _: "/solver/kissat")
+    source = tmp_path / "file with spaces.cnf"
+    source.write_text("p cnf 1 1\n1 0\n")
+    assert KissatSolver().command(source, seed=33, options=("--sat",)) == [
+        "/solver/kissat",
+        "--seed=33",
+        "--sat",
+        str(source),
+    ]
+    assert source.read_text() == "p cnf 1 1\n1 0\n"
+    with pytest.raises(ValueError, match="nonnegative"):
+        KissatSolver().command(source, seed=-1)
 
 
 def test_kissat_validates_executable_timeout_and_assumptions():
