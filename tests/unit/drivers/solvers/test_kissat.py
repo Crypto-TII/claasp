@@ -30,12 +30,11 @@ def test_kissat_result_parser_rejects_malformed_or_incomplete_results():
         KissatSolver.parse_dimacs_result("", returncode=1, stderr="bad input")
 
 
-def test_kissat_builds_command_from_staged_input(tmp_path, monkeypatch):
-    monkeypatch.setattr("claasp.drivers.solvers.kissat.shutil.which", lambda _: "/solver/kissat")
+def test_kissat_builds_command_from_staged_input(tmp_path):
     source = tmp_path / "file with spaces.cnf"
     source.write_text("p cnf 1 1\n1 0\n")
-    assert KissatSolver().command(source, seed=33, options=("--sat",)) == [
-        "/solver/kissat",
+    assert KissatSolver("bin/kissat").command(source, seed=33, options=("--sat",)) == [
+        "bin/kissat",
         "--seed=33",
         "--sat",
         str(source),

@@ -55,6 +55,7 @@ class KissatSolver:
                 DimacsExporter().export(augmented, include_variable_map=False), encoding="ascii"
             )
             command = self.command(input_path, options=("-s",))
+            command[0] = self._resolve_executable()
             start = monotonic()
             completed = subprocess.run(
                 command,
@@ -84,24 +85,22 @@ class KissatSolver:
     def command(
         self, input_path: str | Path, *, seed: int | None = None, options: Sequence[str] = ()
     ) -> list[str]:
-        """Build the command for an existing DIMACS file without rewriting it.
+        """Build the command for a DIMACS path without accessing the file or binary.
 
         Use ``options`` for individual Kissat flags, for example
         ``("--sat",)``. The caller controls process execution and time limits.
 
         EXAMPLES::
 
-            >>> from unittest.mock import patch
-            >>> with patch("shutil.which", return_value="/bin/kissat"):
-            ...     KissatSolver().command("problem.cnf", seed=33, options=("--sat",))
-            ['/bin/kissat', '--seed=33', '--sat', 'problem.cnf']
+            >>> KissatSolver("bin/kissat").command("problem.cnf", seed=33, options=("--sat",))
+            ['bin/kissat', '--seed=33', '--sat', 'problem.cnf']
         """
         if seed is not None and (type(seed) is not int or seed < 0):
             raise ValueError("Kissat seed must be a nonnegative integer")
         if isinstance(options, str):
             raise TypeError("options must be a sequence of argument tokens")
         seed_options = [] if seed is None else [f"--seed={seed}"]
-        return [self._resolve_executable(), *seed_options, *options, str(input_path)]
+        return [self.executable, *seed_options, *options, str(input_path)]
 
     @staticmethod
     def parse_dimacs_result(
