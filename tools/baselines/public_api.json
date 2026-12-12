@@ -12396,6 +12396,24 @@
       "qualified_name": "claasp.drivers.solvers.MathSatSolver"
     },
     {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "kind": "dataclass",
+      "qualified_name": "claasp.drivers.solvers.MaxSATResult"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATSolver",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.MaxSATSolver"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATStatus",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "kind": "enum",
+      "qualified_name": "claasp.drivers.solvers.MaxSATStatus"
+    },
+    {
       "canonical_name": "claasp.drivers.solvers.minizinc.MiniZincSolver",
       "defined_in": "claasp.drivers.solvers.minizinc",
       "kind": "class",
@@ -12732,6 +12750,115 @@
       "defined_in": "claasp.drivers.solvers.kissat",
       "kind": "method",
       "qualified_name": "claasp.drivers.solvers.kissat.KissatSolver.version"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.__init__",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.assignment",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.assignment"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.objective_value",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.objective_value"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.runtime_seconds",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.runtime_seconds"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.status",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.status"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.stderr",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.stderr"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATResult.stdout",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATResult.stdout"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.__init__",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATSolver",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.command",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "kind": "method",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.command"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.parse_dimacs_result",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "kind": "method",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.parse_dimacs_result"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.solve",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "kind": "method",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATSolver.solve"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.FEASIBLE",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.FEASIBLE"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.INFEASIBLE",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.INFEASIBLE"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.OPTIMAL",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.OPTIMAL"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.UNKNOWN",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.UNKNOWN"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.__init__",
+      "defined_in": "claasp.drivers.solvers.maxsat",
+      "documented_by": "claasp.drivers.solvers.maxsat.MaxSATStatus",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.maxsat.MaxSATStatus.__init__"
     },
     {
       "canonical_name": "claasp.drivers.solvers.milp.CbcSolver.__init__",
@@ -33308,6 +33435,30 @@
       "documented_by": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.weighted_dimacs",
+      "defined_in": "claasp.representations.constraints.sat.weighted_dimacs",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.sat.weighted_dimacs"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.weighted_dimacs.weighted_dimacs_cost",
+      "defined_in": "claasp.representations.constraints.sat.weighted_dimacs",
+      "kind": "function",
+      "qualified_name": "claasp.representations.constraints.sat.weighted_dimacs.weighted_dimacs_cost"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.weighted_dimacs.weighted_dimacs_variable_count",
+      "defined_in": "claasp.representations.constraints.sat.weighted_dimacs",
+      "kind": "function",
+      "qualified_name": "claasp.representations.constraints.sat.weighted_dimacs.weighted_dimacs_variable_count"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.weighted_dimacs.write_weighted_dimacs",
+      "defined_in": "claasp.representations.constraints.sat.weighted_dimacs",
+      "kind": "function",
+      "qualified_name": "claasp.representations.constraints.sat.weighted_dimacs.write_weighted_dimacs"
     },
     {
       "canonical_name": "claasp.representations.constraints.smt",

@@ -10,6 +10,7 @@ from claasp.drivers.solvers.dimacs import (
     YicesSatSolver,
 )
 from claasp.drivers.solvers.kissat import KissatSolver
+from claasp.drivers.solvers.maxsat import MaxSATResult, MaxSATSolver, MaxSATStatus
 from claasp.drivers.solvers.milp_results import MILPResult, MILPStatus
 from claasp.drivers.solvers.minisat import MinisatSolver
 from claasp.drivers.solvers.minizinc import (
@@ -37,6 +38,9 @@ __all__ = [
     "GurobiSolver",
     "GurobiSolutionPoolResult",
     "KissatSolver",
+    "MaxSATResult",
+    "MaxSATSolver",
+    "MaxSATStatus",
     "MILPResult",
     "MILPStatus",
     "MathSatSolver",

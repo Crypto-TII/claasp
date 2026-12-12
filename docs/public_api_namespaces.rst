@@ -895,6 +895,12 @@ claasp.representations.constraints.sat.trails
 .. automodule:: claasp.representations.constraints.sat.trails
    :no-index:
 
+claasp.representations.constraints.sat.weighted_dimacs
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.representations.constraints.sat.weighted_dimacs
+   :no-index:
+
 claasp.representations.constraints.smt
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
