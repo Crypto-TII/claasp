@@ -1,5 +1,6 @@
 """Exact weighted trail lowering to the portable MILP representation."""
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import cast
 
@@ -375,6 +376,29 @@ class WordwiseBranchNumberActiveSBoxesMILPModel:
         self._model: MILPModel | None = None
         self._sbox_variables: tuple[str, ...] = ()
 
+    def cnf_formula(self, *, maximum_activity=None):
+        """Encode the binary activity rows and an optional inclusive objective bound.
+
+        The clauses preserve feasibility of the branch-number abstraction.
+        Use Kissat with ``maximum_activity`` to ask a decision question.
+        Generation does not invoke a solver.
+        """
+        from claasp.representations.constraints.milp._activity_exports import _cnf
+
+        return _cnf(self.milp_model(), maximum_activity)
+
+    def smt_formula(self, *, maximum_activity=None):
+        """Return portable Boolean SMT assertions for the same activity threshold."""
+        from claasp.representations.constraints.smt.model import SMTFormula
+
+        return SMTFormula.from_cnf(self.cnf_formula(maximum_activity=maximum_activity))
+
+    def minizinc_model(self, *, maximum_activity=None):
+        """Return integer MiniZinc rows with minimization or threshold feasibility."""
+        from claasp.representations.constraints.milp._activity_exports import _minizinc
+
+        return _minizinc(self.milp_model(), maximum_activity)
+
     @staticmethod
     def _name(owner: str, position: int) -> str:
         return f"activity_{owner}_{position}"
@@ -678,24 +702,7 @@ class WordXorDifferentialMILPModel:
     def milp_model(self) -> MILPModel:
         """Return the exact portable MILP formulation."""
 
-        from claasp.representations.constraints.milp.lowering import cnf_to_milp
-
-        translated = cnf_to_milp(self._sat_model.cnf_formula())
-        objective = LinearExpression.from_terms(
-            {
-                variable.name: 1
-                for variable in translated.variables
-                if variable.name.startswith("weight_")
-                and not variable.name.startswith(("weight_complement", "weight_counter"))
-            }
-        )
-        self._model = MILPModel(
-            translated.variables,
-            translated.constraints,
-            objective,
-            ObjectiveSense.MINIMIZE,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
+        self._model = _direct_word_milp(self._sat_model, self.model_provenance)
         return self._model
 
     def decode_characteristic(self, assignment):
@@ -1347,23 +1354,7 @@ class WordXorLinearMILPModel:
     def milp_model(self) -> MILPModel:
         """Return the exact portable MILP formulation."""
 
-        from claasp.representations.constraints.milp.lowering import cnf_to_milp
-
-        translated = cnf_to_milp(self._sat_model.cnf_formula())
-        objective = LinearExpression.from_terms(
-            {
-                variable.name: 1
-                for variable in translated.variables
-                if "_weight_" in variable.name and not variable.name.startswith("__")
-            }
-        )
-        self._model = MILPModel(
-            translated.variables,
-            translated.constraints,
-            objective,
-            ObjectiveSense.MINIMIZE,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
+        self._model = _direct_word_milp(self._sat_model, self.model_provenance)
         return self._model
 
     def decode_characteristic(self, assignment):
@@ -1381,6 +1372,20 @@ class WordXorLinearMILPModel:
         if self._model is None:
             raise ValueError("build the MILP model before checking")
         return self._sat_model.check_characteristic(trail)
+
+
+def _direct_word_milp(sat_model, provenance) -> MILPModel:
+    from claasp.representations.constraints.milp.lowering import cnf_to_milp
+
+    translated = cnf_to_milp(sat_model.cnf_formula())
+    weights = Counter(sat_model._shared._weight_names)
+    return MILPModel(
+        translated.variables,
+        translated.constraints,
+        LinearExpression.from_terms(weights),
+        ObjectiveSense.MINIMIZE,
+        (ConstraintModelApplication(provenance),),
+    )
 
 
 def _equal(terms, rhs):
