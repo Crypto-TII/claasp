@@ -15,9 +15,125 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ****************************************************************************
 
-from gurobipy import GRB
+from gurobipy import GRB, quicksum
 
 from claasp.cipher_modules.models.milp.milp_models.Gurobi.monomial_prediction import MilpMonomialPredictionModel
+from claasp.cipher_modules.spn_structure import SpnStructure
+
+
+def _bits(mask):
+    """The positions of the 1 bits of ``mask``."""
+    return [k for k in range(mask.bit_length()) if mask >> k & 1]
+
+
+def _rows_and_columns(matrix):
+    """The rows and the columns of a matrix over GF(2), as integers whose bit ``k`` is entry ``k``."""
+    rows = [sum(1 << i for i in matrix.nonzero_positions_in_row(j)) for j in range(matrix.nrows())]
+    columns = [sum(1 << j for j in matrix.nonzero_positions_in_column(i)) for i in range(matrix.ncols())]
+    return rows, columns
+
+
+def _dependency(vectors, chosen, restriction):
+    """
+    Check by Gaussian elimination over GF(2) whether a submatrix has linearly dependent rows (or columns).
+
+    ``vectors`` are the rows, or the columns, of a matrix as integers (see :func:`_rows_and_columns`). ``chosen``
+    picks some of them and ``restriction`` keeps only some positions inside each one. For example, with the rows of
+    `L`, ``chosen = b`` and ``restriction = a`` give the submatrix ``L[b, a]``.
+
+    Return ``None`` if the picked vectors are linearly independent on ``restriction``. Otherwise return
+    ``(s, total)``: ``s`` is a list of picked vectors that add up to zero on ``restriction`` (the proof of the
+    dependency), and ``total`` is the sum of the same vectors over the full width, so all its 1 bits are outside
+    ``restriction``.
+    """
+    indices = _bits(chosen)
+    pivots = {}
+    for k, index in enumerate(indices):
+        vector, subset = vectors[index] & restriction, 1 << k
+        while vector:
+            pivot = vector.bit_length() - 1
+            if pivot not in pivots:
+                pivots[pivot] = (vector, subset)
+                break
+            vector, subset = vector ^ pivots[pivot][0], subset ^ pivots[pivot][1]
+        else:
+            s = [indices[t] for t in _bits(subset)]
+            total = 0
+            for index_in_s in s:
+                total ^= vectors[index_in_s]
+            return s, total
+    return None
+
+
+def _zr_cuts(a, b, linear_layer):
+    """
+    Return the cuts that reject the step ``a -> b`` through a linear layer `L`, or ``[]`` if it is a ZR step, that is,
+    ``wt(a) == wt(b)`` and ``L[b, a]`` is invertible over GF(2) (Zhang and Rijmen, IET Inf. Secur. 2019).
+
+    ``a`` is the mask leaving a substitution layer (the columns of `L`) and ``b`` the mask entering the next one (the
+    rows of `L`). ``linear_layer`` is a tuple ``(rows, columns, inverse)``: ``rows`` and ``columns`` are those of `L`
+    as integers (see :func:`_rows_and_columns`), and ``inverse`` is the pair (rows, columns) of `L^{-1}` stored in the
+    same way, or ``None`` when `L` is not square or not invertible. ``inverse`` is used only for speed: when ``a`` has
+    more 1 bits than 0 bits, `L^{-1}[zeros of a, zeros of b]` is smaller than ``L[b, a]``, and it is invertible exactly
+    when ``L[b, a]`` is (Jacobi's identity for complementary minors).
+
+    A cut ``(a_plus, a_minus, b_plus, b_minus, rhs)`` is the inequality
+    ``sum(a[a_plus]) - sum(a[a_minus]) + sum(b[b_plus]) - sum(b[b_minus]) >= rhs``. The step ``a -> b`` violates it
+    and every ZR step satisfies it, so no valid trail is removed.
+    """
+    rows, columns, inverse = linear_layer
+    every_a, every_b = list(range(len(columns))), list(range(len(rows)))
+    if a.bit_count() < b.bit_count():
+        return [(every_a, [], [], every_b, 0)]
+    if a.bit_count() > b.bit_count():
+        return [([], every_a, every_b, [], 0)]
+    zeros_a, zeros_b = ((1 << len(columns)) - 1) ^ a, ((1 << len(rows)) - 1) ^ b
+    cuts = []
+    if inverse is not None and zeros_a.bit_count() < a.bit_count():
+        # det L[b, a] = det L^-1[zeros of a, zeros of b] (Jacobi): a smaller elimination when a is mostly 1 bits
+        if dependency := _dependency(inverse[0], zeros_a, zeros_b):  # a is 0 on s: some bit of b in total is 0
+            s, total = dependency
+            cuts.append((s, [], [], _bits(total), 1 - total.bit_count()))
+        if dependency := _dependency(inverse[1], zeros_b, zeros_a):  # b is 0 on t: some bit of a in total is 0
+            t, total = dependency
+            cuts.append(([], _bits(total), t, [], 1 - total.bit_count()))
+    else:
+        if dependency := _dependency(rows, b, a):  # b is 1 on s: some bit of a in total is 1
+            s, total = dependency
+            cuts.append((_bits(total), [], [], s, 1 - len(s)))
+        if dependency := _dependency(columns, a, b):  # a is 1 on t: some bit of b in total is 1
+            t, total = dependency
+            cuts.append(([], t, _bits(total), [], 1 - len(t)))
+    return cuts
+
+
+def _solution_mask(model, variables):
+    """The candidate solution on ``variables`` as an integer (bit ``k`` for ``variables[k]``, ``None`` being 0)."""
+    present = [k for k, var in enumerate(variables) if var is not None]
+    if not present:
+        return 0
+    values = model.cbGetSolution([variables[k] for k in present])
+    return sum(1 << k for k, value in zip(present, values) if value > 0.5)
+
+
+def _add_zr_cuts(model, where, layers):
+    """
+    Gurobi callback rejecting a candidate trail whose step through a linear layer is not a ZR step: the cuts it
+    violates are added to every linear layer with the same matrix.
+    """
+    if where != GRB.Callback.MIPSOL:
+        return
+    for a_vars, b_vars, linear_layer in layers:
+        for cut in _zr_cuts(_solution_mask(model, a_vars), _solution_mask(model, b_vars), linear_layer):
+            a_plus, a_minus, b_plus, b_minus, rhs = cut
+            for other_a, other_b, other_layer in layers:
+                if other_layer is not linear_layer:
+                    continue
+                terms = ((other_a, a_plus, 1), (other_a, a_minus, -1), (other_b, b_plus, 1), (other_b, b_minus, -1))
+                expression = quicksum(sign * variables[k] for variables, positions, sign in terms
+                                      for k in positions if variables[k] is not None)
+                if expression.size():
+                    model.cbLazy(expression >= rhs)
 
 
 class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
@@ -50,6 +166,17 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
     have their two-subset rules, and constants are transparent
     (:meth:`add_constant_constraints`); the components without a 2SDP rule yet
     (MODMUL, FSR) raise :class:`NotImplementedError` until an override is added.
+
+    With ``exact_linear_layers=True``, the linear layers of an SPN (from each substitution layer to the next one or
+    to the output, as given by :class:`~claasp.cipher_modules.spn_structure.SpnStructure`) follow the exact rule of
+    Zhang and Rijmen: a step ``a -> b`` is valid iff ``wt(a) == wt(b)`` and ``L[b, a]`` is invertible over GF(2).
+    COPY and XOR also admit steps with ``L[b, a]`` singular; every solve rejects them by lazy cuts (Gurobi
+    callback), so INFEASIBLE still proves balance. The key and constant additions are not part of `L`, and the part
+    before the first substitution layer keeps COPY and XOR; so for the keyless model, a solution is a valid trail
+    from the first substitution layer on. With round keys, the cuts check ``a -> b`` as a step through `L` alone, so a
+    trail that sets a round-key bit to 1 between two substitution layers is rejected unless ``a -> b`` is itself a ZR
+    step. This is safe: XOR with a fixed key does not change the division property, so a valid trail never needs such
+    a key bit.
     Requires a Gurobi license.
     """
 
@@ -59,9 +186,55 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
     # per-model path. The S-box table varies with the S-box, so it is cached per instance and
     # keyed by the component description (``_sbox_2sdp_cache`` below).
 
-    def __init__(self, cipher, sbox_encoding="onehot"):
+    def __init__(self, cipher, sbox_encoding="onehot", exact_linear_layers=False):
         super().__init__(cipher, sbox_encoding)
         self._sbox_2sdp_cache = {}
+        self._exact_linear_layers = exact_linear_layers
+        self._spn_structure = SpnStructure(cipher) if exact_linear_layers else None
+        self._linear_layers = None
+
+    def _optimize(self):
+        """Solve the current model, with the Zhang-Rijmen cuts when ``exact_linear_layers`` is set."""
+        if not self._exact_linear_layers:
+            super()._optimize()
+            return
+        layers = self._linear_layer_variables()
+        self._model.Params.LazyConstraints = 1
+        self._model.optimize(lambda model, where: _add_zr_cuts(model, where, layers))
+
+    def _linear_layer_variables(self):
+        """
+        Return one tuple ``(a_vars, b_vars, linear_layer)`` per linear layer, for the callback :func:`_add_zr_cuts`.
+
+        ``a_vars`` are the model variables of the bits leaving a substitution layer and ``b_vars`` those of the bits
+        entering the next one (or of the cipher output, after the last one), both in state-position order; a bit with
+        no variable in the current model gives ``None``. ``linear_layer`` is ``(rows, columns, inverse)`` as in
+        :func:`_zr_cuts`; it is computed once per distinct matrix, and layers with the same matrix share the same
+        tuple. The matrices are cached on the first call, while the variables are looked up again at every call,
+        since each solve may use a newly built model.
+        """
+        if self._linear_layers is None:
+            layers = self._spn_structure.substitution_layers
+            output_id = self.get_cipher_output_component_id()
+            encoded = {}
+            self._linear_layers = []
+            for r, matrix in enumerate(self._spn_structure.linear_layers):
+                if r + 1 < len(layers):
+                    b_bits = layers[r + 1].input_bits
+                else:
+                    b_bits = [(output_id, j) for j in range(matrix.nrows())]
+                if matrix not in encoded:
+                    invertible = matrix.is_square() and matrix.is_invertible()
+                    inverse = _rows_and_columns(matrix.inverse()) if invertible else None
+                    encoded[matrix] = (*_rows_and_columns(matrix), inverse)
+                self._linear_layers.append((layers[r].output_bits, b_bits, encoded[matrix]))
+
+        def original(bit):
+            component_id, position = bit
+            return self._variables.get(component_id, {}).get(position, {}).get("original")
+
+        return [([original(bit) for bit in a_bits], [original(bit) for bit in b_bits], linear_layer)
+                for a_bits, b_bits, linear_layer in self._linear_layers]
 
     def create_all_copies(self):
         """Weight-preserving COPY for per-wire fan-out: ``sum(copies) == original``."""
@@ -298,6 +471,7 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
         sub = type(self)(
             self._cipher.remove_key_schedule(keep_round_key_injection=keep_round_key_injection),
             sbox_encoding=self._sbox_encoding,
+            exact_linear_layers=self._exact_linear_layers,
         )
         sub._gurobi_params = dict(self._gurobi_params)
         return sub
@@ -434,7 +608,7 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
             outj = m.getVarByName(f"output[{j}]")
             target = m.addConstr(outj == 1)
             m.update()
-            m.optimize()
+            self._optimize()
             results[j] = m.Status == GRB.INFEASIBLE
             m.remove(target)
             m.update()

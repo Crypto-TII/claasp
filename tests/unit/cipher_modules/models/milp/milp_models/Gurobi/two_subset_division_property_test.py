@@ -1,6 +1,11 @@
 import pytest
+from sage.matrix.constructor import matrix
+from sage.rings.finite_rings.finite_field_constructor import FiniteField as GF
 
 from claasp.cipher_modules.models.milp.milp_models.Gurobi.two_subset_division_property import *
+from claasp.cipher_modules.models.milp.milp_models.Gurobi.two_subset_division_property import (
+    _bits, _rows_and_columns, _zr_cuts)
+from claasp.cipher_modules.spn_structure import UnsupportedCipherError
 from claasp.ciphers.block_ciphers.ublock_block_cipher import UblockBlockCipher
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.ciphers.single_component_ciphers.and_cipher import AndCipher
@@ -26,8 +31,8 @@ An INFEASIBLE model proves the chosen output bit balanced over the cube (an inte
 distinguisher). Sound but coarser than the exact monomial prediction model, in exchange
 for a much cheaper, faster model.
 
-The tests that solve a model require a Gurobi license; the S-box-table, encoding-flag and
-unsupported-component tests do not.
+The tests that solve a model require a Gurobi license and are skipped by default; the other
+tests do not solve a model.
 
 """
 
@@ -258,3 +263,63 @@ def test_permutation_is_a_relabelling():
 def test_constant_carries_no_weight():
     # constant bits are fixed to 0, so no trail reaches any output bit
     assert _admitted_trails(ConstantCipher(output_bit_size=3, value=2)) == set()
+
+
+def _cut_value(cut, a, b):
+    # left-hand side of the cut (see _zr_cuts) at the step a -> b
+    a_plus, a_minus, b_plus, b_minus, _ = cut
+    return (sum(a >> k & 1 for k in a_plus) - sum(a >> k & 1 for k in a_minus)
+            + sum(b >> k & 1 for k in b_plus) - sum(b >> k & 1 for k in b_minus))
+
+
+def test_zr_cuts_agree_with_the_determinant():
+    # all 1024 steps a -> b on 5 bits, for an invertible and a singular matrix: no cut exactly for the ZR steps
+    # (same weight and L[b, a] invertible), and each cut is violated by its step and satisfied by every ZR step
+    invertible = [[1, 1, 0, 1, 0], [0, 1, 1, 0, 1], [1, 0, 1, 1, 0], [0, 1, 0, 1, 1], [1, 0, 1, 0, 1]]
+    singular = [[1, 1, 0, 0, 0], [1, 1, 0, 0, 0], [0, 0, 1, 1, 0], [0, 1, 0, 1, 1], [1, 0, 1, 0, 1]]
+    for entries in (invertible, singular):
+        L = matrix(GF(2), entries)
+        layer = (*_rows_and_columns(L), _rows_and_columns(L.inverse()) if L.is_invertible() else None)
+        steps = [(a, b) for a in range(32) for b in range(32)]
+        valid = [(a, b) for a, b in steps if len(_bits(a)) == len(_bits(b))
+                 and L.matrix_from_rows_and_columns(_bits(b), _bits(a)).is_invertible()]
+        for a, b in steps:
+            cuts = _zr_cuts(a, b, layer)
+            assert (cuts == []) == ((a, b) in valid)
+            for cut in cuts:
+                assert _cut_value(cut, a, b) < cut[-1]
+                assert all(_cut_value(cut, *step) >= cut[-1] for step in valid)
+
+
+def test_exact_linear_layers_need_an_spn():
+    # SIMON is not an SPN, so SpnStructure refuses it
+    with pytest.raises(UnsupportedCipherError):
+        MilpTwoSubsetDivisionPropertyModel(SimonBlockCipher(number_of_rounds=2), exact_linear_layers=True)
+
+
+def _step_is_feasible(cipher, input_bits, output_bits, exact_linear_layers):
+    # True if the model has a trail from the plaintext exponent with 1 exactly on input_bits to the output exponent
+    # with 1 exactly on output_bits
+    from gurobipy import GRB
+
+    milp = MilpTwoSubsetDivisionPropertyModel(cipher, exact_linear_layers=exact_linear_layers)
+    milp.build_model_with_input_output_constraints(output_bits)
+    model = milp._model
+    for i in range(cipher.inputs_bit_size[0]):
+        var = model.getVarByName(f"plaintext[{i}]")
+        if var is not None:
+            model.addConstr(var == (1 if i in input_bits else 0))
+    milp._optimize()
+    return model.Status == GRB.OPTIMAL
+
+
+@pytest.mark.skip(reason="Requires Gurobi license")
+def test_exact_linear_layers_reject_a_singular_step_ublock_1():
+    # one keyless round (S-box layer, then L): nibbles 0 and 1 enter as 1111 and stay 1111 through the S-boxes.
+    # To output nibbles 0 and 2, L[b, a] = [[I_4, I_4], [I_4, I_4]] is singular: COPY and XOR admit the step, the
+    # exact rule does not. To output nibbles 0 and 1, L[b, a] is invertible and the exact rule admits it.
+    cipher = UblockBlockCipher(number_of_rounds=1).remove_key_schedule(keep_round_key_injection=False)
+    nibbles_0_1, nibbles_0_2 = list(range(8)), list(range(4)) + list(range(8, 12))
+    assert _step_is_feasible(cipher, nibbles_0_1, nibbles_0_2, exact_linear_layers=False)
+    assert not _step_is_feasible(cipher, nibbles_0_1, nibbles_0_2, exact_linear_layers=True)
+    assert _step_is_feasible(cipher, nibbles_0_1, nibbles_0_1, exact_linear_layers=True)
