@@ -1,69 +1,41 @@
-Impossible differentials: introduction
-======================================
+Impossible differentials and zero-correlation hulls: basic
+==========================================================
 
-**What is an impossible differential?**
+An impossible differential is an input and output difference pair with
+probability zero. A zero-correlation linear hull is an input and output mask
+pair with correlation zero. Both describe the endpoints of a primitive.
 
-Given a block cipher :math:`E : \mathbb{F}_2^{n} \times \mathbb{F}_2^{k} \to \mathbb{F}_2^{n}`, differential cryptanalysis studies how a specific input difference :math:`\delta` propagates to an output difference :math:`\gamma` through the cipher. More precisely, an attacker is interested in pairs :math:`(\delta, \gamma)` such that :math:`E_K(X) \oplus E_K(X \oplus \delta) = \gamma` holds with a high probability over all keys :math:`K` and plaintexts :math:`X`.
+Check one difference pair and one mask pair on the two-bit identity
+permutation. The identity preserves input differences and gives zero
+correlation for distinct input and output masks. These examples use Kissat,
+which must be available on your ``PATH``.
 
-Conversely, **impossible differential cryptanalysis** focuses on differentials with probability :math:`0` an impossible differential for :math:`E` is a pair :math:`(\delta, \gamma)` such that:
+.. doctest::
 
-.. math:: E_K(X) \oplus E_K(X \oplus \delta) \neq \gamma
+   >>> from claasp.primitives import Identity
+   >>> analysis = Identity(2).analysis
+   >>> impossible = analysis.verify_impossible_differential(1, 2)
+   >>> zero_hull = analysis.verify_zero_correlation_linear_hull(1, 2)
+   >>> impossible.verified, zero_hull.verified
+   (True, True)
 
-for all keys :math:`K` and plaintexts :math:`X`.
-
-Let's try an example with a 6-round version of SPECK32-64 in CLAASP.
-
-.. plot::
-   :context: reset
-   :nofigs:
-   :include-source:
-
-   from claasp.primitives import Speck
-
-   speck6 = Speck(number_of_rounds=6)
-   result = speck6.analysis.search_impossible_differentials()
-
-NOTE: By default the method ``search_impossible_differentials()`` uses Kissat, so the ``kissat`` executable must be installed and on your ``PATH``.
-
-Print the outcome:
+Use the same result to print the certificate or create a figure. Plotting
+requires the optional presentation dependencies in :doc:`getting_started`.
 
 .. code-block:: python
 
-   result.to_terminal()
+   impossible.to_terminal()
+   zero_hull.to_plot(show=False)
 
-.. plot::
-   :context:
-   :nofigs:
-   :include-source: false
+Search for the first verified pair when you do not have endpoints in mind.
+The search starts with concrete nonzero input and output values.
 
-   from io import StringIO
-   from pathlib import Path
+.. doctest::
 
-   output = StringIO()
-   result.to_terminal(file=output)
-   Path("_build").mkdir(exist_ok=True)
-   Path("_build/impossible_differentials_basic_terminal.txt").write_text(output.getvalue(), encoding="utf-8")
+   >>> pair = analysis.find_zero_correlation_linear_hull(minimize_weight=True)
+   >>> pair.input_pattern.bit_count() + pair.output_pattern.bit_count()
+   2
 
-.. literalinclude:: _build/impossible_differentials_basic_terminal.txt
-   :language: text
-
-From the result above it is possible to see that with the 6-round version of Speck there is an impossible differential happening in the second middle round. The contradiction happens because ``0b??????????100000??????????1000??`` and ``0b????????????????????????100?????`` differ for at least one bit in the 26-th position.
-
-The ``!`` row sits between the two meeting differences in the same column.
-Named key inputs are hidden by default in both terminal output and plots.
-Use ``result.to_terminal(include_key=True)`` or
-``result.plot(include_key=True)`` to include them, including zero differences.
-This display choice does not change the retained trail.
-
-For dots instead of zeros, use
-``result.to_terminal(value_format="dot_one")``; add ``details=True`` to show
-retained component states in the same notation. Unknown ``?`` and abstract
-nonzero-word ``*`` values keep their meaning.
-
-It is also possible to plot the result in order to see the same information visually.
-
-.. plot::
-   :context: close-figs
-   :include-source:
-
-   result.plot()
+Continue with :doc:`advanced_impossible_differentials` for bounded searches and
+contradiction traces, and :doc:`verification_impossible` for the scope of each
+certificate.

@@ -18,7 +18,7 @@ from claasp.semantics.cryptanalysis.bibrace import BinaryBibrace, CircleBasis
 from claasp.semantics.cryptanalysis.circle_components import _XorArithmeticRelation
 from claasp.unit_types import BinaryExtensionField, Word
 
-pytestmark = pytest.mark.skipif(shutil.which("kissat") is None, reason="requires kissat")
+KISSAT = pytest.mark.skipif(shutil.which("kissat") is None, reason="requires kissat")
 OPERATION = BinaryBibrace(3, ((2, 1, 0),), (4,))
 
 
@@ -32,6 +32,7 @@ def _flip():
     return primitive
 
 
+@KISSAT
 def test_three_bit_perfect_circle_relation_is_not_split_into_four_trails():
     primitive = _flip()
     result = primitive.analysis.find_lowest_weight_circle_linear_trail(
@@ -72,6 +73,7 @@ def test_three_bit_perfect_circle_relation_is_not_split_into_four_trails():
     assert sum(contributions) == result.evaluate_endpoint()
 
 
+@KISSAT
 def test_three_bit_circle_differential_component_is_deterministic():
     result = _flip().analysis.find_lowest_weight_circle_differential_trail(
         bibrace=OPERATION,
@@ -169,6 +171,7 @@ def _component_primitive(name):
     ],
 )
 @pytest.mark.parametrize("kind", tuple(TrailKind))
+@KISSAT
 def test_component_types_use_complete_direct_transition_relations(name, kind):
     primitive, input_name, operation = _component_primitive(name)
     n = primitive.graph.input_arrays[input_name].array_type.encoded_bit_size
@@ -231,6 +234,7 @@ def test_wide_unsupported_relation_does_not_silently_use_expanded_gate_trails():
 
 
 @pytest.mark.parametrize("kind", tuple(TrailKind))
+@KISSAT
 def test_cell_splitting_selection_uses_a_complete_structural_relation(kind):
     primitive = Primitive("selection", {"plaintext": UnitArrayType(Word(3), (1,))})
     b = primitive._builder
@@ -283,6 +287,7 @@ def test_cell_splitting_selection_uses_a_complete_structural_relation(kind):
 
 @pytest.mark.parametrize("kind", tuple(TrailKind))
 @pytest.mark.parametrize("subtract", (False, True))
+@KISSAT
 def test_word_size_xor_arithmetic_reuses_existing_carry_constraints(kind, subtract):
     primitive = Primitive("wide_arithmetic", {"plaintext": UnitArrayType(Word(32), (2,))})
     b = primitive._builder
@@ -320,6 +325,7 @@ def test_invalid_direct_model_options_are_rejected(options, message):
 
 
 @pytest.mark.parametrize("kind", tuple(TrailKind))
+@KISSAT
 def test_explicit_native_and_operand_operations_are_retained(kind):
     primitive = _flip()
     native_id = primitive.graph.components[-1].component_id
@@ -365,6 +371,7 @@ def test_direct_regression_uses_shared_solver_backends(backend, executable, kind
 
 
 @pytest.mark.parametrize("kind", tuple(TrailKind))
+@KISSAT
 def test_two_component_optimum_matches_independent_max_product(kind):
     table = (14, 4, 13, 1, 2, 15, 11, 8, 3, 10, 6, 12, 5, 9, 0, 7)
     operation = BinaryBibrace(4, ((2, 1, 0, 0),), (4,))
@@ -440,6 +447,7 @@ def test_incomplete_solver_outcome_cannot_be_reported_as_an_optimum():
 
 @pytest.mark.parametrize("name", ("Power", "Multiply", "ModularAdd"))
 @pytest.mark.parametrize("kind", tuple(TrailKind))
+@KISSAT
 def test_parallel_arithmetic_units_are_combined_without_internal_boundaries(name, kind):
     unit = BinaryExtensionField(4, 0b10011) if name in {"Power", "Multiply"} else Word(4)
     arity = 1 if name == "Power" else 2

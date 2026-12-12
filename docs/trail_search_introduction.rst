@@ -9,8 +9,9 @@ only within the model and search scope reported by the analysis.
 In an **XOR differential**, the difference between two values is their XOR.
 In **XOR-linear analysis**, masks select bits whose XOR is a parity check.
 These names describe the analysis, even when the primitive contains modular
-addition or another nonlinear operation. Circle-linear analysis uses checks
-compatible with a selected alternative addition.
+addition or another nonlinear operation. Circle-differential analysis uses a
+selected alternative addition to define differences. Circle-linear analysis
+uses checks compatible with that addition.
 
 Each topic has a Basic and an Advanced guide. Its Verification page
 describes the checks actually available. Verification distinguishes three
@@ -20,10 +21,10 @@ Characteristic validation
 -------------------------
 
 Are the local transitions, graph connections, weights and signs consistent
-with the declared model? General XOR-differential and XOR-linear model
-objects expose ``check_characteristic()``. Their decoders also validate
-solver witnesses. Passing this check validates the characteristic model;
-it does not measure the actual endpoint probability or correlation.
+with the declared model? General XOR-differential and XOR-linear models and
+direct circle models expose ``check_characteristic()``. Their decoders also
+validate solver witnesses. Endpoint probability or correlation is measured
+separately.
 
 Concrete trail realizability
 ----------------------------
