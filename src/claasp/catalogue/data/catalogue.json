@@ -952,6 +952,14 @@
     },
     {
       "availability": "executable",
+      "implementation": "claasp.drivers.solvers.maxsat:MaxSATSolver",
+      "kind": "solver",
+      "name": "cashwmaxsat",
+      "representations": [],
+      "target": "cashwmaxsat"
+    },
+    {
+      "availability": "executable",
       "implementation": "claasp.drivers.solvers.milp:CbcSolver",
       "kind": "solver",
       "name": "coin_bc",
@@ -1186,6 +1194,14 @@
     },
     {
       "availability": "executable",
+      "implementation": "claasp.drivers.solvers.maxsat:MaxSATSolver",
+      "kind": "solver",
+      "name": "open_wbo",
+      "representations": [],
+      "target": "open-wbo"
+    },
+    {
+      "availability": "executable",
       "implementation": "claasp.drivers.solvers.dimacs:ParKissatSolver",
       "kind": "solver",
       "name": "parkissat",
@@ -1312,6 +1328,22 @@
         "primitive_diagram"
       ],
       "target": null
+    },
+    {
+      "availability": "executable",
+      "implementation": "claasp.drivers.solvers.maxsat:MaxSATSolver",
+      "kind": "solver",
+      "name": "uwrmaxsat",
+      "representations": [],
+      "target": "uwrmaxsat"
+    },
+    {
+      "availability": "executable",
+      "implementation": "claasp.drivers.solvers.maxsat:MaxSATSolver",
+      "kind": "solver",
+      "name": "wmaxcdcl",
+      "representations": [],
+      "target": "wmaxcdcl"
     },
     {
       "availability": "executable",

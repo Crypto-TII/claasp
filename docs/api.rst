@@ -50,6 +50,20 @@ Representations and drivers
 .. automodule:: claasp.drivers
    :members:
 
+Weighted MaxSAT
+~~~~~~~~~~~~~~~
+
+Use :class:`~claasp.drivers.solvers.maxsat.MaxSATSolver` with a solver
+binary and its command-line options. Its ``command`` and
+``parse_dimacs_result`` methods support externally managed runs.
+The writer and witness checker use the top-weight WCNF format.
+
+.. automodule:: claasp.drivers.solvers.maxsat
+   :members:
+
+.. automodule:: claasp.representations.constraints.sat.weighted_dimacs
+   :members:
+
 Boundary encodings
 ------------------
 
