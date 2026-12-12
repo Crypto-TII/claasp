@@ -589,6 +589,12 @@
       "qualified_name": "claasp.analysis.CircleTrailSearchResult"
     },
     {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.ClusterSearchResult"
+    },
+    {
       "canonical_name": "claasp.analysis.component_inspection.ComponentAnalysis",
       "defined_in": "claasp.analysis.component_inspection",
       "kind": "dataclass",
@@ -709,6 +715,18 @@
       "qualified_name": "claasp.analysis.DivisionPropertyPathSearch"
     },
     {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.EndpointProof"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.EndpointSearchResult"
+    },
+    {
       "canonical_name": "claasp.analysis.constraints.Equal",
       "defined_in": "claasp.analysis.constraints",
       "kind": "dataclass",
@@ -773,6 +791,18 @@
       "defined_in": "claasp.analysis.legacy_evidence",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.LegacyBoundedXorDifferentialCluster"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.LinearContradictionTrace"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.LinearTraceSearchResult"
     },
     {
       "canonical_name": "claasp.analysis.minimax_differential.MinimaxDifferentialAnalysis",
@@ -1129,6 +1159,18 @@
       "qualified_name": "claasp.analysis.TruncatedBit"
     },
     {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.TruncatedCluster"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.TruncatedHullSearchResult"
+    },
+    {
       "canonical_name": "claasp.analysis.advanced_trails.TruncatedPropagationResult",
       "defined_in": "claasp.analysis.advanced_trails",
       "kind": "dataclass",
@@ -1181,6 +1223,12 @@
       "defined_in": "claasp.semantics.cryptanalysis.trails",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.XorMask"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.ZeroCorrelationBasis"
     },
     {
       "canonical_name": "claasp.analysis._circle_coordinates.CircleCoordinateGraph.__init__",
@@ -3863,6 +3911,13 @@
       "qualified_name": "claasp.analysis.composed_search.ImpossibleSearchResult.termination"
     },
     {
+      "canonical_name": "claasp.analysis.composed_search.ImpossibleSearchResult.to_plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.analysis.composed_search.ImpossibleSearchResult",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.composed_search.ImpossibleSearchResult.to_plot"
+    },
+    {
       "canonical_name": "claasp.analysis.composed_search.ImpossibleSearchResult.to_terminal",
       "defined_in": "claasp._result_presentation",
       "documented_by": "claasp.analysis.composed_search.ImpossibleSearchResult",
@@ -4741,6 +4796,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.find_all_xor_linear_trails_with_weight_at_most"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_differential_contradiction_point",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_differential_contradiction_point"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_good_neural_input_difference",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -4753,10 +4814,58 @@
       "qualified_name": "claasp.analysis.facade.Analysis.find_highest_correlation_continuous_differential"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_impossible_differential",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_impossible_differential_clusters",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_differential_clusters"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_impossible_differential_trail",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_differential_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_impossible_differential_trails",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_differential_trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_impossible_differentials",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_differentials"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_impossible_xor_differential",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_xor_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_linear_contradiction_point",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_linear_contradiction_point"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_longest_impossible_differential",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_longest_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_longest_zero_correlation_linear_hull",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_longest_zero_correlation_linear_hull"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_lowest_number_of_active_sboxes",
@@ -4805,6 +4914,12 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_minimax_xor_differential_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_multidimensional_zero_correlation_basis",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_multidimensional_zero_correlation_basis"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_one_boomerang_trail",
@@ -4865,6 +4980,48 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_sbox_boomerang_transition"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_truncated_impossible_differentials",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_truncated_impossible_differentials"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_truncated_zero_correlation_linear_hulls",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_truncated_zero_correlation_linear_hulls"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_clusters",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_clusters"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_hull",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_hull"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_hulls",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_hulls"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_trail",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_trails",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_zero_correlation_linear_trails"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.is_xor_differential_transition_possible",
@@ -4955,6 +5112,18 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.two_subset_division_property"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.verify_impossible_differential",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.verify_zero_correlation_linear_hull",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.verify_zero_correlation_linear_hull"
     },
     {
       "canonical_name": "claasp.analysis.facade.AnalysisResult.__init__",
@@ -5093,16 +5262,76 @@
       "qualified_name": "claasp.analysis.find_circle_characteristic"
     },
     {
+      "canonical_name": "claasp.analysis.impossible_zero.find_differential_contradiction_point",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_differential_contradiction_point"
+    },
+    {
       "canonical_name": "claasp.analysis.neural_workflows.find_good_input_difference",
       "defined_in": "claasp.analysis.neural_workflows",
       "kind": "function",
       "qualified_name": "claasp.analysis.find_good_input_difference"
     },
     {
+      "canonical_name": "claasp.analysis.impossible_zero.find_impossible_differential",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_impossible_differential_clusters",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_impossible_differential_clusters"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_impossible_differential_trail",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_impossible_differential_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_impossible_differential_trails",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_impossible_differential_trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_impossible_differentials",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_impossible_differentials"
+    },
+    {
       "canonical_name": "claasp.analysis.advanced_trails.find_impossible_xor_differential",
       "defined_in": "claasp.analysis.advanced_trails",
       "kind": "function",
       "qualified_name": "claasp.analysis.find_impossible_xor_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_linear_contradiction_point",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_linear_contradiction_point"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_longest_impossible_differential",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_longest_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_longest_zero_correlation_linear_hull",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_longest_zero_correlation_linear_hull"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_multidimensional_zero_correlation_basis",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_multidimensional_zero_correlation_basis"
     },
     {
       "canonical_name": "claasp.analysis.composed_search.find_optimal_xor_differential_linear_trail",
@@ -5121,6 +5350,48 @@
       "defined_in": "claasp.analysis.advanced_trails",
       "kind": "function",
       "qualified_name": "claasp.analysis.find_sbox_boomerang_transition"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_truncated_impossible_differentials",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_truncated_impossible_differentials"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_truncated_zero_correlation_linear_hulls",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_truncated_zero_correlation_linear_hulls"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_zero_correlation_linear_clusters",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_zero_correlation_linear_clusters"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_zero_correlation_linear_hull",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_zero_correlation_linear_hull"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_zero_correlation_linear_hulls",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_zero_correlation_linear_hulls"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_zero_correlation_linear_trail",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_zero_correlation_linear_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.find_zero_correlation_linear_trails",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_zero_correlation_linear_trails"
     },
     {
       "canonical_name": "claasp.analysis.datasets.generate_avalanche_dataset",
@@ -5186,6 +5457,468 @@
       "defined_in": "claasp.analysis.hybrid",
       "kind": "method",
       "qualified_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.solve"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ClusterSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.clusters",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ClusterSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.clusters"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.complete",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ClusterSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.examined_pairs",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ClusterSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.examined_pairs"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.maximum_unknown_count",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ClusterSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.maximum_unknown_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.ClusterSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.active_input",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.active_input"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.counterexample",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.counterexample"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.input_pattern",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.input_pattern"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.kind",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.kind"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.output_pattern",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.output_pattern"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.rounds",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointProof.verified",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointProof",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointProof.verified"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.complete",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.examined_pairs",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.examined_pairs"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.proofs",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.proofs"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.require_complete",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.require_complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.termination",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.EndpointSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.termination"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.EndpointSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.EndpointSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.backward_masks",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.backward_masks"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.forward_masks",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.forward_masks"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.input_mask",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.input_mask"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.is_contradictory",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.is_contradictory"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.middle_round",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.middle_round"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.output_mask",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.output_mask"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.rounds",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearContradictionTrace",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearContradictionTrace.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearTraceSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.complete",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearTraceSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.examined_pairs",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearTraceSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.examined_pairs"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.traces",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.LinearTraceSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.LinearTraceSearchResult.traces"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedCluster",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.input_pattern",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedCluster",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.input_pattern"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.kind",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedCluster",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.kind"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.output_pattern",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedCluster",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.output_pattern"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedCluster.unknown_count",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedCluster",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedCluster.unknown_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedHullSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.complete",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedHullSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.examined_patterns",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedHullSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.examined_patterns"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.patterns",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.TruncatedHullSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.patterns"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.require_complete",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.require_complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.TruncatedHullSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.__init__",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ZeroCorrelationBasis",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.dimension",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.dimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.generators",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ZeroCorrelationBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.generators"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.rounds",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ZeroCorrelationBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.span",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "documented_by": "claasp.analysis.impossible_zero.ZeroCorrelationBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.span"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.to_plot",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.to_plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.to_terminal",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.to_terminal"
     },
     {
       "canonical_name": "claasp.analysis.legacy_evidence.LegacyBoundedXorDifferentialCluster.__init__",
@@ -8043,6 +8776,18 @@
       "defined_in": "claasp.analysis.legacy_evidence",
       "kind": "function",
       "qualified_name": "claasp.analysis.ublock_three_round_legacy_cluster"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.verify_impossible_differential",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.impossible_zero.verify_zero_correlation_linear_hull",
+      "defined_in": "claasp.analysis.impossible_zero",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.verify_zero_correlation_linear_hull"
     },
     {
       "canonical_name": "claasp.analysis.wordwise_activity",
@@ -31404,6 +32149,13 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.AutomaticWordImpossibleSATResult.termination"
     },
     {
+      "canonical_name": "claasp.representations.constraints.sat.trails.AutomaticWordImpossibleSATResult.to_plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.trails.AutomaticWordImpossibleSATResult",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.AutomaticWordImpossibleSATResult.to_plot"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.sat.trails.AutomaticWordImpossibleSATResult.to_terminal",
       "defined_in": "claasp._result_presentation",
       "documented_by": "claasp.representations.constraints.sat.trails.AutomaticWordImpossibleSATResult",
@@ -32125,6 +32877,13 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.semantic_assignment"
     },
     {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.to_plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.to_plot"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.to_terminal",
       "defined_in": "claasp._result_presentation",
       "documented_by": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail",
@@ -32535,6 +33294,13 @@
       "documented_by": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail",
       "kind": "dataclass_field",
       "qualified_name": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail.semantic_assignment"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail.to_plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail.to_plot"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordwiseImpossibleSATTrail.to_terminal",
@@ -36706,6 +37472,13 @@
       "documented_by": "claasp.semantics.cryptanalysis.truncated.ImpossiblePropagationBoundary",
       "kind": "method",
       "qualified_name": "claasp.semantics.cryptanalysis.truncated.ImpossiblePropagationBoundary.plot"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.ImpossiblePropagationBoundary.to_plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.semantics.cryptanalysis.truncated.ImpossiblePropagationBoundary",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.truncated.ImpossiblePropagationBoundary.to_plot"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.ImpossiblePropagationBoundary.to_terminal",
