@@ -278,6 +278,38 @@
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_differential_contradiction_point",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_differential_contradiction_point",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
       "drivers": [],
       "entry_point": "Primitive.analysis.find_good_neural_input_difference",
       "evidence": "unspecified",
@@ -300,6 +332,166 @@
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_impossible_differential",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_impossible_differential",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_impossible_differential_clusters",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_impossible_differential_clusters",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_impossible_differential_trail",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_impossible_differential_trail",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_impossible_differential_trails",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_impossible_differential_trails",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_impossible_differentials",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_impossible_differentials",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
       "drivers": [],
       "entry_point": "Primitive.analysis.find_impossible_xor_differential",
       "evidence": "unspecified",
@@ -309,6 +501,102 @@
       "representations": [],
       "required_components": [],
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_linear_contradiction_point",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_linear_contradiction_point",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_longest_impossible_differential",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_longest_impossible_differential",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_longest_zero_correlation_linear_hull",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_longest_zero_correlation_linear_hull",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
     },
     {
       "drivers": [],
@@ -441,6 +729,38 @@
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_multidimensional_zero_correlation_basis",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_multidimensional_zero_correlation_basis",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
       "drivers": [],
       "entry_point": "Primitive.analysis.find_one_boomerang_trail",
       "evidence": "unspecified",
@@ -571,6 +891,230 @@
       "representations": [],
       "required_components": [],
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_truncated_impossible_differentials",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "find_truncated_impossible_differentials",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_truncated_zero_correlation_linear_hulls",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_truncated_zero_correlation_linear_hulls",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_zero_correlation_linear_clusters",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_zero_correlation_linear_clusters",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_zero_correlation_linear_hull",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_zero_correlation_linear_hull",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_zero_correlation_linear_hulls",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_zero_correlation_linear_hulls",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_zero_correlation_linear_trail",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_zero_correlation_linear_trail",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.find_zero_correlation_linear_trails",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "find_zero_correlation_linear_trails",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
     },
     {
       "drivers": [],
@@ -798,6 +1342,70 @@
       "representations": [],
       "required_components": [],
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.verify_impossible_differential",
+      "evidence": "qualified",
+      "kind": "impossible_differential",
+      "name": "verify_impossible_differential",
+      "primitives": [],
+      "representations": [
+        "word_differential_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [
+        "cadical",
+        "coin_bc",
+        "cryptominisat",
+        "glucose",
+        "glucose_syrup",
+        "glpk",
+        "highs",
+        "kissat",
+        "mathsat",
+        "minisat",
+        "minizinc",
+        "minizinc_choco",
+        "minizinc_chuffed",
+        "parkissat",
+        "scip",
+        "yices",
+        "yices_sat",
+        "z3"
+      ],
+      "entry_point": "Primitive.analysis.verify_zero_correlation_linear_hull",
+      "evidence": "qualified",
+      "kind": "zero_correlation_linear",
+      "name": "verify_zero_correlation_linear_hull",
+      "primitives": [],
+      "representations": [
+        "word_linear_sat"
+      ],
+      "required_components": [],
+      "restriction": "finite mask domains; UNSAT of nonzero linear support is sufficient for zero hull correlation"
     }
   ],
   "components": [
