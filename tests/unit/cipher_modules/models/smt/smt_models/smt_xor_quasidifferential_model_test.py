@@ -1,4 +1,8 @@
 
+import io
+from contextlib import redirect_stdout
+from fractions import Fraction
+
 import pytest
 
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
@@ -644,3 +648,87 @@ def test_unused_internal_output_bits_do_not_create_fixed_key_trails(producer):
         estimated=sum((-1)**((trail['key_mask']&key).bit_count())*trail['sign']*2.0**-trail['weight']
                       for trail in result['trails'])
         assert observed==estimated==1.0
+
+
+def test_trail_basis_average_hint_and_weight_without_characteristic():
+    # 0x1f -> 0x29 over two rounds: four characteristics of weight 8, none lighter, two of them
+    # with 16 deterministic trails, so listing prints the hint. The output is caught with
+    # redirect_stdout, since capsys is not available with pytest-isolate.
+    cipher = ToySPN1(number_of_rounds=2)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x1F, 6, "big")),
+        set_fixed_variables("cipher_output_1_6", "equal", range(6), integer_to_bit_list(0x29, 6, "big")),
+    ]
+    output = io.StringIO()
+    with redirect_stdout(output):
+        listed, with_basis = (
+            SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+                8, min_weight=8, fixed_values=fixed_values, use_trail_basis=use_trail_basis
+            )
+            for use_trail_basis in (False, True)
+        )
+    assert "deterministic trails" in output.getvalue()
+    assert listed["estimated_probability"] == with_basis["estimated_probability"] == 2.0**-6
+
+    smt = SmtXorQuasidifferentialModel(cipher)
+    with pytest.raises(ValueError):
+        smt.find_deterministic_xor_quasidifferential_trail_basis(7, fixed_values=fixed_values)
+
+
+def test_fixed_key_probability_distribution_of_a_differential_matches_counting():
+    # 0x02 -> 0x20 over three rounds: two characteristics of weight 6, with weak-key classes of a
+    # half and a quarter of the keys. The bound 8 is above their weight, so each basis has to be
+    # searched at the weight of its own characteristic.
+    cipher = ToySPN1(number_of_rounds=3)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x02, 6, "big")),
+        set_fixed_variables("cipher_output_2_6", "equal", range(6), integer_to_bit_list(0x20, 6, "big")),
+    ]
+    result = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability_distribution(
+        8, fixed_values=fixed_values
+    )
+    assert sorted(basis["weak_key_fraction"] for basis in result["bases"]) == [Fraction(1, 4), Fraction(1, 2)]
+
+    counted = {}
+    for key in range(64):
+        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x02, key]) == 0x20 for x in range(64))
+        counted[hits / 64] = counted.get(hits / 64, 0) + Fraction(1, 64)
+    assert result["distribution"] == counted == {0.0: Fraction(1, 4), 2.0**-4: Fraction(3, 4)}
+
+
+def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
+    # 0x04 -> 0x14 over three rounds: characteristics of weight 6 (d = 1) and 8 (d = 3), and four
+    # trails of weight 7 above the first one. Weight 12 is every hw_ indicator, so both sums are
+    # complete and must equal counting for every key.
+    cipher = ToySPN1(number_of_rounds=3)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x04, 6, "big")),
+        set_fixed_variables("cipher_output_2_6", "equal", range(6), integer_to_bit_list(0x14, 6, "big")),
+    ]
+    listed, with_basis = (
+        SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+            12, fixed_values=fixed_values, key=0, use_trail_basis=use_trail_basis
+        )
+        for use_trail_basis in (False, True)
+    )
+    assert (len(listed["trails"]), len(with_basis["trails"])) == (14, 4)
+
+    def parity(value):
+        return bin(value).count("1") % 2
+
+    for key in range(64):
+        listed_sum = sum(
+            (-1) ** parity(t["key_mask"] & key) * t["sign"] * 2.0 ** -t["weight"] for t in listed["trails"]
+        )
+        basis_sum = sum(
+            (-1) ** parity(t["key_mask"] & key) * t["sign"] * 2.0 ** -t["weight"] for t in with_basis["trails"]
+        ) + sum(
+            basis["probability_in_class"]
+            for basis in with_basis["bases"]
+            if all(parity(mask & key) == value for mask, value in basis["key_equations"])
+        )
+        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x04, key]) == 0x14 for x in range(64))
+        assert listed_sum == basis_sum == hits / 64
