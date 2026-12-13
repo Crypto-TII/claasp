@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 
 import pytest
 
@@ -10,6 +11,22 @@ from claasp.primitives import Speck
 from claasp.unit_types import Bit
 
 pytestmark = pytest.mark.external
+
+
+def test_kissat_executes_a_staged_dimacs_file(tmp_path):
+    source = tmp_path / "staged.cnf"
+    text = "p cnf 2 2\n1 0\n-2 0\n"
+    source.write_text(text)
+    solver = KissatSolver()
+    completed = subprocess.run(
+        solver.command(source, seed=33, options=("--sat",)), capture_output=True, text=True
+    )
+    status, literals = solver.parse_dimacs_result(
+        completed.stdout, returncode=completed.returncode, stderr=completed.stderr
+    )
+    assert status is SatStatus.SATISFIABLE
+    assert literals is not None and set(literals) == {1, -2}
+    assert source.read_text() == text
 
 
 def test_kissat_solves_named_cnf_and_reports_version():
