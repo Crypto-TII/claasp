@@ -3,7 +3,7 @@
 import shutil
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -43,7 +43,6 @@ class KissatSolver:
         """Solve ``formula`` with optional named unit assumptions."""
 
         _require_plain_cnf(formula)
-        executable = self._resolve_executable()
         assumption_clauses = self._assumption_clauses(formula, assumptions or {})
         augmented = CNFFormula(
             formula.variables,
@@ -55,31 +54,25 @@ class KissatSolver:
             input_path.write_text(
                 DimacsExporter().export(augmented, include_variable_map=False), encoding="ascii"
             )
+            command = self.command(input_path, options=("-s",))
+            command[0] = self._resolve_executable()
             start = monotonic()
             completed = subprocess.run(
-                [executable, "-s", str(input_path)],
+                command,
                 text=True,
                 capture_output=True,
                 timeout=self.timeout_seconds,
                 check=False,
             )
             elapsed = monotonic() - start
-            if completed.returncode not in (10, 20):
-                raise RuntimeError(
-                    f"Kissat failed with exit code {completed.returncode}: "
-                    f"{completed.stderr.strip() or completed.stdout.strip()}"
-                )
-            status, assignment = self._parse_result(completed.stdout, augmented.variables)
-            expected_status = (
-                SatStatus.SATISFIABLE if completed.returncode == 10 else SatStatus.UNSATISFIABLE
+            status, literals = self.parse_dimacs_result(
+                completed.stdout, returncode=completed.returncode, stderr=completed.stderr
             )
-            if status is not expected_status:
-                raise RuntimeError("Kissat exit code and result status disagree")
-            if status is SatStatus.SATISFIABLE:
-                if assignment is None or not augmented.is_satisfied(assignment):
-                    raise RuntimeError(
-                        "Kissat returned an assignment that does not satisfy the formula"
-                    )
+            assignment = self._named_assignment(literals, augmented.variables)
+            if assignment is not None and not augmented.is_satisfied(assignment):
+                raise RuntimeError(
+                    "Kissat returned an assignment that does not satisfy the formula"
+                )
             return SatResult(
                 status,
                 assignment,
@@ -88,6 +81,53 @@ class KissatSolver:
                 completed.stderr,
                 self._parse_peak_memory(completed.stdout),
             )
+
+    def command(
+        self, input_path: str | Path, *, seed: int | None = None, options: Sequence[str] = ()
+    ) -> list[str]:
+        """Build the command for a DIMACS path without accessing the file or binary.
+
+        Use ``options`` for individual Kissat flags, for example
+        ``("--sat",)``. The caller controls process execution and time limits.
+
+        EXAMPLES::
+
+            >>> KissatSolver("bin/kissat").command("problem.cnf", seed=33, options=("--sat",))
+            ['bin/kissat', '--seed=33', '--sat', 'problem.cnf']
+        """
+        if seed is not None and (type(seed) is not int or seed < 0):
+            raise ValueError("Kissat seed must be a nonnegative integer")
+        if isinstance(options, str):
+            raise TypeError("options must be a sequence of argument tokens")
+        seed_options = [] if seed is None else [f"--seed={seed}"]
+        return [self.executable, *seed_options, *options, str(input_path)]
+
+    @staticmethod
+    def parse_dimacs_result(
+        stdout: str, *, returncode: int, stderr: str = ""
+    ) -> tuple[SatStatus, tuple[int, ...] | None]:
+        """Decode an externally executed command's status and signed DIMACS literals.
+
+        A satisfiable result returns literals in the reported order. Callers
+        that execute staged files can check the literals against those files.
+
+        EXAMPLES::
+
+            >>> status, literals = KissatSolver.parse_dimacs_result(
+            ...     "s SATISFIABLE\\nv 1 -2 0\\n", returncode=10
+            ... )
+            >>> (status.value, literals)
+            ('satisfiable', (1, -2))
+        """
+        if returncode not in (10, 20):
+            raise RuntimeError(
+                f"Kissat failed with exit code {returncode}: {stderr.strip() or stdout.strip()}"
+            )
+        status, literals = KissatSolver._parse_dimacs_output(stdout)
+        expected = SatStatus.SATISFIABLE if returncode == 10 else SatStatus.UNSATISFIABLE
+        if status is not expected:
+            raise RuntimeError("Kissat exit code and result status disagree")
+        return status, literals
 
     def version(self) -> str:
         """Return the installed Kissat version."""
@@ -124,31 +164,35 @@ class KissatSolver:
         return tuple(clauses)
 
     @staticmethod
-    def _parse_result(
-        text: str, variables: tuple[str, ...]
-    ) -> tuple[SatStatus, dict[str, int] | None]:
+    def _parse_dimacs_output(text: str) -> tuple[SatStatus, tuple[int, ...] | None]:
         lines = tuple(line.strip() for line in text.splitlines() if line.strip())
         statuses = tuple(line for line in lines if line.startswith("s "))
         if statuses == ("s UNSATISFIABLE",):
             return SatStatus.UNSATISFIABLE, None
         if statuses != ("s SATISFIABLE",):
             raise RuntimeError("Kissat returned an unrecognized or missing status")
-        literals = [
+        literals = tuple(
             int(token)
             for line in lines
             if line.startswith("v ")
             for token in line[2:].split()
             if token != "0"
-        ]
+        )
+        return SatStatus.SATISFIABLE, literals
+
+    @staticmethod
+    def _named_assignment(
+        literals: tuple[int, ...] | None, variables: tuple[str, ...]
+    ) -> dict[str, int] | None:
+        if literals is None:
+            return None
         if any(abs(literal) > len(variables) for literal in literals):
             raise RuntimeError("Kissat assignment refers to an unknown variable")
         assignment_by_index = {abs(literal): int(literal > 0) for literal in literals}
         expected = set(range(1, len(variables) + 1))
         if set(assignment_by_index) != expected:
             raise RuntimeError("Kissat returned an incomplete assignment")
-        return SatStatus.SATISFIABLE, {
-            name: assignment_by_index[index] for index, name in enumerate(variables, 1)
-        }
+        return {name: assignment_by_index[index] for index, name in enumerate(variables, 1)}
 
     @staticmethod
     def _parse_peak_memory(text: str, platform: str = sys.platform) -> int | None:
