@@ -878,6 +878,65 @@ def save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_t
         f.write(f"{message}\n")
 
 
+def save_trail_search_from_above_conclusion(
+    file_name, best_solution, last_solution, searched_weight, start_weight, end_weight, elapsed_time
+):
+    """
+    Append to ``file_name`` the line with the conclusion of a decreasing (from above) trail search.
+
+    The outcome (see :py:func:`save_trail_search_conclusion`) is:
+
+    * ``UNSAT (no trail <=<start_weight>)`` if the first step found no trail (``no trail`` if it had no weight bound)
+    * ``OPTIMAL wg 0.00 (weight 0)`` if a trail of weight `0` was found
+    * ``END wg <weight> (<= end <end_weight>)`` if the search stopped at a trail of weight at most ``end_weight``
+    * ``OPTIMAL wg <weight> (no trail <=<searched_weight>)`` if the last step proved that no lighter trail exists
+    * ``STOPPED`` if the solver gave neither SAT nor UNSAT (e.g. a timeout), with the best trail found, if any
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``best_solution`` -- **dictionary**; the lightest trail found, or the solution of the first step if it found
+      no trail
+    - ``last_solution`` -- **dictionary**; the solution of the last step
+    - ``searched_weight`` -- **integer**; the weight bound of the last step, or `None` if the weight was not bounded
+    - ``start_weight`` -- **integer**; the weight bound of the first step, or `None` if the weight was not bounded
+    - ``end_weight`` -- **integer**; the search stops when a trail of weight at most ``end_weight`` is found
+    - ``elapsed_time`` -- **float**; the elapsed wall-clock time (in seconds) from the start of the search
+
+    EXAMPLES::
+
+        sage: import os
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import save_trail_search_from_above_conclusion
+        sage: file_name = tmp_filename(ext='.log')
+        sage: best_solution = {'cipher': 'speck_p32_k64_o32_r5', 'status': 'SATISFIABLE', 'total_weight': 9.0,
+        ....:                  'components_values': {'plaintext': {'value': '0x0211'},
+        ....:                                        'key': {'value': '0x0000'},
+        ....:                                        'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
+        sage: last_solution = {'status': 'UNSATISFIABLE', 'total_weight': None}
+        sage: save_trail_search_from_above_conclusion(file_name, best_solution, last_solution, 8, None, 0, 64.0)
+        sage: with open(file_name) as f:
+        ....:     f.read().split(' | ', 2)[2].strip()
+        'OPTIMAL wg 9.00 (no trail <=8) pt 0x0211 ct 0x8000'
+        sage: os.remove(file_name)
+    """
+    if best_solution["total_weight"] is None:
+        if best_solution["status"] == UNSATISFIABLE:
+            outcome = "UNSAT"
+            reason = "no trail" if start_weight is None else f"no trail <={int(start_weight)}"
+        else:
+            outcome, reason = "STOPPED", f"{best_solution['status']} at the first step"
+    elif best_solution["total_weight"] == 0:
+        outcome, reason = "OPTIMAL", "weight 0"
+    elif last_solution["total_weight"] is not None:
+        outcome, reason = "END", f"<= end {end_weight}"
+    elif last_solution["status"] == UNSATISFIABLE:
+        outcome, reason = "OPTIMAL", f"no trail <={int(searched_weight)}"
+    else:
+        outcome, reason = "STOPPED", f"{last_solution['status']} at <={int(searched_weight)}"
+    save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
+
+
 class SigtermReceived(SystemExit):
     """Raised by :py:class:`TrailSearchInterruptionLog` when the process receives SIGTERM, to exit with status 143."""
 

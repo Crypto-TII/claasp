@@ -21,6 +21,7 @@ from math import log2, pow
 
 from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_model import SatModel
+from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
 from claasp.cipher_modules.models.sat.sat_models.sat_cipher_model import SatCipherModel
 from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
@@ -44,7 +45,7 @@ from claasp.name_mappings import (
 )
 
 
-class SatXorDifferentialModel(SatModel):
+class SatXorDifferentialModel(SatTrailSearchModel):
     def __init__(self, cipher, counter="sequential", compact=False):
         self._window_size_by_component_id_values = None
         self._window_size_by_round_values = None

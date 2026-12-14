@@ -46,6 +46,7 @@ from claasp.cipher_modules.models.utils import (
     print_components_values,
     save_trail_lower_bounds_and_time_estimates,
     save_trail_search_conclusion,
+    save_trail_search_from_above_conclusion,
     save_trail_search_header,
     save_trail_upper_bounds_and_times,
     set_component_solution,
@@ -1054,6 +1055,55 @@ def test_save_trail_upper_bounds_and_times(tmp_path):
         " | 0:00:10 | SAT wc <=8 wg 3.00 t 0:00:03.00 pt 0x00000010 k key_0_2=0x0020 key_2_2=0x0001 ct 0x02050204"
     )
     assert lines[3].endswith(" | 1:00:11 | UNSAT wc <=2 t 1:00:01.00")
+
+
+_TRAIL = {
+    "cipher": "speck_p32_k64_o32_r5",
+    "status": "SATISFIABLE",
+    "total_weight": 9.0,
+    "components_values": {
+        "plaintext": {"value": "0x00400000"},
+        "key": {"value": "0x0000000000000000"},
+        "cipher_output_4_12": {"value": "0x80008002", "weight": 0},
+    },
+}
+_TRAIL_OF_WEIGHT_0 = dict(_TRAIL, total_weight=0.0)
+_UNSAT = {"status": "UNSATISFIABLE", "total_weight": None}
+_TIMEOUT = {"status": "TIMEOUT", "total_weight": None}
+
+
+@pytest.mark.parametrize(
+    "best_solution, last_solution, searched_weight, start_weight, end_weight, expected",
+    [
+        # the first step found no trail
+        (_UNSAT, _UNSAT, 8, 8, 0, "UNSAT (no trail <=8)"),
+        (_UNSAT, _UNSAT, None, None, 0, "UNSAT (no trail)"),
+        (_TIMEOUT, _TIMEOUT, 8, 8, 0, "STOPPED (TIMEOUT at the first step)"),
+        # a trail of weight 0 is always the lightest
+        (_TRAIL_OF_WEIGHT_0, _TRAIL_OF_WEIGHT_0, 0, None, 0, "OPTIMAL wg 0.00 (weight 0) pt 0x00400000 ct 0x80008002"),
+        # the last step found a trail of weight at most end_weight
+        (_TRAIL, _TRAIL, 12, None, 12, "END wg 9.00 (<= end 12) pt 0x00400000 ct 0x80008002"),
+        # the last step proved that no lighter trail exists
+        (_TRAIL, _UNSAT, 8, None, 0, "OPTIMAL wg 9.00 (no trail <=8) pt 0x00400000 ct 0x80008002"),
+        # the last step gave neither SAT nor UNSAT
+        (_TRAIL, _TIMEOUT, 8, None, 0, "STOPPED wg 9.00 (TIMEOUT at <=8) pt 0x00400000 ct 0x80008002"),
+    ],
+)
+def test_save_trail_search_from_above_conclusion(
+    tmp_path, best_solution, last_solution, searched_weight, start_weight, end_weight, expected
+):
+    file_name = str(tmp_path / "trail_search.log")
+    try:
+        save_trail_search_from_above_conclusion(
+            file_name, best_solution, last_solution, searched_weight, start_weight, end_weight, 64.0
+        )
+        with open(file_name) as f:
+            content = f.read()
+    finally:
+        if os.path.exists(file_name):
+            os.remove(file_name)
+
+    assert content.endswith(f" | 0:01:04 | {expected}\n")
 
 
 def test_trail_search_interruption_log_with_keyboard_interrupt(tmp_path):

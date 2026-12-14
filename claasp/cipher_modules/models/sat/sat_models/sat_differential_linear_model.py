@@ -19,6 +19,7 @@ import time
 
 from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_model import SatModel
+from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
 from claasp.cipher_modules.models.sat.sat_models.sat_bitwise_deterministic_truncated_xor_differential_model import (
     SatBitwiseDeterministicTruncatedXorDifferentialModel,
 )
@@ -41,7 +42,7 @@ from claasp.cipher_modules.models.utils import (
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, INPUT_TWEAK
 
 
-class SatDifferentialLinearModel(SatModel):
+class SatDifferentialLinearModel(SatTrailSearchModel):
     """
     Model that combines concrete XOR differential model with bitwise deterministic truncated differential model
     and linear model to create a differential-linear model.

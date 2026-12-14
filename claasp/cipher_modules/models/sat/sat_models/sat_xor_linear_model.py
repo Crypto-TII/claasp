@@ -18,7 +18,7 @@
 import time
 
 from claasp.cipher_modules.models.sat import solvers
-from claasp.cipher_modules.models.sat.sat_model import SatModel
+from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
 from claasp.cipher_modules.models.sat.utils import constants, utils
 from claasp.cipher_modules.models.sat.utils.constants import INPUT_BIT_ID_SUFFIX, OUTPUT_BIT_ID_SUFFIX
 from claasp.cipher_modules.models.utils import (
@@ -41,7 +41,7 @@ from claasp.name_mappings import (
 )
 
 
-class SatXorLinearModel(SatModel):
+class SatXorLinearModel(SatTrailSearchModel):
     def __init__(self, cipher, counter="sequential", compact=False):
         super().__init__(cipher, counter, compact)
         self.bit_bindings, self.bit_bindings_for_intermediate_output = get_bit_bindings(cipher, "_".join)
