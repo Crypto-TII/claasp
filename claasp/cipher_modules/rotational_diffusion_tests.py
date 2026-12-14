@@ -126,7 +126,7 @@ class RotationalDiffusionTests:
             descriptor["output_bit_size"] for values in descriptors.values() for descriptor in values
         )
         include_intermediate_outputs = any(tag != CIPHER_OUTPUT for tag in tags)
-        compiled_evaluator = evaluator.create_vectorized_evaluator(
+        evaluation_function = evaluator.compile_vectorized_evaluation_function(
             self._cipher, intermediate_output=include_intermediate_outputs, verbosity=False
         )
 
@@ -134,13 +134,13 @@ class RotationalDiffusionTests:
         inputs = self._generate_random_inputs(number_of_samples, rng)
         candidates = self._scan(inputs, rotations, input_index, word_size, output_word_size,
                                 descriptors, top, {None: total_tests}, lambda descriptor: None,
-                                compiled_evaluator)[None]
+                                evaluation_function)[None]
 
         if validation_samples:
             validation_rng = np.random.default_rng(validation_seed)
             validation_inputs = self._generate_random_inputs(validation_samples, validation_rng)
             self._validate_candidates(validation_inputs, candidates, input_index, word_size,
-                                      output_word_size, descriptors, compiled_evaluator)
+                                      output_word_size, descriptors, evaluation_function)
 
         return {
             "cipher": self._cipher.id,
@@ -231,7 +231,7 @@ class RotationalDiffusionTests:
 
         descriptors = self._output_descriptors(tags, output_word_size)
         tests_per_round = self._tests_per_round(descriptors, len(rotations))
-        compiled_evaluator = evaluator.create_vectorized_evaluator(
+        evaluation_function = evaluator.compile_vectorized_evaluation_function(
             self._cipher, intermediate_output=True, verbosity=False
         )
 
@@ -239,7 +239,7 @@ class RotationalDiffusionTests:
         discovery_inputs = self._generate_random_inputs(number_of_samples, discovery_rng)
         candidates_by_round = self._scan(
             discovery_inputs, rotations, input_index, word_size, output_word_size,
-            descriptors, top, tests_per_round, lambda descriptor: descriptor["round"], compiled_evaluator
+            descriptors, top, tests_per_round, lambda descriptor: descriptor["round"], evaluation_function
         )
         all_candidates = [
             candidate
@@ -250,7 +250,7 @@ class RotationalDiffusionTests:
         validation_rng = np.random.default_rng(validation_seed)
         validation_inputs = self._generate_random_inputs(validation_samples, validation_rng)
         self._validate_candidates(validation_inputs, all_candidates, input_index, word_size,
-                                  output_word_size, descriptors, compiled_evaluator)
+                                  output_word_size, descriptors, evaluation_function)
 
         round_results = []
         first_round_without_distinguisher = None
@@ -454,7 +454,7 @@ class RotationalDiffusionTests:
         return base_bits ^ aligned_partner
 
     def _scan(self, inputs, rotations, input_index, word_size, output_word_size,
-              descriptors, top, tests_by_group, group_of, compiled_evaluator):
+              descriptors, top, tests_by_group, group_of, evaluation_function):
         """Return the ``top`` most biased candidates of every candidate group.
 
         ``group_of`` maps an output descriptor to a key of ``tests_by_group``;
@@ -462,7 +462,7 @@ class RotationalDiffusionTests:
         correction.  A single ``None`` group gives one global ranking, and
         grouping by ``descriptor["round"]`` gives one ranking per round.
         """
-        evaluated = compiled_evaluator(inputs)
+        evaluated = evaluation_function(inputs)
         heaps = {group: [] for group in tests_by_group}
         sequence = itertools.count()
         number_of_samples = inputs[0].shape[1]
@@ -471,7 +471,7 @@ class RotationalDiffusionTests:
             partner_inputs = self._rotate_selected_input(
                 inputs, input_index, self._cipher.inputs_bit_size[input_index], word_size, rotation
             )
-            evaluated_partner = compiled_evaluator(partner_inputs)
+            evaluated_partner = evaluation_function(partner_inputs)
             for tag, tag_descriptors in descriptors.items():
                 base_occurrences = self._evaluated_occurrences(evaluated, tag)
                 partner_occurrences = self._evaluated_occurrences(evaluated_partner, tag)
@@ -559,8 +559,8 @@ class RotationalDiffusionTests:
         }
 
     def _validate_candidates(self, inputs, candidates, input_index, word_size,
-                             output_word_size, descriptors, compiled_evaluator):
-        evaluated = compiled_evaluator(inputs)
+                             output_word_size, descriptors, evaluation_function):
+        evaluated = evaluation_function(inputs)
         number_of_samples = inputs[0].shape[1]
         selected_tests = len(candidates)
         descriptor_lookup = {
@@ -576,7 +576,7 @@ class RotationalDiffusionTests:
             partner_inputs = self._rotate_selected_input(
                 inputs, input_index, self._cipher.inputs_bit_size[input_index], word_size, rotation
             )
-            evaluated_partner = compiled_evaluator(partner_inputs)
+            evaluated_partner = evaluation_function(partner_inputs)
             differences_cache = {}
             for candidate in rotation_candidates:
                 key = (candidate["output_tag"], candidate["occurrence"])
