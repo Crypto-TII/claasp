@@ -12,7 +12,7 @@ from claasp.cipher_modules.models.sat.solvers import (
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
-from claasp.cipher_modules.models.utils import set_fixed_variables
+from claasp.cipher_modules.models.utils import forecast_file_name, set_fixed_variables
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
@@ -134,37 +134,36 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
         trail = sat.find_lowest_weight_xor_differential_trail(log=True)
         with open(log_file_name) as f:
             log_content = f.read()
+        forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
 
-    # every weight from 0 to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in increasing order
-    lower_bound_lines = [line for line in log_lines if " has no " in line]
-    assert len(lower_bound_lines) == lowest_weight
-    for weight, line in enumerate(lower_bound_lines):
-        assert line.endswith(f" {speck.id} has no xor_differential trail of weight <= {weight}")
-    status_lines = [line for line in log_lines if " (status: " in line]
-    assert len(status_lines) == lowest_weight + 1
-    for weight, line in enumerate(status_lines[:-1]):
-        assert f" {CRYPTOMINISAT_EXT} terminated the search for weight {weight} in " in line
-        assert line.endswith(" (status: UNSATISFIABLE)")
-    # a time estimate follows every lower bound except the first one
-    assert log_content.count("is expected to terminate in") == lowest_weight - 1
+    # a line describing the search, one line per searched weight, then the conclusion
+    assert log_lines[0].endswith(
+        f" | 0:00:00 | {speck.id} xor_differential search from below s {CRYPTOMINISAT_EXT} o none f default"
+    )
+    steps = [line.split(" | ")[2] for line in log_lines[1:-1]]
+    # every weight from 0 to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in order
+    assert [step.split(" ")[:3] for step in steps] == [
+        ["UNSAT", "wc", f"<={weight}"] for weight in range(0, lowest_weight)
+    ] + [["SAT", "wc", f"<={lowest_weight}"]]
+    # the expected time of the next weight follows every UNSATISFIABLE step except the first one
+    assert [" next <=" in step for step in steps] == [False] + [True] * (lowest_weight - 0 - 1) + [False]
+    assert f" wg {lowest_weight}.00 t " in steps[-1]
 
-    # the search for lowest_weight is reported as SATISFIABLE, with the weight of the returned trail
-    assert f" {CRYPTOMINISAT_EXT} terminated the search for weight {lowest_weight} in " in status_lines[-1]
-    assert status_lines[-1].endswith(" (status: SATISFIABLE)")
-    trail_lines = [line for line in log_lines if " has a " in line]
-    assert len(trail_lines) == 1
-    assert trail_lines[0].endswith(f" {speck.id} has a xor_differential trail of weight {trail['total_weight']}")
-
-    # the log ends with the returned trail
-    assert f"'components_values': {trail['components_values']!r}" in log_lines[-1]
-    assert f"'total_weight': {trail['total_weight']!r}" in log_lines[-1]
+    # the conclusion proves the lowest weight and gives the returned trail
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    assert log_lines[-1].split(" | ")[2].startswith(
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} "
+    )
+    # the estimates of the next weights are removed when the search ends
+    assert not forecast_left
 
 
 def test_find_lowest_weight_xor_differential_trail_with_start_weight(tmp_path, monkeypatch):
@@ -183,10 +182,12 @@ def test_find_lowest_weight_xor_differential_trail_with_start_weight(tmp_path, m
             remove(log_file_name)
 
     assert trail["total_weight"] == 5.0
-    assert "trail of weight <= 2" not in log_content
-    assert "has no xor_differential trail of weight <= 3\n" in log_content
-    assert "has no xor_differential trail of weight <= 4\n" in log_content
-    assert "has a xor_differential trail of weight 5.0\n" in log_content
+    assert log_content.splitlines()[0].endswith(" o none f default start 3")
+    assert " wc <=2 " not in log_content
+    assert " | UNSAT wc <=3 t " in log_content
+    assert " | UNSAT wc <=4 t " in log_content
+    assert " | SAT wc <=5 wg 5.00 t " in log_content
+    assert " | OPTIMAL wg 5.00 (no trail <=4) pt " in log_content
 
 
 def test_find_lowest_weight_xor_differential_trail_from_above():
@@ -234,11 +235,11 @@ def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path,
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
 
-    # a line describing the search, then one line per searched weight bound
+    # a line describing the search, then one line per searched weight bound, then the conclusion
     assert log_lines[0].endswith(
-        f" {speck.id} xor_differential search from above s {CRYPTOMINISAT_EXT} o none f default"
+        f" | 0:00:00 | {speck.id} xor_differential search from above s {CRYPTOMINISAT_EXT} o none f default"
     )
-    steps = [line.split(" ")[2:] for line in log_lines[1:]]
+    steps = [line.split(" | ")[2].split(" ") for line in log_lines[1:-1]]
 
     # only the last search is UNSATISFIABLE, and it proves the lower bound
     assert [step[0] for step in steps] == ["SAT"] * (len(steps) - 1) + ["UNSAT"]
@@ -256,8 +257,11 @@ def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path,
     assert weights[-1] == trail["total_weight"]
     plaintext = trail["components_values"]["plaintext"]["value"]
     ciphertext = trail["components_values"]["cipher_output_3_12"]["value"]
-    # single-key setting: the key is not written
-    assert f" pt {plaintext} ct {ciphertext} t " in log_lines[-2]
+    # the input and output of the trail come last; single-key setting: the key is not written
+    assert log_lines[-3].endswith(f" pt {plaintext} ct {ciphertext}")
+    assert log_lines[-1].split(" | ")[2] == (
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} ct {ciphertext}"
+    )
 
 
 def test_search_xor_differential_trail_down_to_weight():
@@ -283,6 +287,84 @@ def test_search_xor_differential_trail_down_to_weight():
     trail = sat.search_xor_differential_trail_down_to_weight(0, start_weight=8)
     assert trail["status"] == "UNSATISFIABLE"
     assert trail["total_weight"] is None
+
+
+def test_search_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=5)
+    sat = SatXorDifferentialModel(speck)
+    log_file_names = [
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_{end_weight}__{CRYPTOMINISAT_EXT}solver.log"
+        for end_weight in (12, 0)
+    ]
+    try:
+        # the search stops at a trail of weight at most the end weight
+        trail = sat.search_xor_differential_trail_down_to_weight(12, start_weight=20, log=True)
+        # no trail of weight at most start_weight
+        unsat_trail = sat.search_xor_differential_trail_down_to_weight(0, start_weight=8, log=True)
+        log_contents = []
+        for log_file_name in log_file_names:
+            with open(log_file_name) as f:
+                log_contents.append(f.read().splitlines())
+    finally:
+        for log_file_name in log_file_names:
+            if path.exists(log_file_name):
+                remove(log_file_name)
+
+    end_lines, unsat_lines = log_contents
+    assert end_lines[0].endswith(" o none f default start 20 end 12")
+    assert end_lines[-1].split(" | ")[2].startswith(f"END wg {trail['total_weight']:.2f} (<= end 12) pt ")
+    assert unsat_trail["total_weight"] is None
+    assert unsat_lines[0].endswith(" o none f default start 8")
+    assert unsat_lines[1].split(" | ")[2].startswith("UNSAT wc <=8 t ")
+    assert unsat_lines[2].split(" | ")[2] == "UNSAT (no trail <=8)"
+    assert len(unsat_lines) == 3
+
+
+def _interrupt_solve_at_call(sat, monkeypatch, call_to_interrupt):
+    """Make the ``call_to_interrupt``-th call of ``sat.solve`` raise KeyboardInterrupt, as Ctrl+C would."""
+    solve = sat.solve
+    calls = []
+
+    def interrupted_solve(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == call_to_interrupt:
+            raise KeyboardInterrupt
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(sat, "solve", interrupted_solve)
+
+
+@pytest.mark.parametrize("search_from", ["below", "above"])
+def test_find_lowest_weight_xor_differential_trail_interrupted(tmp_path, monkeypatch, search_from):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    sat = SatXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__sat_find_lowest_weight_xor_differential_trail_from_{search_from}__{CRYPTOMINISAT_EXT}solver.log"
+    )
+    _interrupt_solve_at_call(sat, monkeypatch, 3)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            sat.find_lowest_weight_xor_differential_trail(log=True, search_from=search_from)
+        with open(log_file_name) as f:
+            log_lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    # the header, the two steps completed, then the step that was interrupted with what the search established
+    assert len(log_lines) == 4
+    interruption = log_lines[-1].split(" | ")[2]
+    if search_from == "below":
+        assert interruption.startswith("INTERRUPTED wc <=2 t ")
+        assert interruption.endswith(" by SIGINT no trail <=1")
+    else:
+        best_weight = float(log_lines[2].split(" wg ")[1].split(" ")[0])
+        best_trail = log_lines[2].split(" pt ")[1]
+        assert interruption.startswith(f"INTERRUPTED wc <={int(best_weight) - 1} t ")
+        assert interruption.endswith(f" by SIGINT best wg {best_weight:.2f} pt {best_trail}")
 
 
 def test_search_xor_differential_trail_down_to_weight_with_wrong_weights():

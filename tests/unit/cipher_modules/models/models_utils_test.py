@@ -1,7 +1,10 @@
 import math
 import os
 import pickle
+import signal
 import sys
+import threading
+import time
 from contextlib import redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
@@ -11,6 +14,7 @@ import pytest
 
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import MilpXorLinearModel
 from claasp.cipher_modules.models.utils import (
+    TrailSearchInterruptionLog,
     _sample_truncated_difference_from_string,
     _w_diff_linear_sk,
     _w_diff_perm,
@@ -31,6 +35,7 @@ from claasp.cipher_modules.models.utils import (
     differential_truncated_checker_single_key,
     exponential_predict,
     find_sign_for_xor_linear_trails,
+    forecast_file_name,
     get_related_key_scenario_format_for_fixed_values,
     get_single_key_scenario_format_for_fixed_values,
     hex_to_bitlist,
@@ -40,7 +45,8 @@ from claasp.cipher_modules.models.utils import (
     linear_checker_permutation,
     print_components_values,
     save_trail_lower_bounds_and_time_estimates,
-    save_trail_search_from_above_header,
+    save_trail_search_conclusion,
+    save_trail_search_header,
     save_trail_upper_bounds_and_times,
     set_component_solution,
     set_component_value_weight_sign,
@@ -50,6 +56,7 @@ from claasp.cipher_modules.models.utils import (
     to_bias_for_xor_linear_trail,
     to_correlation_for_xor_linear_trail,
     to_probability_for_xor_linear_trail,
+    trail_search_result_from_above,
     truncated_differential_linear_checker_permutation,
     write_model_to_file,
     write_solution_to_file,
@@ -854,6 +861,7 @@ def test_exponential_predict_invalid_inputs():
 
 def test_save_trail_lower_bounds_and_time_estimates(tmp_path):
     file_name = str(tmp_path / "lowest_weight_search.log")
+    forecast = forecast_file_name(file_name)
     unsat_solution = {
         "cipher": "speck_p32_k64_o32_r5",
         "model_type": "xor_differential",
@@ -861,34 +869,85 @@ def test_save_trail_lower_bounds_and_time_estimates(tmp_path):
         "status": "UNSATISFIABLE",
         "total_weight": None,
     }
-    sat_solution = dict(unsat_solution, status="SATISFIABLE", total_weight=3.0)
+    sat_solution = dict(
+        unsat_solution,
+        status="SATISFIABLE",
+        total_weight=3.0,
+        components_values={
+            "plaintext": {"value": "0x00400000"},
+            "key": {"value": "0x0000000000000000"},
+            "cipher_output_4_12": {"value": "0x80008002", "weight": 0},
+        },
+    )
     searched_weights = [0, 1, 2, 3]
     search_times = [1.0, 2.0, 4.5, 9.0]
     try:
         save_trail_lower_bounds_and_time_estimates(file_name, unsat_solution, searched_weights[:1], search_times[:1])
-        with open(file_name) as f:
-            first_step = f.read()
+        forecast_after_first_step = os.path.exists(forecast)
+        save_trail_lower_bounds_and_time_estimates(
+            file_name, unsat_solution, searched_weights[:2], search_times[:2], elapsed_time=3.4
+        )
         save_trail_lower_bounds_and_time_estimates(file_name, unsat_solution, searched_weights[:3], search_times[:3])
+        with open(forecast) as f:
+            forecast_content = f.read()
         save_trail_lower_bounds_and_time_estimates(file_name, sat_solution, searched_weights, search_times)
+        forecast_after_last_step = os.path.exists(forecast)
+        with open(file_name) as f:
+            content = f.read()
+    finally:
+        for file_to_remove in (file_name, forecast):
+            if os.path.exists(file_to_remove):
+                os.remove(file_to_remove)
+
+    lines = [line.split(" | ", 1)[1] for line in content.splitlines()]
+    assert len(lines) == 5
+    assert lines[0] == "0:00:01 | UNSAT wc <=0 t 0:00:01.00"
+    # from the second step on, the expected time of the next weight is written
+    assert lines[1].startswith("0:00:03 | UNSAT wc <=1 t 0:00:02.00 next <=2 est ")
+    assert lines[2].startswith("0:00:08 | UNSAT wc <=2 t 0:00:04.50 next <=3 est ")
+    assert lines[3] == "0:00:16 | SAT wc <=3 wg 3.00 t 0:00:09.00 pt 0x00400000 ct 0x80008002"
+    assert lines[4] == "0:00:16 | OPTIMAL wg 3.00 (no trail <=2) pt 0x00400000 ct 0x80008002"
+    # the forecast file holds only the latest estimates, and it is removed when a trail is found
+    assert not forecast_after_first_step
+    assert "estimates after the search for weight <= 2\n" in forecast_content
+    assert "obs_weights = [0, 1, 2]\n" in forecast_content
+    assert "next_weights = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n" in forecast_content
+    assert not forecast_after_last_step
+
+
+@pytest.mark.parametrize(
+    "searched_weights, lower_bound, expected_conclusion",
+    [
+        ([0], None, "OPTIMAL wg 3.00 (weight 0)"),
+        ([3], 3, "OPTIMAL wg 3.00 (lower bound 3)"),
+        ([3], None, "SAT wg 3.00 (first search wc <=3, lowest weight not proved)"),
+    ],
+)
+def test_save_trail_lower_bounds_and_time_estimates_first_step(
+    tmp_path, searched_weights, lower_bound, expected_conclusion
+):
+    file_name = str(tmp_path / "lowest_weight_search.log")
+    sat_solution = {
+        "cipher": "speck_p32_k64_o32_r5",
+        "model_type": "xor_differential",
+        "solver_name": "CRYPTOMINISAT_EXT",
+        "status": "SATISFIABLE",
+        "total_weight": 3.0,
+        "components_values": {},
+    }
+    try:
+        save_trail_lower_bounds_and_time_estimates(file_name, sat_solution, searched_weights, [1.0], 1.0, lower_bound)
         with open(file_name) as f:
             content = f.read()
     finally:
         if os.path.exists(file_name):
             os.remove(file_name)
 
-    assert "has no xor_differential trail of weight <= 0\n" in first_step
-    assert "expected to terminate" not in first_step
-    assert "has no xor_differential trail of weight <= 2\n" in content
-    assert "If UNSAT, the search for weight 3 is expected to terminate in" in content
-    assert "next_weights = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n" in content
-    assert "has no xor_differential trail of weight <= 3" not in content
-    assert "has a xor_differential trail of weight 3.0\n" in content
-    assert "terminated the search for weight 3 in 0:00:09 (status: SATISFIABLE)\n" in content
-    assert content.count("expected to terminate") == 1
+    assert content.splitlines()[-1].endswith(f" | 0:00:01 | {expected_conclusion}")
 
 
-def test_save_trail_search_from_above_header(tmp_path):
-    file_name = str(tmp_path / "search_from_above.log")
+def test_save_trail_search_header(tmp_path):
+    file_name = str(tmp_path / "trail_search.log")
     fixed_values = [
         set_fixed_variables("key", "equal", range(64), [0] * 64),
         set_fixed_variables("plaintext", "equal", [0, 1, 2, 3, 8, 9, 10, 11], [1, 0, 1, 0, 0, 0, 0, 1]),
@@ -896,11 +955,22 @@ def test_save_trail_search_from_above_header(tmp_path):
         set_fixed_variables("cipher_output_4_12", "not_equal", range(16, 32), [0] * 16),
     ]
     try:
-        save_trail_search_from_above_header(
-            file_name, "speck_p32_k64_o32_r5", "xor_differential", "KISSAT_EXT", None, fixed_values
+        save_trail_search_header(
+            file_name, "speck_p32_k64_o32_r5", "xor_differential", "above", "KISSAT_EXT", None, fixed_values
         )
-        save_trail_search_from_above_header(
-            file_name, "speck_p32_k64_o32_r5", "xor_linear", "MALLOB_EXT", ["-t=32", "-satsolver=k"], [], 12
+        save_trail_search_header(
+            file_name,
+            "speck_p32_k64_o32_r5",
+            "xor_linear",
+            "above",
+            "MALLOB_EXT",
+            ["-t=32", "-satsolver=k"],
+            [],
+            start_weight=20,
+            end_weight=12,
+        )
+        save_trail_search_header(
+            file_name, "speck_p32_k64_o32_r5", "xor_linear", "below", "CADICAL_EXT", None, [], start_weight=3
         )
         with open(file_name) as f:
             content = f.read()
@@ -909,13 +979,17 @@ def test_save_trail_search_from_above_header(tmp_path):
             os.remove(file_name)
 
     lines = content.splitlines()
-    assert len(lines) == 2
+    assert len(lines) == 3
     assert lines[0].endswith(
-        " speck_p32_k64_o32_r5 xor_differential search from above s KISSAT_EXT o none f key[0:64]=0 "
+        " | 0:00:00 | speck_p32_k64_o32_r5 xor_differential search from above s KISSAT_EXT o none f key[0:64]=0 "
         "plaintext[0:4,8:12]=0xa1 plaintext[4:7]=0b011 cipher_output_4_12[16:32]!=0"
     )
     assert lines[1].endswith(
-        " speck_p32_k64_o32_r5 xor_linear search from above s MALLOB_EXT o -t=32 -satsolver=k f default end 12"
+        " | 0:00:00 | speck_p32_k64_o32_r5 xor_linear search from above s MALLOB_EXT o -t=32 -satsolver=k f default "
+        "start 20 end 12"
+    )
+    assert lines[2].endswith(
+        " | 0:00:00 | speck_p32_k64_o32_r5 xor_linear search from below s CADICAL_EXT o none f default start 3"
     )
 
 
@@ -958,7 +1032,7 @@ def test_save_trail_upper_bounds_and_times(tmp_path):
     unsat_solution = dict(sat_solution, status="UNSATISFIABLE", total_weight=None, components_values={})
     try:
         save_trail_upper_bounds_and_times(file_name, sat_solution, None, 2.0, 2.5)
-        save_trail_upper_bounds_and_times(file_name, related_key_solution, 11, 4.0, 7.0)
+        save_trail_upper_bounds_and_times(file_name, related_key_solution, 11, 4.249, 7.0)
         save_trail_upper_bounds_and_times(file_name, linear_solution, 8, 3.0, 10.0)
         save_trail_upper_bounds_and_times(file_name, unsat_solution, 2, 3601.0, 3611.0)
         with open(file_name) as f:
@@ -969,13 +1043,120 @@ def test_save_trail_upper_bounds_and_times(tmp_path):
 
     lines = content.splitlines()
     assert len(lines) == 4
+    # the elapsed time follows the timestamp; the input, key and output of the trail come last
     # the key is written only if it is not zero, i.e. not in the single-key setting
-    assert lines[0].endswith(" SAT wc none wg 12 pt 0x00400000 ct 0x80008002 t 0:00:02 tt 0:00:02")
+    assert lines[0].endswith(" | 0:00:02 | SAT wc none wg 12.00 t 0:00:02.00 pt 0x00400000 ct 0x80008002")
     assert lines[1].endswith(
-        " SAT wc <=11 wg 9.5 pt 0x00400000 k 0x0000000000000040 ct 0x80008002 t 0:00:04 tt 0:00:07"
+        " | 0:00:07 | SAT wc <=11 wg 9.50 t 0:00:04.25 pt 0x00400000 k 0x0000000000000040 ct 0x80008002"
     )
     # for linear trails, the output is the output mask and only the non-zero round key masks are written
     assert lines[2].endswith(
-        " SAT wc <=8 wg 3 pt 0x00000010 k key_0_2=0x0020 key_2_2=0x0001 ct 0x02050204 t 0:00:03 tt 0:00:10"
+        " | 0:00:10 | SAT wc <=8 wg 3.00 t 0:00:03.00 pt 0x00000010 k key_0_2=0x0020 key_2_2=0x0001 ct 0x02050204"
     )
-    assert lines[3].endswith(" UNSAT wc <=2 t 1:00:01 tt 1:00:11")
+    assert lines[3].endswith(" | 1:00:11 | UNSAT wc <=2 t 1:00:01.00")
+
+
+def test_trail_search_interruption_log_with_keyboard_interrupt(tmp_path):
+    file_name = str(tmp_path / "trail_search.log")
+    sigterm_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            with TrailSearchInterruptionLog(file_name, time.time() - 75) as interruption_log:
+                interruption_log.start_step(13)
+                interruption_log.set_result("no trail <=12")
+                raise KeyboardInterrupt
+        with open(file_name) as f:
+            content = f.read()
+    finally:
+        if os.path.exists(file_name):
+            os.remove(file_name)
+
+    assert content.endswith(" | 0:01:15 | INTERRUPTED wc <=13 t 0:00:00.00 by SIGINT no trail <=12\n")
+    assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+
+
+@pytest.mark.skipif(
+    threading.current_thread() is not threading.main_thread(), reason="signal handlers need the main thread"
+)
+def test_trail_search_interruption_log_with_sigterm(tmp_path):
+    file_name = str(tmp_path / "trail_search.log")
+    sigterm_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(SystemExit) as exit_info:
+            with TrailSearchInterruptionLog(file_name, time.time()) as interruption_log:
+                interruption_log.start_step(None)
+                os.kill(os.getpid(), signal.SIGTERM)
+        with open(file_name) as f:
+            content = f.read()
+    finally:
+        if os.path.exists(file_name):
+            os.remove(file_name)
+
+    # the process would exit with the conventional status of a process terminated by SIGTERM
+    assert exit_info.value.code == 143
+    assert content.endswith(" | 0:00:00 | INTERRUPTED wc none t 0:00:00.00 by SIGTERM\n")
+    assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+
+
+def test_trail_search_interruption_log_disabled_or_not_interrupted(tmp_path):
+    file_name = str(tmp_path / "trail_search.log")
+    sigterm_handler = signal.getsignal(signal.SIGTERM)
+    with pytest.raises(KeyboardInterrupt):
+        with TrailSearchInterruptionLog(file_name, time.time(), enabled=False) as interruption_log:
+            assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+            interruption_log.start_step(3)
+            raise KeyboardInterrupt
+    with pytest.raises(ValueError):
+        with TrailSearchInterruptionLog(file_name, time.time()) as interruption_log:
+            interruption_log.start_step(3)
+            raise ValueError
+
+    # nothing is logged if the search is not interrupted by a signal
+    assert not os.path.exists(file_name)
+    assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+
+
+def test_trail_search_result_from_above():
+    solution = {
+        "cipher": "speck_p32_k64_o32_r5",
+        "status": "SATISFIABLE",
+        "total_weight": 15.0,
+        "components_values": {
+            "plaintext": {"value": "0x00400000"},
+            "key": {"value": "0x0000000000000000"},
+            "cipher_output_4_12": {"value": "0x80008002", "weight": 0},
+        },
+    }
+
+    assert trail_search_result_from_above(solution) == "best wg 15.00 pt 0x00400000 ct 0x80008002"
+
+
+@pytest.mark.parametrize(
+    "outcome, reason, total_weight, expected",
+    [
+        ("OPTIMAL", "no trail <=8", 9.0, "OPTIMAL wg 9.00 (no trail <=8) pt 0x00400000 ct 0x80008002"),
+        ("END", "<= end 12", 11.0, "END wg 11.00 (<= end 12) pt 0x00400000 ct 0x80008002"),
+        ("UNSAT", "no trail <=8", None, "UNSAT (no trail <=8)"),
+    ],
+)
+def test_save_trail_search_conclusion(tmp_path, outcome, reason, total_weight, expected):
+    file_name = str(tmp_path / "trail_search.log")
+    solution = {
+        "cipher": "speck_p32_k64_o32_r5",
+        "status": "SATISFIABLE" if total_weight is not None else "UNSATISFIABLE",
+        "total_weight": total_weight,
+        "components_values": {
+            "plaintext": {"value": "0x00400000"},
+            "key": {"value": "0x0000000000000000"},
+            "cipher_output_4_12": {"value": "0x80008002", "weight": 0},
+        },
+    }
+    try:
+        save_trail_search_conclusion(file_name, outcome, reason, solution, 75.0)
+        with open(file_name) as f:
+            content = f.read()
+    finally:
+        if os.path.exists(file_name):
+            os.remove(file_name)
+
+    assert content.endswith(f" | 0:01:15 | {expected}\n")

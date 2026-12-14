@@ -5,7 +5,7 @@ import pytest
 
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
 from claasp.cipher_modules.models.smt.solvers import MATHSAT_EXT, YICES_EXT, Z3_EXT
-from claasp.cipher_modules.models.utils import set_fixed_variables
+from claasp.cipher_modules.models.utils import forecast_file_name, set_fixed_variables
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE, XOR_DIFFERENTIAL
@@ -97,37 +97,36 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
         trail = smt.find_lowest_weight_xor_differential_trail(start_weight=start_weight, log=True)
         with open(log_file_name) as f:
             log_content = f.read()
+        forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
 
+    # a line describing the search, one line per searched weight, then the conclusion
+    assert log_lines[0].endswith(
+        f" | 0:00:00 | {speck.id} xor_differential search from below s {Z3_EXT} o none f default start {start_weight}"
+    )
+    steps = [line.split(" | ")[2] for line in log_lines[1:-1]]
     # every weight from start_weight to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in order
-    lower_bound_lines = [line for line in log_lines if " has no " in line]
-    assert len(lower_bound_lines) == lowest_weight - start_weight
-    for weight, line in enumerate(lower_bound_lines, start=start_weight):
-        assert line.endswith(f" {speck.id} has no xor_differential trail of weight <= {weight}")
-    status_lines = [line for line in log_lines if " (status: " in line]
-    assert len(status_lines) == lowest_weight - start_weight + 1
-    for weight, line in enumerate(status_lines[:-1], start=start_weight):
-        assert f" {Z3_EXT} terminated the search for weight {weight} in " in line
-        assert line.endswith(" (status: UNSATISFIABLE)")
-    # a time estimate follows every lower bound except the first one
-    assert log_content.count("is expected to terminate in") == lowest_weight - start_weight - 1
+    assert [step.split(" ")[:3] for step in steps] == [
+        ["UNSAT", "wc", f"<={weight}"] for weight in range(start_weight, lowest_weight)
+    ] + [["SAT", "wc", f"<={lowest_weight}"]]
+    # the expected time of the next weight follows every UNSATISFIABLE step except the first one
+    assert [" next <=" in step for step in steps] == [False] + [True] * (lowest_weight - start_weight - 1) + [False]
+    assert f" wg {lowest_weight}.00 t " in steps[-1]
 
-    # the search for lowest_weight is reported as SATISFIABLE, with the weight of the returned trail
-    assert f" {Z3_EXT} terminated the search for weight {lowest_weight} in " in status_lines[-1]
-    assert status_lines[-1].endswith(" (status: SATISFIABLE)")
-    trail_lines = [line for line in log_lines if " has a " in line]
-    assert len(trail_lines) == 1
-    assert trail_lines[0].endswith(f" {speck.id} has a xor_differential trail of weight {trail['total_weight']}")
-
-    # the log ends with the returned trail
-    assert f"'components_values': {trail['components_values']!r}" in log_lines[-1]
-    assert f"'total_weight': {trail['total_weight']!r}" in log_lines[-1]
+    # the conclusion proves the lowest weight and gives the returned trail
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    assert log_lines[-1].split(" | ")[2].startswith(
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} "
+    )
+    # the estimates of the next weights are removed when the search ends
+    assert not forecast_left
 
 
 def test_find_one_xor_differential_trail():

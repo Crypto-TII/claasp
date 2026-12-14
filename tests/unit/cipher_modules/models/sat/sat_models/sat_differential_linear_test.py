@@ -9,6 +9,7 @@ from claasp.cipher_modules.models.sat.sat_models.sat_differential_linear_model i
 from claasp.cipher_modules.models.sat.solvers import CADICAL_EXT
 from claasp.cipher_modules.models.utils import (
     differential_linear_checker_for_block_cipher_single_key,
+    forecast_file_name,
     integer_to_bit_list,
     set_fixed_variables,
     truncated_differential_linear_checker_permutation,
@@ -143,39 +144,37 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
         )
         with open(log_file_name) as f:
             log_content = f.read()
+        forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
 
-    # every weight from 0 to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in increasing order
-    lower_bound_lines = [line for line in log_lines if " has no " in line]
-    assert len(lower_bound_lines) == lowest_weight
-    for weight, line in enumerate(lower_bound_lines):
-        assert line.endswith(f" {speck.id} has no XOR_DIFFERENTIAL_LINEAR_MODEL trail of weight <= {weight}")
-    status_lines = [line for line in log_lines if " (status: " in line]
-    assert len(status_lines) == lowest_weight + 1
-    for weight, line in enumerate(status_lines[:-1]):
-        assert f" {CADICAL_EXT} terminated the search for weight {weight} in " in line
-        assert line.endswith(" (status: UNSATISFIABLE)")
-    # a time estimate follows every lower bound except the first one
-    assert log_content.count("is expected to terminate in") == lowest_weight - 1
-
-    # the search for lowest_weight is reported as SATISFIABLE, with the weight of the returned trail
-    assert f" {CADICAL_EXT} terminated the search for weight {lowest_weight} in " in status_lines[-1]
-    assert status_lines[-1].endswith(" (status: SATISFIABLE)")
-    trail_lines = [line for line in log_lines if " has a " in line]
-    assert len(trail_lines) == 1
-    assert trail_lines[0].endswith(
-        f" {speck.id} has a XOR_DIFFERENTIAL_LINEAR_MODEL trail of weight {trail['total_weight']}"
+    # a line describing the search, one line per searched weight, then the conclusion
+    assert log_lines[0].endswith(
+        f" | 0:00:00 | {speck.id} XOR_DIFFERENTIAL_LINEAR_MODEL search from below s {CADICAL_EXT} o none f "
+        "key[0:64]=0 plaintext[0:32]!=0 cipher_output_5_12[0:32]!=0"
     )
+    steps = [line.split(" | ")[2] for line in log_lines[1:-1]]
+    # every weight from 0 to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in order
+    assert [step.split(" ")[:3] for step in steps] == [
+        ["UNSAT", "wc", f"<={weight}"] for weight in range(0, lowest_weight)
+    ] + [["SAT", "wc", f"<={lowest_weight}"]]
+    # the expected time of the next weight follows every UNSATISFIABLE step except the first one
+    assert [" next <=" in step for step in steps] == [False] + [True] * (lowest_weight - 0 - 1) + [False]
+    assert f" wg {lowest_weight}.00 t " in steps[-1]
 
-    # the log ends with the returned trail
-    assert f"'components_values': {trail['components_values']!r}" in log_lines[-1]
-    assert f"'total_weight': {trail['total_weight']!r}" in log_lines[-1]
+    # the conclusion proves the lowest weight and gives the returned trail
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    assert log_lines[-1].split(" | ")[2].startswith(
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} "
+    )
+    # the estimates of the next weights are removed when the search ends
+    assert not forecast_left
 
 
 def _speck_6_rounds_differential_linear_model():
@@ -274,10 +273,10 @@ def test_lowest_differential_linear_trail_from_above_with_log_6_rounds_speck(tmp
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
     assert log_lines[0].endswith(
-        f" {speck.id} XOR_DIFFERENTIAL_LINEAR_MODEL search from above s {CADICAL_EXT} o none "
+        f" | 0:00:00 | {speck.id} XOR_DIFFERENTIAL_LINEAR_MODEL search from above s {CADICAL_EXT} o none "
         "f key[0:64]=0 plaintext[0:32]!=0 cipher_output_5_12[0:32]!=0"
     )
-    steps = [line.split(" ")[2:] for line in log_lines[1:]]
+    steps = [line.split(" | ")[2].split(" ") for line in log_lines[1:-1]]
     assert [step[0] for step in steps] == ["SAT"] * (len(steps) - 1) + ["UNSAT"]
     assert steps[0][1:3] == ["wc", "none"]
     assert steps[-1][1:3] == ["wc", f"<={lowest_weight - 1}"]
@@ -286,7 +285,10 @@ def test_lowest_differential_linear_trail_from_above_with_log_6_rounds_speck(tmp
     assert weights[-1] == trail["total_weight"]
     plaintext = trail["components_values"]["plaintext"]["value"]
     ciphertext = trail["components_values"]["cipher_output_5_12"]["value"]
-    assert f" pt {plaintext} ct {ciphertext} t " in log_lines[-2]
+    assert log_lines[-3].endswith(f" pt {plaintext} ct {ciphertext}")
+    assert log_lines[-1].split(" | ")[2] == (
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} ct {ciphertext}"
+    )
 
 
 def test_differential_linear_trail_with_fixed_weight_3_rounds_chacha():

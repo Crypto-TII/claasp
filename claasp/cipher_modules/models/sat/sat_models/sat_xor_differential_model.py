@@ -545,12 +545,15 @@ class SatXorDifferentialModel(SatModel):
 
         - ``log`` -- **boolean** (default: `False`); if ``True``, after each searched weight, append to the file
           ``<cipher_id>__sat_find_lowest_weight_xor_differential_trail_from_below__<solver_name>solver[_<options>].log``
-          the lower bound proved so far, the time spent and an estimate of the time needed by the next weights
+          a line describing the search, then the lower bound proved so far, the time spent and the expected time
+          of the next weight, and finally the conclusion of the search; the estimates of the next 10 weights are
+          kept up to date in a ``.forecast`` file
           (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`). When
           searching from above, the file is
           ``<cipher_id>__sat_find_lowest_weight_xor_differential_trail_from_above__<solver_name>solver[_<options>].log``
           and it contains a line describing the search and one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search
         - ``search_from`` -- **string** (default: `below`); the search strategy:
 
           * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
@@ -613,7 +616,7 @@ class SatXorDifferentialModel(SatModel):
             )
         else:
             solution = self._search_trail_up_from_weight(
-                build_model, XOR_DIFFERENTIAL, start_weight, log_file_name, solver_name, options, log
+                build_model, XOR_DIFFERENTIAL, start_weight, log_file_name, solver_name, options, log, fixed_values
             )
         solution["test_name"] = "find_lowest_weight_xor_differential_trail"
 
@@ -664,6 +667,7 @@ class SatXorDifferentialModel(SatModel):
           ``<cipher_id>__sat_search_xor_differential_trail_down_to_weight_<end_weight>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search
 
         .. SEEALSO::
 
@@ -755,7 +759,9 @@ class SatXorDifferentialModel(SatModel):
           bound given by ``matsui_bounds``
         - ``log`` -- **boolean** (default: `False`); if ``True``, after each searched weight, append to the file
           ``<cipher_id>__sat_find_lowest_weight_xor_differential_trail_with_matsui_bounds__<solver_name>solver[_<options>].log``
-          the lower bound proved so far, the time spent and an estimate of the time needed by the next weights
+          a line describing the search, then the lower bound proved so far, the time spent and the expected time
+          of the next weight, and finally the conclusion of the search; the estimates of the next 10 weights are
+          kept up to date in a ``.forecast`` file
           (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`)
 
         .. SEEALSO::
@@ -800,6 +806,7 @@ class SatXorDifferentialModel(SatModel):
             options,
             start_weight,
             log,
+            fixed_values,
         )
         solution["test_name"] = "find_lowest_weight_xor_differential_trail_with_matsui_bounds"
 

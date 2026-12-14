@@ -65,11 +65,14 @@ from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.utils import utils
 from claasp.cipher_modules.models.sat.utils.matsui_bounds import matsui_lower_bound, matsui_weight_constraints
 from claasp.cipher_modules.models.utils import (
+    TrailSearchInterruptionLog,
     convert_solver_solution_to_dictionary,
     save_trail_lower_bounds_and_time_estimates,
-    save_trail_search_from_above_header,
+    save_trail_search_conclusion,
+    save_trail_search_header,
     save_trail_upper_bounds_and_times,
     set_component_solution,
+    trail_search_result_from_above,
 )
 from claasp.editor import is_fixed_rotate_component, replace_bit_reordering_components_as_direct_wiring
 from claasp.name_mappings import (
@@ -80,6 +83,7 @@ from claasp.name_mappings import (
     MIX_COLUMN,
     PERMUTATION_COMPONENT,
     SBOX,
+    UNSATISFIABLE,
     WORD_OPERATION,
 )
 
@@ -136,7 +140,16 @@ class SatModel:
         raise NotImplementedError("The propagation variables of the components are not defined for this model.")
 
     def _find_lowest_weight_trail_with_matsui_bounds(
-        self, matsui_bounds, build_propagation_model, model_type, log_file_name, solver_name, options, start_weight, log
+        self,
+        matsui_bounds,
+        build_propagation_model,
+        model_type,
+        log_file_name,
+        solver_name,
+        options,
+        start_weight,
+        log,
+        fixed_values=(),
     ):
         """
         Return the solution representing a trail with the lowest weight, using Matsui's bounding conditions.
@@ -147,44 +160,75 @@ class SatModel:
         which is built only once, since the propagation constraints do not depend on the weight. Then, the weights
         are tried in increasing order, starting from the lower bound given by ``matsui_bounds`` (or from
         ``start_weight`` if larger), each time replacing only the weight constraints.
+
+        If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
+        before the first step, then one line per step and a final line with the conclusion (see
+        :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`).
+ If the search is
+        interrupted by SIGINT or SIGTERM, the final line says so (see
+        :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """
         number_of_rounds = self._cipher.number_of_rounds
-        start_building_time = time.time()
-        build_propagation_model()
-        hw_variables_by_round = self._hw_variables_by_round()
-        propagation_variables = self._variables_list
-        propagation_constraints = self._model_constraints
-        propagation_building_time = time.time() - start_building_time
-
+        search_start_time = time.time()
+        if log:
+            save_trail_search_header(
+                log_file_name,
+                self.cipher_id,
+                model_type,
+                "below with Matsui bounds",
+                solver_name,
+                options,
+                fixed_values,
+                start_weight=start_weight or None,
+            )
         searched_weights, search_times = [], []
-        current_weight = max(start_weight, matsui_lower_bound(matsui_bounds, number_of_rounds))
+        lower_bound = matsui_lower_bound(matsui_bounds, number_of_rounds)
+        current_weight = max(start_weight, lower_bound)
         total_time = 0
         max_memory = 0
-        while True:
+        with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
+            if lower_bound > 0:
+                interruption_log.set_result(f"lower bound {lower_bound}")
             start_building_time = time.time()
-            variables, constraints = matsui_weight_constraints(hw_variables_by_round, current_weight, matsui_bounds)
-            self._variables_list = propagation_variables + variables
-            self._model_constraints = propagation_constraints + constraints
-            end_building_time = time.time()
-            solution = self.solve(model_type, solver_name=solver_name, options=options)
-            end_solving_time = time.time()
-            solution["building_time_seconds"] = propagation_building_time + end_building_time - start_building_time
-            total_time += solution["solving_time_seconds"]
-            max_memory = max((max_memory, solution["memory_megabytes"]))
-            if log:
-                searched_weights.append(current_weight)
-                search_times.append(end_solving_time - end_building_time)
-                save_trail_lower_bounds_and_time_estimates(log_file_name, solution, searched_weights, search_times)
-            if solution["total_weight"] is not None:
-                break
-            current_weight += 1
+            build_propagation_model()
+            hw_variables_by_round = self._hw_variables_by_round()
+            propagation_variables = self._variables_list
+            propagation_constraints = self._model_constraints
+            propagation_building_time = time.time() - start_building_time
+            while True:
+                interruption_log.start_step(current_weight)
+                start_building_time = time.time()
+                variables, constraints = matsui_weight_constraints(hw_variables_by_round, current_weight, matsui_bounds)
+                self._variables_list = propagation_variables + variables
+                self._model_constraints = propagation_constraints + constraints
+                end_building_time = time.time()
+                solution = self.solve(model_type, solver_name=solver_name, options=options)
+                end_solving_time = time.time()
+                solution["building_time_seconds"] = propagation_building_time + end_building_time - start_building_time
+                total_time += solution["solving_time_seconds"]
+                max_memory = max((max_memory, solution["memory_megabytes"]))
+                if log:
+                    searched_weights.append(current_weight)
+                    search_times.append(end_solving_time - end_building_time)
+                    save_trail_lower_bounds_and_time_estimates(
+                        log_file_name,
+                        solution,
+                        searched_weights,
+                        search_times,
+                        end_solving_time - search_start_time,
+                        lower_bound,
+                    )
+                if solution["total_weight"] is not None:
+                    break
+                interruption_log.set_result(f"no trail <={current_weight}")
+                current_weight += 1
         solution["solving_time_seconds"] = total_time
         solution["memory_megabytes"] = max_memory
 
         return solution
 
     def _search_trail_up_from_weight(
-        self, build_model, model_type, start_weight, log_file_name, solver_name, options, log
+        self, build_model, model_type, start_weight, log_file_name, solver_name, options, log, fixed_values=()
     ):
         """
         Return the lowest weight trail found by a search from below, starting from ``start_weight``.
@@ -193,27 +237,51 @@ class SatModel:
         :py:meth:`~claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model.SatXorDifferentialModel.find_lowest_weight_xor_differential_trail`):
         ``build_model`` is a function building the model for a given weight bound. The weights are tried in
         increasing order, starting from ``start_weight`` (`0` if `None`), until a trail is found.
+
+        If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
+        before the first step, then one line per step and a final line with the conclusion (see
+        :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`).
+ If the search is
+        interrupted by SIGINT or SIGTERM, the final line says so (see
+        :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """
         searched_weights, search_times = [], []
         current_weight = 0 if start_weight is None else start_weight
         total_time = 0
         max_memory = 0
-        while True:
-            start_building_time = time.time()
-            build_model(current_weight)
-            end_building_time = time.time()
-            solution = self.solve(model_type, solver_name=solver_name, options=options)
-            end_solving_time = time.time()
-            solution["building_time_seconds"] = end_building_time - start_building_time
-            total_time += solution["solving_time_seconds"]
-            max_memory = max(max_memory, solution["memory_megabytes"])
-            if log:
-                searched_weights.append(current_weight)
-                search_times.append(end_solving_time - end_building_time)
-                save_trail_lower_bounds_and_time_estimates(log_file_name, solution, searched_weights, search_times)
-            if solution["total_weight"] is not None:
-                break
-            current_weight += 1
+        search_start_time = time.time()
+        if log:
+            save_trail_search_header(
+                log_file_name,
+                self.cipher_id,
+                model_type,
+                "below",
+                solver_name,
+                options,
+                fixed_values,
+                start_weight=start_weight or None,
+            )
+        with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
+            while True:
+                interruption_log.start_step(current_weight)
+                start_building_time = time.time()
+                build_model(current_weight)
+                end_building_time = time.time()
+                solution = self.solve(model_type, solver_name=solver_name, options=options)
+                end_solving_time = time.time()
+                solution["building_time_seconds"] = end_building_time - start_building_time
+                total_time += solution["solving_time_seconds"]
+                max_memory = max(max_memory, solution["memory_megabytes"])
+                if log:
+                    searched_weights.append(current_weight)
+                    search_times.append(end_solving_time - end_building_time)
+                    save_trail_lower_bounds_and_time_estimates(
+                        log_file_name, solution, searched_weights, search_times, end_solving_time - search_start_time
+                    )
+                if solution["total_weight"] is not None:
+                    break
+                interruption_log.set_result(f"no trail <={current_weight}")
+                current_weight += 1
         solution["solving_time_seconds"] = total_time
         solution["memory_megabytes"] = max_memory
 
@@ -237,7 +305,11 @@ class SatModel:
 
         If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
         before the first step, then one line per step (see
-        :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`).
+        :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`) and a final line with the
+        conclusion (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_conclusion`).
+ If the search is
+        interrupted by SIGINT or SIGTERM, the final line says so (see
+        :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """
         if end_weight < 0:
             raise ValueError("end_weight must be non-negative")
@@ -248,12 +320,21 @@ class SatModel:
         max_memory = 0
         search_start_time = time.time()
         if log:
-            save_trail_search_from_above_header(
-                log_file_name, self.cipher_id, model_type, solver_name, options, fixed_values, end_weight
+            save_trail_search_header(
+                log_file_name,
+                self.cipher_id,
+                model_type,
+                "above",
+                solver_name,
+                options,
+                fixed_values,
+                start_weight=start_weight,
+                end_weight=end_weight,
             )
 
         def search_weight_at_most(weight):
             nonlocal total_time, max_memory
+            interruption_log.start_step(weight)
             start_building_time = time.time()
             build_model(-1 if weight is None else weight)
             end_building_time = time.time()
@@ -270,19 +351,55 @@ class SatModel:
                     end_solving_time - end_building_time,
                     end_solving_time - search_start_time,
                 )
+            if solution["total_weight"] is not None:
+                interruption_log.set_result(trail_search_result_from_above(solution))
             return solution
 
         searched_weight = start_weight
-        best_solution = solution = search_weight_at_most(searched_weight)
-        while solution["total_weight"] is not None and solution["total_weight"] > end_weight and searched_weight != 0:
-            searched_weight = max(int(solution["total_weight"]) - 1, 0)
-            solution = search_weight_at_most(searched_weight)
-            if solution["total_weight"] is not None:
-                best_solution = solution
+        with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
+            best_solution = solution = search_weight_at_most(searched_weight)
+            while (
+                solution["total_weight"] is not None
+                and solution["total_weight"] > end_weight
+                and searched_weight != 0
+            ):
+                searched_weight = max(int(solution["total_weight"]) - 1, 0)
+                solution = search_weight_at_most(searched_weight)
+                if solution["total_weight"] is not None:
+                    best_solution = solution
+        if log:
+            outcome, reason = self._search_from_above_conclusion(
+                best_solution, solution, searched_weight, start_weight, end_weight
+            )
+            save_trail_search_conclusion(
+                log_file_name, outcome, reason, best_solution, time.time() - search_start_time
+            )
         best_solution["solving_time_seconds"] = total_time
         best_solution["memory_megabytes"] = max_memory
 
         return best_solution
+
+    @staticmethod
+    def _search_from_above_conclusion(best_solution, last_solution, searched_weight, start_weight, end_weight):
+        """
+        Return the outcome and the reason of the conclusion of a search from above (see
+        :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_conclusion`).
+
+        ``last_solution`` is the solution of the last step, ``searched_weight`` its weight bound.
+        """
+        if best_solution["total_weight"] is None:
+            bound_text = "no trail" if start_weight is None else f"no trail <={start_weight}"
+            if best_solution["status"] == UNSATISFIABLE:
+                return "UNSAT", bound_text
+            return "STOPPED", f"{best_solution['status']} at the first step"
+        best_weight = best_solution["total_weight"]
+        if best_weight == 0:
+            return "OPTIMAL", "weight 0"
+        if last_solution["total_weight"] is not None:
+            return "END", f"<= end {end_weight}"
+        if last_solution["status"] == UNSATISFIABLE:
+            return "OPTIMAL", f"no trail <={searched_weight}"
+        return "STOPPED", f"{last_solution['status']} at <={searched_weight}"
 
     def _get_cipher_inputs_components_solutions(self, out_suffix, variable2value):
         components_solutions = {}

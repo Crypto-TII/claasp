@@ -21,8 +21,10 @@ from claasp.cipher_modules.models.smt import solvers
 from claasp.cipher_modules.models.smt.smt_model import SmtModel
 from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.utils import (
+    TrailSearchInterruptionLog,
     get_single_key_scenario_format_for_fixed_values,
     save_trail_lower_bounds_and_time_estimates,
+    save_trail_search_header,
     set_component_solution,
 )
 from claasp.name_mappings import (
@@ -255,7 +257,9 @@ class SmtXorDifferentialModel(SmtModel):
           at most ``start_weight``
         - ``log`` -- **boolean** (default: `False`); if ``True``, after each searched weight, append to the file
           ``<cipher_id>__smt_find_lowest_weight_xor_differential_trail_from_below__<solver_name>solver.log``
-          the lower bound proved so far, the time spent and an estimate of the time needed by the next weights
+          a line describing the search, then the lower bound proved so far, the time spent and the expected time
+          of the next weight, and finally the conclusion of the search; the estimates of the next 10 weights are
+          kept up to date in a ``.forecast`` file
           (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`)
 
         EXAMPLES::
@@ -291,22 +295,39 @@ class SmtXorDifferentialModel(SmtModel):
         current_weight = start_weight
         total_time = 0
         max_memory = 0
-        while True:
-            start_building_time = time.time()
-            self.build_xor_differential_trail_model(weight=current_weight, fixed_variables=fixed_values)
-            end_building_time = time.time()
-            solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name)
-            end_solving_time = time.time()
-            solution["building_time_seconds"] = end_building_time - start_building_time
-            total_time += solution["solving_time_seconds"]
-            max_memory = max((max_memory, solution["memory_megabytes"]))
-            if log:
-                searched_weights.append(current_weight)
-                search_times.append(end_solving_time - end_building_time)
-                save_trail_lower_bounds_and_time_estimates(log_file_name, solution, searched_weights, search_times)
-            if solution["total_weight"] is not None:
-                break
-            current_weight += 1
+        search_start_time = time.time()
+        if log:
+            save_trail_search_header(
+                log_file_name,
+                self.cipher_id,
+                XOR_DIFFERENTIAL,
+                "below",
+                solver_name,
+                None,
+                fixed_values,
+                start_weight=start_weight or None,
+            )
+        with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
+            while True:
+                interruption_log.start_step(current_weight)
+                start_building_time = time.time()
+                self.build_xor_differential_trail_model(weight=current_weight, fixed_variables=fixed_values)
+                end_building_time = time.time()
+                solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name)
+                end_solving_time = time.time()
+                solution["building_time_seconds"] = end_building_time - start_building_time
+                total_time += solution["solving_time_seconds"]
+                max_memory = max((max_memory, solution["memory_megabytes"]))
+                if log:
+                    searched_weights.append(current_weight)
+                    search_times.append(end_solving_time - end_building_time)
+                    save_trail_lower_bounds_and_time_estimates(
+                        log_file_name, solution, searched_weights, search_times, end_solving_time - search_start_time
+                    )
+                if solution["total_weight"] is not None:
+                    break
+                interruption_log.set_result(f"no trail <={current_weight}")
+                current_weight += 1
         solution["solving_time_seconds"] = total_time
         solution["memory_megabytes"] = max_memory
         solution["test_name"] = "find_lowest_weight_xor_differential_trail"
