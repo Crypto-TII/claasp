@@ -1529,9 +1529,13 @@ class MilpMonomialPredictionModel:
         monomials_list = sorted(mono_set)
         return self.anf_list_to_boolean_poly(monomials_list)
 
+    def _optimize(self):
+        """Solve the current model; a subclass may add a callback here (see the two-subset model)."""
+        self._model.optimize()
+
     def optimize_model(self):
         start = time.time()
-        self._model.optimize()
+        self._optimize()
         end = time.time()
         solving_time = end - start
         
@@ -1898,7 +1902,7 @@ class MilpMonomialPredictionModel:
         key_vars = self._resolve_key_vars()
         m.setObjective(sum(key_vars), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status == GRB.OPTIMAL:
             d = int(round(m.ObjVal))
@@ -1999,7 +2003,7 @@ class MilpMonomialPredictionModel:
 
         m.setObjective(sum(key_vars), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status == GRB.OPTIMAL:
             d = int(round(m.ObjVal))
@@ -2168,7 +2172,7 @@ class MilpMonomialPredictionModel:
         for i in range(len(output_vars)):
             c = m.addConstr(output_vars[i] == 1)
             m.update()
-            m.optimize()
+            self._optimize()
             if m.Status == GRB.OPTIMAL:
                 degrees.append(self._tight_upper_bound_degree_from_solution_pool(target_vars, int(round(m.ObjVal))))
             elif m.Status == GRB.INFEASIBLE:
@@ -2347,7 +2351,7 @@ class MilpMonomialPredictionModel:
         for i in range(len(output_vars)):
             c = m.addConstr(output_vars[i] == 1)
             m.update()
-            m.optimize()
+            self._optimize()
             if m.Status in (GRB.OPTIMAL, GRB.SUBOPTIMAL):
                 degrees.append(int(round(m.ObjVal)))
             else:
@@ -2420,7 +2424,7 @@ class MilpMonomialPredictionModel:
 
         m.setObjective(sum(vars_target), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status == GRB.OPTIMAL:
             d = int(round(m.ObjVal))
@@ -2562,7 +2566,7 @@ class MilpMonomialPredictionModel:
         self._fix_non_cube_public_bits_to_zero(cube_set)
 
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status != GRB.OPTIMAL:
             if verbosity:
@@ -2692,7 +2696,7 @@ class MilpMonomialPredictionModel:
         cube_vars = [m.getVarByName(f"{inp_name}[{idx}]") for (inp_name, idx) in cube_verbose]
         m.setObjective(sum(cube_vars), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status not in [GRB.OPTIMAL, GRB.SUBOPTIMAL]:
             if verbosity:
@@ -2798,7 +2802,7 @@ class MilpMonomialPredictionModel:
             ...
         """
         self._build_balance_model(output_bit_index, cube, chosen_cipher_output)
-        self._model.optimize()
+        self._optimize()
 
         balanced = (self._model.Status == GRB.INFEASIBLE)
         self._log_experiment(
@@ -2843,7 +2847,7 @@ class MilpMonomialPredictionModel:
             False
         """
         self._build_balance_model(0, cube, chosen_cipher_output, any_output_bit=True)
-        self._model.optimize()
+        self._optimize()
 
         balanced = (self._model.Status == GRB.INFEASIBLE)
         self._log_experiment(
@@ -2978,7 +2982,7 @@ class MilpMonomialPredictionModel:
 
         m.setObjective(0.0, GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         # Only an infeasible model proves a zero superpoly; an unfinished solve must not return one.
         if m.Status in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
