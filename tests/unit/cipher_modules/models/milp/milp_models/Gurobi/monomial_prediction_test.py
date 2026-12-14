@@ -16,6 +16,7 @@ from claasp.ciphers.block_ciphers.kasumi_block_cipher import SBox7 as KASUMI_S7
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.ciphers.single_component_ciphers.permutation_cipher import PermutationCipher
 from claasp.ciphers.single_component_ciphers.variable_rotate_cipher import VariableRotateCipher
+from claasp.ciphers.single_component_ciphers.variable_shift_cipher import VariableShiftCipher
 from claasp.name_mappings import BLOCK_CIPHER
 from sage.crypto.sboxes import APN_6
 
@@ -258,21 +259,37 @@ def test_modmul_modeling_correctness_via_anf_exhaustive():
                 f"Expected {expected_z}, got {computed_z}"
             )
 
-@pytest.mark.skip(reason="Requires Gurobi license")
-def test_variable_rotate_modeling_correctness_via_anf_exhaustive():
-    n, m = 4, 2
-    for direction in (-1, 1):
-        cipher = VariableRotateCipher(bit_size=n, amount_bit_size=m, direction=direction)
+def _assert_anf_of_every_product_of_output_bits(cipher):
+    # every product of output bits, not only single bits, so that the parity of each output monomial is checked
+    n, m = cipher.inputs_bit_size
+    for mask in range(1, 2**n):
         milp = MilpMonomialPredictionModel(cipher)
-        anfs = [milp.find_anf_of_specific_output_bit(i) for i in range(n)]
+        milp.build_model_with_input_output_constraints([i for i in range(n) if mask >> (n - 1 - i) & 1])
+        milp._model.setParam(GRB.Param.PoolSearchMode, 2)
+        milp._model.setParam(GRB.Param.PoolSolutions, 2000000000)
+        milp.optimize_model()
+        anf = milp.get_solutions()
         for x in range(2**n):
             for s in range(2**m):
                 subs = {f"p{i}": (x >> (n - 1 - i)) & 1 for i in range(n)}
                 subs.update({f"k{i}": (s >> (m - 1 - i)) & 1 for i in range(m)})
-                y = 0
-                for anf in anfs:
-                    y = (y << 1) | int(anf.subs(subs))
-                assert y == cipher.evaluate([x, s])
+                assert int(anf.subs(subs)) == int(cipher.evaluate([x, s]) & mask == mask)
+
+@pytest.mark.skip(reason="Requires Gurobi license")
+def test_variable_rotate_modeling_correctness_via_anf_exhaustive():
+    for direction in (-1, 1):
+        _assert_anf_of_every_product_of_output_bits(
+            VariableRotateCipher(bit_size=4, amount_bit_size=2, direction=direction)
+        )
+
+@pytest.mark.skip(reason="Requires Gurobi license")
+def test_variable_shift_modeling_correctness_via_anf_exhaustive():
+    # (2, 2): the shift is by s mod 2, so the top bit of s must not appear; (3, 1): n not a power of two
+    for n, m in ((4, 2), (2, 2), (3, 1)):
+        for direction in (-1, 1):
+            _assert_anf_of_every_product_of_output_bits(
+                VariableShiftCipher(bit_size=n, amount_bit_size=m, direction=direction)
+            )
 
 @pytest.mark.skip(reason="Requires Gurobi license")
 def test_msx64_degree_upper_bound():
