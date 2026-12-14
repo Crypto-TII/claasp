@@ -86,6 +86,10 @@ Let us recall that the inputs of the S-box are represented
 as :math:`X = [X_1\ X_2\ X_3\ X_4]` and the outputs as
 :math:`Y = [Y_1\ Y_2\ Y_3\ Y_4]`.
 
+.. image:: images/heys_sbox.png
+   :width: 200px
+   :align: center
+
 All difference pairs of an S-box :math:`(\Delta X, \Delta Y)`
 can be analyzed to determine the probability of obtaining
 :math:`\Delta Y` given an input difference :math:`\Delta X`.
@@ -240,9 +244,13 @@ We use the following S-box differential transitions:
 Here, :math:`S_{ij}` denotes S-box :math:`j` in round
 :math:`i`.
 
-As in the original Heys tutorial, :math:`U_i` and
-:math:`V_i` represent the 16-bit values at the input
-and output of the S-box layer of round :math:`i`.
+The symbols :math:`U_i` and :math:`V_i` represent
+the 16-bit values at the input and output of the
+S-box layer of round :math:`i`.
+
+.. image:: images/heys_sbox_layer.png
+   :width: 600px
+   :align: center
 
 In a single-key setting, the XOR with the round key
 does not change the difference between the two states.
@@ -278,6 +286,9 @@ The probability of this transition is:
 
    P_1 = \frac{8}{16} = \frac{1}{2}.
 
+.. image:: images/heys_1st_round_diff.png
+   :width: 600px
+   :align: center
 
 Differential used in 2nd Round
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -357,6 +368,10 @@ differential characteristic is therefore:
        &= \frac{27}{1024}.
    \end{aligned}
 
+.. image:: images/heys_diff_trail.png
+   :width: 500px
+   :align: center
+
 This sequence of intermediate differences is called
 a differential trail.
 
@@ -392,28 +407,444 @@ where :math:`p` is the probability of the differential
 trail and :math:`c` is a small constant.
 
 
-H) Finding differential trails with CLAASP on Heys toy cipher
-==============================================================
 
-1) Find an optimal differential trail using CP
-----------------------------------------------
+H) Finding differential trails with CLAASP on Heys toy cipher
+=============================================================
+
+This section demonstrates how to search for XOR differential
+trails using CLAASP v5 and the Heys toy cipher.
+
+
+1) Find an optimal differential trail
+-------------------------------------
+
+We use CLAASP to find an optimal XOR differential trail
+for the Heys cipher with three rounds.
+
+.. code-block:: python
+
+   from claasp.primitives import Heys
+
+   heys = Heys(number_of_rounds=3)
+   trail = heys.analysis.find_lowest_weight_xor_differential_trail()
+   trail.to_terminal()
+
+An example output is:
+
+.. code-block:: text
+
+   Trail
+
+   Round trail
+
+   Round | Difference | Relative probability | Cumulative probability
+   ------+------------+----------------------+-----------------------
+   input | 0xb0b0     |                  1/1 |                    1/1
+       1 | 0x00a0     |                  1/4 |                    1/4
+       2 | 0x2000     |                  3/8 |                   3/32
+       3 | 0x5000     |                  3/8 |                  9/256
+
+   Proved optimal.
+
+   Total weight: 4.83007
+
+Interpretation
+~~~~~~~~~~~~~~
+
+The above trail corresponds to the following
+input/output differences:
+
+.. math::
+
+   \begin{aligned}
+   \Delta P &= [1011\ 0000\ 1011\ 0000] \\
+   \Delta C &= [0101\ 0000\ 0000\ 0000]
+   \end{aligned}
+
+Unlike in linear cryptanalysis, here the total weight
+refers to the negative logarithm of the probability:
+
+.. math::
+
+   w = -\log_2(p) \approx 4.83
+   \quad \Rightarrow \quad
+   p = 2^{-w} = \frac{9}{256}.
+
 
 2) Find one differential trail (not an optimal one)
 ---------------------------------------------------
 
+We can also find one XOR differential trail without
+searching for the optimal one.
+
+.. code-block:: python
+
+   from claasp.primitives import Heys
+
+   heys = Heys(number_of_rounds=3)
+
+   trail = heys.analysis.find_one_xor_differential_trail()
+   trail.to_terminal()
+
+An example output is:
+
+.. code-block:: text
+
+   XOR-differential characteristic
+
+   Component characteristic; no optimality claim.
+
+   Characteristic summary
+
+   Field  | Value
+   -------+--------------------------
+   weight | 27.8301
+   input  | plaintext=0x7fb3, key=0x0
+   output | 0x4450
+
+Unlike the previous example, this search does not
+minimize the trail weight. The returned trail is
+therefore not necessarily optimal.
+
+
 3) Find all differential trail of chosen weight
 -----------------------------------------------
+
+We can also enumerate XOR differential trails
+satisfying a chosen weight bound.
+
+In this example, we search for trails of three-round
+Heys with total weight at most 6, returning up to
+three results.
+
+.. code-block:: python
+
+   from claasp.primitives import Heys
+
+   heys = Heys(number_of_rounds=3)
+   
+   trails = heys.analysis.find_all_xor_differential_trails_with_weight_at_most(
+       6, limit=3
+   )
+
+   print("Number of trails:", len(trails.trails))
+
+   for i, candidate in enumerate(trails.trails, start=1):
+       print(f"Trail {i}:")
+       print("  Input difference:",
+             hex(dict(candidate.input_differences)["plaintext"]))
+       print("  Output difference:",
+             hex(candidate.output_difference))
+       print("  Total weight:", round(candidate.total_weight, 5))
+
+An example output is:
+
+.. code-block:: text
+
+   Number of trails: 3
+   Trail 1:
+     Input difference: 0xb
+     Output difference: 0x5050
+     Total weight: 5.83007
+   Trail 2:
+     Input difference: 0xb
+     Output difference: 0x5500
+     Total weight: 5.83007
+   Trail 3:
+     Input difference: 0xbbb0
+     Output difference: 0x5000
+     Total weight: 5.83007
+
+The weight bound specifies the maximum allowed weight,
+while ``limit=3`` restricts the number of returned trails.
+
+The search returns three trails satisfying the bound,
+but this does not mean that only three such trails exist.
+
 
 4) Find a differential trail of a given weight
 ----------------------------------------------
 
+CLAASP can also find a differential trail with a
+given weight, if it exists.
+
+In this example, we search for a trail with weight
+approximately 4.83, using a tolerance of 0.01.
+
+.. code-block:: python
+
+   from claasp.primitives import Heys
+
+   heys = Heys(number_of_rounds=3)
+   
+   trail_fixed = heys.analysis.find_one_xor_differential_trail_with_fixed_weight(
+       4.83,
+       weight_tolerance=0.01
+   )
+
+   trail_fixed.to_terminal()
+
+An example output is:
+
+.. code-block:: text
+
+   XOR-differential characteristic
+
+   Component characteristic; no optimality claim.
+
+   Characteristic summary
+
+   Field  | Value
+   -------+--------------------------
+   weight | 4.83007
+   input  | plaintext=0xb0b0, key=0x0
+   output | 0x5000
+
+The search returns a trail with total weight
+approximately 4.83, corresponding to a probability
+of 9/256.
+
+
+
 5) Find a differential trail starting from a fixed difference
 -------------------------------------------------------------
+
+We can also search for an optimal XOR differential trail
+starting from a fixed input difference.
+
+In this example, we use three-round Heys and fix the
+plaintext difference to ``0x1``.
+
+We use a single-key setting, where the key difference
+is zero.
+
+.. code-block:: python
+
+   from claasp.primitives import Heys
+
+   heys = Heys(number_of_rounds=3)
+
+   trail_fixed_input = heys.analysis.find_lowest_weight_xor_differential_trail(
+       fixed_input_differences={"plaintext": 0x1}
+   )
+
+   trail_fixed_input.to_terminal()
+
+An example output is:
+
+.. code-block:: text
+
+   Trail
+
+   Round trail
+
+   Round | Difference | Relative probability | Cumulative probability
+   ------+------------+----------------------+-----------------------
+   input | 0x0001     |                  1/1 |                    1/1
+       1 | 0x1010     |                  1/4 |                    1/4
+       2 | 0xa0a0     |                 1/16 |                   1/64
+       3 | 0x8080     |                 9/64 |                 9/4096
+
+   Proved optimal.
+
+   Total weight: 8.83007.
+
+The search returns an optimal differential trail with
+total weight approximately 8.83, corresponding to a
+probability of 9/4096.
+
+The plaintext difference is fixed to ``0x1``,
+while the key difference is set to zero by
+the default single-key setting.
 
 
 I) Finding differential trails with CLAASP on real cipher
 =========================================================
 
+For the next example, we use Speck, a well-known
+primitive, to find an optimal XOR differential trail.
+
+We use a reduced version of Speck32/64 with three
+rounds, supported by CLAASP v5.
+
+.. code-block:: python
+
+   from claasp.primitives import Speck
+
+   speck = Speck(
+       block_bit_size=32,
+       key_bit_size=64,
+       number_of_rounds=3
+   )
+
+   trail = speck.analysis.find_lowest_weight_xor_differential_trail()
+   trail.to_terminal()
+
+An example output is:
+
+.. code-block:: text
+
+   Trail
+
+   Round trail
+
+   Round | Difference | Relative probability | Cumulative probability
+   ------+------------+----------------------+-----------------------
+   input | 0x00102000 |                  1/1 |                    1/1
+       1 | 0x00008000 |                  1/2 |                    1/2
+       2 | 0x80008002 |                  1/1 |                    1/2
+       3 | 0x81028108 |                  1/4 |                    1/8
+
+   Proved optimal.
+
+   Total weight: 3.
+
+The search finds an optimal differential trail with
+total weight 3, corresponding to a probability of 1/8.
+
 
 J) Summary of Differential Cryptanalysis
 ========================================
+
+Differential cryptanalysis is a chosen-plaintext attack
+that studies how differences in plaintext propagate
+through the cipher and affect the resulting ciphertext
+differences. It was introduced by Eli Biham and Adi
+Shamir in the early 1990s.
+
+
+1. Input and Output Differences
+-------------------------------
+
+Differential cryptanalysis analyzes pairs of plaintexts
+with a specific XOR difference:
+
+.. math::
+
+   \Delta X = X \oplus X'
+
+and observes the resulting ciphertext difference:
+
+.. math::
+
+   \Delta Y = Y \oplus Y'
+
+The goal is to find input differences that produce
+particular output differences with unusually high
+probability.
+
+
+2. Differential Characteristics
+-------------------------------
+
+For an S-box:
+
+.. math::
+
+   S : X \rightarrow Y
+
+we study transitions of the form:
+
+.. math::
+
+   \Delta X \rightarrow \Delta Y
+
+with probability:
+
+.. math::
+
+   P(\Delta X \rightarrow \Delta Y)
+
+A differential characteristic across multiple rounds
+is obtained by chaining these transitions through
+the cipher.
+
+Unlike linear cryptanalysis, differential cryptanalysis
+tracks XOR differences rather than linear expressions.
+
+
+3. Differential Distribution Table (DDT)
+----------------------------------------
+
+For an S-box, the Differential Distribution Table (DDT)
+stores the number of inputs satisfying:
+
+.. math::
+
+   S(X) \oplus S(X \oplus \Delta X) = \Delta Y
+
+for every possible pair:
+
+.. math::
+
+   (\Delta X, \Delta Y)
+
+The DDT entry is:
+
+.. math::
+
+   DDT[\Delta X, \Delta Y]
+   =
+   \# \left\{
+   X :
+   S(X) \oplus S(X \oplus \Delta X) = \Delta Y
+   \right\}
+
+Large values in the DDT correspond to strong
+differential transitions.
+
+For a 4-bit S-box, probabilities are typically:
+
+.. math::
+
+   \frac{DDT[\Delta X,\Delta Y]}{16}
+
+
+4. Differential Trail Probability
+---------------------------------
+
+To build a differential trail through multiple rounds,
+we combine the probabilities of the individual
+S-box transitions.
+
+Assuming independence, the probability of a trail is:
+
+.. math::
+
+   P_{trail} = \prod_{i=1}^{n} p_i
+
+where:
+
+- :math:`p_i` is the probability of the differential
+  transition through the i-th active S-box.
+- :math:`n` is the total number of active S-boxes.
+
+As more rounds are added, the probability generally
+decreases exponentially.
+
+
+5. Key Recovery Attack
+----------------------
+
+1. **Analyze S-boxes:** Build the DDT for the cipher's
+   S-boxes.
+
+2. **Find Differential Trails:** Use tools such as CLAASP
+   to search for high-probability differential trails
+   across :math:`R-1` rounds.
+
+3. **Data Collection:** Collect many plaintext pairs
+   satisfying a chosen input difference :math:`\Delta P`.
+
+4. **Encrypt Pairs:** Obtain the corresponding
+   ciphertext pairs.
+
+5. **Key Guessing:** Guess subkey bits of the last round
+   and partially decrypt the ciphertext pairs.
+
+6. **Filtering:** Check whether the partially decrypted
+   pairs satisfy the expected internal difference
+   predicted by the differential trail.
+
+7. **Statistical Test:** The correct subkey guess produces
+   significantly more right pairs than incorrect guesses.
