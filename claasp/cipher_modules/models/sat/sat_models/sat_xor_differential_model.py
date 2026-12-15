@@ -17,6 +17,7 @@
 
 import time
 from copy import deepcopy
+from functools import partial
 from math import log2, pow
 
 from claasp.cipher_modules.models.sat import solvers
@@ -610,7 +611,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             f"{self._cipher}__sat_find_lowest_weight_xor_differential_trail_from_{search_from}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
-        build_model = self._xor_differential_model_builder(fixed_values)
+        build_model = partial(self.build_xor_differential_trail_model, fixed_variables=fixed_values)
         if search_from == "above":
             solution = self._search_trail_down_to_weight(
                 build_model, XOR_DIFFERENTIAL, 0, start_weight, log_file_name, solver_name, options, log, fixed_values
@@ -622,14 +623,6 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         solution["test_name"] = "find_lowest_weight_xor_differential_trail"
 
         return solution
-
-    def _xor_differential_model_builder(self, fixed_values):
-        """Return a function building the model, with ``fixed_values``, for a given weight."""
-
-        def build_model(weight):
-            self.build_xor_differential_trail_model(weight=weight, fixed_variables=fixed_values)
-
-        return build_model
 
     def search_xor_differential_trail_down_to_weight(
         self,
@@ -699,7 +692,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
-            self._xor_differential_model_builder(fixed_values),
+            partial(self.build_xor_differential_trail_model, fixed_variables=fixed_values),
             XOR_DIFFERENTIAL,
             end_weight,
             start_weight,

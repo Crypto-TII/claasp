@@ -16,6 +16,7 @@
 # ****************************************************************************
 
 import time
+from functools import partial
 
 from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
@@ -360,7 +361,7 @@ class SatXorLinearModel(SatTrailSearchModel):
             f"{self._cipher}__sat_find_lowest_weight_xor_linear_trail_from_{search_from}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
-        build_model = self._xor_linear_model_builder(fixed_values)
+        build_model = partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values)
         if search_from == "above":
             solution = self._search_trail_down_to_weight(
                 build_model, XOR_LINEAR, 0, start_weight, log_file_name, solver_name, options, log, fixed_values
@@ -372,14 +373,6 @@ class SatXorLinearModel(SatTrailSearchModel):
         solution["test_name"] = "find_lowest_weight_xor_linear_trail"
 
         return solution
-
-    def _xor_linear_model_builder(self, fixed_values):
-        """Return a function building the model, with ``fixed_values``, for a given weight."""
-
-        def build_model(weight):
-            self.build_xor_linear_trail_model(weight=weight, fixed_variables=fixed_values)
-
-        return build_model
 
     def search_xor_linear_trail_down_to_weight(
         self,
@@ -444,7 +437,7 @@ class SatXorLinearModel(SatTrailSearchModel):
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
-            self._xor_linear_model_builder(fixed_values),
+            partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values),
             XOR_LINEAR,
             end_weight,
             start_weight,

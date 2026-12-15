@@ -16,6 +16,7 @@
 # ****************************************************************************
 
 import time
+from functools import partial
 
 from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_model import SatModel
@@ -599,7 +600,9 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             f"{self._cipher}__sat_find_lowest_weight_xor_differential_linear_trail_from_{search_from}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
-        build_model = self._differential_linear_model_builder(fixed_values, num_unknown_vars)
+        build_model = partial(
+            self.build_xor_differential_linear_model, num_unknown_vars=num_unknown_vars, fixed_variables=fixed_values
+        )
         if search_from == "above":
             solution = self._search_trail_down_to_weight(
                 build_model,
@@ -626,14 +629,6 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         solution["test_name"] = "find_lowest_weight_differential_linear_trail"
 
         return solution
-
-    def _differential_linear_model_builder(self, fixed_values, num_unknown_vars):
-        """Return a function building the differential-linear model, with ``fixed_values``, for a given weight."""
-
-        def build_model(weight):
-            self.build_xor_differential_linear_model(weight, num_unknown_vars, fixed_variables=fixed_values)
-
-        return build_model
 
     def search_xor_differential_linear_trail_down_to_weight(
         self,
@@ -719,7 +714,11 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
-            self._differential_linear_model_builder(fixed_values, num_unknown_vars),
+            partial(
+                self.build_xor_differential_linear_model,
+                num_unknown_vars=num_unknown_vars,
+                fixed_variables=fixed_values,
+            ),
             "XOR_DIFFERENTIAL_LINEAR_MODEL",
             end_weight,
             start_weight,
