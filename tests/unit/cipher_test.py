@@ -586,10 +586,48 @@ def test_vector_check():
     assert speck.test_vector_check(input_list, output_list) is False
 
 
-def test_zero_correlation_linear_search():
-    speck6 = SpeckBlockCipher(number_of_rounds=6)
-    zero_correlation_linear_approximations = speck6.zero_correlation_linear_search("smt", "YICES_EXT")
-    assert len(zero_correlation_linear_approximations) > 0
+# 4-round Speck with 8-bit block, 16-bit key and rotations (3, 1). The sets below are exact: they come from the
+# correlations and the differential transitions of all 2^8 plaintexts under all 2^16 keys (single key). The sweep
+# over 1-bit values finds all of them.
+SPECK_8_16_ROUNDS_4_ZERO_CORRELATION = [
+    (1, 1), (1, 16), (2, 1), (4, 1), (4, 2), (4, 4), (4, 16), (4, 32), (4, 64), (8, 1), (16, 1), (32, 1), (64, 1),
+    (128, 1), (128, 16),
+]
+SPECK_8_16_ROUNDS_4_IMPOSSIBLE_DIFFERENTIALS = [
+    (1, 1), (2, 1), (2, 2), (2, 8), (2, 32), (2, 128), (4, 1), (4, 2), (4, 4), (4, 16), (4, 32), (8, 1), (8, 4),
+    (8, 8), (8, 16), (8, 64), (8, 128), (16, 1), (16, 8), (16, 128), (32, 1), (32, 4), (32, 8), (32, 16), (32, 64),
+    (32, 128), (64, 2), (64, 4), (64, 8), (64, 32), (64, 64), (64, 128), (128, 1),
+]
+
+
+def _speck_8_16(number_of_rounds):
+    return SpeckBlockCipher(
+        block_bit_size=8, key_bit_size=16, rotation_alpha=3, rotation_beta=1, number_of_rounds=number_of_rounds
+    )
+
+
+@pytest.mark.parametrize(
+    "type, expected",
+    [("linear", SPECK_8_16_ROUNDS_4_ZERO_CORRELATION), ("differential", SPECK_8_16_ROUNDS_4_IMPOSSIBLE_DIFFERENTIALS)],
+    ids=["linear", "differential"],
+)
+def test_find_impossible_property_finds_exact_sets(type, expected):
+    # trails heavier than the input size count, and the linear key mask is not constrained
+    found = _speck_8_16(4).find_impossible_property(type, "sat")
+    assert sorted(found) == expected
+
+
+@pytest.mark.parametrize(
+    "arguments, message",
+    [
+        ({"type": "boomerang"}, "unknown type"),
+        ({"type": "linear", "scenario": "variable-key"}, "not defined for type='linear'"),
+        ({"type": "linear", "scenario": "related-key"}, "not defined for type='linear'"),
+    ],
+)
+def test_find_impossible_property_invalid_arguments_raise(arguments, message):
+    with pytest.raises(ValueError, match=message):
+        _speck_8_16(1).find_impossible_property(**{"type": "differential", **arguments})
 
 
 def test_find_impossible_property_keyed_scenarios_without_key_raise():
