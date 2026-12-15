@@ -257,6 +257,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         weight=-1,
         num_unknown_vars=None,
         unknown_window_size_configuration=None,
+        fixed_variables=None,
     ):
         """
         Constructs a model to search for differential-linear trails.
@@ -268,6 +269,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         integer, it constrains the search to trails with the fixed probability weight.
         - ``number_of_unknown_variables`` -- **int** (default: None); specifies the upper limit on the number of unknown
         variables allowed in the differential trail.
+        - ``fixed_variables`` -- **list** (default: None); the variables to be fixed in standard format, as for
+          :py:meth:`fix_variables_value_constraints`. If ``None``, no variable is fixed.
 
         EXAMPLES::
 
@@ -315,6 +318,13 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             self._model_constraints.extend(constraints)
 
         self._get_connecting_constraints()
+
+        if fixed_variables is not None:
+            self._model_constraints.extend(
+                self.fix_variables_value_constraints(
+                    fixed_variables, self.regular_components, self.truncated_components, self.linear_components
+                )
+            )
 
     @staticmethod
     def fix_variables_value_constraints(
@@ -483,13 +493,11 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         """
         start_time = time.time()
 
-        self.build_xor_differential_linear_model(weight, num_unknown_vars, unknown_window_size_configuration)
+        self.build_xor_differential_linear_model(
+            weight, num_unknown_vars, unknown_window_size_configuration, fixed_variables=fixed_values
+        )
         if self._counter == self._sequential_counter:
             self._sequential_counter_greater_or_equal(weight, "dummy_hw_1")
-        constraints = self.fix_variables_value_constraints(
-            fixed_values, self.regular_components, self.truncated_components, self.linear_components
-        )
-        self.model_constraints.extend(constraints)
 
         solution = self.solve("XOR_DIFFERENTIAL_LINEAR_MODEL", solver_name=solver_name, options=options)
         solution["building_time_seconds"] = time.time() - start_time
@@ -621,13 +629,9 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
 
     def _differential_linear_model_builder(self, fixed_values, num_unknown_vars):
         """Return a function building the differential-linear model, with ``fixed_values``, for a given weight."""
-        constraints = self.fix_variables_value_constraints(
-            fixed_values, self.regular_components, self.truncated_components, self.linear_components
-        )
 
         def build_model(weight):
-            self.build_xor_differential_linear_model(weight, num_unknown_vars)
-            self.model_constraints.extend(constraints)
+            self.build_xor_differential_linear_model(weight, num_unknown_vars, fixed_variables=fixed_values)
 
         return build_model
 

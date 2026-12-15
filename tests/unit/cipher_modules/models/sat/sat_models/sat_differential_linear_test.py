@@ -203,6 +203,27 @@ def _speck_6_rounds_differential_linear_model():
     return speck, SatDifferentialLinearModel(speck, component_model_list), [key, plaintext, ciphertext_difference]
 
 
+def test_build_xor_differential_linear_model_with_fixed_variables():
+    _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
+    sat_heterogeneous_model.build_xor_differential_linear_model(10, 2)
+    sat_heterogeneous_model.model_constraints.extend(
+        sat_heterogeneous_model.fix_variables_value_constraints(
+            fixed_values,
+            sat_heterogeneous_model.regular_components,
+            sat_heterogeneous_model.truncated_components,
+            sat_heterogeneous_model.linear_components,
+        )
+    )
+    manually_fixed_constraints = list(sat_heterogeneous_model.model_constraints)
+
+    sat_heterogeneous_model.build_xor_differential_linear_model(10, 2, fixed_variables=fixed_values)
+    assert sat_heterogeneous_model.model_constraints == manually_fixed_constraints
+
+    sat_heterogeneous_model.build_xor_differential_linear_model(10, 2, fixed_variables=None)
+    without_fixed_variables = len(sat_heterogeneous_model.model_constraints)
+    assert without_fixed_variables < len(manually_fixed_constraints)
+
+
 def test_search_xor_differential_linear_trail_down_to_weight_6_rounds_speck():
     _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
     lowest_weight = 10
