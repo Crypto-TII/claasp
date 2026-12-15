@@ -653,8 +653,9 @@ def test_find_impossible_property_given_values(technique):
     ],
 )
 def test_find_impossible_property_invalid_arguments_raise(arguments, message):
+    speck = _speck_8_16(1)
     with pytest.raises(ValueError, match=message):
-        _speck_8_16(1).find_impossible_property(**{"type": "differential", **arguments})
+        speck.find_impossible_property(**{"type": "differential", **arguments})
 
 
 def test_find_impossible_property_warns_without_pycryptosat(monkeypatch):
@@ -664,8 +665,9 @@ def test_find_impossible_property_warns_without_pycryptosat(monkeypatch):
         return None if name == "pycryptosat" else find_spec(name, *args)
 
     monkeypatch.setattr(importlib.util, "find_spec", find_spec_without_pycryptosat)
+    speck = _speck_8_16(4)
     with pytest.warns(UserWarning, match="pycryptosat is not installed"):
-        found = _speck_8_16(4).impossible_differential_search("sat", plaintext_values=[1], output_values=[1, 2])
+        found = speck.impossible_differential_search("sat", plaintext_values=[1], output_values=[1, 2])
     assert found == [(1, 1)]
 
 

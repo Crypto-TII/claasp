@@ -23,6 +23,7 @@ import sys
 import warnings
 from copy import deepcopy
 from functools import partial
+from itertools import product
 
 import claasp
 from claasp import editor
@@ -44,6 +45,15 @@ from claasp.rounds import Rounds
 tii_path = inspect.getfile(claasp)
 tii_dir_path = os.path.dirname(tii_path)
 TII_C_LIB_PATH = f"{tii_dir_path}/cipher/"
+
+
+def _values_or_one_bit(values, size):
+    if values is None:
+        return [1 << i for i in range(size)]
+    if not all(0 < value < 1 << size for value in values):
+        raise ValueError(f"plaintext_values, key_values and output_values must be nonzero and fit in "
+                         f"their size ({size} bits here)")
+    return list(values)
 
 
 class Cipher:
@@ -1687,6 +1697,38 @@ class Cipher:
           ``"variable-key"`` and ``"related-key"``
         - ``output_values`` -- **list** (default: `None`); the same for the output differences or masks
         """
+        self._check_impossible_property_arguments(type, scenario, plaintext_values, key_values)
+        inputs_dictionary = self.inputs_size_to_dict()
+        last_component_id = self.all_components()[-1].id
+        sizes = {
+            INPUT_PLAINTEXT: inputs_dictionary[INPUT_PLAINTEXT],
+            INPUT_KEY: inputs_dictionary.get(INPUT_KEY, 0),
+            last_component_id: self.output_bit_size,
+        }
+        plaintext_values = _values_or_one_bit(plaintext_values, sizes[INPUT_PLAINTEXT])
+        key_values = _values_or_one_bit(key_values, sizes[INPUT_KEY])
+        output_values = _values_or_one_bit(output_values, sizes[last_component_id])
+        if scenario == "variable-key":
+            input_values = [(0, k) for k in key_values]
+        elif scenario == "related-key":
+            input_values = [(p, k) for p in [0] + plaintext_values for k in [0] + key_values if p or k]
+        else:
+            input_values = [(p, 0) for p in plaintext_values]
+        fix_key = type == "differential" and scenario != "no-key"
+        trail_exists = self._xor_trail_checker(type, technique, solver, sizes)
+
+        impossible = []
+        for (plaintext_value, key_value), output_value in product(input_values, output_values):
+            values = {INPUT_PLAINTEXT: plaintext_value, last_component_id: output_value}
+            if fix_key:
+                values[INPUT_KEY] = key_value
+            if not trail_exists(values):
+                impossible.append((plaintext_value, key_value, output_value))
+        if scenario in ("single-key", "no-key"):
+            impossible = [(p, o) for p, _, o in impossible]
+        return impossible
+
+    def _check_impossible_property_arguments(self, type, scenario, plaintext_values, key_values):
         types = ("differential", "linear")
         if type not in types:
             raise ValueError(f"unknown type {type!r}; expected one of {types}")
@@ -1696,60 +1738,19 @@ class Cipher:
         if type == "linear" and scenario in ("variable-key", "related-key"):
             raise ValueError(f"scenario={scenario!r} is not defined for type='linear'; "
                              "use 'single-key' (key mask unconstrained) or 'no-key'")
-        inputs_dictionary = self.inputs_size_to_dict()
-        if scenario != "no-key" and INPUT_KEY not in inputs_dictionary:
+        if scenario != "no-key" and INPUT_KEY not in self.inputs:
             raise ValueError(f"scenario={scenario!r} requires a cipher with a key input; this cipher has none "
                              "(use scenario='no-key' for a keyless permutation or function)")
         ignored = {"variable-key": "plaintext_values", "single-key": "key_values", "no-key": "key_values"}.get(scenario)
         if ignored and {"plaintext_values": plaintext_values, "key_values": key_values}[ignored] is not None:
             raise ValueError(f"{ignored} is not used by scenario={scenario!r}")
 
-        last_component_id = self.all_components()[-1].id
-        sizes = {
-            INPUT_PLAINTEXT: inputs_dictionary[INPUT_PLAINTEXT],
-            INPUT_KEY: inputs_dictionary.get(INPUT_KEY, 0),
-            last_component_id: self.output_bit_size,
-        }
-
-        def values_or_one_bit(values, size):
-            if values is None:
-                return [1 << i for i in range(size)]
-            if not all(0 < value < 1 << size for value in values):
-                raise ValueError(f"plaintext_values, key_values and output_values must be nonzero and fit in "
-                                 f"their size ({size} bits here)")
-            return list(values)
-
-        plaintext_values = values_or_one_bit(plaintext_values, sizes[INPUT_PLAINTEXT])
-        key_values = values_or_one_bit(key_values, sizes[INPUT_KEY])
-        output_values = values_or_one_bit(output_values, sizes[last_component_id])
-        if scenario == "variable-key":
-            input_values = [(0, k) for k in key_values]
-        elif scenario == "related-key":
-            input_values = [(p, k) for p in [0] + plaintext_values for k in [0] + key_values if p or k]
-        else:
-            input_values = [(p, 0) for p in plaintext_values]
-        fix_key = type == "differential" and scenario != "no-key"
-
-        incremental = technique == "sat" and solver is None
-        if incremental and importlib.util.find_spec("pycryptosat") is not None:
-            trail_exists = getattr(self.model("sat", f"xor_{type}"), f"get_xor_{type}_trail_checker")()
-        else:
-            if incremental:
-                warnings.warn("pycryptosat is not installed: each query builds and solves its own SAT model")
-            trail_exists = partial(self._xor_trail_exists, type, technique, solver, sizes)
-
-        impossible = []
-        for plaintext_value, key_value in input_values:
-            for output_value in output_values:
-                values = {INPUT_PLAINTEXT: plaintext_value, last_component_id: output_value}
-                if fix_key:
-                    values[INPUT_KEY] = key_value
-                if not trail_exists(values):
-                    if scenario in ("variable-key", "related-key"):
-                        impossible.append((plaintext_value, key_value, output_value))
-                    else:
-                        impossible.append((plaintext_value, output_value))
-        return impossible
+    def _xor_trail_checker(self, type, technique, solver, sizes):
+        if technique == "sat" and solver is None:
+            if importlib.util.find_spec("pycryptosat") is not None:
+                return getattr(self.model("sat", f"xor_{type}"), f"get_xor_{type}_trail_checker")()
+            warnings.warn("pycryptosat is not installed: each query builds and solves its own SAT model")
+        return partial(self._xor_trail_exists, type, technique, solver, sizes)
 
     def _xor_trail_exists(self, type, technique, solver, sizes, values):
         # The find_one_xor_*_trail methods of the SAT, SMT and CP models bound the trail weight by the smallest

@@ -131,16 +131,17 @@ def _cms_satisfiability_checker(model_constraints, fix_function, cipher):
     def variables_of(component_id):
         # A bit that appears in no clause (for instance a key bit that no round uses) is None: it is unconstrained,
         # and pycryptosat refuses assumptions on it. A component with no bit in any clause cannot be constrained.
-        if component_id not in component_variables:
-            if component_id not in sizes:
-                raise ValueError(f"unknown component or input {component_id!r}")
-            size = sizes[component_id]
-            names = fix_function([set_fixed_variables(component_id, "equal", list(range(size)), [1] * size)])
-            variable_ids = [ids.get(name) for name in names]
-            if all(i is None for i in variable_ids):
-                raise ValueError(f"{component_id!r} has no variable in the model")
-            component_variables[component_id] = variable_ids
-        return component_variables[component_id]
+        if component_id in component_variables:
+            return component_variables[component_id]
+        if component_id not in sizes:
+            raise ValueError(f"unknown component or input {component_id!r}")
+        size = sizes[component_id]
+        names = fix_function([set_fixed_variables(component_id, "equal", list(range(size)), [1] * size)])
+        variable_ids = [ids.get(name) for name in names]
+        if all(i is None for i in variable_ids):
+            raise ValueError(f"{component_id!r} has no variable in the model")
+        component_variables[component_id] = variable_ids
+        return variable_ids
 
     def is_satisfiable(values):
         assumptions = []
