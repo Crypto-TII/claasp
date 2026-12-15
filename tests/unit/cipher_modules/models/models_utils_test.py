@@ -16,6 +16,7 @@ from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import 
 from claasp.cipher_modules.models.utils import (
     TrailSearchInterruptionLog,
     _sample_truncated_difference_from_string,
+    _save_trail_search_conclusion,
     _w_diff_linear_sk,
     _w_diff_perm,
     _w_diff_trunc_perm,
@@ -45,7 +46,6 @@ from claasp.cipher_modules.models.utils import (
     linear_checker_permutation,
     print_components_values,
     save_trail_lower_bounds_and_time_estimates,
-    save_trail_search_conclusion,
     save_trail_search_from_above_conclusion,
     save_trail_search_header,
     save_trail_upper_bounds_and_times,
@@ -1202,7 +1202,7 @@ def test_save_trail_search_conclusion(tmp_path, outcome, reason, total_weight, e
         },
     }
     try:
-        save_trail_search_conclusion(file_name, outcome, reason, solution, 75.0)
+        _save_trail_search_conclusion(file_name, outcome, reason, solution, 75.0)
         with open(file_name) as f:
             content = f.read()
     finally:

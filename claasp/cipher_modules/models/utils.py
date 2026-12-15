@@ -547,9 +547,9 @@ def save_trail_lower_bounds_and_time_estimates(
       :py:func:`forecast_file_name`, which therefore never holds outdated estimates
     * ``<timestamp> | <elapsed> | SAT wc <=<weight> wg <weight of the trail> t <time> pt <input> [k <key>] ct
       <output>`` if a trail is found (see :py:func:`save_trail_upper_bounds_and_times`). It is followed by a line
-      with the conclusion of the search (see :py:func:`save_trail_search_conclusion`): ``OPTIMAL`` if the previous
-      steps (or ``lower_bound``) prove that no lighter trail exists, ``SAT`` otherwise (a trail found by the first
-      step at a weight above `0` is not proved to have the lowest weight). The forecast file is removed
+      with the conclusion of the search: ``OPTIMAL`` if the previous steps (or ``lower_bound``) prove that no
+      lighter trail exists, ``SAT`` otherwise (a trail found by the first step at a weight above `0` is not proved
+      to have the lowest weight). The forecast file is removed
     * ``<timestamp> | <elapsed> | <status> wc <=<weight> t <time>`` for any other status of the solver
 
     where ``wc`` is the weight constraint, ``t`` is the duration of the step and ``elapsed`` the time elapsed from the
@@ -617,13 +617,13 @@ def save_trail_lower_bounds_and_time_estimates(
         _remove_file_if_exists(forecast_file)
         if len(searched_weights) >= 2:
             reason = f"no trail <={current_weight - 1}"
-            save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
+            _save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
         elif current_weight == 0 or (lower_bound is not None and lower_bound >= current_weight):
             reason = "weight 0" if current_weight == 0 else f"lower bound {int(lower_bound)}"
-            save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
+            _save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
         else:
             reason = f"first search wc <={current_weight}, lowest weight not proved"
-            save_trail_search_conclusion(file_name, "SAT", reason, solution, elapsed_time)
+            _save_trail_search_conclusion(file_name, "SAT", reason, solution, elapsed_time)
 
 
 def _format_fixed_values(fixed_values):
@@ -825,7 +825,7 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
         f.write(f"{_step_line(solution, searched_weight, search_time, elapsed_time)}\n")
 
 
-def save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_time):
+def _save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_time):
     """
     Append to ``file_name`` the line with the conclusion of a lowest-weight trail search.
 
@@ -852,14 +852,14 @@ def save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_t
 
         sage: import os
         sage: from sage.misc.temporary_file import tmp_filename
-        sage: from claasp.cipher_modules.models.utils import save_trail_search_conclusion
+        sage: from claasp.cipher_modules.models.utils import _save_trail_search_conclusion
         sage: file_name = tmp_filename(ext='.log')
         sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
         ....:             'solver_name': 'CADICAL_EXT', 'status': 'SATISFIABLE', 'total_weight': 9.0,
         ....:             'components_values': {'plaintext': {'value': '0x0211'},
         ....:                                   'key': {'value': '0x0000'},
         ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
-        sage: save_trail_search_conclusion(file_name, 'OPTIMAL', 'no trail <=8', solution, 64.0)
+        sage: _save_trail_search_conclusion(file_name, 'OPTIMAL', 'no trail <=8', solution, 64.0)
         sage: with open(file_name) as f:
         ....:     f.read().split(' ', 2)[2].strip()
         '| 0:01:04 | OPTIMAL wg 9.00 (no trail <=8) pt 0x0211 ct 0x8000'
@@ -884,7 +884,8 @@ def save_trail_search_from_above_conclusion(
     """
     Append to ``file_name`` the line with the conclusion of a decreasing (from above) trail search.
 
-    The outcome (see :py:func:`save_trail_search_conclusion`) is:
+    The line is ``<timestamp> | <elapsed> | <outcome> [wg <weight>] (<reason>) [pt <input> [k <key>] ct <output>]``,
+    where the outcome and its reason are:
 
     * ``UNSAT (no trail <=<start_weight>)`` if the first step found no trail (``no trail`` if it had no weight bound)
     * ``OPTIMAL wg 0.00 (weight 0)`` if a trail of weight `0` was found
@@ -934,10 +935,10 @@ def save_trail_search_from_above_conclusion(
         outcome, reason = "OPTIMAL", f"no trail <={int(searched_weight)}"
     else:
         outcome, reason = "STOPPED", f"{last_solution['status']} at <={int(searched_weight)}"
-    save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
+    _save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
 
 
-class SigtermReceived(SystemExit):
+class _SigtermReceived(SystemExit):
     """Raised by :py:class:`TrailSearchInterruptionLog` when the process receives SIGTERM, to exit with status 143."""
 
     def __init__(self):
@@ -948,7 +949,7 @@ class TrailSearchInterruptionLog:
     """
     Context manager logging the interruption of a lowest-weight trail search by SIGINT (Ctrl+C) or SIGTERM.
 
-    While the search runs inside it, SIGTERM raises :py:class:`SigtermReceived` instead of killing the process at
+    While the search runs inside it, SIGTERM raises a ``SystemExit`` with status 143 instead of killing the process at
     once (in the main thread only: elsewhere, the handlers cannot be changed). If the search is interrupted, the line
 
     ``<timestamp> | <elapsed> | INTERRUPTED wc <=<weight> t <time> by <signal> [<result>]``
@@ -1010,14 +1011,14 @@ class TrailSearchInterruptionLog:
 
     @staticmethod
     def _raise_sigterm_received(signum, frame):
-        raise SigtermReceived()
+        raise _SigtermReceived()
 
     def __exit__(self, exc_type, exc_value, traceback):
         if self._previous_sigterm_handler is not None:
             signal.signal(signal.SIGTERM, self._previous_sigterm_handler)
             self._previous_sigterm_handler = None
-        if self._enabled and exc_type is not None and issubclass(exc_type, (KeyboardInterrupt, SigtermReceived)):
-            signal_name = "SIGTERM" if issubclass(exc_type, SigtermReceived) else "SIGINT"
+        if self._enabled and exc_type is not None and issubclass(exc_type, (KeyboardInterrupt, _SigtermReceived)):
+            signal_name = "SIGTERM" if issubclass(exc_type, _SigtermReceived) else "SIGINT"
             now = time.time()
             weight_constraint = "none" if self._searched_weight is None else f"<={int(self._searched_weight)}"
             message = (
