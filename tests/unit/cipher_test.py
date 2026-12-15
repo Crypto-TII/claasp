@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import os.path
 import sys
@@ -606,21 +607,47 @@ def _speck_8_16(number_of_rounds):
     )
 
 
+def _skip_without_pycryptosat(solver):
+    if solver is None:
+        pytest.importorskip("pycryptosat")
+
+
+# solver None runs the incremental search, a named solver the per-query search
+@pytest.mark.parametrize("solver", [None, "KISSAT_EXT"], ids=["incremental", "per-query"])
 @pytest.mark.parametrize(
     "type, expected",
     [("linear", SPECK_8_16_ROUNDS_4_ZERO_CORRELATION), ("differential", SPECK_8_16_ROUNDS_4_IMPOSSIBLE_DIFFERENTIALS)],
     ids=["linear", "differential"],
 )
-def test_find_impossible_property_finds_exact_sets(type, expected):
+def test_find_impossible_property_finds_exact_sets(type, expected, solver):
+    _skip_without_pycryptosat(solver)
     # trails heavier than the input size count, and the linear key mask is not constrained
-    found = _speck_8_16(4).find_impossible_property(type, "sat")
+    found = _speck_8_16(4).find_impossible_property(type, "sat", solver)
     assert sorted(found) == expected
+
+
+@pytest.mark.parametrize("technique", ["sat", "smt", "cp", "milp"])
+def test_find_impossible_property_given_values(technique):
+    # exact, from the sets above
+    speck = _speck_8_16(4)
+    zero_correlation = speck.zero_correlation_linear_search(
+        technique, plaintext_values=[0x80, 0x81], output_values=[0x01, 0x02, 0x10]
+    )
+    assert sorted(zero_correlation) == [(0x80, 0x01), (0x80, 0x10), (0x81, 0x01)]
+    impossible_differentials = speck.impossible_differential_search(
+        technique, plaintext_values=[0x01, 0x02], output_values=[0x01, 0x02, 0x08]
+    )
+    assert sorted(impossible_differentials) == [(0x01, 0x01), (0x02, 0x01), (0x02, 0x02), (0x02, 0x08)]
 
 
 @pytest.mark.parametrize(
     "arguments, message",
     [
         ({"type": "boomerang"}, "unknown type"),
+        ({"plaintext_values": [0, 1]}, "nonzero"),
+        ({"output_values": [1 << 8]}, "fit in their size"),
+        ({"key_values": [1]}, "key_values is not used"),
+        ({"scenario": "variable-key", "plaintext_values": [1]}, "plaintext_values is not used"),
         ({"type": "linear", "scenario": "variable-key"}, "not defined for type='linear'"),
         ({"type": "linear", "scenario": "related-key"}, "not defined for type='linear'"),
     ],
@@ -628,6 +655,18 @@ def test_find_impossible_property_finds_exact_sets(type, expected):
 def test_find_impossible_property_invalid_arguments_raise(arguments, message):
     with pytest.raises(ValueError, match=message):
         _speck_8_16(1).find_impossible_property(**{"type": "differential", **arguments})
+
+
+def test_find_impossible_property_warns_without_pycryptosat(monkeypatch):
+    find_spec = importlib.util.find_spec
+
+    def find_spec_without_pycryptosat(name, *args):
+        return None if name == "pycryptosat" else find_spec(name, *args)
+
+    monkeypatch.setattr(importlib.util, "find_spec", find_spec_without_pycryptosat)
+    with pytest.warns(UserWarning, match="pycryptosat is not installed"):
+        found = _speck_8_16(4).impossible_differential_search("sat", plaintext_values=[1], output_values=[1, 2])
+    assert found == [(1, 1)]
 
 
 def test_find_impossible_property_keyed_scenarios_without_key_raise():

@@ -227,3 +227,12 @@ def test_find_lowest_weight_xor_linear_trail_with_matsui_bounds_round_by_round(c
         trail = sat.find_lowest_weight_xor_linear_trail_with_matsui_bounds(matsui_bounds, solver_name=KISSAT_EXT)
         matsui_bounds.append(int(trail["total_weight"]))
     assert matsui_bounds == lowest_weights
+
+
+def test_get_xor_linear_trail_checker_has_no_key_mask():
+    pytest.importorskip("pycryptosat")
+    # the round keys are independent, so the key is not an input of the model
+    speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=4)
+    has_trail = SatXorLinearModel(speck).get_xor_linear_trail_checker()
+    with pytest.raises(ValueError, match="unknown component"):
+        has_trail({"key": 1})
