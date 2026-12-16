@@ -109,13 +109,20 @@ def test_lowest_differential_linear_trail_with_fixed_weight_6_rounds_speck():
 
 
 
-def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def _speck_6_rounds_differential_linear_model():
+    """
+    Return the cipher, the model and the fixed values of a differential-linear split of 6 rounds of Speck.
+
+    It is the split of test_differential_linear_trail_with_fixed_weight_6_rounds_speck, with looser fixed values; its
+    lowest weight is 10 (see test_lowest_differential_linear_trail_with_log_6_rounds_speck).
+    """
     speck = SpeckBlockCipher(number_of_rounds=6)
-    middle_part_components = [component.id for component in speck.components_in_round(2)]
-    bottom_part_components = [
-        component.id for round_number in range(3, 6) for component in speck.components_in_round(round_number)
-    ]
+    component_model_list = {
+        "middle_part_components": [component.id for component in speck.components_in_round(2)],
+        "bottom_part_components": [
+            component.id for round_number in range(3, 6) for component in speck.components_in_round(round_number)
+        ],
+    }
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT, constraint_type="not_equal", bit_positions=range(32), bit_values=(0,) * 32
     )
@@ -125,11 +132,13 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
     ciphertext_difference = set_fixed_variables(
         component_id="cipher_output_5_12", constraint_type="not_equal", bit_positions=range(32), bit_values=(0,) * 32
     )
-    component_model_list = {
-        "middle_part_components": middle_part_components,
-        "bottom_part_components": bottom_part_components,
-    }
-    sat_heterogeneous_model = SatDifferentialLinearModel(speck, component_model_list)
+
+    return speck, SatDifferentialLinearModel(speck, component_model_list), [key, plaintext, ciphertext_difference]
+
+
+def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
     # same split as test_differential_linear_trail_with_fixed_weight_6_rounds_speck, which finds a trail of weight 10
     # with stricter fixed values (so the lowest weight here is at most 10); the log below proves it is exactly 10
     lowest_weight = 10
@@ -138,7 +147,7 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
     )
     try:
         trail = sat_heterogeneous_model.find_lowest_weight_xor_differential_linear_trail(
-            fixed_values=[key, plaintext, ciphertext_difference],
+            fixed_values=fixed_values,
             solver_name=CADICAL_EXT,
             num_unknown_vars=2,
             log=True,
@@ -178,32 +187,6 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
     assert not forecast_left
 
 
-def _speck_6_rounds_differential_linear_model():
-    """
-    Return the cipher, the model and the fixed values of a differential-linear split of 6 rounds of Speck.
-
-    It is the split of test_lowest_differential_linear_trail_with_log_6_rounds_speck, whose lowest weight is 10.
-    """
-    speck = SpeckBlockCipher(number_of_rounds=6)
-    component_model_list = {
-        "middle_part_components": [component.id for component in speck.components_in_round(2)],
-        "bottom_part_components": [
-            component.id for round_number in range(3, 6) for component in speck.components_in_round(round_number)
-        ],
-    }
-    plaintext = set_fixed_variables(
-        component_id=INPUT_PLAINTEXT, constraint_type="not_equal", bit_positions=range(32), bit_values=(0,) * 32
-    )
-    key = set_fixed_variables(
-        component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64
-    )
-    ciphertext_difference = set_fixed_variables(
-        component_id="cipher_output_5_12", constraint_type="not_equal", bit_positions=range(32), bit_values=(0,) * 32
-    )
-
-    return speck, SatDifferentialLinearModel(speck, component_model_list), [key, plaintext, ciphertext_difference]
-
-
 def test_build_xor_differential_linear_model_with_fixed_variables():
     _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
     sat_heterogeneous_model.build_xor_differential_linear_model(10, 2)
@@ -225,23 +208,19 @@ def test_build_xor_differential_linear_model_with_fixed_variables():
     assert without_fixed_variables < len(manually_fixed_constraints)
 
 
+# Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
+# from above of find_lowest_weight_xor_differential_linear_trail, tested with it.
 def test_search_xor_differential_linear_trail_down_to_weight_6_rounds_speck():
     _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
     lowest_weight = 10
+    end_weight = lowest_weight + 2
 
     trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight(
-        0, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2
+        end_weight, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2
     )
     assert trail["status"] == SATISFIABLE
-    assert trail["total_weight"] == lowest_weight
+    assert lowest_weight <= trail["total_weight"] <= end_weight
     assert trail["test_name"] == "search_xor_differential_linear_trail_down_to_weight"
-
-    # no trail of weight at most start_weight
-    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight(
-        0, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2, start_weight=lowest_weight - 1
-    )
-    assert trail["status"] == "UNSATISFIABLE"
-    assert trail["total_weight"] is None
 
 
 def test_lowest_differential_linear_trail_from_above_6_rounds_speck():

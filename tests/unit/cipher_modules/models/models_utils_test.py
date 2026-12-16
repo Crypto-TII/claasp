@@ -1112,22 +1112,41 @@ def test_save_trail_search_from_above_conclusion(
     assert content.endswith(f" | 0:01:04 | {expected}\n")
 
 
-def test_trail_search_interruption_log_with_keyboard_interrupt(tmp_path):
+# Goal: an interruption by Ctrl+C, or a failure by an exception (e.g. from a solver that crashed), appends one line
+# saying so, with only the first line of the message of the exception, and lets the exception go on.
+@pytest.mark.parametrize(
+    "error, expected_line",
+    [
+        pytest.param(
+            KeyboardInterrupt(), "INTERRUPTED wc <=13 t 0:00:00.00 by SIGINT no trail <=12", id="ctrl-c"
+        ),
+        pytest.param(
+            RuntimeError("the solver crashed (exit code 139)\nstdout: \nstderr: Segmentation fault"),
+            "FAILED wc <=13 t 0:00:00.00 by RuntimeError no trail <=12 | the solver crashed (exit code 139)",
+            id="exception-with-a-message",
+        ),
+        pytest.param(
+            IndexError(), "FAILED wc <=13 t 0:00:00.00 by IndexError no trail <=12", id="exception-without-a-message"
+        ),
+    ],
+)
+def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, error, expected_line):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
     try:
         interruption_log = TrailSearchInterruptionLog(file_name, time.time() - 75)
         interruption_log.start_step(13)
         interruption_log.set_result("no trail <=12")
-        with pytest.raises(KeyboardInterrupt), interruption_log:
-            raise KeyboardInterrupt
+        with pytest.raises(type(error)), interruption_log:
+            raise error
         with open(file_name) as f:
             content = f.read()
     finally:
         if os.path.exists(file_name):
             os.remove(file_name)
 
-    assert content.endswith(" | 0:01:15 | INTERRUPTED wc <=13 t 0:00:00.00 by SIGINT no trail <=12\n")
+    assert content.count("\n") == 1
+    assert content.endswith(f" | 0:01:15 | {expected_line}\n")
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 
@@ -1173,38 +1192,6 @@ def test_trail_search_interruption_log_disabled_or_not_interrupted(tmp_path):
 
     # nothing is logged if the search ends normally, or by an exit that is neither a signal nor a failure
     assert not os.path.exists(file_name)
-    assert signal.getsignal(signal.SIGTERM) is sigterm_handler
-
-
-@pytest.mark.parametrize(
-    "error, expected_end",
-    [
-        (
-            RuntimeError("the solver crashed (exit code 139)\nstdout: \nstderr: Segmentation fault"),
-            " by RuntimeError no trail <=12 | the solver crashed (exit code 139)\n",
-        ),
-        (IndexError(), " by IndexError no trail <=12\n"),
-    ],
-)
-def test_trail_search_interruption_log_with_exception(tmp_path, error, expected_end):
-    file_name = str(tmp_path / "trail_search.log")
-    sigterm_handler = signal.getsignal(signal.SIGTERM)
-    try:
-        interruption_log = TrailSearchInterruptionLog(file_name, time.time() - 75)
-        interruption_log.start_step(13)
-        interruption_log.set_result("no trail <=12")
-        with pytest.raises(type(error)), interruption_log:
-            raise error
-        with open(file_name) as f:
-            content = f.read()
-    finally:
-        if os.path.exists(file_name):
-            os.remove(file_name)
-
-    # one line, with only the first line of the message
-    assert content.count("\n") == 1
-    assert " | 0:01:15 | FAILED wc <=13 t 0:00:00.00" + expected_end in content
-    assert content.endswith(expected_end)
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 

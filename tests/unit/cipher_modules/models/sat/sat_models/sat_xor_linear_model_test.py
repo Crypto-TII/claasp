@@ -174,7 +174,7 @@ def test_xor_linear_model_gives_the_weight_of_a_present_trail_of_the_literature(
 # Data source: Liu, Wang, Rijmen, ACNS 2016, Table 6 (SPECK32_9_ROUNDS_HULL_MASKS) and, for the Matsui bounds, Table 2
 # (SPECK32_BEST_TRAIL_WEIGHTS).
 @pytest.mark.parametrize("search", ["below", "above", "matsui"])
-def test_find_lowest_weight_xor_linear_trail_of_the_literature(search):
+def test_find_lowest_weight_xor_linear_trail_between_the_ends_of_a_trail_of_the_literature(search):
     input_mask, output_mask = SPECK32_9_ROUNDS_HULL_MASKS
     fixed_values = _speck_fixed_masks(32, 9, {0: input_mask, 9: output_mask})
     sat = SatXorLinearModel(SpeckBlockCipher(number_of_rounds=9))
@@ -309,6 +309,10 @@ def test_find_lowest_weight_xor_linear_trail_from_above():
     assert trail["total_weight"] == 3.0
     trail = sat.find_lowest_weight_xor_linear_trail(search_from="above", start_weight=2)
     assert trail["status"] == "UNSATISFIABLE"
+
+
+def test_find_lowest_weight_xor_linear_trail_with_wrong_search_from():
+    sat = SatXorLinearModel(SpeckBlockCipher(number_of_rounds=2))
     with pytest.raises(ValueError, match="search_from"):
         sat.find_lowest_weight_xor_linear_trail(search_from="middle")
 
@@ -348,20 +352,16 @@ def test_find_lowest_weight_xor_linear_trail_from_above_with_log(tmp_path, monke
     assert conclusion.endswith(f" ct {ciphertext}")
 
 
+# Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
+# from above of find_lowest_weight_xor_linear_trail, tested with it.
 def test_search_xor_linear_trail_down_to_weight():
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
     sat = SatXorLinearModel(speck)
 
-    trail = sat.search_xor_linear_trail_down_to_weight(0)
-    assert trail["total_weight"] == 3.0
-    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight"
-
     trail = sat.search_xor_linear_trail_down_to_weight(6)
+    assert trail["status"] == SATISFIABLE
     assert 3 <= trail["total_weight"] <= 6
-
-    trail = sat.search_xor_linear_trail_down_to_weight(0, start_weight=2)
-    assert trail["status"] == "UNSATISFIABLE"
-    assert trail["total_weight"] is None
+    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight"
 
 
 def test_find_one_xor_linear_trail():
