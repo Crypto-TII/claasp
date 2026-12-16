@@ -252,6 +252,8 @@ The ``analysis`` module supports the following four methods:
 - ``find_all_xor_linear_trails_with_weight_at_most``: returns the list of all XOR linear trails up to a certain weight.
 - ``find_one_xor_linear_trail_with_fixed_weight``: returns one XOR linear trail of a user-specified weight.
 
+.. _find_optimal_linear_trail:
+
 1) Find an optimal linear trail
 -------------------------------
 
@@ -377,9 +379,10 @@ We have found a trail of weight 2.66015. Now let's enumerate all trails of weigh
 4) Find a linear trail of a given weight
 ----------------------------------------
 
-CLAASP can also find a trail of a given weight, if it exists. 
-Weights are floating-point numbers, and floating-point values should never be compared for exact equality: rounding errors make two numbers that are mathematically equal differ in their last digits. 
-For this reason we pass a ``weight_tolerance``, so that any trail whose weight lies within that distance of ``fixed_weight`` is accepted.
+CLAASP can also find a trail of a given weight, if it exists. Here we reuse the weight of the :ref:`optimal trail found above <find_optimal_linear_trail>`,
+so we know in advance that such a trail exists.
+Since 2.66 only approximates the optimal weight (2.66015), we also pass a ``weight_tolerance``:
+any trail whose weight lies within that distance of ``fixed_weight`` is accepted.
 
 .. plot::
    :context: reset
@@ -388,7 +391,7 @@ For this reason we pass a ``weight_tolerance``, so that any trail whose weight l
 
    from claasp.primitives import Heys
    heys = Heys(number_of_rounds=3)
-   trail = heys.analysis.find_one_xor_linear_trail_with_fixed_weight(fixed_weight=2.66015, weight_tolerance=1e-4)
+   trail = heys.analysis.find_one_xor_linear_trail_with_fixed_weight(fixed_weight=2.66, weight_tolerance=0.002)
 
 .. code-block:: python
 
