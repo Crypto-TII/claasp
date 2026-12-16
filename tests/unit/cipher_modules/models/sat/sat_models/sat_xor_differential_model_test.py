@@ -537,15 +537,18 @@ def test_search_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeyp
     assert len(unsat_lines) == 3
 
 
-def _interrupt_solve_at_call(sat, monkeypatch, call_to_interrupt):
-    """Make the ``call_to_interrupt``-th call of ``sat.solve`` raise KeyboardInterrupt, as Ctrl+C would."""
+def _interrupt_solve_at_call(sat, monkeypatch, call_to_interrupt, exception=KeyboardInterrupt):
+    """
+    Make the ``call_to_interrupt``-th call of ``sat.solve`` raise ``exception``: by default KeyboardInterrupt, as Ctrl+C
+    would.
+    """
     solve = sat.solve
     calls = []
 
     def interrupted_solve(*args, **kwargs):
         calls.append(None)
         if len(calls) == call_to_interrupt:
-            raise KeyboardInterrupt
+            raise exception
         return solve(*args, **kwargs)
 
     monkeypatch.setattr(sat, "solve", interrupted_solve)
@@ -581,6 +584,38 @@ def test_find_lowest_weight_xor_differential_trail_interrupted(tmp_path, monkeyp
         best_trail = log_lines[2].split(" pt ")[1]
         assert interruption.startswith(f"INTERRUPTED wc <={int(best_weight) - 1} t ")
         assert interruption.endswith(f" by SIGINT best wg {best_weight:.2f} pt {best_trail}")
+
+
+@pytest.mark.parametrize("search_from", ["below", "above"])
+def test_find_lowest_weight_xor_differential_trail_with_solver_crash(tmp_path, monkeypatch, search_from):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    sat = SatXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__sat_find_lowest_weight_xor_differential_trail_from_{search_from}__{CRYPTOMINISAT_EXT}solver.log"
+    )
+    _interrupt_solve_at_call(sat, monkeypatch, 3, RuntimeError("the solver crashed"))
+    try:
+        with pytest.raises(RuntimeError, match="the solver crashed"):
+            sat.find_lowest_weight_xor_differential_trail(log=True, search_from=search_from)
+        with open(log_file_name) as f:
+            log_lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    # the header, the two steps completed, then the step that failed with what the search established
+    assert len(log_lines) == 4
+    failure = log_lines[-1].split(" | ", 2)[2]
+    if search_from == "below":
+        assert failure.startswith("FAILED wc <=2 t ")
+        assert failure.endswith(" by RuntimeError no trail <=1 | the solver crashed")
+    else:
+        best_weight = float(log_lines[2].split(" wg ")[1].split(" ")[0])
+        best_trail = log_lines[2].split(" pt ")[1]
+        assert failure.startswith(f"FAILED wc <={int(best_weight) - 1} t ")
+        assert failure.endswith(f" by RuntimeError best wg {best_weight:.2f} pt {best_trail} | the solver crashed")
 
 
 def test_search_xor_differential_trail_down_to_weight_with_wrong_weights():

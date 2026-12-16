@@ -1166,11 +1166,45 @@ def test_trail_search_interruption_log_disabled_or_not_interrupted(tmp_path):
         raise KeyboardInterrupt
     enabled_log = TrailSearchInterruptionLog(file_name, time.time())
     enabled_log.start_step(3)
-    with pytest.raises(ValueError), enabled_log:
-        raise ValueError
+    with enabled_log:
+        enabled_log.set_result("no trail <=2")
+    with pytest.raises(SystemExit), enabled_log:
+        raise SystemExit(0)
 
-    # nothing is logged if the search is not interrupted by a signal
+    # nothing is logged if the search ends normally, or by an exit that is neither a signal nor a failure
     assert not os.path.exists(file_name)
+    assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+
+
+@pytest.mark.parametrize(
+    "error, expected_end",
+    [
+        (
+            RuntimeError("the solver crashed (exit code 139)\nstdout: \nstderr: Segmentation fault"),
+            " by RuntimeError no trail <=12 | the solver crashed (exit code 139)\n",
+        ),
+        (IndexError(), " by IndexError no trail <=12\n"),
+    ],
+)
+def test_trail_search_interruption_log_with_exception(tmp_path, error, expected_end):
+    file_name = str(tmp_path / "trail_search.log")
+    sigterm_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        interruption_log = TrailSearchInterruptionLog(file_name, time.time() - 75)
+        interruption_log.start_step(13)
+        interruption_log.set_result("no trail <=12")
+        with pytest.raises(type(error)), interruption_log:
+            raise error
+        with open(file_name) as f:
+            content = f.read()
+    finally:
+        if os.path.exists(file_name):
+            os.remove(file_name)
+
+    # one line, with only the first line of the message
+    assert content.count("\n") == 1
+    assert " | 0:01:15 | FAILED wc <=13 t 0:00:00.00" + expected_end in content
+    assert content.endswith(expected_end)
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 

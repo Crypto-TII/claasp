@@ -948,7 +948,8 @@ class _SigtermReceived(SystemExit):  # NOSONAR: a SystemExit, so that no `except
 
 class TrailSearchInterruptionLog:
     """
-    Context manager logging the interruption of a lowest-weight trail search by SIGINT (Ctrl+C) or SIGTERM.
+    Context manager logging the interruption of a lowest-weight trail search by SIGINT (Ctrl+C) or SIGTERM, or its
+    failure by an exception.
 
     While the search runs inside it, SIGTERM raises a ``SystemExit`` with status 143 instead of killing the process at
     once (in the main thread only: elsewhere, the handlers cannot be changed). If the search is interrupted, the line
@@ -956,8 +957,14 @@ class TrailSearchInterruptionLog:
     ``<timestamp> | <elapsed> | INTERRUPTED wc <=<weight> t <time> by <signal> [<result>]``
 
     is appended to the log file, where ``wc`` is the weight bound of the step that was running, ``t`` how long it had
-    been running and ``result`` what the search had established so far (see :py:meth:`set_result`). Then the
-    interruption goes on, so the process still stops. The previous SIGTERM handler is restored on exit.
+    been running and ``result`` what the search had established so far (see :py:meth:`set_result`). If it fails
+    instead, because an ``Exception`` is raised (e.g. by a solver that crashed), the line
+
+    ``<timestamp> | <elapsed> | FAILED wc <=<weight> t <time> by <exception class> [<result>] [| <message>]``
+
+    is appended, where ``message`` is the first line of the exception message. Then the interruption or the exception
+    goes on, so the process still stops. The previous SIGTERM handler is restored on exit. Nothing can be logged if
+    the process is killed by SIGKILL (e.g. by the out-of-memory killer) or crashes itself.
 
     The search calls :py:meth:`start_step` before each step and :py:meth:`set_result` after it.
 
@@ -1018,16 +1025,26 @@ class TrailSearchInterruptionLog:
         if self._previous_sigterm_handler is not None:
             signal.signal(signal.SIGTERM, self._previous_sigterm_handler)
             self._previous_sigterm_handler = None
-        if self._enabled and exc_type is not None and issubclass(exc_type, (KeyboardInterrupt, _SigtermReceived)):
-            signal_name = "SIGTERM" if issubclass(exc_type, _SigtermReceived) else "SIGINT"
+        logged_exceptions = (KeyboardInterrupt, _SigtermReceived, Exception)
+        if self._enabled and exc_type is not None and issubclass(exc_type, logged_exceptions):
+            error_message = ""
+            if issubclass(exc_type, _SigtermReceived):
+                outcome, cause = "INTERRUPTED", "SIGTERM"
+            elif issubclass(exc_type, KeyboardInterrupt):
+                outcome, cause = "INTERRUPTED", "SIGINT"
+            else:
+                outcome, cause = "FAILED", exc_type.__name__
+                error_message = next(iter(str(exc_value).splitlines()), "").strip()
             now = time.time()
             weight_constraint = "none" if self._searched_weight is None else f"<={int(self._searched_weight)}"
             message = (
-                f"{_log_line_prefix(now - self._search_start_time)}INTERRUPTED wc {weight_constraint} "
-                f"t {_format_duration(now - self._step_start_time, 2)} by {signal_name}"
+                f"{_log_line_prefix(now - self._search_start_time)}{outcome} wc {weight_constraint} "
+                f"t {_format_duration(now - self._step_start_time, 2)} by {cause}"
             )
             if self._result:
                 message += f" {self._result}"
+            if error_message:
+                message += f" | {error_message}"
             with open(self._file_name, "a") as f:
                 f.write(f"{message}\n")
 

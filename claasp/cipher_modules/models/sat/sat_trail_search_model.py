@@ -89,8 +89,7 @@ class SatTrailSearchModel(SatModel):
         If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
         before the first step, then one line per step and a final line with the conclusion (see
         :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`).
- If the search is
-        interrupted by SIGINT or SIGTERM, the final line says so (see
+        If the search is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so (see
         :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """
         number_of_rounds = self._cipher.number_of_rounds
@@ -166,8 +165,7 @@ class SatTrailSearchModel(SatModel):
         If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
         before the first step, then one line per step and a final line with the conclusion (see
         :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`).
- If the search is
-        interrupted by SIGINT or SIGTERM, the final line says so (see
+        If the search is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so (see
         :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """
         searched_weights, search_times = [], []
@@ -232,8 +230,7 @@ class SatTrailSearchModel(SatModel):
         before the first step, then one line per step (see
         :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`) and a final line with the
         conclusion (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_from_above_conclusion`).
- If the search is
-        interrupted by SIGINT or SIGTERM, the final line says so (see
+        If the search is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so (see
         :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """
         if end_weight < 0:
