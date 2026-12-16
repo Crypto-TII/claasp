@@ -338,6 +338,168 @@ def test_find_lowest_weight_xor_differential_trail_gives_the_best_weight_of_the_
     assert trail["total_weight"] == best_trail_weights[cipher.number_of_rounds - 1]
 
 
+# Sadeghi, Rijmen, Bagheri, "Proposing an MILP-based method for the experimental verification of difference-based
+# trails: application to SPECK, SIMECK", Designs, Codes and Cryptography 89(9), 2021, pp. 2113-2155, Appendix A.1:
+# related-key differential trails of Speck32/64, given as
+# - ``key``: the difference of the master key (l2, l1, l0, k0), that is the 64 bits of the key input;
+# - ``round_keys``: the differences of the round keys k0, k1, ...;
+# - ``states``: the (left, right) differences after each round. As the paper does not count the modular addition of
+#   the first round, the first row is (output of the first modular addition, right difference rotated left by 2);
+# - ``key_weight`` and ``data_weight``: the weights of the modular additions of the key schedule and of the rounds
+#   after the first one.
+# Table 11 is not used: as printed, four rounds of its key schedule and one of its data rounds are impossible.
+SPECK32_10_ROUNDS_RELATED_KEY_TRAIL = {  # Table 9
+    "key": (0x2800, 0x0200, 0x0080, 0x0001),
+    "round_keys": (0x0001, 0x0004, 0x0010, 0x0000, 0x0000, 0x0000, 0x8000, 0x8002, 0x8008, 0x812A),
+    "states": (
+        (0x0204, 0x0005), (0x0205, 0x0200), (0x0800, 0x0000), (0x0000, 0x0000), (0x0000, 0x0000), (0x0000, 0x0000),
+        (0x0000, 0x0000), (0x8000, 0x8000), (0x0102, 0x0100), (0x850A, 0x810A), (0x152A, 0x1100),
+    ),
+    "key_weight": 7,
+    "data_weight": 13,
+}
+SPECK32_13_ROUNDS_RELATED_KEY_TRAIL = {  # Table 12
+    "key": (0x4000, 0x1880, 0x0400, 0x0009),
+    "round_keys": (
+        0x0009, 0x0025, 0x0080, 0x0200, 0x0800, 0x0000, 0x0000, 0x0000, 0x0040, 0x01C0, 0x0140, 0x8440, 0x1543,
+    ),
+    "states": (
+        (0x560B, 0x020A), (0x5602, 0x5408), (0x5081, 0x00A0), (0x0281, 0x0001), (0x0004, 0x0000), (0x0000, 0x0000),
+        (0x0000, 0x0000), (0x0000, 0x0000), (0x0000, 0x0000), (0x0040, 0x0040), (0x8100, 0x8000), (0x8042, 0x8040),
+        (0x8100, 0x8002), (0x9443, 0x9449),
+    ),
+    "key_weight": 23,
+    "data_weight": 24,
+}
+# The lowest related-key weights of 1 to 7 rounds of Speck32/64 (see
+# test_find_lowest_weight_xor_differential_trail_with_matsui_bounds_related_key). Any window of more rounds contains a
+# window of 7 rounds, so 8 is a lower bound for its weight too.
+SPECK32_RELATED_KEY_LOWEST_WEIGHTS = (0, 0, 0, 0, 1, 4, 8)
+
+
+def _speck32_related_key_fixed_values(trail, fix_every_round):
+    """
+    Fix the key difference, the start of ``trail`` (the right difference of the plaintext and the output of the first
+    modular addition), and the differences after the last round or, if ``fix_every_round``, after every round with the
+    differences of the round keys.
+    """
+    number_of_rounds = len(trail["round_keys"])
+    key = 0
+    for word in trail["key"]:
+        key = (key << 16) | word
+    first_addition_output, rotated_right = trail["states"][0]
+    right = ((rotated_right >> 2) | (rotated_right << 14)) & 0xFFFF
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(64), integer_to_bit_list(key, 64, "big")),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(16, 32), integer_to_bit_list(right, 16, "big")),
+        set_fixed_variables("modadd_0_1", "equal", range(16), integer_to_bit_list(first_addition_output, 16, "big")),
+    ]
+    state_ids = (
+        ["intermediate_output_0_6"]
+        + [f"intermediate_output_{round_number}_12" for round_number in range(1, number_of_rounds - 1)]
+        + [f"cipher_output_{number_of_rounds - 1}_12"]
+    )
+    rounds_to_fix = range(1, number_of_rounds + 1) if fix_every_round else (number_of_rounds,)
+    for round_number in rounds_to_fix:
+        left, right = trail["states"][round_number]
+        fixed_values.append(
+            set_fixed_variables(
+                state_ids[round_number - 1], "equal", range(32), integer_to_bit_list((left << 16) | right, 32, "big")
+            )
+        )
+    if fix_every_round:
+        round_key_ids = ["intermediate_output_0_5"] + [
+            f"intermediate_output_{round_number}_11" for round_number in range(1, number_of_rounds)
+        ]
+        for round_key_id, round_key in zip(round_key_ids, trail["round_keys"]):
+            fixed_values.append(
+                set_fixed_variables(round_key_id, "equal", range(16), integer_to_bit_list(round_key, 16, "big"))
+            )
+
+    return fixed_values
+
+
+# Goal: the model accepts related-key trails of the literature and gives them the weights reported by the paper, for
+# the key schedule and for the rounds after the first one. It tests the model, not the searches.
+# Fixed: the whole trail (key difference, every round key and every state after the first modular addition).
+# Searched: only the left difference of the plaintext, not given by the paper, that is the weight of the first round,
+# not counted by the paper. With nothing else free, any search gives the same trail; the lowest weight of the first
+# round found here (4 and 8) is used by the next test.
+# Data source: Sadeghi, Rijmen, Bagheri, Designs, Codes and Cryptography 2021, Tables 9 and 12
+# (SPECK32_10_ROUNDS_RELATED_KEY_TRAIL and SPECK32_13_ROUNDS_RELATED_KEY_TRAIL).
+@pytest.mark.parametrize(
+    "trail, first_round_weight",
+    [
+        pytest.param(SPECK32_10_ROUNDS_RELATED_KEY_TRAIL, 4, id="table-9-10-rounds"),
+        pytest.param(SPECK32_13_ROUNDS_RELATED_KEY_TRAIL, 8, id="table-12-13-rounds"),
+    ],
+)
+def test_xor_differential_model_gives_the_weights_of_a_speck32_related_key_trail_of_the_literature(
+    trail, first_round_weight
+):
+    number_of_rounds = len(trail["round_keys"])
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=number_of_rounds))
+    solution = sat.find_lowest_weight_xor_differential_trail(
+        fixed_values=_speck32_related_key_fixed_values(trail, fix_every_round=True), solver_name=CADICAL_EXT
+    )
+
+    assert solution["status"] == SATISFIABLE
+    components_values = solution["components_values"]
+    # in round r >= 1, modadd_r_2 gives the round key and modadd_r_7 the left word of the state
+    key_weight = sum(components_values[f"modadd_{r}_2"]["weight"] for r in range(1, number_of_rounds))
+    data_weight = sum(components_values[f"modadd_{r}_7"]["weight"] for r in range(1, number_of_rounds))
+    assert key_weight == trail["key_weight"]
+    assert data_weight == trail["data_weight"]
+    assert components_values["modadd_0_1"]["weight"] == first_round_weight
+
+
+# Goal: the searches from below, from above and with Matsui bounds find the weight of related-key trails of the
+# literature between their ends. It shows that no lighter trail joins the ends of the trails of the paper, and tests
+# the searches, the trail itself being checked by the test above.
+# Fixed: the ends of the trail only (key difference, start of the trail as in the test above, ciphertext difference).
+# Searched: every difference in between, the round keys included.
+# Expected: the weight of the trail of the paper plus the lowest weight of its first round (see the test above).
+# Data source: Sadeghi, Rijmen, Bagheri, Designs, Codes and Cryptography 2021, Tables 9 and 12; Matsui bounds:
+# SPECK32_RELATED_KEY_LOWEST_WEIGHTS.
+# For 13 rounds, the searches start close to the weight 55 of the trail, to take seconds instead of minutes: from
+# below and with Matsui bounds at 52, from above at 60. Without start weights they find 55 too.
+@pytest.mark.parametrize("search", ["below", "above", "matsui"])
+@pytest.mark.parametrize(
+    "trail, first_round_weight, start_weights",
+    [
+        pytest.param(SPECK32_10_ROUNDS_RELATED_KEY_TRAIL, 4, {}, id="table-9-10-rounds"),
+        pytest.param(
+            SPECK32_13_ROUNDS_RELATED_KEY_TRAIL,
+            8,
+            {"below": 52, "above": 60, "matsui": 52},
+            id="table-12-13-rounds",
+        ),
+    ],
+)
+def test_find_lowest_weight_xor_differential_trail_between_the_ends_of_a_speck32_related_key_trail_of_the_literature(
+    trail, first_round_weight, start_weights, search
+):
+    number_of_rounds = len(trail["round_keys"])
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=number_of_rounds))
+    fixed_values = _speck32_related_key_fixed_values(trail, fix_every_round=False)
+
+    if search == "matsui":
+        matsui_bounds = list(SPECK32_RELATED_KEY_LOWEST_WEIGHTS)
+        matsui_bounds += [matsui_bounds[-1]] * (number_of_rounds - 1 - len(matsui_bounds))
+        solution = sat.find_lowest_weight_xor_differential_trail_with_matsui_bounds(
+            matsui_bounds, fixed_values=fixed_values, solver_name=KISSAT_EXT, start_weight=start_weights.get(search, 0)
+        )
+    else:
+        solution = sat.find_lowest_weight_xor_differential_trail(
+            fixed_values=fixed_values,
+            solver_name=KISSAT_EXT,
+            search_from=search,
+            start_weight=start_weights.get(search),
+        )
+    assert solution["status"] == SATISFIABLE
+    assert solution["total_weight"] == trail["key_weight"] + trail["data_weight"] + first_round_weight
+
+
 def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(number_of_rounds=4)
