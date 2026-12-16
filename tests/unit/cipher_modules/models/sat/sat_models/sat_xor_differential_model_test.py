@@ -12,9 +12,11 @@ from claasp.cipher_modules.models.sat.solvers import (
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
-from claasp.cipher_modules.models.utils import forecast_file_name, set_fixed_variables
+from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
+from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+from claasp.ciphers.block_ciphers.skinny_block_cipher import SkinnyBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.components.modadd_component import ModAdd
@@ -119,7 +121,221 @@ def test_find_lowest_weight_xor_differential_trail():
     sat = SatXorDifferentialModel(speck, counter="parallel")
     trail = sat.find_lowest_weight_xor_differential_trail()
 
+    # the best 5-round trail of Speck32 has weight 9 (see SPECK32_BEST_TRAIL_WEIGHTS)
     assert int(trail["total_weight"]) == 9
+
+
+# Speck32/64 single-key differential trails of the literature, given as the (left right) differences before the first
+# round and after each round.
+# Biryukov, Velichkov, "Automatic Search for Differential Trails in ARX Ciphers", CT-RSA 2014, extended version
+# (https://orbilu.uni.lu/bitstream/10993/17183/1/automatic-search-arx-trails.pdf), Table 5: 9 rounds, weight 31.
+SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014 = (
+    0x0A604205, 0x02110A04, 0x28000010, 0x00400000, 0x80008000,
+    0x81008102, 0x8000840A, 0x850A9520, 0x802AD4A8, 0x00A8520B,
+)
+# Biryukov, Velichkov, Le Corre, "Automatic Search for the Best Trails in ARX: Application to Block Cipher Speck",
+# FSE 2016: the best 9-round trail, weight 30, as stored by the authors' tool (https://github.com/vesselinux/yaarx,
+# include/speck-trails.hh, g_trail_n16_best). Its input and output are the differential checked in
+# test_compute_xor_differential_weight.
+SPECK32_9_ROUNDS_BEST_TRAIL = (
+    0x8054A900, 0x0000A402, 0xA4023408, 0x50C080E0, 0x01810203,
+    0x000C0800, 0x20000000, 0x00400040, 0x80408140, 0x00400542,
+)
+# The weights of the best trails of Speck32 for 1 to 8 rounds and of Speck48 for 1 to 9 rounds, from the same tool
+# (g_best_B_log2 and g_best_B for WORD_SIZE 16 and 24 in tests/speck-best-diff-search-tests.cc).
+SPECK32_BEST_TRAIL_WEIGHTS = (0, 1, 3, 5, 9, 13, 18, 24)
+SPECK48_BEST_TRAIL_WEIGHTS = (0, 1, 3, 6, 10, 14, 19, 26, 33)
+
+# Zhou, Zhang, Ding, Xiang, "Improving the MILP-based Security Evaluation Algorithm against Differential/Linear
+# Cryptanalysis Using A Divide-and-Conquer Approach", ToSC 2019(4) (https://doi.org/10.13154/tosc.v2019.i4.438-469),
+# Table 8: the best 18-round differential trail of PRESENT, weight 78, given as the input differences of the S-boxes of
+# each round. The per-round weights of its first 8 rounds are 4, 4, 4, 4, 4, 6, 4, 6, that is 36 in total.
+PRESENT_18_ROUNDS_TRAIL = (
+    0x0000000000001001, 0x0009000000000009, 0x0000100100000000, 0x0000000009000900, 0x0000004400000000,
+    0x0000030000000300, 0x0000000000000404, 0x0000000500000005, 0x0000000000000101, 0x0005000000000005,
+    0x0000000000001001, 0x0009000000000009, 0x0000100100000000, 0x0900000000000900, 0x0000400400000000,
+    0x0000090000000900, 0x0000040400000000, 0x0000050000000500,
+)
+# Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, "SKINNY with Scalpel: Comparing Tools for Differential
+# Analysis" (https://eprint.iacr.org/2020/1402), Table 5: the best 7-round single-key differential trail of SKINNY-64,
+# weight 52, given as the differences before the S-boxes of each round (the four rows of the state).
+SKINNY64_7_ROUNDS_TRAIL = (
+    0x0040444444404400, 0x0000002002002002, 0x0010000000000001, 0x0000008000000080,
+    0x0400000000040000, 0x0000020002000000, 0x0001000000110001,
+)
+
+def _speck32_fixed_differences(states, rounds_to_fix):
+    """Fix the differences of ``states`` (before round 1, after round 1, ...) at the given rounds, and a zero key."""
+    number_of_rounds = len(states) - 1
+    component_ids = (
+        ["plaintext", "intermediate_output_0_6"]
+        + [f"intermediate_output_{round_number}_12" for round_number in range(1, number_of_rounds - 1)]
+        + [f"cipher_output_{number_of_rounds - 1}_12"]
+    )
+    fixed_values = [
+        set_fixed_variables(component_ids[i], "equal", range(32), integer_to_bit_list(states[i], 32, "big"))
+        for i in rounds_to_fix
+    ]
+    fixed_values.append(set_fixed_variables(INPUT_KEY, "equal", range(64), (0,) * 64))
+
+    return fixed_values
+
+
+def _fixed_round_inputs(cipher, round_inputs):
+    """
+    Fix the plaintext to ``round_inputs[0]`` and the output of round r to ``round_inputs[r]``, which is the input of the
+    S-boxes of round r + 1 when the round key adds no difference or mask before them.
+    """
+    component_ids = ["plaintext"] + [
+        component.id
+        for round_number in range(cipher.number_of_rounds)
+        for component in cipher.components_in_round(round_number)
+        if component.type == "intermediate_output" and component.description == ["round_output"]
+    ]
+    block_bit_size = cipher.output_bit_size
+
+    return [
+        set_fixed_variables(
+            component_id, "equal", range(block_bit_size), integer_to_bit_list(value, block_bit_size, "big")
+        )
+        for component_id, value in zip(component_ids, round_inputs)
+    ]
+
+
+# Goal: the model gives a trail of the literature, fixed round by round, the weight reported by the paper.
+# Data source: Biryukov, Velichkov, "Automatic Search for Differential Trails in ARX Ciphers", CT-RSA 2014, extended
+# version, Table 5 (SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014).
+def test_xor_differential_model_gives_the_weight_of_a_speck32_trail_of_the_literature():
+    states = SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014
+    fixed_values = _speck32_fixed_differences(states, range(len(states)))
+    speck = SpeckBlockCipher(number_of_rounds=9)
+
+    trail = SatXorDifferentialModel(speck).find_one_xor_differential_trail(
+        fixed_values, lower_bound=31, upper_bound=31, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == SATISFIABLE
+    trail = SatXorDifferentialModel(speck).find_one_xor_differential_trail(
+        fixed_values, upper_bound=30, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == "UNSATISFIABLE"
+
+
+# Goal: the model gives trails of the literature of SPN ciphers, fixed round by round, the weight reported by the paper.
+# Data sources: Zhou, Zhang, Ding, Xiang, ToSC 2019(4), Table 8 (PRESENT_18_ROUNDS_TRAIL, its first 8 rounds) and
+# Delaune et al., "SKINNY with Scalpel", ePrint 2020/1402, Table 5 (SKINNY64_7_ROUNDS_TRAIL, the whole trail).
+# For SKINNY the output of the last round is not fixed: its 4 active S-boxes still have weight 2 each at best.
+@pytest.mark.parametrize(
+    "cipher, round_inputs, weight",
+    [
+        pytest.param(PresentBlockCipher(number_of_rounds=8), PRESENT_18_ROUNDS_TRAIL[:9], 36, id="present-8-rounds"),
+        pytest.param(
+            SkinnyBlockCipher(block_bit_size=64, key_bit_size=64, number_of_rounds=7),
+            SKINNY64_7_ROUNDS_TRAIL,
+            52,
+            id="skinny64-7-rounds",
+        ),
+    ],
+)
+def test_xor_differential_model_gives_the_weight_of_an_spn_trail_of_the_literature(cipher, round_inputs, weight):
+    key_bit_size = cipher.inputs_bit_size[cipher.inputs.index(INPUT_KEY)]
+    fixed_values = _fixed_round_inputs(cipher, round_inputs)
+    fixed_values.append(set_fixed_variables(INPUT_KEY, "equal", range(key_bit_size), (0,) * key_bit_size))
+
+    trail = SatXorDifferentialModel(cipher).find_one_xor_differential_trail(
+        fixed_values, lower_bound=weight, upper_bound=weight, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == SATISFIABLE
+    trail = SatXorDifferentialModel(cipher).find_one_xor_differential_trail(
+        fixed_values, upper_bound=weight - 1, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == "UNSATISFIABLE"
+
+
+# Goal: the searches from below, from above and with Matsui bounds find the best trail of the literature between its
+# input and output differences.
+# Data source: Biryukov, Velichkov, Le Corre, "Automatic Search for the Best Trails in ARX: Application to Block Cipher
+# Speck", FSE 2016, through the authors' tool yaarx (SPECK32_9_ROUNDS_BEST_TRAIL and, for the Matsui bounds,
+# SPECK32_BEST_TRAIL_WEIGHTS).
+@pytest.mark.parametrize("search", ["below", "above", "matsui"])
+def test_find_lowest_weight_xor_differential_trail_of_the_literature(search):
+    states = SPECK32_9_ROUNDS_BEST_TRAIL
+    fixed_values = _speck32_fixed_differences(states, (0, len(states) - 1))
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=9))
+
+    if search == "matsui":
+        trail = sat.find_lowest_weight_xor_differential_trail_with_matsui_bounds(
+            SPECK32_BEST_TRAIL_WEIGHTS, fixed_values=fixed_values, solver_name=CADICAL_EXT
+        )
+    else:
+        trail = sat.find_lowest_weight_xor_differential_trail(
+            fixed_values=fixed_values, solver_name=CADICAL_EXT, search_from=search
+        )
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 30
+    assert int(trail["components_values"]["plaintext"]["value"], 16) == states[0]
+    assert int(trail["components_values"]["cipher_output_8_12"]["value"], 16) == states[-1]
+
+
+# Sun, Wang, Wang, "Accelerating the Search of Differential and Linear Characteristics with the SAT Method",
+# ToSC 2021(1) (https://doi.org/10.46586/tosc.v2021.i1.269-315): the weights of the best differential trails for 1 to 8
+# rounds of Simon32 (Table 9, as in Table 1 of Kolbl, Leander, Tiessen, "Observations on the SIMON Block Cipher
+# Family", CRYPTO 2015) and for 1 to 6 rounds of PRESENT (Table 3) and RECTANGLE (Table 6).
+SIMON32_BEST_TRAIL_WEIGHTS = (0, 2, 4, 6, 8, 12, 14, 18)
+PRESENT_BEST_TRAIL_WEIGHTS = (2, 4, 8, 12, 20, 24)
+RECTANGLE_BEST_TRAIL_WEIGHTS = (2, 4, 7, 10, 14, 18)
+# Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, "SKINNY with Scalpel: Comparing Tools for Differential
+# Analysis" (https://eprint.iacr.org/2020/1402), Table 2: the lowest numbers of active S-boxes of SKINNY-64 in the
+# single-key setting for 3 to 7 rounds are 5, 8, 12, 16 and 26. Since the best probability of the S-box is 2^-2, the
+# weight of a trail is at least twice its number of active S-boxes, and the best trails reach this bound: for 7 rounds
+# the paper finds 2^-52 (Table 3). For 1 to 7 rounds, the lowest numbers of active S-boxes are also in Beierle et al.,
+# "The SKINNY Family of Block Ciphers and its Low-Latency Variant MANTIS", CRYPTO 2016, full version
+# (https://eprint.iacr.org/2016/660), Table 7, row "SK".
+SKINNY64_BEST_TRAIL_WEIGHTS = (2, 4, 10, 16, 24, 32, 52)
+
+
+# Goal: with nothing fixed by the user, the searches from below, from above and with Matsui bounds find the weight
+# of the best trail of the literature, for Speck with two block sizes (ARX), Simon (AND-rotation-XOR), PRESENT and
+# RECTANGLE (SPN with a bit permutation) and SKINNY (AES-like SPN).
+# Data sources (expected weights and Matsui bounds):
+# - Speck32, Speck48: Biryukov, Velichkov, Le Corre, FSE 2016, through yaarx (SPECK32/SPECK48_BEST_TRAIL_WEIGHTS);
+# - Simon32, PRESENT, RECTANGLE: Sun, Wang, Wang, ToSC 2021(1), Tables 9, 3 and 6; Simon32 also in Kolbl, Leander,
+#   Tiessen, CRYPTO 2015, Table 1;
+# - SKINNY-64: Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, "SKINNY with Scalpel", ePrint 2020/1402,
+#   Tables 2 and 3, and Beierle et al., CRYPTO 2016, Table 7 (twice the lowest number of active S-boxes, see
+#   SKINNY64_BEST_TRAIL_WEIGHTS).
+@pytest.mark.parametrize("search", ["below", "above", "matsui"])
+@pytest.mark.parametrize(
+    "cipher, best_trail_weights",
+    [
+        pytest.param(SpeckBlockCipher(number_of_rounds=6), SPECK32_BEST_TRAIL_WEIGHTS, id="speck32-6-rounds"),
+        pytest.param(
+            SpeckBlockCipher(block_bit_size=48, key_bit_size=72, number_of_rounds=5),
+            SPECK48_BEST_TRAIL_WEIGHTS,
+            id="speck48-5-rounds",
+        ),
+        pytest.param(SimonBlockCipher(number_of_rounds=7), SIMON32_BEST_TRAIL_WEIGHTS, id="simon32-7-rounds"),
+        pytest.param(PresentBlockCipher(number_of_rounds=4), PRESENT_BEST_TRAIL_WEIGHTS, id="present-4-rounds"),
+        pytest.param(RectangleBlockCipher(number_of_rounds=5), RECTANGLE_BEST_TRAIL_WEIGHTS, id="rectangle-5-rounds"),
+        pytest.param(
+            SkinnyBlockCipher(block_bit_size=64, key_bit_size=64, number_of_rounds=5),
+            SKINNY64_BEST_TRAIL_WEIGHTS,
+            id="skinny64-5-rounds",
+        ),
+    ],
+)
+def test_find_lowest_weight_xor_differential_trail_gives_the_best_weight_of_the_literature(
+    cipher, best_trail_weights, search
+):
+    sat = SatXorDifferentialModel(cipher)
+
+    if search == "matsui":
+        trail = sat.find_lowest_weight_xor_differential_trail_with_matsui_bounds(
+            best_trail_weights[: cipher.number_of_rounds - 1], solver_name=KISSAT_EXT
+        )
+    else:
+        trail = sat.find_lowest_weight_xor_differential_trail(solver_name=KISSAT_EXT, search_from=search)
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == best_trail_weights[cipher.number_of_rounds - 1]
 
 
 def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatch):

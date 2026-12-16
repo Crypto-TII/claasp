@@ -30,6 +30,7 @@ from claasp.cipher_modules.models.sat.sat_models.sat_truncated_xor_differential_
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model import SatXorDifferentialModel
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
 from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
+from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 
 TRAIL_SEARCH_METHODS = (
     "_component_propagation_variables",
@@ -79,3 +80,17 @@ def test_other_models_do_not_inherit_the_searches(model_class):
 
 def test_sat_model_has_no_trail_search():
     assert not any(hasattr(SatModel, method) for method in TRAIL_SEARCH_METHODS)
+
+
+# Goal: the propagation variables of the components, needed only by the search with Matsui bounds, must be given by
+# each model having that search; the models without it (as the differential-linear one) do not define them.
+def test_component_propagation_variables_are_not_defined_by_default():
+    speck = SpeckBlockCipher(number_of_rounds=2)
+    with pytest.raises(NotImplementedError, match="propagation variables"):
+        SatTrailSearchModel(speck)._component_propagation_variables(speck.all_components()[0])
+    assert (
+        SatDifferentialLinearModel._component_propagation_variables
+        is SatTrailSearchModel._component_propagation_variables
+    )
+    for model_class in (SatXorDifferentialModel, SatXorLinearModel):
+        assert model_class._component_propagation_variables is not SatTrailSearchModel._component_propagation_variables

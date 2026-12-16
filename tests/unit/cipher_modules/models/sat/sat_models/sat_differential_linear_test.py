@@ -131,6 +131,7 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
     }
     sat_heterogeneous_model = SatDifferentialLinearModel(speck, component_model_list)
     # same split as test_differential_linear_trail_with_fixed_weight_6_rounds_speck, which finds a trail of weight 10
+    # with stricter fixed values (so the lowest weight here is at most 10); the log below proves it is exactly 10
     lowest_weight = 10
     log_file_name = (
         f"{speck.id}__sat_find_lowest_weight_xor_differential_linear_trail_from_below__{CADICAL_EXT}solver.log"
