@@ -939,7 +939,7 @@ def save_trail_search_from_above_conclusion(
     _save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
 
 
-class _SigtermReceived(SystemExit):
+class _SigtermReceived(SystemExit):  # NOSONAR: a SystemExit, so that no `except Exception` can stop the exit
     """Raised by :py:class:`TrailSearchInterruptionLog` when the process receives SIGTERM, to exit with status 143."""
 
     def __init__(self):

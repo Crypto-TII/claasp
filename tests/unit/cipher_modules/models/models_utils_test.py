@@ -1116,11 +1116,11 @@ def test_trail_search_interruption_log_with_keyboard_interrupt(tmp_path):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
     try:
-        with pytest.raises(KeyboardInterrupt):
-            with TrailSearchInterruptionLog(file_name, time.time() - 75) as interruption_log:
-                interruption_log.start_step(13)
-                interruption_log.set_result("no trail <=12")
-                raise KeyboardInterrupt
+        interruption_log = TrailSearchInterruptionLog(file_name, time.time() - 75)
+        interruption_log.start_step(13)
+        interruption_log.set_result("no trail <=12")
+        with pytest.raises(KeyboardInterrupt), interruption_log:
+            raise KeyboardInterrupt
         with open(file_name) as f:
             content = f.read()
     finally:
@@ -1138,10 +1138,11 @@ def test_trail_search_interruption_log_with_sigterm(tmp_path):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
     try:
-        with pytest.raises(SystemExit) as exit_info:
-            with TrailSearchInterruptionLog(file_name, time.time()) as interruption_log:
-                interruption_log.start_step(None)
-                os.kill(os.getpid(), signal.SIGTERM)
+        interruption_log = TrailSearchInterruptionLog(file_name, time.time())
+        interruption_log.start_step(None)
+        pid = os.getpid()
+        with pytest.raises(SystemExit) as exit_info, interruption_log:
+            os.kill(pid, signal.SIGTERM)
         with open(file_name) as f:
             content = f.read()
     finally:
@@ -1157,15 +1158,16 @@ def test_trail_search_interruption_log_with_sigterm(tmp_path):
 def test_trail_search_interruption_log_disabled_or_not_interrupted(tmp_path):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
-    with pytest.raises(KeyboardInterrupt):
-        with TrailSearchInterruptionLog(file_name, time.time(), enabled=False) as interruption_log:
-            assert signal.getsignal(signal.SIGTERM) is sigterm_handler
-            interruption_log.start_step(3)
-            raise KeyboardInterrupt
-    with pytest.raises(ValueError):
-        with TrailSearchInterruptionLog(file_name, time.time()) as interruption_log:
-            interruption_log.start_step(3)
-            raise ValueError
+    disabled_log = TrailSearchInterruptionLog(file_name, time.time(), enabled=False)
+    disabled_log.start_step(3)
+    with disabled_log:
+        assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+    with pytest.raises(KeyboardInterrupt), disabled_log:
+        raise KeyboardInterrupt
+    enabled_log = TrailSearchInterruptionLog(file_name, time.time())
+    enabled_log.start_step(3)
+    with pytest.raises(ValueError), enabled_log:
+        raise ValueError
 
     # nothing is logged if the search is not interrupted by a signal
     assert not os.path.exists(file_name)

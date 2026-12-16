@@ -86,8 +86,10 @@ def test_sat_model_has_no_trail_search():
 # each model having that search; the models without it (as the differential-linear one) do not define them.
 def test_component_propagation_variables_are_not_defined_by_default():
     speck = SpeckBlockCipher(number_of_rounds=2)
+    model = SatTrailSearchModel(speck)
+    component = speck.all_components()[0]
     with pytest.raises(NotImplementedError, match="propagation variables"):
-        SatTrailSearchModel(speck)._component_propagation_variables(speck.all_components()[0])
+        model._component_propagation_variables(component)
     assert (
         SatDifferentialLinearModel._component_propagation_variables
         is SatTrailSearchModel._component_propagation_variables
