@@ -704,7 +704,7 @@ def save_trail_search_header(
     start_weight=None,
     end_weight=0,
 ):
-    """
+    r"""
     Append to ``file_name`` a line describing a lowest-weight trail search, before its first step.
 
     The line is ``<timestamp> | 0:00:00 | <cipher> <model> search from <search_from> s <solver> o <options> f <fixed

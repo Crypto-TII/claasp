@@ -271,7 +271,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         - ``number_of_unknown_variables`` -- **int** (default: None); specifies the upper limit on the number of unknown
         variables allowed in the differential trail.
         - ``fixed_variables`` -- **list** (default: None); the variables to be fixed in standard format, as for
-          :py:meth:`fix_variables_value_constraints`. If ``None``, no variable is fixed.
+        :py:meth:`fix_variables_value_constraints`. If ``None``, no variable is fixed.
 
         EXAMPLES::
 
