@@ -26,13 +26,13 @@ The logic minimizer espresso is required for this module. It is already installe
 """
 
 import os
-import pickle
 
 from claasp.cipher_modules.models.milp import MILP_AUXILIARY_FILE_PATH
 from claasp.cipher_modules.models.milp.utils.utils import (
     delete_espresso_dictionary,
     generate_product_of_sum_from_espresso,
     output_espresso_dictionary,
+    save_espresso_dictionary,
 )
 
 undisturbed_bit_sboxes_inequalities_file_name = (
@@ -99,21 +99,14 @@ def get_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits()
 def update_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits(sbox, valid_points):
     file_path = undisturbed_bit_sboxes_inequalities_file_path
 
-    try:
-        read_file = open(file_path, "rb")
-        dictio = pickle.load(read_file)
-        read_file.close()
-    except OSError:
-        dictio = {}
+    dictio = output_espresso_dictionary(file_path)
 
-    if str(sbox) not in dictio.keys():
+    if str(sbox) not in dictio:
         # Compute and persist inequalities the first time this S-box is requested.
         dict_product_of_sum = generate_dict_product_of_sum_from_espresso(sbox, valid_points)
         dictio[str(sbox)] = dict_product_of_sum
 
-        write_file = open(file_path, "wb")
-        pickle.dump(dictio, write_file)
-        write_file.close()
+        save_espresso_dictionary(file_path, dictio)
 
 
 def delete_dictionary_that_contains_inequalities_for_sboxes_with_undisturbed_bits():

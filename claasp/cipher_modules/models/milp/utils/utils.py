@@ -16,8 +16,10 @@
 # ****************************************************************************
 
 import datetime
+import os
 import pickle
 import re
+import tempfile
 from subprocess import run
 
 from bitstring import BitArray
@@ -173,18 +175,29 @@ def generate_product_of_sum_from_espresso(valid_points):
 
 def output_espresso_dictionary(file_path):
     try:
-        read_file = open(file_path, "rb")
-        dictio = pickle.load(read_file)
-        read_file.close()
-        return dictio
-    except OSError:
+        with open(file_path, "rb") as read_file:
+            return pickle.load(read_file)
+    except (OSError, EOFError):
         return {}
 
 
+def save_espresso_dictionary(file_path, values):
+    """Atomically replace a pickle cache so parallel readers see a complete file."""
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=os.path.dirname(file_path), delete=False
+        ) as temporary_file:
+            temporary_path = temporary_file.name
+            pickle.dump(values, temporary_file)
+        os.replace(temporary_path, file_path)
+    finally:
+        if temporary_path is not None and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
 def delete_espresso_dictionary(file_path):
-    write_file = open(file_path, "wb")
-    pickle.dump({}, write_file)
-    write_file.close()
+    save_espresso_dictionary(file_path, {})
 
 
 ### -------------------------MILP usual operations------------------------- ###

@@ -24,9 +24,8 @@ from copy import deepcopy
 
 import numpy as np
 from gurobipy import GRB, Env, Model
-from sage.all import GF, Polyhedron
+from sage.all import BooleanPolynomialRing, GF, Polyhedron
 from sage.crypto.sbox import SBox
-from sage.rings.polynomial.pbori.pbori import BooleanPolynomialRing
 
 from claasp.cipher_modules.component_analysis_tests import binary_matrix_of_linear_component
 from claasp.cipher_modules.graph_generator import _get_predecessors_subgraph, create_networkx_graph_from_input_ids
@@ -602,6 +601,95 @@ class MilpMonomialPredictionModel:
             self.set_as_used_variables([input_vars_concat[(bit_pos - rotate_offset) % component.output_bit_size]])
         self._model.update()
 
+    def add_variable_rotate_constraints(self, component):
+        """
+        Monomial prediction of ``y = x <<< s`` or ``y = x >>> s`` for a variable amount ``s`` (the last input bits).
+        Each bit of ``s`` gives one conditional rotation stage, modeled with the exact COPY, AND and XOR rules.
+        """
+        output_vars = self._get_padded_output_vars(component)
+        input_vars = self.get_input_vars(component)
+        self.set_as_used_variables(input_vars)
+
+        n = component.output_bit_size
+        z, amount = input_vars[:n], input_vars[n:]
+        direction = component.description[1]
+        tag = f"varrot_{component.id}"
+        for stage in range(len(amount)):
+            r = amount[len(amount) - 1 - stage]
+            offset = (-direction * 2**stage) % n
+            if offset == 0:
+                # rotation by a multiple of n: the stage is the identity and r does not appear
+                self._model.addConstr(r == 0)
+                continue
+            # output j takes z_{j + offset}, the bit that falls out comes back around
+            source = [(j + offset) % n for j in range(n)]
+            z = self._add_variable_amount_stage(z, r, source, f"{tag}_{stage}")
+        for j in range(n):
+            self._model.addConstr(output_vars[j] == z[j])
+        self._model.update()
+
+    def add_variable_shift_constraints(self, component):
+        """
+        Monomial prediction of ``y = x << s`` or ``y = x >> s`` for a variable amount ``s`` (the last input bits),
+        shifted by ``s mod n`` as in the evaluation. The stages are those of the rotation, but no bit comes back around.
+        """
+        output_vars = self._get_padded_output_vars(component)
+        input_vars = self.get_input_vars(component)
+        self.set_as_used_variables(input_vars)
+
+        n = component.output_bit_size
+        z, amount = input_vars[:n], input_vars[n:]
+        if 2 ** len(amount) > n and n & (n - 1):
+            raise NotImplementedError("add_variable_shift_constraints: s mod n needs n to be a power of two")
+        direction = component.description[1]
+        tag = f"varshift_{component.id}"
+        for stage in range(len(amount)):
+            r = amount[len(amount) - 1 - stage]
+            if 2**stage >= n:
+                # s is taken modulo n, a power of two here, so this bit of s does not appear
+                self._model.addConstr(r == 0)
+                continue
+            offset = -direction * 2**stage
+            # output j takes z_{j + offset} only if it is inside the word, otherwise a zero comes in
+            source = [j + offset if 0 <= j + offset < n else None for j in range(n)]
+            z = self._add_variable_amount_stage(z, r, source, f"{tag}_{stage}")
+        for j in range(n):
+            self._model.addConstr(output_vars[j] == z[j])
+        self._model.update()
+
+    def _add_variable_amount_stage(self, z, r, source, tag):
+        """
+        One conditional stage ``z'_j = z_j + r z_j + r z_{source[j]}`` of a rotation or shift by a variable amount,
+        modeled with the exact COPY, AND and XOR rules. ``source[j]`` is ``None`` where a zero comes in.
+        """
+        n = len(z)
+        keep = [self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_z_{j}") for j in range(n)]
+        r_keep = [self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_rz_{j}") for j in range(n)]
+        r_move = [
+            self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_rzk_{j}") if source[j] is not None else None
+            for j in range(n)
+        ]
+        z_next = [self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_out_{j}") for j in range(n)]
+        self._model.update()
+        uses = [[keep[i], r_keep[i]] for i in range(n)]
+        for j in range(n):
+            terms = [keep[j], r_keep[j]]
+            if r_move[j] is not None:
+                terms.append(r_move[j])
+                uses[source[j]].append(r_move[j])
+            self._model.addConstr(z_next[j] == sum(terms))
+        # COPY of z_i into the terms that use it (only two if z_i falls out of a shift)
+        for i in range(n):
+            for v in uses[i]:
+                self._model.addConstr(z[i] >= v)
+            self._model.addConstr(sum(uses[i]) >= z[i])
+        # COPY of r into its products
+        products = r_keep + [v for v in r_move if v is not None]
+        for v in products:
+            self._model.addConstr(r >= v)
+        self._model.addConstr(sum(products) >= r)
+        return z_next
+
     def add_shift_constraints(self, component):
         output_vars = self.get_output_vars(component)
         input_vars_concat = self.get_input_vars(component)
@@ -1118,8 +1206,12 @@ class MilpMonomialPredictionModel:
             self.add_xor_constraints(component)
         elif op == "ROTATE":
             self.add_rotate_constraints(component)
+        elif op == "ROTATE_BY_VARIABLE_AMOUNT":
+            self.add_variable_rotate_constraints(component)
         elif op == "SHIFT":
             self.add_shift_constraints(component)
+        elif op == "SHIFT_BY_VARIABLE_AMOUNT":
+            self.add_variable_shift_constraints(component)
         elif op == "AND":
             self.add_and_constraints(component)
         elif op == "NOT":
@@ -1437,9 +1529,13 @@ class MilpMonomialPredictionModel:
         monomials_list = sorted(mono_set)
         return self.anf_list_to_boolean_poly(monomials_list)
 
+    def _optimize(self):
+        """Solve the current model; a subclass may add a callback here (see the two-subset model)."""
+        self._model.optimize()
+
     def optimize_model(self):
         start = time.time()
-        self._model.optimize()
+        self._optimize()
         end = time.time()
         solving_time = end - start
         
@@ -1806,7 +1902,7 @@ class MilpMonomialPredictionModel:
         key_vars = self._resolve_key_vars()
         m.setObjective(sum(key_vars), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status == GRB.OPTIMAL:
             d = int(round(m.ObjVal))
@@ -1907,7 +2003,7 @@ class MilpMonomialPredictionModel:
 
         m.setObjective(sum(key_vars), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status == GRB.OPTIMAL:
             d = int(round(m.ObjVal))
@@ -2076,7 +2172,7 @@ class MilpMonomialPredictionModel:
         for i in range(len(output_vars)):
             c = m.addConstr(output_vars[i] == 1)
             m.update()
-            m.optimize()
+            self._optimize()
             if m.Status == GRB.OPTIMAL:
                 degrees.append(self._tight_upper_bound_degree_from_solution_pool(target_vars, int(round(m.ObjVal))))
             elif m.Status == GRB.INFEASIBLE:
@@ -2255,7 +2351,7 @@ class MilpMonomialPredictionModel:
         for i in range(len(output_vars)):
             c = m.addConstr(output_vars[i] == 1)
             m.update()
-            m.optimize()
+            self._optimize()
             if m.Status in (GRB.OPTIMAL, GRB.SUBOPTIMAL):
                 degrees.append(int(round(m.ObjVal)))
             else:
@@ -2328,7 +2424,7 @@ class MilpMonomialPredictionModel:
 
         m.setObjective(sum(vars_target), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status == GRB.OPTIMAL:
             d = int(round(m.ObjVal))
@@ -2470,7 +2566,7 @@ class MilpMonomialPredictionModel:
         self._fix_non_cube_public_bits_to_zero(cube_set)
 
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status != GRB.OPTIMAL:
             if verbosity:
@@ -2600,7 +2696,7 @@ class MilpMonomialPredictionModel:
         cube_vars = [m.getVarByName(f"{inp_name}[{idx}]") for (inp_name, idx) in cube_verbose]
         m.setObjective(sum(cube_vars), GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         if m.Status not in [GRB.OPTIMAL, GRB.SUBOPTIMAL]:
             if verbosity:
@@ -2706,7 +2802,7 @@ class MilpMonomialPredictionModel:
             ...
         """
         self._build_balance_model(output_bit_index, cube, chosen_cipher_output)
-        self._model.optimize()
+        self._optimize()
 
         balanced = (self._model.Status == GRB.INFEASIBLE)
         self._log_experiment(
@@ -2751,7 +2847,7 @@ class MilpMonomialPredictionModel:
             False
         """
         self._build_balance_model(0, cube, chosen_cipher_output, any_output_bit=True)
-        self._model.optimize()
+        self._optimize()
 
         balanced = (self._model.Status == GRB.INFEASIBLE)
         self._log_experiment(
@@ -2886,7 +2982,7 @@ class MilpMonomialPredictionModel:
 
         m.setObjective(0.0, GRB.MAXIMIZE)
         m.update()
-        m.optimize()
+        self._optimize()
 
         # Only an infeasible model proves a zero superpoly; an unfinished solve must not return one.
         if m.Status in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):

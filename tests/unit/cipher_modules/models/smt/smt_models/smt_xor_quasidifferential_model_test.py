@@ -1,4 +1,8 @@
 
+import io
+from contextlib import redirect_stdout
+from fractions import Fraction
+
 import pytest
 
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
@@ -585,3 +589,146 @@ def test_find_all_trails_up_to_a_weight_pass_fixed_masks_through():
     assert len(
         smt.find_all_xor_quasidifferential_trails_with_weight_at_most(0, fixed_masks=smt.boundary_masks())
     ) == 3
+
+
+@pytest.mark.parametrize("rotation", [-9, -5, -3, -2, -1, 0, 1, 2, 3, 5, 9])
+def test_rotation_masks_match_the_actual_width_normalized_permutation(rotation):
+    from claasp.ciphers.single_component_ciphers.rotate_cipher import RotateCipher
+
+    cipher = RotateCipher(bit_size=2, rotation_amount=rotation)
+    output = cipher.all_components()[-1].id
+    expected = cipher.evaluate([1])
+    differences = [
+        set_fixed_variables(name, "equal", range(2), integer_to_bit_list(value, 2, "big"))
+        for name, value in ((INPUT_PLAINTEXT, 1), (output, expected))
+    ]
+    for target_mask, status in ((expected, "SATISFIABLE"), (expected ^ 1, "UNSATISFIABLE")):
+        model = SmtXorQuasidifferentialModel(cipher)
+        masks = [
+            {"component_id": name, "bit_positions": range(2),
+             "bit_values": integer_to_bit_list(value, 2, "big")}
+            for name, value in ((INPUT_PLAINTEXT, 1), (output, target_mask))
+        ]
+        result = model.find_one_xor_quasidifferential_trail_with_fixed_weight(
+            0, fixed_values=differences, fixed_masks=masks, solver_name=Z3_EXT
+        )
+        assert result["status"] == status
+    component = cipher.component_from_id("rot_0_0")
+    bit_map = model._difference_bit_map(component)
+    predicted = sum(((1 >> (1 - source)) & 1) << (1 - target)
+                    for target, source in enumerate(bit_map))
+    assert predicted == expected
+
+
+@pytest.mark.parametrize('producer',['tap','xor','rotate'])
+def test_unused_internal_output_bits_do_not_create_fixed_key_trails(producer):
+    from claasp.cipher import Cipher
+    cipher=Cipher('partial_parameter_projection','block_cipher',['plaintext','key'],[2,4],2)
+    cipher.add_round()
+    if producer=='tap':
+        projection=cipher.add_intermediate_output_component(['key'],[list(range(4))],4,'key_state')
+    elif producer=='xor':
+        zero=cipher.add_constant_component(4,0)
+        projection=cipher.add_xor_component(['key',zero.id],[list(range(4)),list(range(4))],4)
+    else:
+        projection=cipher.add_rotate_component(['key'],[list(range(4))],4,1)
+    mixed=cipher.add_xor_component(['plaintext',projection.id],[[0,1],[0,1]],2)
+    output=cipher.add_cipher_output_component([mixed.id],[[0,1]],2)
+    fixed=[set_fixed_variables('plaintext','equal',[0,1],[0,1]),
+           set_fixed_variables('key','equal',list(range(4)),[0]*4),
+           set_fixed_variables(output.id,'equal',[0,1],[0,1])]
+    masks=[dict(component_id=name,bit_positions=[0,1],bit_values=[0,0])
+           for name in ['plaintext',output.id]]
+    result=SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+        min_weight=0,max_weight=0,fixed_values=fixed,fixed_masks=masks,key=0)
+    assert not result['truncated']
+    assert result['num_trails_found']==1
+    for key in range(16):
+        observed=sum(cipher.evaluate([x,key])^cipher.evaluate([x^1,key])==1 for x in range(4))/4
+        estimated=sum((-1)**((trail['key_mask']&key).bit_count())*trail['sign']*2.0**-trail['weight']
+                      for trail in result['trails'])
+        assert observed==estimated==1.0
+
+
+def test_trail_basis_average_hint_and_weight_without_characteristic():
+    # 0x1f -> 0x29 over two rounds: four characteristics of weight 8, none lighter, two of them
+    # with 16 deterministic trails, so listing prints the hint. The output is caught with
+    # redirect_stdout, since capsys is not available with pytest-isolate.
+    cipher = ToySPN1(number_of_rounds=2)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x1F, 6, "big")),
+        set_fixed_variables("cipher_output_1_6", "equal", range(6), integer_to_bit_list(0x29, 6, "big")),
+    ]
+    output = io.StringIO()
+    with redirect_stdout(output):
+        listed, with_basis = (
+            SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+                8, min_weight=8, fixed_values=fixed_values, use_trail_basis=use_trail_basis
+            )
+            for use_trail_basis in (False, True)
+        )
+    assert "deterministic trails" in output.getvalue()
+    assert listed["estimated_probability"] == with_basis["estimated_probability"] == 2.0**-6
+
+    smt = SmtXorQuasidifferentialModel(cipher)
+    with pytest.raises(ValueError):
+        smt.find_deterministic_xor_quasidifferential_trail_basis(7, fixed_values=fixed_values)
+
+
+def test_fixed_key_probability_distribution_of_a_differential_matches_counting():
+    # 0x02 -> 0x20 over three rounds: two characteristics of weight 6, with weak-key classes of a
+    # half and a quarter of the keys. The bound 8 is above their weight, so each basis has to be
+    # searched at the weight of its own characteristic.
+    cipher = ToySPN1(number_of_rounds=3)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x02, 6, "big")),
+        set_fixed_variables("cipher_output_2_6", "equal", range(6), integer_to_bit_list(0x20, 6, "big")),
+    ]
+    result = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability_distribution(
+        8, fixed_values=fixed_values
+    )
+    assert sorted(basis["weak_key_fraction"] for basis in result["bases"]) == [Fraction(1, 4), Fraction(1, 2)]
+
+    counted = {}
+    for key in range(64):
+        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x02, key]) == 0x20 for x in range(64))
+        counted[hits / 64] = counted.get(hits / 64, 0) + Fraction(1, 64)
+    assert result["distribution"] == counted == {0.0: Fraction(1, 4), 2.0**-4: Fraction(3, 4)}
+
+
+def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
+    # 0x04 -> 0x14 over three rounds: characteristics of weight 6 (d = 1) and 8 (d = 3), and four
+    # trails of weight 7 above the first one. Weight 12 is every hw_ indicator, so both sums are
+    # complete and must equal counting for every key.
+    cipher = ToySPN1(number_of_rounds=3)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(0x04, 6, "big")),
+        set_fixed_variables("cipher_output_2_6", "equal", range(6), integer_to_bit_list(0x14, 6, "big")),
+    ]
+    listed, with_basis = (
+        SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+            12, fixed_values=fixed_values, key=0, use_trail_basis=use_trail_basis
+        )
+        for use_trail_basis in (False, True)
+    )
+    assert (len(listed["trails"]), len(with_basis["trails"])) == (14, 4)
+
+    def parity(value):
+        return bin(value).count("1") % 2
+
+    for key in range(64):
+        listed_sum = sum(
+            (-1) ** parity(t["key_mask"] & key) * t["sign"] * 2.0 ** -t["weight"] for t in listed["trails"]
+        )
+        basis_sum = sum(
+            (-1) ** parity(t["key_mask"] & key) * t["sign"] * 2.0 ** -t["weight"] for t in with_basis["trails"]
+        ) + sum(
+            basis["probability_in_class"]
+            for basis in with_basis["bases"]
+            if all(parity(mask & key) == value for mask, value in basis["key_equations"])
+        )
+        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x04, key]) == 0x14 for x in range(64))
+        assert listed_sum == basis_sum == hits / 64
