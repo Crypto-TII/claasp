@@ -15,6 +15,7 @@ from claasp.cipher_modules.models.utils import (
     truncated_differential_linear_checker_permutation,
 )
 from claasp.ciphers.block_ciphers.aradi_block_cipher_sbox import AradiBlockCipherSBox
+from claasp.ciphers.block_ciphers.simeck_block_cipher import SimeckBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, ChachaPermutation
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE
@@ -290,6 +291,104 @@ def test_lowest_differential_linear_trail_from_above_with_log_6_rounds_speck(tmp
     assert log_lines[-1].split(" | ")[2] == (
         f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} ct {ciphertext}"
     )
+
+
+# Lv, Zhang, "Automated differential-linear cryptanalysis of SIMON-like ciphers via truncated differential", Designs,
+# Codes and Cryptography 94, 196 (2026) (https://doi.org/10.1007/s10623-026-01931-w), Table 10: a differential-linear
+# trail of 14 rounds of SIMECK32/64, given as
+# - ``differences``: the plaintext difference, then the differences after rounds 1 to 4 (exact differential) and 5 to
+#   8 (deterministic truncated differential, * for an unknown bit);
+# - ``masks``: the linear masks after rounds 9 to 14;
+# - ``differential_weight`` and ``linear_weight``: the probability weight of rounds 1 to 4 and the correlation weight
+#   of rounds 9 to 14 (the weight of the trail is differential_weight + 2 * linear_weight = 18).
+# Tables 5 and 6 are not used: the first rounds of Table 5 (SIMON32) are impossible for SIMON, but match SIMECK and
+# Table 10 rotated by two bits; Table 6 (SIMON48) uses a probabilistic truncated transition (in round 8), which the
+# deterministic truncated part of SatDifferentialLinearModel cannot express.
+SIMECK32_14_ROUNDS_DIFFERENTIAL_LINEAR_TRAIL = {
+    "differences": (
+        "00010000000000000010100000000000",
+        "00001000000000000001000000000000",
+        "00000000000000000000100000000000",
+        "00001000000000000000000000000000",
+        "00010000000000000000100000000000",
+        "001*1000000000*00001000000000000",
+        "01***0000*000***001*1000000000*0",
+        "1****000***0****01***0000*000***",
+        "******0*********1****000***0****",
+    ),
+    "masks": (
+        "00000100000000000000000000000000",
+        "00000000000000000000010000000000",
+        "00000100000000000000001000000000",
+        "00000010000000000000010100000000",
+        "00000101000000000000000010000000",
+        "00000000100000000000010101000000",
+    ),
+    "differential_weight": 6,
+    "linear_weight": 6,
+}
+
+
+# Goal: between the ends of a differential-linear trail of the literature (plaintext difference and output mask), the
+# searches from below and from above find the weight of the trail of the paper, and the trail of the paper itself.
+# Fixed: the plaintext difference, the output mask and a zero key difference.
+# Searched: every difference and mask in between; rounds 1 to 4 form the differential part, rounds 5 to 8 the
+# truncated part and rounds 9 to 14 the linear part. Only the components depending on the plaintext are in the
+# truncated and linear parts: the paper takes independent round keys, while a linear part through the key schedule
+# of SIMECK would cost 2 more. The truncated part is not limited (num_unknown_vars=None): the paper has 26 unknown bits
+# after round 8.
+# Data source: Lv, Zhang, Designs, Codes and Cryptography 2026, Table 10 (SIMECK32_14_ROUNDS_DIFFERENTIAL_LINEAR_TRAIL).
+@pytest.mark.parametrize("search_from", ["below", "above"])
+def test_lowest_differential_linear_trail_between_the_ends_of_a_simeck32_trail_of_the_literature(search_from):
+    trail = SIMECK32_14_ROUNDS_DIFFERENTIAL_LINEAR_TRAIL
+    simeck = SimeckBlockCipher(number_of_rounds=14)
+    plaintext_dependent_ids = {INPUT_PLAINTEXT}
+    for component in simeck.all_components():
+        if any(input_id in plaintext_dependent_ids for input_id in component.input_id_links):
+            plaintext_dependent_ids.add(component.id)
+
+    def data_components(rounds):
+        return [
+            component.id
+            for round_number in rounds
+            for component in simeck.components_in_round(round_number)
+            if component.id in plaintext_dependent_ids
+        ]
+
+    component_model_list = {
+        "middle_part_components": data_components(range(4, 8)),
+        "bottom_part_components": data_components(range(8, 14)),
+    }
+    sat_heterogeneous_model = SatDifferentialLinearModel(simeck, component_model_list)
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(64), (0,) * 64),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(32), [int(bit) for bit in trail["differences"][0]]),
+        set_fixed_variables("cipher_output_13_5", "equal", range(32), [int(bit) for bit in trail["masks"][-1]]),
+    ]
+
+    solution = sat_heterogeneous_model.find_lowest_weight_xor_differential_linear_trail(
+        fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=None, search_from=search_from
+    )
+
+    assert solution["status"] == SATISFIABLE
+    assert solution["total_weight"] == trail["differential_weight"] + 2 * trail["linear_weight"]
+    components_values = solution["components_values"]
+    differential_weight, linear_weight = (
+        sum(components_values[component["component_id"]]["weight"] for component in components)
+        for components in (sat_heterogeneous_model.regular_components, sat_heterogeneous_model.linear_components)
+    )
+    assert differential_weight == trail["differential_weight"]
+    assert linear_weight == trail["linear_weight"]
+
+    # the trail found is the one of the paper, round by round; the truncated values write an unknown bit as ?
+    round_output_ids = [f"intermediate_output_{round_number}_5" for round_number in range(13)] + ["cipher_output_13_5"]
+    found_rounds = []
+    for round_output_id in round_output_ids:
+        value = components_values[round_output_id]["value"]
+        if value.startswith("0x"):
+            value = format(int(value, 16), "032b")
+        found_rounds.append(value.replace("?", "*"))
+    assert found_rounds == list(trail["differences"][1:]) + list(trail["masks"])
 
 
 def test_differential_linear_trail_with_fixed_weight_3_rounds_chacha():
