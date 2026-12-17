@@ -1,20 +1,33 @@
 import copy
 import os
+import re
 
 import pytest
 
 from claasp.cipher_modules.models.sat import solvers
-from claasp.cipher_modules.models.sat.utils.utils import cnf_or, cnf_xor_seq, run_mallob
+from claasp.cipher_modules.models.sat.utils.utils import (
+    cnf_or,
+    cnf_xor_seq,
+    run_mallob,
+    run_minisat,
+    run_parkissat,
+    run_sat_solver,
+    run_yices,
+)
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 
 
-def _fake_mallob_specs(shell_script):
-    # "sh -c <script>" ignores the "-mono=<file>" argument appended by run_mallob
-    specs = copy.deepcopy(
-        next(spec for spec in solvers.SAT_SOLVERS_EXTERNAL if spec["solver_name"] == solvers.MALLOB_EXT)
-    )
+def _fake_solver_specs(solver_name, shell_script):
+    # the specs of ``solver_name``, running "sh -c <script>" instead of the solver: the arguments appended by the
+    # runners (file names) are ignored by the script, and so is the formula given on the standard input
+    specs = copy.deepcopy(next(spec for spec in solvers.SAT_SOLVERS_EXTERNAL if spec["solver_name"] == solver_name))
     specs["keywords"]["command"]["executable"] = "sh"
     specs["keywords"]["command"]["options"] = ["-c", shell_script]
     return specs
+
+
+def _fake_mallob_specs(shell_script):
+    return _fake_solver_specs(solvers.MALLOB_EXT, shell_script)
 
 
 def test_cnf_or():
@@ -49,7 +62,7 @@ def test_run_mallob(tmp_path):
 def test_run_mallob_without_status_line(tmp_path):
     specs = _fake_mallob_specs("exit 134")
     input_file = str(tmp_path / "input.cnf")
-    with pytest.raises(RuntimeError, match="mallob produced no status line"):
+    with pytest.raises(SolverCrashedError, match=re.escape("MALLOB_EXT printed no status line (exit code 134)")):
         run_mallob(specs, [], "p cnf 3 0\n", input_file)
 
     assert not os.path.exists(input_file)
@@ -83,3 +96,60 @@ def test_parse_parkissat_output_unsat():
     from claasp.cipher_modules.models.sat.utils.utils import parse_parkissat_output
 
     assert parse_parkissat_output(["c x", "s UNSATISFIABLE"]) == ("UNSATISFIABLE", "")
+
+
+# A solver that crashes, is killed or answers unknown must raise a SolverCrashedError naming the solver and the reason,
+# instead of an unrelated error (e.g. an IndexError) or a wrong answer (e.g. unknown read as unsatisfiable). The fake
+# solvers below are shell scripts printing what a failed solver prints.
+
+
+# every solver run by run_sat_solver: those reading the formula in DIMACS format from the standard input
+RUN_SAT_SOLVER_SOLVERS = [
+    spec["solver_name"] for spec in solvers.SAT_SOLVERS_EXTERNAL if spec["keywords"]["is_dimacs_compliant"]
+]
+
+
+@pytest.mark.parametrize("solver_name", RUN_SAT_SOLVER_SOLVERS)
+@pytest.mark.parametrize(
+    "shell_script, reason",
+    [
+        ("echo 'c crashed' >&2; exit 1", "printed no status line (exit code 1)"),
+        ("kill -9 $$", "printed no status line (killed by SIGKILL)"),
+        ("echo 's UNKNOWN'", "answered UNKNOWN (exit code 0)"),
+    ],
+    ids=["crash", "killed", "unknown"],
+)
+def test_run_sat_solver_without_answer(solver_name, shell_script, reason):
+    specs = _fake_solver_specs(solver_name, shell_script)
+    with pytest.raises(SolverCrashedError) as error:
+        run_sat_solver(specs, [], "p cnf 3 0\n")
+
+    assert str(error.value).splitlines()[0] == f"{solver_name} {reason}"
+
+
+def test_run_minisat_without_answer(tmp_path):
+    # MiniSat answers INDETERMINATE when it reaches a limit
+    specs = _fake_solver_specs(solvers.MINISAT_EXT, "echo INDETERMINATE")
+    input_file, output_file = str(tmp_path / "input.cnf"), str(tmp_path / "output.txt")
+    with pytest.raises(SolverCrashedError, match=re.escape("MINISAT_EXT answered INDETERMINATE (exit code 0)")):
+        run_minisat(specs, [], "p cnf 3 0\n", input_file, output_file)
+
+    assert not os.path.exists(input_file)
+
+
+def test_run_parkissat_without_answer(tmp_path):
+    specs = _fake_solver_specs(solvers.PARKISSAT_EXT, "exit 3")
+    input_file = str(tmp_path / "input.cnf")
+    with pytest.raises(SolverCrashedError, match=re.escape("PARKISSAT_EXT printed no status line (exit code 3)")):
+        run_parkissat(specs, [], "p cnf 3 0\n", input_file)
+
+    assert not os.path.exists(input_file)
+
+
+def test_run_yices_without_answer(tmp_path):
+    specs = _fake_solver_specs(solvers.YICES_SAT_EXT, "echo unknown")
+    input_file = str(tmp_path / "input.cnf")
+    with pytest.raises(SolverCrashedError, match=re.escape("YICES_SAT_EXT answered unknown (exit code 0)")):
+        run_yices(specs, [], "p cnf 3 0\n", input_file)
+
+    assert not os.path.exists(input_file)
