@@ -12,9 +12,11 @@ from claasp.cipher_modules.models.sat.solvers import (
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
-from claasp.cipher_modules.models.utils import set_fixed_variables
+from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
+from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+from claasp.ciphers.block_ciphers.skinny_block_cipher import SkinnyBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.components.modadd_component import ModAdd
@@ -119,7 +121,383 @@ def test_find_lowest_weight_xor_differential_trail():
     sat = SatXorDifferentialModel(speck, counter="parallel")
     trail = sat.find_lowest_weight_xor_differential_trail()
 
+    # the best 5-round trail of Speck32 has weight 9 (see SPECK32_BEST_TRAIL_WEIGHTS)
     assert int(trail["total_weight"]) == 9
+
+
+# Speck32/64 single-key differential trails of the literature, given as the (left right) differences before the first
+# round and after each round.
+# Biryukov, Velichkov, "Automatic Search for Differential Trails in ARX Ciphers", CT-RSA 2014, extended version
+# (https://orbilu.uni.lu/bitstream/10993/17183/1/automatic-search-arx-trails.pdf), Table 5: 9 rounds, weight 31.
+SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014 = (
+    0x0A604205, 0x02110A04, 0x28000010, 0x00400000, 0x80008000,
+    0x81008102, 0x8000840A, 0x850A9520, 0x802AD4A8, 0x00A8520B,
+)
+# Biryukov, Velichkov, Le Corre, "Automatic Search for the Best Trails in ARX: Application to Block Cipher Speck",
+# FSE 2016: the best 9-round trail, weight 30, as stored by the authors' tool (https://github.com/vesselinux/yaarx,
+# include/speck-trails.hh, g_trail_n16_best). Its input and output are the differential checked in
+# test_compute_xor_differential_weight.
+SPECK32_9_ROUNDS_BEST_TRAIL = (
+    0x8054A900, 0x0000A402, 0xA4023408, 0x50C080E0, 0x01810203,
+    0x000C0800, 0x20000000, 0x00400040, 0x80408140, 0x00400542,
+)
+# The weights of the best trails of Speck32 for 1 to 8 rounds and of Speck48 for 1 to 9 rounds, from the same tool
+# (g_best_B_log2 and g_best_B for WORD_SIZE 16 and 24 in tests/speck-best-diff-search-tests.cc).
+SPECK32_BEST_TRAIL_WEIGHTS = (0, 1, 3, 5, 9, 13, 18, 24)
+SPECK48_BEST_TRAIL_WEIGHTS = (0, 1, 3, 6, 10, 14, 19, 26, 33)
+
+# Zhou, Zhang, Ding, Xiang, "Improving the MILP-based Security Evaluation Algorithm against Differential/Linear
+# Cryptanalysis Using A Divide-and-Conquer Approach", ToSC 2019(4) (https://doi.org/10.13154/tosc.v2019.i4.438-469),
+# Table 8: the best 18-round differential trail of PRESENT, weight 78, given as the input differences of the S-boxes of
+# each round. The per-round weights of its first 8 rounds are 4, 4, 4, 4, 4, 6, 4, 6, that is 36 in total.
+PRESENT_18_ROUNDS_TRAIL = (
+    0x0000000000001001, 0x0009000000000009, 0x0000100100000000, 0x0000000009000900, 0x0000004400000000,
+    0x0000030000000300, 0x0000000000000404, 0x0000000500000005, 0x0000000000000101, 0x0005000000000005,
+    0x0000000000001001, 0x0009000000000009, 0x0000100100000000, 0x0900000000000900, 0x0000400400000000,
+    0x0000090000000900, 0x0000040400000000, 0x0000050000000500,
+)
+# Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, "SKINNY with Scalpel: Comparing Tools for Differential
+# Analysis" (https://eprint.iacr.org/2020/1402), Table 5: the best 7-round single-key differential trail of SKINNY-64,
+# weight 52, given as the differences before the S-boxes of each round (the four rows of the state).
+SKINNY64_7_ROUNDS_TRAIL = (
+    0x0040444444404400, 0x0000002002002002, 0x0010000000000001, 0x0000008000000080,
+    0x0400000000040000, 0x0000020002000000, 0x0001000000110001,
+)
+
+def _speck32_fixed_differences(states, rounds_to_fix):
+    """Fix the differences of ``states`` (before round 1, after round 1, ...) at the given rounds, and a zero key."""
+    number_of_rounds = len(states) - 1
+    component_ids = (
+        ["plaintext", "intermediate_output_0_6"]
+        + [f"intermediate_output_{round_number}_12" for round_number in range(1, number_of_rounds - 1)]
+        + [f"cipher_output_{number_of_rounds - 1}_12"]
+    )
+    fixed_values = [
+        set_fixed_variables(component_ids[i], "equal", range(32), integer_to_bit_list(states[i], 32, "big"))
+        for i in rounds_to_fix
+    ]
+    fixed_values.append(set_fixed_variables(INPUT_KEY, "equal", range(64), (0,) * 64))
+
+    return fixed_values
+
+
+def _fixed_round_inputs(cipher, round_inputs):
+    """
+    Fix the plaintext to ``round_inputs[0]`` and the output of round r to ``round_inputs[r]``, which is the input of the
+    S-boxes of round r + 1 when the round key adds no difference or mask before them.
+    """
+    component_ids = ["plaintext"] + [
+        component.id
+        for round_number in range(cipher.number_of_rounds)
+        for component in cipher.components_in_round(round_number)
+        if component.type == "intermediate_output" and component.description == ["round_output"]
+    ]
+    block_bit_size = cipher.output_bit_size
+
+    return [
+        set_fixed_variables(
+            component_id, "equal", range(block_bit_size), integer_to_bit_list(value, block_bit_size, "big")
+        )
+        for component_id, value in zip(component_ids, round_inputs)
+    ]
+
+
+# Goal: the model gives a trail of the literature, fixed round by round, the weight reported by the paper.
+# Data source: Biryukov, Velichkov, "Automatic Search for Differential Trails in ARX Ciphers", CT-RSA 2014, extended
+# version, Table 5 (SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014).
+def test_xor_differential_model_gives_the_weight_of_a_speck32_trail_of_the_literature():
+    states = SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014
+    fixed_values = _speck32_fixed_differences(states, range(len(states)))
+    speck = SpeckBlockCipher(number_of_rounds=9)
+
+    trail = SatXorDifferentialModel(speck).find_one_xor_differential_trail(
+        fixed_values, lower_bound=31, upper_bound=31, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == SATISFIABLE
+    trail = SatXorDifferentialModel(speck).find_one_xor_differential_trail(
+        fixed_values, upper_bound=30, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == "UNSATISFIABLE"
+
+
+# Goal: the model gives trails of the literature of SPN ciphers, fixed round by round, the weight reported by the paper.
+# Data sources: Zhou, Zhang, Ding, Xiang, ToSC 2019(4), Table 8 (PRESENT_18_ROUNDS_TRAIL, its first 8 rounds) and
+# Delaune et al., "SKINNY with Scalpel", ePrint 2020/1402, Table 5 (SKINNY64_7_ROUNDS_TRAIL, the whole trail).
+# For SKINNY the output of the last round is not fixed: its 4 active S-boxes still have weight 2 each at best.
+@pytest.mark.parametrize(
+    "cipher, round_inputs, weight",
+    [
+        pytest.param(PresentBlockCipher(number_of_rounds=8), PRESENT_18_ROUNDS_TRAIL[:9], 36, id="present-8-rounds"),
+        pytest.param(
+            SkinnyBlockCipher(block_bit_size=64, key_bit_size=64, number_of_rounds=7),
+            SKINNY64_7_ROUNDS_TRAIL,
+            52,
+            id="skinny64-7-rounds",
+        ),
+    ],
+)
+def test_xor_differential_model_gives_the_weight_of_an_spn_trail_of_the_literature(cipher, round_inputs, weight):
+    key_bit_size = cipher.inputs_bit_size[cipher.inputs.index(INPUT_KEY)]
+    fixed_values = _fixed_round_inputs(cipher, round_inputs)
+    fixed_values.append(set_fixed_variables(INPUT_KEY, "equal", range(key_bit_size), (0,) * key_bit_size))
+
+    trail = SatXorDifferentialModel(cipher).find_one_xor_differential_trail(
+        fixed_values, lower_bound=weight, upper_bound=weight, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == SATISFIABLE
+    trail = SatXorDifferentialModel(cipher).find_one_xor_differential_trail(
+        fixed_values, upper_bound=weight - 1, solver_name=CADICAL_EXT
+    )
+    assert trail["status"] == "UNSATISFIABLE"
+
+
+# Goal: the searches from below, from above and with Matsui bounds find the best trail of the literature between its
+# input and output differences.
+# Data source: Biryukov, Velichkov, Le Corre, "Automatic Search for the Best Trails in ARX: Application to Block Cipher
+# Speck", FSE 2016, through the authors' tool yaarx (SPECK32_9_ROUNDS_BEST_TRAIL and, for the Matsui bounds,
+# SPECK32_BEST_TRAIL_WEIGHTS).
+@pytest.mark.parametrize("search", ["below", "above", "matsui"])
+def test_find_lowest_weight_xor_differential_trail_between_the_ends_of_a_trail_of_the_literature(search):
+    states = SPECK32_9_ROUNDS_BEST_TRAIL
+    fixed_values = _speck32_fixed_differences(states, (0, len(states) - 1))
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=9))
+
+    if search == "matsui":
+        trail = sat.find_lowest_weight_xor_differential_trail_with_matsui_bounds(
+            SPECK32_BEST_TRAIL_WEIGHTS, fixed_values=fixed_values, solver_name=CADICAL_EXT
+        )
+    else:
+        trail = sat.find_lowest_weight_xor_differential_trail(
+            fixed_values=fixed_values, solver_name=CADICAL_EXT, search_from=search
+        )
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 30
+    assert int(trail["components_values"]["plaintext"]["value"], 16) == states[0]
+    assert int(trail["components_values"]["cipher_output_8_12"]["value"], 16) == states[-1]
+
+
+# Sun, Wang, Wang, "Accelerating the Search of Differential and Linear Characteristics with the SAT Method",
+# ToSC 2021(1) (https://doi.org/10.46586/tosc.v2021.i1.269-315): the weights of the best differential trails for 1 to 8
+# rounds of Simon32 (Table 9, as in Table 1 of Kolbl, Leander, Tiessen, "Observations on the SIMON Block Cipher
+# Family", CRYPTO 2015) and for 1 to 6 rounds of PRESENT (Table 3) and RECTANGLE (Table 6).
+SIMON32_BEST_TRAIL_WEIGHTS = (0, 2, 4, 6, 8, 12, 14, 18)
+PRESENT_BEST_TRAIL_WEIGHTS = (2, 4, 8, 12, 20, 24)
+RECTANGLE_BEST_TRAIL_WEIGHTS = (2, 4, 7, 10, 14, 18)
+# Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, "SKINNY with Scalpel: Comparing Tools for Differential
+# Analysis" (https://eprint.iacr.org/2020/1402), Table 2: the lowest numbers of active S-boxes of SKINNY-64 in the
+# single-key setting for 3 to 7 rounds are 5, 8, 12, 16 and 26. Since the best probability of the S-box is 2^-2, the
+# weight of a trail is at least twice its number of active S-boxes, and the best trails reach this bound: for 7 rounds
+# the paper finds 2^-52 (Table 3). For 1 to 7 rounds, the lowest numbers of active S-boxes are also in Beierle et al.,
+# "The SKINNY Family of Block Ciphers and its Low-Latency Variant MANTIS", CRYPTO 2016, full version
+# (https://eprint.iacr.org/2016/660), Table 7, row "SK".
+SKINNY64_BEST_TRAIL_WEIGHTS = (2, 4, 10, 16, 24, 32, 52)
+
+
+# Goal: with nothing fixed by the user, the searches from below, from above and with Matsui bounds find the weight
+# of the best trail of the literature, for Speck with two block sizes (ARX), Simon (AND-rotation-XOR), PRESENT and
+# RECTANGLE (SPN with a bit permutation) and SKINNY (AES-like SPN).
+# Data sources (expected weights and Matsui bounds):
+# - Speck32, Speck48: Biryukov, Velichkov, Le Corre, FSE 2016, through yaarx (SPECK32/SPECK48_BEST_TRAIL_WEIGHTS);
+# - Simon32, PRESENT, RECTANGLE: Sun, Wang, Wang, ToSC 2021(1), Tables 9, 3 and 6; Simon32 also in Kolbl, Leander,
+#   Tiessen, CRYPTO 2015, Table 1;
+# - SKINNY-64: Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, "SKINNY with Scalpel", ePrint 2020/1402,
+#   Tables 2 and 3, and Beierle et al., CRYPTO 2016, Table 7 (twice the lowest number of active S-boxes, see
+#   SKINNY64_BEST_TRAIL_WEIGHTS).
+@pytest.mark.parametrize("search", ["below", "above", "matsui"])
+@pytest.mark.parametrize(
+    "cipher, best_trail_weights",
+    [
+        pytest.param(SpeckBlockCipher(number_of_rounds=6), SPECK32_BEST_TRAIL_WEIGHTS, id="speck32-6-rounds"),
+        pytest.param(
+            SpeckBlockCipher(block_bit_size=48, key_bit_size=72, number_of_rounds=5),
+            SPECK48_BEST_TRAIL_WEIGHTS,
+            id="speck48-5-rounds",
+        ),
+        pytest.param(SimonBlockCipher(number_of_rounds=7), SIMON32_BEST_TRAIL_WEIGHTS, id="simon32-7-rounds"),
+        pytest.param(PresentBlockCipher(number_of_rounds=4), PRESENT_BEST_TRAIL_WEIGHTS, id="present-4-rounds"),
+        pytest.param(RectangleBlockCipher(number_of_rounds=5), RECTANGLE_BEST_TRAIL_WEIGHTS, id="rectangle-5-rounds"),
+        pytest.param(
+            SkinnyBlockCipher(block_bit_size=64, key_bit_size=64, number_of_rounds=5),
+            SKINNY64_BEST_TRAIL_WEIGHTS,
+            id="skinny64-5-rounds",
+        ),
+    ],
+)
+def test_find_lowest_weight_xor_differential_trail_gives_the_best_weight_of_the_literature(
+    cipher, best_trail_weights, search
+):
+    sat = SatXorDifferentialModel(cipher)
+
+    if search == "matsui":
+        trail = sat.find_lowest_weight_xor_differential_trail_with_matsui_bounds(
+            best_trail_weights[: cipher.number_of_rounds - 1], solver_name=KISSAT_EXT
+        )
+    else:
+        trail = sat.find_lowest_weight_xor_differential_trail(solver_name=KISSAT_EXT, search_from=search)
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == best_trail_weights[cipher.number_of_rounds - 1]
+
+
+# Sadeghi, Rijmen, Bagheri, "Proposing an MILP-based method for the experimental verification of difference-based
+# trails: application to SPECK, SIMECK", Designs, Codes and Cryptography 89(9), 2021, pp. 2113-2155, Appendix A.1:
+# related-key differential trails of Speck32/64, given as
+# - ``key``: the difference of the master key (l2, l1, l0, k0), that is the 64 bits of the key input;
+# - ``round_keys``: the differences of the round keys k0, k1, ...;
+# - ``states``: the (left, right) differences after each round. As the paper does not count the modular addition of
+#   the first round, the first row is (output of the first modular addition, right difference rotated left by 2);
+# - ``key_weight`` and ``data_weight``: the weights of the modular additions of the key schedule and of the rounds
+#   after the first one.
+# Table 11 is not used: as printed, four rounds of its key schedule and one of its data rounds are impossible.
+SPECK32_10_ROUNDS_RELATED_KEY_TRAIL = {  # Table 9
+    "key": (0x2800, 0x0200, 0x0080, 0x0001),
+    "round_keys": (0x0001, 0x0004, 0x0010, 0x0000, 0x0000, 0x0000, 0x8000, 0x8002, 0x8008, 0x812A),
+    "states": (
+        (0x0204, 0x0005), (0x0205, 0x0200), (0x0800, 0x0000), (0x0000, 0x0000), (0x0000, 0x0000), (0x0000, 0x0000),
+        (0x0000, 0x0000), (0x8000, 0x8000), (0x0102, 0x0100), (0x850A, 0x810A), (0x152A, 0x1100),
+    ),
+    "key_weight": 7,
+    "data_weight": 13,
+}
+SPECK32_13_ROUNDS_RELATED_KEY_TRAIL = {  # Table 12
+    "key": (0x4000, 0x1880, 0x0400, 0x0009),
+    "round_keys": (
+        0x0009, 0x0025, 0x0080, 0x0200, 0x0800, 0x0000, 0x0000, 0x0000, 0x0040, 0x01C0, 0x0140, 0x8440, 0x1543,
+    ),
+    "states": (
+        (0x560B, 0x020A), (0x5602, 0x5408), (0x5081, 0x00A0), (0x0281, 0x0001), (0x0004, 0x0000), (0x0000, 0x0000),
+        (0x0000, 0x0000), (0x0000, 0x0000), (0x0000, 0x0000), (0x0040, 0x0040), (0x8100, 0x8000), (0x8042, 0x8040),
+        (0x8100, 0x8002), (0x9443, 0x9449),
+    ),
+    "key_weight": 23,
+    "data_weight": 24,
+}
+# The lowest related-key weights of 1 to 7 rounds of Speck32/64 (see
+# test_find_lowest_weight_xor_differential_trail_with_matsui_bounds_related_key). Any window of more rounds contains a
+# window of 7 rounds, so 8 is a lower bound for its weight too.
+SPECK32_RELATED_KEY_LOWEST_WEIGHTS = (0, 0, 0, 0, 1, 4, 8)
+
+
+def _speck32_related_key_fixed_values(trail, fix_every_round):
+    """
+    Fix the key difference, the start of ``trail`` (the right difference of the plaintext and the output of the first
+    modular addition), and the differences after the last round or, if ``fix_every_round``, after every round with the
+    differences of the round keys.
+    """
+    number_of_rounds = len(trail["round_keys"])
+    key = 0
+    for word in trail["key"]:
+        key = (key << 16) | word
+    first_addition_output, rotated_right = trail["states"][0]
+    right = ((rotated_right >> 2) | (rotated_right << 14)) & 0xFFFF
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(64), integer_to_bit_list(key, 64, "big")),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(16, 32), integer_to_bit_list(right, 16, "big")),
+        set_fixed_variables("modadd_0_1", "equal", range(16), integer_to_bit_list(first_addition_output, 16, "big")),
+    ]
+    state_ids = (
+        ["intermediate_output_0_6"]
+        + [f"intermediate_output_{round_number}_12" for round_number in range(1, number_of_rounds - 1)]
+        + [f"cipher_output_{number_of_rounds - 1}_12"]
+    )
+    rounds_to_fix = range(1, number_of_rounds + 1) if fix_every_round else (number_of_rounds,)
+    for round_number in rounds_to_fix:
+        left, right = trail["states"][round_number]
+        fixed_values.append(
+            set_fixed_variables(
+                state_ids[round_number - 1], "equal", range(32), integer_to_bit_list((left << 16) | right, 32, "big")
+            )
+        )
+    if fix_every_round:
+        round_key_ids = ["intermediate_output_0_5"] + [
+            f"intermediate_output_{round_number}_11" for round_number in range(1, number_of_rounds)
+        ]
+        for round_key_id, round_key in zip(round_key_ids, trail["round_keys"]):
+            fixed_values.append(
+                set_fixed_variables(round_key_id, "equal", range(16), integer_to_bit_list(round_key, 16, "big"))
+            )
+
+    return fixed_values
+
+
+# Goal: the model accepts related-key trails of the literature and gives them the weights reported by the paper, for
+# the key schedule and for the rounds after the first one. It tests the model, not the searches.
+# Fixed: the whole trail (key difference, every round key and every state after the first modular addition).
+# Searched: only the left difference of the plaintext, not given by the paper, that is the weight of the first round,
+# not counted by the paper. With nothing else free, any search gives the same trail; the lowest weight of the first
+# round found here (4 and 8) is used by the next test.
+# Data source: Sadeghi, Rijmen, Bagheri, Designs, Codes and Cryptography 2021, Tables 9 and 12
+# (SPECK32_10_ROUNDS_RELATED_KEY_TRAIL and SPECK32_13_ROUNDS_RELATED_KEY_TRAIL).
+@pytest.mark.parametrize(
+    "trail, first_round_weight",
+    [
+        pytest.param(SPECK32_10_ROUNDS_RELATED_KEY_TRAIL, 4, id="table-9-10-rounds"),
+        pytest.param(SPECK32_13_ROUNDS_RELATED_KEY_TRAIL, 8, id="table-12-13-rounds"),
+    ],
+)
+def test_xor_differential_model_gives_the_weights_of_a_speck32_related_key_trail_of_the_literature(
+    trail, first_round_weight
+):
+    number_of_rounds = len(trail["round_keys"])
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=number_of_rounds))
+    solution = sat.find_lowest_weight_xor_differential_trail(
+        fixed_values=_speck32_related_key_fixed_values(trail, fix_every_round=True), solver_name=CADICAL_EXT
+    )
+
+    assert solution["status"] == SATISFIABLE
+    components_values = solution["components_values"]
+    # in round r >= 1, modadd_r_2 gives the round key and modadd_r_7 the left word of the state
+    key_weight = sum(components_values[f"modadd_{r}_2"]["weight"] for r in range(1, number_of_rounds))
+    data_weight = sum(components_values[f"modadd_{r}_7"]["weight"] for r in range(1, number_of_rounds))
+    assert key_weight == trail["key_weight"]
+    assert data_weight == trail["data_weight"]
+    assert components_values["modadd_0_1"]["weight"] == first_round_weight
+
+
+# Goal: the searches from below, from above and with Matsui bounds find the weight of related-key trails of the
+# literature between their ends. It shows that no lighter trail joins the ends of the trails of the paper, and tests
+# the searches, the trail itself being checked by the test above.
+# Fixed: the ends of the trail only (key difference, start of the trail as in the test above, ciphertext difference).
+# Searched: every difference in between, the round keys included.
+# Expected: the weight of the trail of the paper plus the lowest weight of its first round (see the test above).
+# Data source: Sadeghi, Rijmen, Bagheri, Designs, Codes and Cryptography 2021, Tables 9 and 12; Matsui bounds:
+# SPECK32_RELATED_KEY_LOWEST_WEIGHTS.
+# For 13 rounds, the searches start close to the weight 55 of the trail, to take seconds instead of minutes: from
+# below and with Matsui bounds at 52, from above at 60. Without start weights they find 55 too.
+@pytest.mark.parametrize("search", ["below", "above", "matsui"])
+@pytest.mark.parametrize(
+    "trail, first_round_weight, start_weights",
+    [
+        pytest.param(SPECK32_10_ROUNDS_RELATED_KEY_TRAIL, 4, {}, id="table-9-10-rounds"),
+        pytest.param(
+            SPECK32_13_ROUNDS_RELATED_KEY_TRAIL,
+            8,
+            {"below": 52, "above": 60, "matsui": 52},
+            id="table-12-13-rounds",
+        ),
+    ],
+)
+def test_find_lowest_weight_xor_differential_trail_between_the_ends_of_a_speck32_related_key_trail_of_the_literature(
+    trail, first_round_weight, start_weights, search
+):
+    number_of_rounds = len(trail["round_keys"])
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=number_of_rounds))
+    fixed_values = _speck32_related_key_fixed_values(trail, fix_every_round=False)
+
+    if search == "matsui":
+        matsui_bounds = list(SPECK32_RELATED_KEY_LOWEST_WEIGHTS)
+        matsui_bounds += [matsui_bounds[-1]] * (number_of_rounds - 1 - len(matsui_bounds))
+        solution = sat.find_lowest_weight_xor_differential_trail_with_matsui_bounds(
+            matsui_bounds, fixed_values=fixed_values, solver_name=KISSAT_EXT, start_weight=start_weights.get(search, 0)
+        )
+    else:
+        solution = sat.find_lowest_weight_xor_differential_trail(
+            fixed_values=fixed_values,
+            solver_name=KISSAT_EXT,
+            search_from=search,
+            start_weight=start_weights.get(search),
+        )
+    assert solution["status"] == SATISFIABLE
+    assert solution["total_weight"] == trail["key_weight"] + trail["data_weight"] + first_round_weight
 
 
 def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatch):
@@ -134,37 +512,36 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
         trail = sat.find_lowest_weight_xor_differential_trail(log=True)
         with open(log_file_name) as f:
             log_content = f.read()
+        forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
 
-    # every weight from 0 to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in increasing order
-    lower_bound_lines = [line for line in log_lines if " has no " in line]
-    assert len(lower_bound_lines) == lowest_weight
-    for weight, line in enumerate(lower_bound_lines):
-        assert line.endswith(f" {speck.id} has no xor_differential trail of weight <= {weight}")
-    status_lines = [line for line in log_lines if " (status: " in line]
-    assert len(status_lines) == lowest_weight + 1
-    for weight, line in enumerate(status_lines[:-1]):
-        assert f" {CRYPTOMINISAT_EXT} terminated the search for weight {weight} in " in line
-        assert line.endswith(" (status: UNSATISFIABLE)")
-    # a time estimate follows every lower bound except the first one
-    assert log_content.count("is expected to terminate in") == lowest_weight - 1
+    # a line describing the search, one line per searched weight, then the conclusion
+    assert log_lines[0].endswith(
+        f" | 0:00:00 | {speck.id} xor_differential search from below s {CRYPTOMINISAT_EXT} o none f default"
+    )
+    steps = [line.split(" | ")[2] for line in log_lines[1:-1]]
+    # every weight from 0 to lowest_weight - 1, and only those, is reported as UNSATISFIABLE, in order
+    assert [step.split(" ")[:3] for step in steps] == [
+        ["UNSAT", "wc", f"<={weight}"] for weight in range(0, lowest_weight)
+    ] + [["SAT", "wc", f"<={lowest_weight}"]]
+    # the expected time of the next weight follows every UNSATISFIABLE step except the first one
+    assert [" next <=" in step for step in steps] == [False] + [True] * (lowest_weight - 0 - 1) + [False]
+    assert f" wg {lowest_weight}.00 t " in steps[-1]
 
-    # the search for lowest_weight is reported as SATISFIABLE, with the weight of the returned trail
-    assert f" {CRYPTOMINISAT_EXT} terminated the search for weight {lowest_weight} in " in status_lines[-1]
-    assert status_lines[-1].endswith(" (status: SATISFIABLE)")
-    trail_lines = [line for line in log_lines if " has a " in line]
-    assert len(trail_lines) == 1
-    assert trail_lines[0].endswith(f" {speck.id} has a xor_differential trail of weight {trail['total_weight']}")
-
-    # the log ends with the returned trail
-    assert f"'components_values': {trail['components_values']!r}" in log_lines[-1]
-    assert f"'total_weight': {trail['total_weight']!r}" in log_lines[-1]
+    # the conclusion proves the lowest weight and gives the returned trail
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    assert log_lines[-1].split(" | ")[2].startswith(
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} "
+    )
+    # the estimates of the next weights are removed when the search ends
+    assert not forecast_left
 
 
 def test_find_lowest_weight_xor_differential_trail_with_start_weight(tmp_path, monkeypatch):
@@ -183,10 +560,216 @@ def test_find_lowest_weight_xor_differential_trail_with_start_weight(tmp_path, m
             remove(log_file_name)
 
     assert trail["total_weight"] == 5.0
-    assert "trail of weight <= 2" not in log_content
-    assert "has no xor_differential trail of weight <= 3\n" in log_content
-    assert "has no xor_differential trail of weight <= 4\n" in log_content
-    assert "has a xor_differential trail of weight 5.0\n" in log_content
+    assert log_content.splitlines()[0].endswith(" o none f default start 3")
+    assert " wc <=2 " not in log_content
+    assert " | UNSAT wc <=3 t " in log_content
+    assert " | UNSAT wc <=4 t " in log_content
+    assert " | SAT wc <=5 wg 5.00 t " in log_content
+    assert " | OPTIMAL wg 5.00 (no trail <=4) pt " in log_content
+
+
+def test_find_lowest_weight_xor_differential_trail_from_above():
+    speck = speck_5rounds
+    sat = SatXorDifferentialModel(speck)
+    trail = sat.find_lowest_weight_xor_differential_trail(search_from="above")
+
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 9.0
+    assert trail["test_name"] == "find_lowest_weight_xor_differential_trail"
+
+    # start_weight is an upper bound for the lowest weight
+    trail = sat.find_lowest_weight_xor_differential_trail(search_from="above", start_weight=12)
+    assert trail["total_weight"] == 9.0
+    trail = sat.find_lowest_weight_xor_differential_trail(search_from="above", start_weight=9)
+    assert trail["total_weight"] == 9.0
+    trail = sat.find_lowest_weight_xor_differential_trail(search_from="above", start_weight=8)
+    assert trail["status"] == "UNSATISFIABLE"
+    assert trail["total_weight"] is None
+
+
+def test_find_lowest_weight_xor_differential_trail_with_wrong_search_from():
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
+    with pytest.raises(ValueError, match="search_from"):
+        sat.find_lowest_weight_xor_differential_trail(search_from="middle")
+
+
+def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    sat = SatXorDifferentialModel(speck)
+    lowest_weight = 5
+    log_file_name = (
+        f"{speck.id}__sat_find_lowest_weight_xor_differential_trail_from_above__{CRYPTOMINISAT_EXT}solver.log"
+    )
+    try:
+        trail = sat.find_lowest_weight_xor_differential_trail(search_from="above", log=True)
+        with open(log_file_name) as f:
+            log_content = f.read()
+    finally:
+        if path.exists(log_file_name):
+            remove(log_file_name)
+
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == lowest_weight
+    log_lines = log_content.splitlines()
+
+    # a line describing the search, then one line per searched weight bound, then the conclusion
+    assert log_lines[0].endswith(
+        f" | 0:00:00 | {speck.id} xor_differential search from above s {CRYPTOMINISAT_EXT} o none f default"
+    )
+    steps = [line.split(" | ")[2].split(" ") for line in log_lines[1:-1]]
+
+    # only the last search is UNSATISFIABLE, and it proves the lower bound
+    assert [step[0] for step in steps] == ["SAT"] * (len(steps) - 1) + ["UNSAT"]
+
+    # the first search has no weight bound, then the bound decreases strictly, down to lowest_weight - 1
+    assert steps[0][1:3] == ["wc", "none"]
+    searched_weights = [int(step[2].removeprefix("<=")) for step in steps[1:]]
+    assert searched_weights == sorted(searched_weights, reverse=True)
+    assert len(set(searched_weights)) == len(searched_weights)
+    assert searched_weights[-1] == lowest_weight - 1
+
+    # every SATISFIABLE search logs a trail lighter than the previous one, the last one being the returned trail
+    weights = [float(step[step.index("wg") + 1]) for step in steps[:-1]]
+    assert weights == sorted(weights, reverse=True)
+    assert weights[-1] == trail["total_weight"]
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    ciphertext = trail["components_values"]["cipher_output_3_12"]["value"]
+    # the input and output of the trail come last; single-key setting: the key is not written
+    assert log_lines[-3].endswith(f" pt {plaintext} ct {ciphertext}")
+    assert log_lines[-1].split(" | ")[2] == (
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} ct {ciphertext}"
+    )
+
+
+# Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
+# from above of find_lowest_weight_xor_differential_trail, tested with it.
+def test_search_xor_differential_trail_down_to_weight():
+    speck = SpeckBlockCipher(number_of_rounds=5)
+    sat = SatXorDifferentialModel(speck)
+
+    trail = sat.search_xor_differential_trail_down_to_weight(12)
+    assert trail["status"] == SATISFIABLE
+    assert 9 <= trail["total_weight"] <= 12
+    assert trail["test_name"] == "search_xor_differential_trail_down_to_weight"
+
+    # the first trail, of weight at most start_weight, is enough
+    trail = sat.search_xor_differential_trail_down_to_weight(9, start_weight=9)
+    assert trail["total_weight"] == 9.0
+
+
+def test_search_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=5)
+    sat = SatXorDifferentialModel(speck)
+    log_file_names = [
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_{end_weight}__{CRYPTOMINISAT_EXT}solver.log"
+        for end_weight in (12, 5)
+    ]
+    try:
+        # the search stops at a trail of weight at most the end weight
+        trail = sat.search_xor_differential_trail_down_to_weight(12, start_weight=20, log=True)
+        # no trail of weight at most start_weight
+        unsat_trail = sat.search_xor_differential_trail_down_to_weight(5, start_weight=8, log=True)
+        log_contents = []
+        for log_file_name in log_file_names:
+            with open(log_file_name) as f:
+                log_contents.append(f.read().splitlines())
+    finally:
+        for log_file_name in log_file_names:
+            if path.exists(log_file_name):
+                remove(log_file_name)
+
+    end_lines, unsat_lines = log_contents
+    assert end_lines[0].endswith(" o none f default start 20 end 12")
+    assert end_lines[-1].split(" | ")[2].startswith(f"END wg {trail['total_weight']:.2f} (<= end 12) pt ")
+    assert unsat_trail["total_weight"] is None
+    assert unsat_lines[0].endswith(" o none f default start 8 end 5")
+    assert unsat_lines[1].split(" | ")[2].startswith("UNSAT wc <=8 t ")
+    assert unsat_lines[2].split(" | ")[2] == "UNSAT (no trail <=8)"
+    assert len(unsat_lines) == 3
+
+
+def _interrupt_solve_at_call(sat, monkeypatch, call_to_interrupt, exception):
+    """Make the ``call_to_interrupt``-th call of ``sat.solve`` raise ``exception``, e.g. KeyboardInterrupt as Ctrl+C."""
+    solve = sat.solve
+    calls = []
+
+    def interrupted_solve(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == call_to_interrupt:
+            raise exception
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(sat, "solve", interrupted_solve)
+
+
+# Goal: when a search is interrupted by Ctrl+C or fails by an exception (e.g. from a solver that crashed), the log keeps
+# the steps completed and ends with a line saying so, with what the search had established.
+@pytest.mark.parametrize(
+    "error, outcome, cause, message_end",
+    [
+        pytest.param(KeyboardInterrupt(), "INTERRUPTED", "SIGINT", "", id="ctrl-c"),
+        pytest.param(
+            RuntimeError("the solver crashed"), "FAILED", "RuntimeError", " | the solver crashed", id="solver-crash"
+        ),
+    ],
+)
+@pytest.mark.parametrize("search_from", ["below", "above"])
+def test_find_lowest_weight_xor_differential_trail_interrupted_or_failing(
+    tmp_path, monkeypatch, search_from, error, outcome, cause, message_end
+):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    sat = SatXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__sat_find_lowest_weight_xor_differential_trail_from_{search_from}__{CRYPTOMINISAT_EXT}solver.log"
+    )
+    _interrupt_solve_at_call(sat, monkeypatch, 3, error)
+    try:
+        with pytest.raises(type(error)):
+            sat.find_lowest_weight_xor_differential_trail(log=True, search_from=search_from)
+        with open(log_file_name) as f:
+            log_lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    # the header, the two steps completed, then the step that was interrupted with what the search established
+    assert len(log_lines) == 4
+    last_line = log_lines[-1].split(" | ", 2)[2]
+    if search_from == "below":
+        assert last_line.startswith(f"{outcome} wc <=2 t ")
+        assert last_line.endswith(f" by {cause} no trail <=1{message_end}")
+    else:
+        best_weight = float(log_lines[2].split(" wg ")[1].split(" ")[0])
+        best_trail = log_lines[2].split(" pt ")[1]
+        assert last_line.startswith(f"{outcome} wc <={int(best_weight) - 1} t ")
+        assert last_line.endswith(f" by {cause} best wg {best_weight:.2f} pt {best_trail}{message_end}")
+
+
+def test_search_xor_differential_trail_down_to_weight_with_wrong_weights():
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
+    with pytest.raises(ValueError, match="end_weight"):
+        sat.search_xor_differential_trail_down_to_weight(-1)
+    with pytest.raises(ValueError, match="start_weight"):
+        sat.search_xor_differential_trail_down_to_weight(5, start_weight=4)
+
+
+def test_search_xor_differential_trail_down_to_weight_related_key():
+    speck = SpeckBlockCipher(number_of_rounds=5)
+    sat = SatXorDifferentialModel(speck)
+    key = set_fixed_variables(
+        component_id=INPUT_KEY, constraint_type="not_equal", bit_positions=range(64), bit_values=[0] * 64
+    )
+    plaintext = set_fixed_variables(
+        component_id=INPUT_PLAINTEXT, constraint_type="equal", bit_positions=range(32), bit_values=[0] * 32
+    )
+    trail = sat.search_xor_differential_trail_down_to_weight(0, fixed_values=[key, plaintext])
+    from_below = sat.find_lowest_weight_xor_differential_trail(fixed_values=[key, plaintext])
+
+    assert trail["total_weight"] == from_below["total_weight"]
 
 
 @requires_mallob
