@@ -37,7 +37,7 @@ import subprocess
 from sage.combinat.permutation import Permutation
 from sage.crypto.sbox import SBox
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, MznModel
+from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, MznModel, check_solver_answer
 from claasp.cipher_modules.models.cp.mzn_models.mzn_impossible_xor_differential_model import (
     MznImpossibleXorDifferentialModel,
 )
@@ -836,6 +836,8 @@ class MznHybridImpossibleXorDifferentialModel(MznImpossibleXorDifferentialModel)
         command = self.get_command_for_solver_process(model_type, solver_name, processes_, timeout_in_seconds_)
         model = self.assemble_model()
         solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
+        # before parsing the output, which has no solution and no status if the solver gave no answer
+        check_solver_answer(solver_name, solver_process)
         if solver_process.returncode >= 0:
             solutions = []
             solver_output = solver_process.stdout.splitlines()

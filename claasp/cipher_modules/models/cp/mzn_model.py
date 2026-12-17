@@ -34,6 +34,7 @@ from claasp.cipher_modules.models.cp.solvers import (
     CP_SOLVERS_INTERNAL,
     SOLVER_DEFAULT,
 )
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import convert_solver_solution_to_dictionary
 from claasp.name_mappings import (
     CIPHER,
@@ -55,6 +56,42 @@ from claasp.name_mappings import (
 
 SOLVE_SATISFY = "solve satisfy;"
 CONSTRAINT_TYPE_ERROR = "Constraint type not defined"
+
+# MiniZinc ends each solution with this line
+SOLUTION_SEPARATOR = "----------"
+# what MiniZinc prints when the model has no solution; "UNSATorUNBOUNDED" (e.g. from MIP solvers) is unsatisfiable
+# too, as a minimized weight (at least 0) cannot be unbounded
+UNSATISFIABLE_STATUSES = ("=====UNSATISFIABLE=====", "=====UNSATorUNBOUNDED=====")
+SATISFIABLE_RESULTS = (Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION)
+
+
+def check_solver_answer(solver_name, solver_process):
+    """
+    Return if MiniZinc, run as ``solver_process``, found a solution or proved that there is none; else raise.
+
+    A run with solutions is satisfiable, even if a time limit stopped it before it found all of them or the best one.
+    Anything else (e.g. ``=====UNKNOWN=====`` when the time limit is reached before the first solution, an error, a
+    crash) is no answer, which used to be read as a satisfiable model with no solution or as an unsatisfiable model.
+    """
+    lines = [line.strip() for line in solver_process.stdout.splitlines()]
+    if solver_process.returncode != 0:
+        reason = "failed"
+    elif SOLUTION_SEPARATOR in lines or any(status in lines for status in UNSATISFIABLE_STATUSES):
+        return
+    else:
+        statuses = [line.strip("=") for line in lines if line.startswith("=====")]
+        reason = f"answered {statuses[0]}" if statuses else "printed no solution and no status"
+    raise SolverCrashedError.from_process(solver_name, reason, solver_process)
+
+
+def check_solver_result(solver_name, result):
+    """
+    Return if the MiniZinc ``result`` has solutions or proves that there is none; else raise.
+
+    As for :func:`check_solver_answer`; the statuses UNKNOWN and ERROR used to be read as UNSATISFIABLE.
+    """
+    if result.status not in SATISFIABLE_RESULTS and result.status != Status.UNSATISFIABLE:
+        raise SolverCrashedError(f"{solver_name} answered {result.status.name}")
 
 
 @dataclass
@@ -873,8 +910,9 @@ class MznModel(CandidateValidationMixin):
             solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
             end = time.time()
             solve_time = end - start
-            if solver_process.returncode >= 0:
-                solver_output = solver_process.stdout.splitlines()
+            # before parsing the output, which has no solution and no status if the solver gave no answer
+            check_solver_answer(solver_name, solver_process)
+            solver_output = solver_process.stdout.splitlines()
         else:
             mzn_model_string = self.assemble_model()
             solver_name_mzn = Solver.lookup(solver_name)
@@ -904,6 +942,7 @@ class MznModel(CandidateValidationMixin):
                 )
             end = time.time()
             solve_time = end - start
+            check_solver_result(solver_name, solver_output)
             return self._parse_solver_output(
                 solver_output, model_type, truncated=truncated, solve_external=solve_external, solver_name=solver_name
             )

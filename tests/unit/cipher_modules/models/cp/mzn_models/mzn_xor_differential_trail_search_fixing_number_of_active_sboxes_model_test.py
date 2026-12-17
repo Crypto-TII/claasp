@@ -110,6 +110,10 @@ def test_solve_full_two_steps_xor_differential_model():
     assert eval(constraints["total_weight"]) >= 0
 
 
+# as MiniZinc prints a solution: its output, then the solution separator
+SOLUTION = "SAT\n----------\n"
+
+
 def _stub_two_step_model(model, monkeypatch, solver_outputs):
     calls = {"transform_attempts": [], "solve_model_types": [], "models": []}
 
@@ -135,7 +139,7 @@ def _stub_two_step_model(model, monkeypatch, solver_outputs):
         return assembled
 
     def parse_solver_output(solver_output, model_type, *args):
-        assert solver_output == ["SAT"]
+        assert solver_output == ["SAT", "----------"]
         assert model_type == "xor_differential_one_solution"
         return 1.0, 2.0, {"component": {"value": "0x0", "weight": 0}}, "3.0"
 
@@ -154,7 +158,7 @@ def _stub_two_step_model(model, monkeypatch, solver_outputs):
     def fake_run(command, input=None, capture_output=None, text=None):
         calls["command"] = command
         calls["solver_inputs"] = calls.get("solver_inputs", []) + [input]
-        return SimpleNamespace(returncode=0, stdout=responses.pop(0))
+        return SimpleNamespace(returncode=0, stdout=responses.pop(0), stderr="")
 
     model.solve_model = solve_model
     model.assemble_model = assemble_model
@@ -167,7 +171,7 @@ def _stub_two_step_model(model, monkeypatch, solver_outputs):
 
 def test_solve_full_two_steps_retries_unsat_active_sbox_count(monkeypatch):
     model = MznXorDifferentialFixingNumberOfActiveSboxesModel(ToyAESBlockCipher(number_of_rounds=1))
-    calls = _stub_two_step_model(model, monkeypatch, ["=====UNSATISFIABLE=====\n", "SAT\n"])
+    calls = _stub_two_step_model(model, monkeypatch, ["=====UNSATISFIABLE=====\n", SOLUTION])
 
     solution = model.solve_full_two_steps_xor_differential_model(
         "xor_differential_one_solution",
@@ -208,7 +212,7 @@ def test_solve_full_two_steps_returns_unsat_for_fixed_weight(monkeypatch):
 
 def test_solve_full_two_steps_warns_about_non_word_aligned_key_schedule_rotations(monkeypatch):
     model = MznXorDifferentialFixingNumberOfActiveSboxesModel(LBlockBlockCipher(number_of_rounds=1))
-    _stub_two_step_model(model, monkeypatch, ["SAT\n"])
+    _stub_two_step_model(model, monkeypatch, [SOLUTION])
 
     with pytest.warns(UserWarning, match="rot_0_13.*not a multiple of the word size"):
         model.solve_full_two_steps_xor_differential_model("xor_differential_one_solution", -1, [], CHUFFED, CHUFFED)
@@ -216,7 +220,7 @@ def test_solve_full_two_steps_warns_about_non_word_aligned_key_schedule_rotation
 
 def test_solve_full_two_steps_does_not_warn_for_word_aligned_key_schedule(monkeypatch, recwarn):
     model = MznXorDifferentialFixingNumberOfActiveSboxesModel(ToyAESBlockCipher(number_of_rounds=1))
-    _stub_two_step_model(model, monkeypatch, ["SAT\n"])
+    _stub_two_step_model(model, monkeypatch, [SOLUTION])
 
     model.solve_full_two_steps_xor_differential_model("xor_differential_one_solution", -1, [], CHUFFED, CHUFFED)
 

@@ -20,7 +20,7 @@ import time as tm
 import warnings
 from copy import deepcopy
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY
+from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, check_solver_answer
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model import MznXorDifferentialModel
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_number_of_active_sboxes_model import (
     MznXorDifferentialNumberOfActiveSboxesModel,
@@ -529,8 +529,8 @@ class MznXorDifferentialFixingNumberOfActiveSboxesModel(
             parts.prefix = parts.prefix + [table_of_solutions]
             model = self.assemble_model(parts)
             solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
-            if solver_process.returncode < 0:
-                raise ValueError("something went wrong with solver subprocess... sorry!")
+            # before parsing the output, which has no solution and no status if the solver gave no answer
+            check_solver_answer(second_step_solver_name, solver_process)
 
             solver_output = solver_process.stdout.splitlines()
 
@@ -615,6 +615,8 @@ class MznXorDifferentialFixingNumberOfActiveSboxesModel(
             command.extend(command_options[key])
         command.remove("--solver-statistics")
         solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
+        # before the output is used as solutions, which it has not if the solver gave no answer
+        check_solver_answer(solver_name, solver_process)
         solution = []
         temp = []
         for c in solver_process.stdout:

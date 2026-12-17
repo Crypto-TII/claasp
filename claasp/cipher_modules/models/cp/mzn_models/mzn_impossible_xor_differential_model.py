@@ -18,7 +18,7 @@
 import subprocess
 import time
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY
+from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, check_solver_answer
 from claasp.cipher_modules.models.cp.mzn_models.mzn_deterministic_truncated_xor_differential_model import (
     MznDeterministicTruncatedXorDifferentialModel,
 )
@@ -1413,6 +1413,8 @@ class MznImpossibleXorDifferentialModel(MznDeterministicTruncatedXorDifferential
         solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
         end = time.time()
         solve_time = end - start
+        # before parsing the output, which has no solution and no status if the solver gave no answer
+        check_solver_answer(solver_name, solver_process)
         if solver_process.returncode >= 0:
             solutions = []
             solver_output = solver_process.stdout.splitlines()

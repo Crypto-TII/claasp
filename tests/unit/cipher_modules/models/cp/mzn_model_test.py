@@ -1,10 +1,11 @@
+import re
 from types import SimpleNamespace
 
 import pytest
 from minizinc import Status
 
 import claasp.cipher_modules.models.cp.mzn_model as mzn_model_module
-from claasp.cipher_modules.models.cp.mzn_model import MiniZincModelParts, MznModel
+from claasp.cipher_modules.models.cp.mzn_model import MiniZincModelParts, MznModel, check_solver_result
 from claasp.cipher_modules.models.cp.mzn_models.mzn_cipher_model_arx_optimized import MznCipherModelARXOptimized
 from claasp.cipher_modules.models.cp.mzn_models.mzn_deterministic_truncated_xor_differential_model_arx_optimized import (
     MznDeterministicTruncatedXorDifferentialModelARXOptimized,
@@ -14,6 +15,7 @@ from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model_arx_o
     MznXorDifferentialModelARXOptimized,
 )
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_linear_model import MznXorLinearModel
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import get_bit_bindings, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.midori_block_cipher import MidoriBlockCipher
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
@@ -487,3 +489,79 @@ def test_build_generic_cp_model_with_fixed_variables_non_arx():
     )
 
     assert len(model._model_constraints) > 0
+
+
+# zero plaintext difference, and also a nonzero one: no trail has both
+IMPOSSIBLE_PLAINTEXT_DIFFERENCE = [
+    set_fixed_variables("plaintext", "equal", range(32), [0] * 32),
+    set_fixed_variables("plaintext", "not_equal", range(32), [0] * 32),
+]
+
+
+@pytest.mark.parametrize("solve_external", [True, False], ids=["external", "internal"])
+def test_solve_reads_the_answer_of_the_solver(solve_external):
+    """
+    Goal: a solver that answers is still read correctly, now that a run without an answer raises.
+
+    Method: a model with a solution is SATISFIABLE and one without is UNSATISFIABLE, with MiniZinc run both as a
+    subprocess and through its Python interface.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+    cp = MznXorDifferentialModel(speck)
+    trail = cp.find_one_xor_differential_trail(solver_name="chuffed", solve_external=solve_external)
+    assert trail["status"] == "SATISFIABLE"
+    trail = cp.find_one_xor_differential_trail(
+        fixed_values=IMPOSSIBLE_PLAINTEXT_DIFFERENCE, solver_name="chuffed", solve_external=solve_external
+    )
+    assert trail["status"] == "UNSATISFIABLE"
+
+
+def test_solve_external_reaching_the_time_limit_before_a_solution():
+    """
+    Goal: MiniZinc stopped by its time limit before any solution raises an error instead of being read as SATISFIABLE.
+
+    Method: with a time limit of 1 ms, MiniZinc prints =====UNKNOWN=====, which gave a SATISFIABLE trail of weight 0
+    with no values.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+    cp = MznXorDifferentialModel(speck)
+    with pytest.raises(SolverCrashedError, match=re.escape("chuffed answered UNKNOWN (exit code 0)")):
+        cp.find_one_xor_differential_trail(solver_name="chuffed", timelimit=1, solve_external=True)
+
+
+@pytest.mark.parametrize(
+    "solver_script, message",
+    [
+        ("echo =====ERROR=====", "chuffed answered ERROR (exit code 0)"),
+        ("echo 'Error: type error: undefined identifier' >&2; exit 1", "chuffed failed (exit code 1)"),
+        ("kill -9 $$", "chuffed failed (killed by SIGKILL)"),
+        ("true", "chuffed printed no solution and no status (exit code 0)"),
+    ],
+    ids=["error status", "error", "killed", "no output"],
+)
+def test_solve_external_without_answer(monkeypatch, solver_script, message):
+    """
+    Goal: MiniZinc that gives no answer raises an error naming the solver and why, instead of an unrelated error
+    (e.g. UnboundLocalError when it was killed) or a SATISFIABLE trail with no values.
+
+    Method: a shell script stands for MiniZinc.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+    cp = MznXorDifferentialModel(speck)
+    cp.build_xor_differential_trail_model()
+    monkeypatch.setattr(cp, "get_command_for_solver_process", lambda *args, **kwargs: ["sh", "-c", solver_script])
+    with pytest.raises(SolverCrashedError, match=re.escape(message)):
+        cp.solve("xor_differential", solver_name="chuffed", solve_external=True)
+
+
+@pytest.mark.parametrize("status", [Status.UNKNOWN, Status.ERROR, Status.UNBOUNDED])
+def test_check_solver_result_without_answer(status):
+    """
+    Goal: a MiniZinc result without an answer raises an error instead of being read as UNSATISFIABLE.
+
+    Method: the statuses other than a solution or UNSATISFIABLE raise; those two do not.
+    """
+    with pytest.raises(SolverCrashedError, match=f"cp-sat answered {status.name}"):
+        check_solver_result("cp-sat", SimpleNamespace(status=status))
+    for answer in (Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION, Status.UNSATISFIABLE):
+        check_solver_result("cp-sat", SimpleNamespace(status=answer))
