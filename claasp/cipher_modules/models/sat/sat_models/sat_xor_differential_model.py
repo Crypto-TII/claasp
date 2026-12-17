@@ -24,6 +24,7 @@ from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_model import SatModel
 from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
 from claasp.cipher_modules.models.sat.sat_models.sat_cipher_model import SatCipherModel
+from claasp.cipher_modules.models.sat.utils.utils import _cms_satisfiability_checker
 from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
     hex_to_bitlist,
@@ -883,6 +884,34 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         solution["test_name"] = "find_one_xor_differential_trail"
 
         return solution
+
+    def get_xor_differential_trail_checker(self):
+        """
+        Return a function deciding whether an XOR differential trail is compatible with given component values.
+
+        The model is built with no bound on the weight and no default fixed values, replacing any earlier build,
+        and loaded once into CryptoMiniSat (``pycryptosat``). Each call of the returned function solves it with the
+        given values as assumptions, which hold for that call only.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model import SatXorDifferentialModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, rotation_alpha=3, rotation_beta=1,
+            ....:                          number_of_rounds=4)
+            sage: has_trail = SatXorDifferentialModel(speck).get_xor_differential_trail_checker()
+            sage: output_id = speck.all_components_ids()[-1]
+            sage: has_trail({"plaintext": 0x01, "key": 0, output_id: 0x01})
+            False
+            sage: has_trail({"plaintext": 0x01, "key": 0, output_id: 0x02})
+            True
+        """
+        # x OR NOT x: constrains nothing, and keeps the build from adding its defaults (key difference 0,
+        # plaintext difference nonzero)
+        self.build_xor_differential_trail_model(
+            weight=-1, fixed_variables=[set_fixed_variables(INPUT_PLAINTEXT, "not_equal", [0, 0], [0, 1])]
+        )
+        return _cms_satisfiability_checker(self.model_constraints, self.fix_variables_value_constraints, self._cipher)
 
     def _parse_solver_output(self, variable2value):
         out_suffix = ""

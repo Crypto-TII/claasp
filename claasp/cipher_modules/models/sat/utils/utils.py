@@ -53,6 +53,7 @@ import subprocess
 import time
 
 from claasp.cipher_modules.models.sat import solvers
+from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 
 # ----------------- #
 #    - General -    #
@@ -94,6 +95,65 @@ def create_numerical_cnf(cnf: list[str]) -> tuple[list[str], list[str]]:
         numerical_cnf.append(" ".join(numerical_literals))
 
     return variables, numerical_cnf
+
+
+def _cms_satisfiability_checker(model_constraints, fix_function, cipher):
+    """
+    Return a function deciding whether ``model_constraints`` is satisfiable with given values of some components.
+
+    The clauses are loaded once into CryptoMiniSat (``pycryptosat``). Each call of the returned function solves
+    them with the given values as assumptions, which hold for that call only.
+
+    INPUT:
+
+    - ``model_constraints`` -- **list**; the clauses of a built SAT model
+    - ``fix_function`` -- **function**; the function of that model turning fixed values into clauses, used to
+      name the variables of a component
+    - ``cipher`` -- **Cipher object**; the cipher of that model, giving the size of each input and component
+
+    OUTPUT:
+
+    - a function taking a dict that maps a cipher input or component id to the integer value of all its bits,
+      most significant bit first, and returning a bool
+    """
+    from pycryptosat import Solver
+
+    variables, numerical_cnf = create_numerical_cnf(model_constraints)
+    ids = {name: i + 1 for i, name in enumerate(variables)}
+    solver = Solver()
+    cms_add_clauses_to_solver(numerical_cnf, solver)
+    sizes = {
+        **cipher.inputs_size_to_dict(),
+        **{component.id: component.output_bit_size for component in cipher.all_components()},
+    }
+    component_variables = {}
+
+    def variables_of(component_id):
+        # A bit that appears in no clause (for instance a key bit that no round uses) is None: it is unconstrained,
+        # and pycryptosat refuses assumptions on it. A component with no bit in any clause cannot be constrained.
+        if component_id in component_variables:
+            return component_variables[component_id]
+        if component_id not in sizes:
+            raise ValueError(f"unknown component or input {component_id!r}")
+        size = sizes[component_id]
+        names = fix_function([set_fixed_variables(component_id, "equal", list(range(size)), [1] * size)])
+        variable_ids = [ids.get(name) for name in names]
+        if all(i is None for i in variable_ids):
+            raise ValueError(f"{component_id!r} has no variable in the model")
+        component_variables[component_id] = variable_ids
+        return variable_ids
+
+    def is_satisfiable(values):
+        assumptions = []
+        for component_id, value in values.items():
+            variable_ids = variables_of(component_id)
+            if not 0 <= value < 1 << len(variable_ids):
+                raise ValueError(f"value {value} of {component_id!r} does not fit in {len(variable_ids)} bits")
+            bits = integer_to_bit_list(value, len(variable_ids), "big")
+            assumptions.extend(i if bit else -i for i, bit in zip(variable_ids, bits) if i is not None)
+        return solver.solve(assumptions)[0]
+
+    return is_satisfiable
 
 
 def numerical_cnf_to_dimacs(variables: list[str], numerical_cnf: list[str]) -> str:

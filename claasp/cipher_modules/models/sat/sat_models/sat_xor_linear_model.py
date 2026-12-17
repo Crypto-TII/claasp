@@ -27,11 +27,13 @@ from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
     join_and_sanitize_strings,
     set_component_solution,
+    set_fixed_variables,
 )
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
     INPUT_KEY,
+    INPUT_PLAINTEXT,
     INTERMEDIATE_OUTPUT,
     LINEAR_LAYER,
     MIX_COLUMN,
@@ -681,6 +683,36 @@ class SatXorLinearModel(SatTrailSearchModel):
                 constraints.append(" ".join(variables_ids))
 
         return constraints
+
+    def get_xor_linear_trail_checker(self):
+        """
+        Return a function deciding whether an XOR linear trail is compatible with given component masks.
+
+        The model is built with no bound on the weight and no default fixed values, replacing any earlier build,
+        and loaded once into CryptoMiniSat (``pycryptosat``). Each call of the returned function solves it with the
+        given masks as assumptions, which hold for that call only. As in every linear build without a fixed key
+        mask, the key schedule is replaced by independent round keys.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, rotation_alpha=3, rotation_beta=1,
+            ....:                          number_of_rounds=4)
+            sage: has_trail = SatXorLinearModel(speck).get_xor_linear_trail_checker()
+            sage: output_id = speck.all_components_ids()[-1]
+            sage: has_trail({"plaintext": 0x80, output_id: 0x01})
+            False
+            sage: has_trail({"plaintext": 0x01, output_id: 0x02})
+            True
+        """
+        # x OR NOT x: constrains nothing, and keeps the build from adding its default (plaintext mask nonzero)
+        self.build_xor_linear_trail_model(
+            weight=-1, fixed_variables=[set_fixed_variables(INPUT_PLAINTEXT, "not_equal", [0, 0], [0, 1])]
+        )
+        return utils._cms_satisfiability_checker(
+            self.model_constraints, self.fix_variables_value_xor_linear_constraints, self._cipher
+        )
 
     def weight_xor_linear_constraints(self, weight):
         return self.weight_constraints(weight)

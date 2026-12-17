@@ -16,10 +16,14 @@
 # ****************************************************************************
 
 import importlib
+import importlib.util
 import inspect
 import os
 import sys
+import warnings
 from copy import deepcopy
+from functools import partial
+from itertools import product
 
 import claasp
 from claasp import editor
@@ -35,12 +39,21 @@ from claasp.cipher_modules.inverse_cipher import (
 from claasp.cipher_modules.models.algebraic.algebraic_model import AlgebraicModel
 from claasp.components.cipher_output_component import CipherOutput
 from claasp.compound_xor_differential_cipher import convert_to_compound_xor_cipher
-from claasp.name_mappings import CIPHER_INVERSE_SUFFIX
+from claasp.name_mappings import CIPHER_INVERSE_SUFFIX, UNSATISFIABLE
 from claasp.rounds import Rounds
 
 tii_path = inspect.getfile(claasp)
 tii_dir_path = os.path.dirname(tii_path)
 TII_C_LIB_PATH = f"{tii_dir_path}/cipher/"
+
+
+def _values_or_one_bit(values, size):
+    if values is None:
+        return [1 << i for i in range(size)]
+    if not all(0 < value < 1 << size for value in values):
+        raise ValueError(f"plaintext_values, key_values and output_values must be nonzero and fit in "
+                         f"their size ({size} bits here)")
+    return list(values)
 
 
 class Cipher:
@@ -879,16 +892,16 @@ class Cipher:
         """
         return self._rounds.round_from_component_id(component_id)
 
-    def impossible_differential_search(self, technique="sat", solver="Kissat", scenario="single-key"):
+    def impossible_differential_search(self, technique="sat", solver=None, scenario="single-key", **options):
         """
-        Return a list of impossible differentials if there are any; otherwise return an empty list
-        INPUT:
+        Return a list of impossible differentials if there are any; otherwise return an empty list.
 
-        - ``technique`` -- **string**; {"sat", "smt", "milp", "cp"}: the technique to use for the search
-        - ``solver`` -- **string**; the name of the solver to use for the search
-        - ``scenario`` -- **string**; {"single-key", "variable-key", "related-key", "no-key"}: see :meth:`find_impossible_property`
+        See :meth:`find_impossible_property` for the arguments; ``options`` are ``plaintext_values``,
+        ``key_values`` and ``output_values``.
         """
-        return self.find_impossible_property(type="differential", technique=technique, solver=solver, scenario=scenario)
+        return self.find_impossible_property(
+            type="differential", technique=technique, solver=solver, scenario=scenario, **options
+        )
 
     def is_algebraically_secure(self, timeout):
         """
@@ -1625,26 +1638,45 @@ class Cipher:
             inputs_dictionary[name] = self.inputs_bit_size[i]
         return inputs_dictionary
 
-    def find_impossible_property(self, type, technique="sat", solver="kissat", scenario="single-key"):
+    def find_impossible_property(
+        self,
+        type,
+        technique="sat",
+        solver=None,
+        scenario="single-key",
+        plaintext_values=None,
+        key_values=None,
+        output_values=None,
+    ):
         """
-        From [SGLYTQH2017]_ : Finds impossible differentials or zero-correlation linear approximations (based on type)
-        by fixing the input and output iteratively to all possible Hamming weight 1 value, and asking the solver
-        to find a solution; if none is found, then the propagation is impossible.
-        Return a list of impossible differentials or zero_correlation linear approximations if there are any; otherwise return an empty list
+        Return the impossible differentials or the zero-correlation linear approximations found by a sweep.
 
-        Four scenarios, based on whether the cipher has a key input and, if so, which input differences are swept.
-        A "1-bit difference" is a difference with exactly one bit set (Hamming weight 1).
+        From [SGLYTQH2017]_: for every input and output value of the sweep, the solver is asked whether a trail
+        connects them, with no bound on the trail weight. If none exists the property is reported: the
+        differential is impossible, or the linear approximation has correlation zero. A property that holds only
+        because of the key schedule or of dependencies between rounds is not found this way.
 
-        - ``"single-key"`` -- the key difference is zero and the plaintext difference goes over all 1-bit values.
-        - ``"variable-key"`` -- the plaintext difference is zero and the key difference goes over all 1-bit values.
-        - ``"related-key"`` -- the plaintext difference and the key difference each go over zero and all 1-bit
-          values, in every combination except both zero. This covers the ``"single-key"`` and ``"variable-key"``
-          cases, plus the cases where one plaintext bit and one key bit are active together.
-        - ``"no-key"`` -- the plaintext difference goes over all 1-bit values and the key, if any, is not
+        By default the plaintext, key and output values are all values with exactly one bit set. Four scenarios
+        set which input values are swept:
+
+        - ``"single-key"`` -- the key difference is zero and the plaintext difference goes over the plaintext
+          values.
+        - ``"variable-key"`` -- the plaintext difference is zero and the key difference goes over the key values.
+        - ``"related-key"`` -- the plaintext difference goes over zero and the plaintext values, and the key
+          difference over zero and the key values, in every combination except both zero. This covers the
+          ``"single-key"`` and ``"variable-key"`` cases, plus the cases where both are nonzero.
+        - ``"no-key"`` -- the plaintext difference goes over the plaintext values and the key, if any, is not
           constrained. This is the scenario for keyless permutations and functions.
 
         ``"single-key"``, ``"variable-key"`` and ``"related-key"`` need a key input and raise ``ValueError``
-        without one. The output difference always goes over all 1-bit values.
+        without one.
+
+        For ``type="linear"`` only ``"single-key"`` and ``"no-key"`` are accepted; both leave the key mask
+        unconstrained, so the key schedule is replaced by independent round keys.
+
+        With ``technique="sat"``, no ``solver`` and ``pycryptosat`` installed, the model is built once and the
+        queries are solved incrementally (see ``get_xor_differential_trail_checker`` and
+        ``get_xor_linear_trail_checker`` of the SAT models); otherwise each query builds its own model.
 
         Each result of ``"single-key"`` and ``"no-key"`` is a pair ``(plaintext_difference, output_difference)``;
         each result of ``"variable-key"`` and ``"related-key"`` is a triple
@@ -1653,90 +1685,104 @@ class Cipher:
         INPUT:
 
         - ``type`` -- **string**; {"differential", "linear"}: the type of property to search for
-        - ``technique`` -- **string**; {"sat", "smt", "milp", "cp"}: the technique to use for the search
-        - ``solver`` -- **string**; the name of the solver to use for the search
-        - ``scenario`` -- **string** (default: ``"single-key"``); {"single-key", "variable-key", "related-key", "no-key"}
+        - ``technique`` -- **string** (default: ``"sat"``); {"sat", "smt", "milp", "cp"}: the technique to use
+        - ``solver`` -- **string** (default: `None`); the solver to use; `None` selects the incremental search
+          for ``"sat"`` and the default solver of ``technique`` otherwise
+        - ``scenario`` -- **string** (default: ``"single-key"``); {"single-key", "variable-key", "related-key",
+          "no-key"}
+        - ``plaintext_values`` -- **list** (default: `None`); the nonzero plaintext differences or masks to sweep,
+          as integers (most significant bit first); `None` selects all values with one bit set; not used by
+          ``"variable-key"``
+        - ``key_values`` -- **list** (default: `None`); the same for the key differences; used only by
+          ``"variable-key"`` and ``"related-key"``
+        - ``output_values`` -- **list** (default: `None`); the same for the output differences or masks
         """
-        from claasp.cipher_modules.models.utils import (
-            integer_to_bit_list,
-            set_fixed_variables,
-        )
-
-        model = self.model(technique, f"xor_{type}")
-        if type == "differential":
-            search_function = model.find_one_xor_differential_trail
-        else:
-            search_function = model.find_one_xor_linear_trail
-        last_component_id = self.all_components()[-1].id
-        impossible = []
+        self._check_impossible_property_arguments(type, scenario, plaintext_values, key_values)
         inputs_dictionary = self.inputs_size_to_dict()
-        plain_bits = inputs_dictionary[INPUT_PLAINTEXT]
-        has_key = INPUT_KEY in inputs_dictionary
-        key_bits = inputs_dictionary.get(INPUT_KEY, 0)
+        last_component_id = self.all_components()[-1].id
+        sizes = {
+            INPUT_PLAINTEXT: inputs_dictionary[INPUT_PLAINTEXT],
+            INPUT_KEY: inputs_dictionary.get(INPUT_KEY, 0),
+            last_component_id: self.output_bit_size,
+        }
+        plaintext_values = _values_or_one_bit(plaintext_values, sizes[INPUT_PLAINTEXT])
+        key_values = _values_or_one_bit(key_values, sizes[INPUT_KEY])
+        output_values = _values_or_one_bit(output_values, sizes[last_component_id])
+        if scenario == "variable-key":
+            input_values = [(0, k) for k in key_values]
+        elif scenario == "related-key":
+            input_values = [(p, k) for p in [0] + plaintext_values for k in [0] + key_values if p or k]
+        else:
+            input_values = [(p, 0) for p in plaintext_values]
+        fix_key = type == "differential" and scenario != "no-key"
+        trail_exists = self._xor_trail_checker(type, technique, solver, sizes)
+
+        impossible = []
+        for (plaintext_value, key_value), output_value in product(input_values, output_values):
+            values = {INPUT_PLAINTEXT: plaintext_value, last_component_id: output_value}
+            if fix_key:
+                values[INPUT_KEY] = key_value
+            if not trail_exists(values):
+                impossible.append((plaintext_value, key_value, output_value))
+        if scenario in ("single-key", "no-key"):
+            impossible = [(p, o) for p, _, o in impossible]
+        return impossible
+
+    def _check_impossible_property_arguments(self, type, scenario, plaintext_values, key_values):
+        types = ("differential", "linear")
+        if type not in types:
+            raise ValueError(f"unknown type {type!r}; expected one of {types}")
         scenarios = ("single-key", "variable-key", "related-key", "no-key")
         if scenario not in scenarios:
             raise ValueError(f"unknown scenario {scenario!r}; expected one of {scenarios}")
-        if scenario != "no-key" and not has_key:
+        if type == "linear" and scenario in ("variable-key", "related-key"):
+            raise ValueError(f"scenario={scenario!r} is not defined for type='linear'; "
+                             "use 'single-key' (key mask unconstrained) or 'no-key'")
+        if scenario != "no-key" and INPUT_KEY not in self.inputs:
             raise ValueError(f"scenario={scenario!r} requires a cipher with a key input; this cipher has none "
                              "(use scenario='no-key' for a keyless permutation or function)")
+        ignored = {"variable-key": "plaintext_values", "single-key": "key_values", "no-key": "key_values"}.get(scenario)
+        if ignored and {"plaintext_values": plaintext_values, "key_values": key_values}[ignored] is not None:
+            raise ValueError(f"{ignored} is not used by scenario={scenario!r}")
 
-        # Input differences to sweep, as (plaintext_difference, key_difference) pairs.
-        plaintext_1_bit = [1 << i for i in range(plain_bits)]
-        key_1_bit = [1 << i for i in range(key_bits)]
-        if scenario == "variable-key":
-            input_differences = [(0, k) for k in key_1_bit]
-        elif scenario == "related-key":
-            input_differences = [(p, k) for p in [0] + plaintext_1_bit for k in [0] + key_1_bit if p or k]
-        else:
-            input_differences = [(p, 0) for p in plaintext_1_bit]
+    def _xor_trail_checker(self, type, technique, solver, sizes):
+        if technique == "sat" and solver is None:
+            if importlib.util.find_spec("pycryptosat") is not None:
+                return getattr(self.model("sat", f"xor_{type}"), f"get_xor_{type}_trail_checker")()
+            warnings.warn("pycryptosat is not installed: each query builds and solves its own SAT model")
+        return partial(self._xor_trail_exists, type, technique, solver, sizes)
 
-        for plaintext_difference, key_difference in input_differences:
-            for output_bit_position in range(plain_bits):
-                output_difference = 1 << output_bit_position
-                fixed_values = []
-                if scenario != "no-key":
-                    fixed_values.append(
-                        set_fixed_variables(
-                            INPUT_KEY,
-                            "equal",
-                            list(range(key_bits)),
-                            integer_to_bit_list(key_difference, key_bits, "big"),
-                        )
-                    )
-                fixed_values.append(
-                    set_fixed_variables(
-                        INPUT_PLAINTEXT,
-                        "equal",
-                        list(range(plain_bits)),
-                        integer_to_bit_list(plaintext_difference, plain_bits, "big"),
-                    )
-                )
-                fixed_values.append(
-                    set_fixed_variables(
-                        last_component_id,
-                        "equal",
-                        list(range(plain_bits)),
-                        integer_to_bit_list(output_difference, plain_bits, "big"),
-                    )
-                )
-                solution = search_function(fixed_values, solver_name=solver)
-                if solution["status"] == "UNSATISFIABLE":
-                    if scenario in ("variable-key", "related-key"):
-                        impossible.append((plaintext_difference, key_difference, output_difference))
-                    else:
-                        impossible.append((plaintext_difference, output_difference))
-        return impossible
+    def _xor_trail_exists(self, type, technique, solver, sizes, values):
+        # The find_one_xor_*_trail methods of the SAT, SMT and CP models bound the trail weight by the smallest
+        # input size by default, which would report every property whose trails are heavier as impossible. SAT and
+        # SMT drop the bound with -1; CP needs a bound above the largest possible trail weight. MILP has no default.
+        from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 
-    def zero_correlation_linear_search(self, technique="sat", solver="Kissat", scenario="single-key"):
+        fixed_values = [
+            set_fixed_variables(component_id, "equal", list(range(sizes[component_id])),
+                                integer_to_bit_list(value, sizes[component_id], "big"))
+            for component_id, value in values.items()
+        ]
+        bound = {
+            "sat": {"upper_bound": -1},
+            "smt": {"upper_bound": -1},
+            "cp": {"upper_bound": sum(component.output_bit_size for component in self.all_components())},
+        }.get(technique, {})
+        solver_option = {} if solver is None else {"solver_name": solver}
+        model = self.model(technique, f"xor_{type}")
+        status = getattr(model, f"find_one_xor_{type}_trail")(fixed_values, **bound, **solver_option)["status"]
+        return status != UNSATISFIABLE
+
+    def zero_correlation_linear_search(self, technique="sat", solver=None, scenario="single-key", **options):
         """
-        Return a list of zero_correlation linear approximations if there are any; otherwise return an empty list
-        INPUT:
+        Return a list of zero-correlation linear approximations if there are any; otherwise return an empty list.
 
-        - ``technique`` -- **string**; {"sat", "smt", "milp", "cp"}: the technique to use for the search
-        - ``solver`` -- **string**; the name of the solver to use for the search
-        - ``scenario`` -- **string**; {"single-key", "variable-key", "related-key", "no-key"}: see :meth:`find_impossible_property`
+        See :meth:`find_impossible_property` for the arguments; ``scenario`` is ``"single-key"`` or ``"no-key"``,
+        and ``options`` are ``plaintext_values`` and ``output_values``.
         """
-        return self.find_impossible_property(type="linear", technique=technique, solver=solver, scenario=scenario)
+        return self.find_impossible_property(
+            type="linear", technique=technique, solver=solver, scenario=scenario, **options
+        )
 
     def convert_to_compound_xor_cipher(self):
         convert_to_compound_xor_cipher(self)

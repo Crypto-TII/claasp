@@ -1097,3 +1097,11 @@ def test_find_lowest_weight_xor_differential_trail_with_matsui_bounds_related_ke
         matsui_weights.append(int(matsui["total_weight"]))
     assert classical_weights == lowest_weights
     assert matsui_weights == lowest_weights
+
+
+def test_get_xor_differential_trail_checker_without_default_single_key_values():
+    pytest.importorskip("pycryptosat")
+    # the key difference must stay free: a nonzero key difference with a zero plaintext difference has a trail
+    speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=1)
+    has_trail = SatXorDifferentialModel(speck).get_xor_differential_trail_checker()
+    assert has_trail({"plaintext": 0, "key": 0x0001})
