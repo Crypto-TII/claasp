@@ -19,6 +19,7 @@ import itertools
 import math
 import subprocess
 import time
+import warnings
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -72,16 +73,24 @@ def get_solver_status(solver_name, solver_process):
     """
     Return SATISFIABLE, UNSATISFIABLE or UNKNOWN, as MiniZinc, run as ``solver_process``, answered; else raise.
 
-    A run with solutions is SATISFIABLE, even if a time limit stopped it before it found all of them or the best one.
-    A run stopped (e.g. by its time limit) before the first solution is UNKNOWN; it used to be read as SATISFIABLE,
-    with no solution. Anything else (an exit code other than 0, e.g. an error or a crash, or no status) is no answer
-    and raises ``SolverCrashedError``.
+    A run with solutions is SATISFIABLE, even if a time limit stopped it before it found all of them or the best one,
+    or if it then ended with an error (each solution printed is complete). A run stopped (e.g. by its time limit)
+    before the first solution is UNKNOWN; it used to be read as SATISFIABLE, with no solution. Anything else (killed,
+    an exit code other than 0 without solutions, e.g. an error or a crash, or no status) is no answer and raises
+    ``SolverCrashedError``.
     """
     lines = [line.strip() for line in solver_process.stdout.splitlines()]
-    if solver_process.returncode != 0:
+    if solver_process.returncode < 0:
         reason = "failed"
     elif SOLUTION_SEPARATOR in lines:
+        if solver_process.returncode != 0:
+            warnings.warn(
+                f"{solver_name} ended with exit code {solver_process.returncode} after printing solutions, which are "
+                f"returned; end of stderr: {solver_process.stderr[-500:]}"
+            )
         return SATISFIABLE
+    elif solver_process.returncode != 0:
+        reason = "failed"
     elif any(status in lines for status in UNSATISFIABLE_STATUSES):
         return UNSATISFIABLE
     elif UNKNOWN_STATUS in lines:
@@ -101,7 +110,9 @@ def get_solver_result_status(solver_name, result):
     """
     if result.status in SATISFIABLE_RESULTS:
         return SATISFIABLE
-    if result.status == Status.UNSATISFIABLE:
+    # UNBOUNDED is also how the interface reads "=====UNSATorUNBOUNDED=====" (e.g. from MIP solvers), unsatisfiable
+    # as a minimized weight (at least 0) cannot be unbounded
+    if result.status in (Status.UNSATISFIABLE, Status.UNBOUNDED):
         return UNSATISFIABLE
     if result.status == Status.UNKNOWN:
         return UNKNOWN
