@@ -724,12 +724,17 @@ def test_diff_lin_chacha_permutation_cases(
 
 
 def test_optimal_semi_deterministic_differential_linear_trail_siphash():
+    """
+    Goal: CP-SAT finds the optimal semi-deterministic differential-linear trail of a small SipHash.
 
-
-    siphash = SiphashMAC(message_byte_size=15, compression_rounds=2, finalization_rounds=1)
-    # Siphash has 6 rounds (0..5). With no top part, split as 0/5/1.
+    Method: SipHash-1-1 is small enough for CP-SAT to prove the optimum in about 40 s with 4 processes (the time limit
+    only guards against a hang); its weight, 6, is also the lowest weight found by the SAT differential-linear model
+    with a semi-deterministic truncated middle part.
+    """
+    siphash = SiphashMAC(message_byte_size=15, compression_rounds=1, finalization_rounds=1)
+    # Siphash has 4 rounds (0..3). With no top part, split as 0/3/1.
     first_cryptanalytic_round = 0
-    top_len, middle_len, bottom_len = 0, 5, 1
+    top_len, middle_len, bottom_len = 0, 3, 1
 
     top_rounds = range(first_cryptanalytic_round, first_cryptanalytic_round + top_len)
     middle_rounds = range(first_cryptanalytic_round + top_len, first_cryptanalytic_round + top_len + middle_len)
@@ -804,7 +809,7 @@ def test_optimal_semi_deterministic_differential_linear_trail_siphash():
         solver_name=CPSAT,
         solve_external=True,
         num_of_processors=4,
-        timelimit=70000,
+        timelimit=600000,
         include_non_optimal_solutions=True
     )
 
@@ -816,3 +821,4 @@ def test_optimal_semi_deterministic_differential_linear_trail_siphash():
     print("Status:", trail["status"])
     print("Total weight:", trail["total_weight"])
     assert trail["status"] == SATISFIABLE
+    assert float(trail["total_weight"]) == 6.0
