@@ -459,6 +459,61 @@ Let's now perform the same search, but with a fixed plaintext mask value:
 .. literalinclude:: _build/heys_linear_tutorial_constraint_trail_terminal.txt
    :language: text
 
+6) Recover the hand-built trail of Section C
+--------------------------------------------
+
+To recover the trail built by hand in Section C, we constrain the plaintext mask to :math:`P_5 \oplus P_7 \oplus P_8` (``0x0B00``)
+and the output mask to :math:`U_{4,6} \oplus U_{4,8} \oplus U_{4,14} \oplus U_{4,16}` (``0x0505``).
+Bits are numbered from 1 starting at the most significant bit.
+
+.. plot::
+   :context: reset
+   :nofigs:
+   :include-source:
+
+   from claasp.primitives import Heys
+   from claasp.analysis import Constraints
+
+   heys = Heys(number_of_rounds=3)
+
+   constraints = (
+      Constraints()
+      .equal("plaintext", 0b0000101100000000)
+      .equal("output",    0b0000010100000101)
+   )
+
+   trails = heys.analysis.find_all_xor_linear_trails_with_weight_at_most(
+      minimum_weight=3.8,
+      maximum_weight=4.2,
+      constraints=constraints,
+   )
+
+.. code-block:: python
+
+   trails.to_terminal(value_format="dot_one", details=True)
+
+That trail has bias :math:`\frac{1}{32}`, i.e. correlation :math:`2^{-4}` and weight 4.
+We therefore enumerate all trails with these masks and weight in :math:`[3.8, 4.2]`, which lets us check whether it is the only one.
+
+.. plot::
+   :context:
+   :nofigs:
+   :include-source: false
+
+   from io import StringIO
+   from pathlib import Path
+
+   output = StringIO()
+   trails.to_terminal(file=output, value_format="dot_one", details=True)
+
+   Path("_build").mkdir(exist_ok=True)
+   Path("_build/heys_linear_tutorial_paper_trail_terminal.txt").write_text(output.getvalue(), encoding="utf-8")
+
+.. literalinclude:: _build/heys_linear_tutorial_paper_trail_terminal.txt
+   :language: text
+
+The search returns a single trail with weight 4.
+
 E) Summary of Linear Cryptanalysis
 ==================================
 
