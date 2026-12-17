@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from claasp.cipher_modules.models.sat.sat_model import SatModel
@@ -198,3 +200,48 @@ def test_parallel_counter_branch():
     assert variables
     assert constraints
     assert any(variable.startswith("r_") for variable in variables)
+
+
+def _satisfiable_hamming_weights(variables, clauses):
+    """
+    Return the numbers of 1s of the values of ``variables`` that satisfy every clause, with some value of the other
+    variables of the clauses. A clause is a string of literals x or -x separated by spaces.
+    """
+    clauses = [clause.split() for clause in clauses]
+    auxiliary_variables = sorted({literal.lstrip("-") for clause in clauses for literal in clause} - set(variables))
+    hamming_weights = set()
+    for values in itertools.product((0, 1), repeat=len(variables) + len(auxiliary_variables)):
+        assignment = dict(zip(variables + auxiliary_variables, values))
+        # a literal x is true when x is 1, a literal -x when x is 0
+        if all(
+            any(assignment[literal.lstrip("-")] != literal.startswith("-") for literal in clause) for clause in clauses
+        ):
+            hamming_weights.add(sum(values[: len(variables)]))
+    return hamming_weights
+
+
+@pytest.mark.parametrize("greater_or_equal", [False, True])
+def test_sequential_counter_algorithm_with_every_small_number_of_variables_and_limit(greater_or_equal):
+    """
+    The sequential counter allows exactly the assignments satisfying its limit, for every small case.
+
+    Goal: "at most w" (or "at least w" for greater_or_equal) of n variables must allow exactly the assignments whose
+    number of 1s respects the limit, for n from 0 to 3 and w from -1 to 5. These include the limits handled without
+    the counter (no variables, w = 0, w >= n and impossible limits), several of which used to raise an IndexError.
+
+    Method: brute force. Every value of the n variables and of the counter's own variables is tried against the
+    CNF clauses returned; the numbers of 1s among the n variables in the satisfying assignments must be exactly
+    the numbers allowed by the limit.
+    """
+    sat = SatModel(SpeckBlockCipher(number_of_rounds=1))
+    for number_of_variables in range(4):
+        variables = [f"hw_{i}" for i in range(number_of_variables)]
+        for weight in range(-1, 6):
+            _, clauses = sat._sequential_counter_algorithm(variables, weight, "dummy", greater_or_equal)
+            # the numbers of 1s among the n variables allowed by the limit
+            expected = {
+                hamming_weight
+                for hamming_weight in range(number_of_variables + 1)
+                if (hamming_weight >= weight if greater_or_equal else hamming_weight <= weight)
+            }
+            assert _satisfiable_hamming_weights(variables, clauses) == expected, (number_of_variables, weight)

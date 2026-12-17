@@ -367,6 +367,18 @@ class SatModel(CandidateValidationMixin):
             minus = ""
         else:
             minus = "-"
+        # From here on, the constraint is "at most ``weight`` of the n counted bits are 1", a counted bit being x, or
+        # not x for greater_or_equal (``f"{minus}{x}"`` is the literal saying that the counted bit is 0).
+        # The encoding below needs n >= 2 and 1 <= weight <= n - 1; the other limits need no counter:
+        # - a limit below 0 (e.g. at least w > n) makes the model unsatisfiable, with the clauses d and not d;
+        if weight < 0:
+            return [f"{dummy_id}_false"], [f"{dummy_id}_false", f"-{dummy_id}_false"]
+        # - a limit of n or more (at most w >= n, or at least w <= 0) adds nothing;
+        if weight >= n:
+            return [], []
+        # - a limit of 0 (at most 0, or at least n) fixes every counted bit to 0.
+        if weight == 0:
+            return [], [f"{minus}{variable}" for variable in hw_list]
         dummy_variables = [[f"{dummy_id}_{i}_{j}" for j in range(weight)] for i in range(n - 1)]
         constraints = [f"{minus}{hw_list[0]} {dummy_variables[0][0]}"]
         constraints.extend([f"-{dummy_variables[0][j]}" for j in range(1, weight)])
