@@ -393,17 +393,13 @@ class SmtModel(CandidateValidationMixin):
         EXAMPLES::
 
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-            sage: from claasp.cipher_modules.models.smt.smt_model import SmtModel
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
             sage: speck = SpeckBlockCipher(number_of_rounds=4)
-            sage: smt = SmtModel(speck)
-            sage: smt.solve('xor_differential') # random
-            {'cipher_id': 'speck_p32_k64_o32_r4',
-             'model_type': 'xor_differential',
-             'solver_name': 'Z3_EXT',
-             'solving_time_seconds': 0.0,
-             'memory_megabytes': 0.09,
-             'components_values': {},
-             'total_weight': None}
+            sage: smt = SmtXorDifferentialModel(speck)
+            sage: smt.build_xor_differential_trail_model()
+            sage: solution = smt.solve('xor_differential', solver_name='Z3_EXT')
+            sage: solution['solver_name'], solution['status']
+            ('Z3_EXT', 'SATISFIABLE')
         """
         solver_specs = [specs for specs in solvers.SMT_SOLVERS_EXTERNAL if specs["solver_name"] == solver_name.upper()][
             0
