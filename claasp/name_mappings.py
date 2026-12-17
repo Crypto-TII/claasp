@@ -48,3 +48,5 @@ CIPHER_INVERSE_SUFFIX = "_inverse"
 # models
 SATISFIABLE = "SATISFIABLE"
 UNSATISFIABLE = "UNSATISFIABLE"
+# the solver stopped (e.g. at its time limit) before finding a solution or proving that there is none
+UNKNOWN = "UNKNOWN"

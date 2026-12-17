@@ -20,7 +20,7 @@ import time as tm
 import warnings
 from copy import deepcopy
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, check_solver_answer
+from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, UNKNOWN_STATUS, get_solver_status
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model import MznXorDifferentialModel
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_number_of_active_sboxes_model import (
     MznXorDifferentialNumberOfActiveSboxesModel,
@@ -31,7 +31,7 @@ from claasp.cipher_modules.models.cp.solvers import (
 )
 from claasp.cipher_modules.models.utils import convert_solver_solution_to_dictionary
 from claasp.editor import get_key_schedule_component_ids
-from claasp.name_mappings import UNSATISFIABLE, WORD_OPERATION, XOR_DIFFERENTIAL
+from claasp.name_mappings import UNKNOWN, UNSATISFIABLE, WORD_OPERATION, XOR_DIFFERENTIAL
 
 
 class MznXorDifferentialFixingNumberOfActiveSboxesModel(
@@ -482,6 +482,9 @@ class MznXorDifferentialFixingNumberOfActiveSboxesModel(
         first_step_solution, solve_time = self.solve_model(
             "xor_differential_first_step", first_step_solver_name, num_of_processors, timelimit
         )
+        if UNKNOWN_STATUS in first_step_solution:
+            # the solver stopped (e.g. at its time limit) before finding the active S-boxes or proving there are none
+            return UNKNOWN
         start = tm.time()
         self.build_xor_differential_trail_second_step_model(weight, fixed_variables)
         end = tm.time()
@@ -509,6 +512,8 @@ class MznXorDifferentialFixingNumberOfActiveSboxesModel(
                 first_step_all_solutions, solve_first_step_time = self.solve_model(
                     "xor_differential_first_step_find_all_solutions", first_step_solver_name
                 )
+                if UNKNOWN_STATUS in first_step_all_solutions:
+                    return UNKNOWN
                 solve_time += solve_first_step_time
                 table_of_solutions = self.generate_table_of_solutions(first_step_all_solutions)
                 command_options["options"].insert(0, "-a")
@@ -530,11 +535,14 @@ class MznXorDifferentialFixingNumberOfActiveSboxesModel(
             model = self.assemble_model(parts)
             solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
             # before parsing the output, which has no solution and no status if the solver gave no answer
-            check_solver_answer(second_step_solver_name, solver_process)
+            status = get_solver_status(second_step_solver_name, solver_process)
 
             solver_output = solver_process.stdout.splitlines()
 
-            if any(UNSATISFIABLE in line for line in solver_output):
+            if status == UNKNOWN:
+                # the solver stopped (e.g. at its time limit) before a trail: nothing is proved for this count
+                return UNKNOWN
+            if status == UNSATISFIABLE:
                 if weight == -1:
                     # weight == -1 means we are only fixing the number of active S-boxes (first
                     # step): an UNSAT result here only rules out this particular count, not the
@@ -615,8 +623,8 @@ class MznXorDifferentialFixingNumberOfActiveSboxesModel(
             command.extend(command_options[key])
         command.remove("--solver-statistics")
         solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
-        # before the output is used as solutions, which it has not if the solver gave no answer
-        check_solver_answer(solver_name, solver_process)
+        # raises if the solver gave no answer; an UNSATISFIABLE or UNKNOWN answer stays in the output for the caller
+        get_solver_status(solver_name, solver_process)
         solution = []
         temp = []
         for c in solver_process.stdout:
