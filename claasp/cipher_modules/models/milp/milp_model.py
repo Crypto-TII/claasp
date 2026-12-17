@@ -57,7 +57,9 @@ from claasp.cipher_modules.models.milp.utils.milp_name_mappings import (
     MILP_DEFAULT_WEIGHT_PRECISION,
 )
 from claasp.cipher_modules.models.milp.utils.utils import (
+    _check_internal_solver_infeasibility,
     _get_data,
+    _get_external_solver_status,
     _parse_external_solver_output,
     _write_model_to_lp_file,
 )
@@ -144,6 +146,7 @@ def get_input_output_variables(component):
 
 
 def _run_and_stream_output(command, process_line):
+    """Return the finished process of ``command``, passing each line of its output to ``process_line``."""
     # stderr goes to a file, so that the solver cannot block on a full stderr pipe while stdout is being read; the
     # command runs in its own process group, so that the solver, started by the shell, can be stopped with the shell
     with tempfile.TemporaryFile(mode="w+") as errors_file:
@@ -161,7 +164,7 @@ def _run_and_stream_output(command, process_line):
                 process.wait()
                 raise
         errors_file.seek(0)
-        return "".join(output_lines), errors_file.read()
+        return subprocess.CompletedProcess(command, process.returncode, "".join(output_lines), errors_file.read())
 
 
 class MilpModel(CandidateValidationMixin):
@@ -410,25 +413,30 @@ class MilpModel(CandidateValidationMixin):
         if progress_log is None:
             solver_process = subprocess.run(command, capture_output=True, shell=True, text=True)
             peak_memory = tracemalloc.get_traced_memory()[1]
-            solver_output, solver_errors = solver_process.stdout, solver_process.stderr
         else:
             try:
-                solver_output, solver_errors = _run_and_stream_output(command, progress_log.process_line)
+                solver_process = _run_and_stream_output(command, progress_log.process_line)
             finally:
                 progress_log.finish_solver_run()
             peak_memory = progress_log.peak_memory_without_logging()
         milp_memory = peak_memory / 10**6
         tracemalloc.stop()
 
-        if solver_errors:
-            raise MIPSolverException("Make sure that the solver is correctly installed.")
+        try:
+            # before reading the output and the solution file, which are incomplete if the solver gave no answer
+            status = _get_external_solver_status(solver_specs, solver_process)
+            solver_output = solver_process.stdout
 
-        if "memory" in solver_specs:
-            milp_memory = _get_data(solver_specs["keywords"]["memory"], solver_output)
+            if "memory" in solver_specs:
+                milp_memory = _get_data(solver_specs["keywords"]["memory"], solver_output)
 
-        return _parse_external_solver_output(
-            self, solver_specs, model_type, solution_file_path, solver_output
-        ) + (milp_memory,)
+            return _parse_external_solver_output(
+                self, solver_specs, model_type, solution_file_path, solver_output, status
+            ) + (milp_memory,)
+        finally:
+            # also when the solver gave no answer, in which case it may not have written the solution file
+            if os.path.exists(solution_file_path):
+                os.remove(solution_file_path)
 
     def _solve_with_internal_solver(self, progress_log=None):
         mip = self._model
@@ -445,6 +453,8 @@ class MilpModel(CandidateValidationMixin):
             status = SATISFIABLE
 
         except MIPSolverException as milp_exception:
+            # raises unless the exception proves that the model has no solution
+            _check_internal_solver_infeasibility(milp_exception)
             print(milp_exception)
         finally:
             if progress_log is None:
@@ -492,11 +502,12 @@ class MilpModel(CandidateValidationMixin):
 
             solver_name_in_solution = solver_choice
             model_path = _write_model_to_lp_file(self, model_type)
-            solution_file_path, status, objective_value, components_values, milp_time, milp_memory = (
-                self._solve_with_external_solver(model_type, model_path, solver_choice, progress_log)
-            )
-            os.remove(model_path)
-            os.remove(f"{solution_file_path}")
+            try:
+                _, status, objective_value, components_values, milp_time, milp_memory = (
+                    self._solve_with_external_solver(model_type, model_path, solver_choice, progress_log)
+                )
+            finally:
+                os.remove(model_path)
         else:
             objective_value = None
             components_values = None

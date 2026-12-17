@@ -152,14 +152,19 @@ def test_find_one_xor_linear_trail_with_fixed_weight_with_external_solver():
 def test_find_one_xor_linear_trail_with_fixed_weight_with_supported_but_not_installed_external_solver():
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
     milp = MilpXorLinearModel(speck)
-    with pytest.raises(MIPSolverException):
+    # the shell cannot find the solver: exit code 127
+    with pytest.raises(MIPSolverException, match=r"CPLEX_EXT failed \(exit code 127\)"):
         milp.find_one_xor_linear_trail(lower_bound=1, upper_bound=1, external_solver_name="cplex_ext")
 
 
-def test_find_one_xor_linear_trail_with_fixed_weight_with_installed_external_solver_but_missing_license():
+def test_find_one_xor_linear_trail_with_fixed_weight_with_installed_external_solver_but_missing_license(
+    monkeypatch, tmp_path
+):
+    # gurobi_cl writes gurobi.log in the working directory
+    monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
     milp = MilpXorLinearModel(speck)
-    with pytest.raises(MIPSolverException):
+    with pytest.raises(MIPSolverException, match=r"(?s)GUROBI_EXT failed \(exit code 1\).*No Gurobi license found"):
         milp.find_one_xor_linear_trail(lower_bound=1, upper_bound=1, external_solver_name="Gurobi_ext")
 
 

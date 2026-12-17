@@ -42,6 +42,7 @@ from claasp.cipher_modules.models.milp.utils.utils import (
     _set_weight_precision,
     _string_to_hex,
 )
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import (
     get_bit_bindings,
     get_single_key_scenario_format_for_fixed_values,
@@ -384,6 +385,9 @@ class MilpXorLinearModel(MilpModel):
                 number_new_constraints += len(fix_var_constraints)
                 for constraint in fix_var_constraints:
                     mip.add_constraint(constraint)
+            except SolverCrashedError:
+                # a solver giving no answer is no proof that there are no more trails
+                raise
             except Exception:
                 looking_for_other_solutions = 0
             finally:
@@ -485,6 +489,9 @@ class MilpXorLinearModel(MilpModel):
                 fix_var_constraints = self.exclude_variables_value_xor_linear_constraints(fixed_variables)
                 for constraint in fix_var_constraints:
                     mip.add_constraint(constraint)
+            except SolverCrashedError:
+                # a solver giving no answer is no proof that there are no more trails
+                raise
             except Exception:
                 looking_for_other_solutions = 0
             finally:

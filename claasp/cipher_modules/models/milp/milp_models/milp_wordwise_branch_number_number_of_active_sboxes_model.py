@@ -18,6 +18,7 @@
 import time
 
 from sage.matrix.constructor import Matrix
+from sage.numerical.mip import MIPSolverException
 from sage.rings.finite_rings.finite_field_constructor import FiniteField as GF
 
 from claasp.cipher_modules.component_analysis_tests import (
@@ -27,6 +28,7 @@ from claasp.cipher_modules.component_analysis_tests import (
 )
 from claasp.cipher_modules.models.milp.milp_model import MilpModel
 from claasp.cipher_modules.models.milp.solvers import SOLVER_DEFAULT, SOLVER_INTERNAL_DEFAULT
+from claasp.cipher_modules.models.milp.utils.utils import _check_internal_solver_infeasibility
 from claasp.cipher_modules.models.utils import convert_solver_solution_to_dictionary
 from claasp.name_mappings import MIX_COLUMN, SBOX
 
@@ -330,8 +332,9 @@ class MilpWordwiseBranchNumberNumberOfActiveSboxesModel(MilpModel):
         try:
             objective_value = mip.solve()
             status = "SATISFIABLE"
-        except Exception:
-            pass
+        except MIPSolverException as milp_exception:
+            # raises unless the exception proves that the model has no solution
+            _check_internal_solver_infeasibility(milp_exception)
         solve_time = time.time() - solve_start
 
         solution = convert_solver_solution_to_dictionary(
