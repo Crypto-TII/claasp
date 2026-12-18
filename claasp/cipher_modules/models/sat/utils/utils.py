@@ -53,8 +53,9 @@ import subprocess
 import time
 
 from claasp.cipher_modules.models.sat import solvers
-from claasp.cipher_modules.models.solver_errors import SolverCrashedError
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+from claasp.name_mappings import SATISFIABLE, UNKNOWN, UNSATISFIABLE
 
 # ----------------- #
 #    - General -    #
@@ -152,7 +153,11 @@ def _cms_satisfiability_checker(model_constraints, fix_function, cipher):
                 raise ValueError(f"value {value} of {component_id!r} does not fit in {len(variable_ids)} bits")
             bits = integer_to_bit_list(value, len(variable_ids), "big")
             assumptions.extend(i if bit else -i for i, bit in zip(variable_ids, bits) if i is not None)
-        return solver.solve(assumptions)[0]
+        satisfiable = solver.solve(assumptions)[0]
+        if satisfiable is None:
+            # CryptoMiniSat stopped before deciding: read as unsatisfiable, the property would be called impossible
+            raise SolverInconclusiveError(f"CryptoMiniSat answered UNKNOWN for {values}")
+        return satisfiable
 
     return is_satisfiable
 
@@ -806,16 +811,24 @@ def incompatibility(incompatibility_var, forward_var, backward_var):
 # ---------------------------- #
 
 
+# the answers of the solvers that stopped before deciding (e.g. at a limit given in their options, or interrupted)
+_UNKNOWN_ANSWERS = ("UNKNOWN", "INDETERMINATE")
+
+
 def _answer_or_raise(solver_name, status, solver_process):
     """
-    Return ``status`` if it is a solver's answer, SATISFIABLE or UNSATISFIABLE; raise a SolverCrashedError otherwise.
+    Return the answer of a solver, SATISFIABLE, UNSATISFIABLE or UNKNOWN, from its ``status``; raise a
+    SolverCrashedError if it is not an answer.
 
-    ``status`` is ``None`` when the solver printed no status: it crashed or was killed. Any other status (e.g. UNKNOWN
-    or INDETERMINATE, when a limit was reached) is no answer either: reading it as unsatisfiable would be wrong.
-    It is checked before anything else is read from the output, which is incomplete when the solver failed.
+    UNKNOWN (``INDETERMINATE`` for MiniSat) means that the solver stopped before deciding, e.g. at a limit: it is an
+    answer, but reading it as unsatisfiable would be wrong. ``status`` is ``None`` when the solver printed no status:
+    it crashed or was killed. It is checked before anything else is read from the output, which is incomplete when the
+    solver failed.
     """
-    if status in ("SATISFIABLE", "UNSATISFIABLE"):
+    if status in (SATISFIABLE, UNSATISFIABLE):
         return status
+    if status in _UNKNOWN_ANSWERS:
+        return UNKNOWN
     reason = "printed no status line" if status is None else f"answered {status}"
     raise SolverCrashedError.from_process(solver_name, reason, solver_process)
 
@@ -838,6 +851,9 @@ def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_stri
     solver_process = subprocess.run(command, input=dimacs_input, capture_output=True, text=True)
     solver_output = solver_process.stdout.splitlines()
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    if status_line is None and "c UNKNOWN" in solver_output:
+        # CaDiCaL prints no status line when it stops at a limit, only this comment
+        status_line = "s UNKNOWN"
     status = _answer_or_raise(solver_name, status_line.split()[1] if status_line else None, solver_process)
     values = []
     if status == "SATISFIABLE":
@@ -921,8 +937,10 @@ def run_parkissat(solver_specs, options, dimacs_input, input_file_name):
     # ParKissat is a parallel solver: comment lines (c ...) may appear before the
     # status line in any order depending on thread scheduling.
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
-    _answer_or_raise(solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process)
-    status, values = parse_parkissat_output(solver_output, status_line)
+    status = _answer_or_raise(
+        solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process
+    )
+    _, values = parse_parkissat_output(solver_output, status_line)
 
     return status, solver_time, solver_memory, values
 
@@ -1004,6 +1022,10 @@ def run_mallob(solver_specs, options, dimacs_input, input_file_name):
         os.remove(input_file_name)
     solver_output = solver_process.stdout.splitlines()
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    if status_line is None and any(" TIMEOUT/UNKNOWN #" in line for line in solver_output):
+        # Mallob prints no status line when a job stops at its limit (e.g. -jwl), only a comment such as
+        # "c 1.020 0 TIMEOUT/UNKNOWN #1 rev. 0 1.013753 <= [0]"
+        status_line = "s UNKNOWN"
     status = _answer_or_raise(
         solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process
     )
@@ -1039,7 +1061,7 @@ def run_yices(solver_specs, options, dimacs_input, input_file_name):
     solver_output = solver_process.stdout.splitlines()
     # Yices prints its answer, sat, unsat or unknown, on the first line
     first_line = solver_output[0] if solver_output else None
-    answer = {"sat": "SATISFIABLE", "unsat": "UNSATISFIABLE"}.get(first_line, first_line)
+    answer = {"sat": SATISFIABLE, "unsat": UNSATISFIABLE, "unknown": UNKNOWN}.get(first_line, first_line)
     status = _answer_or_raise(solver_specs["solver_name"], answer, solver_process)
     solver_time = _get_data(solver_specs["keywords"]["time"], solver_stats)
     solver_memory = _get_data(solver_specs["keywords"]["memory"], solver_stats)

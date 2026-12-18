@@ -5,11 +5,23 @@ import pytest
 from claasp.cipher_modules.models.sat.sat_model import SatModel
 from claasp.cipher_modules.models.sat.sat_models.sat_cipher_model import SatCipherModel
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model import SatXorDifferentialModel
-from claasp.cipher_modules.models.sat.solvers import CRYPTOMINISAT, CRYPTOMINISAT_EXT, KISSAT_EXT, PARKISSAT_EXT
+import claasp.cipher_modules.models.sat.sat_model as sat_model_module
+from claasp.cipher_modules.models.sat.solvers import (
+    CADICAL_EXT,
+    CRYPTOMINISAT,
+    CRYPTOMINISAT_EXT,
+    GLUCOSE_EXT,
+    KISSAT_EXT,
+    MALLOB_EXT,
+    MINISAT_EXT,
+    PARKISSAT_EXT,
+)
+from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.block_ciphers.tea_block_cipher import TeaBlockCipher
+from claasp.name_mappings import UNKNOWN, UNSATISFIABLE
 
 
 def test_solve():
@@ -245,3 +257,71 @@ def test_sequential_counter_algorithm_with_every_small_number_of_variables_and_l
                 if (hamming_weight >= weight if greater_or_equal else hamming_weight <= weight)
             }
             assert _satisfiable_hamming_weights(variables, clauses) == expected, (number_of_variables, weight)
+
+
+def _hard_xor_differential_model():
+    """Return the model of the 7-round Speck32/64 trails of weight at most 17: none (the lowest is 21), hard to tell."""
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=7))
+    sat.build_xor_differential_trail_model(weight=17)
+    return sat
+
+
+# options stopping each solver at a limit, long before it decides: what each one then prints differs
+STOPPING_OPTIONS = {
+    KISSAT_EXT: ["--conflicts=10"],  # s UNKNOWN
+    CRYPTOMINISAT_EXT: ["--maxconfl", "10"],  # s INDETERMINATE, exit code 15
+    CADICAL_EXT: ["-c", "10"],  # no status line, only "c UNKNOWN"
+    GLUCOSE_EXT: ["-cpu-lim=1"],  # s INDETERMINATE
+    MINISAT_EXT: ["-cpu-lim=1"],  # INDETERMINATE, on the last line
+    MALLOB_EXT: ["-jwl=1"],  # no status line, only a comment "TIMEOUT/UNKNOWN #1 ..."
+}
+
+
+@pytest.mark.parametrize("solver_name", list(STOPPING_OPTIONS))
+def test_solve_with_a_solver_stopping_before_deciding(solver_name):
+    """
+    Goal: a solver stopping before deciding, e.g. at a limit given in its options, gives the status UNKNOWN when it is
+    allowed, and otherwise raises SolverInconclusiveError, instead of a SolverCrashedError (it did not crash).
+
+    Method: real solvers, with a limit stopping them long before they decide.
+    """
+    sat = _hard_xor_differential_model()
+    solution = sat.solve("xor_differential", solver_name=solver_name, options=STOPPING_OPTIONS[solver_name],
+                         allow_unknown=True)
+    assert solution["status"] == UNKNOWN
+    assert solution["unknown_reason"] == "solver"
+    assert solution["components_values"] == {}
+    assert solution["total_weight"] is None
+
+    with pytest.raises(SolverInconclusiveError, match=f"{solver_name} answered 'UNKNOWN', neither SATISFIABLE nor "
+                                                      "UNSATISFIABLE \\(unknown_reason: solver\\)"):
+        sat.solve("xor_differential", solver_name=solver_name, options=STOPPING_OPTIONS[solver_name])
+
+
+@pytest.mark.parametrize("answer, status", [(False, UNSATISFIABLE), (None, UNKNOWN)])
+def test_solve_with_a_solver_of_sage_answering_unsatisfiable_or_unknown(monkeypatch, answer, status):
+    """
+    Goal: a solver of Sage stopping before deciding gives the status UNKNOWN, no longer UNSATISFIABLE.
+
+    Method: the solvers of Sage answer False when the model is unsatisfiable and None when they stopped before
+    deciding; both were read as UNSATISFIABLE.
+    """
+
+    class SolverOfSage:
+        def __init__(self, solver):
+            pass
+
+        def add_clause(self, clause):
+            pass
+
+        def add_xor_clause(self, literals, rhs):
+            pass
+
+        def __call__(self):
+            return answer
+
+    monkeypatch.setattr(sat_model_module, "SAT", SolverOfSage)
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
+    sat.build_xor_differential_trail_model()
+    assert sat.solve("xor_differential", solver_name=CRYPTOMINISAT, allow_unknown=True)["status"] == status
+

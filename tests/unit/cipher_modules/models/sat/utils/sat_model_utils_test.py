@@ -17,7 +17,7 @@ from claasp.cipher_modules.models.sat.utils.utils import (
     run_sat_solver,
     run_yices,
 )
-from claasp.cipher_modules.models.solver_errors import SolverCrashedError
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
 
 
 def _fake_solver_specs(solver_name, shell_script):
@@ -101,9 +101,9 @@ def test_parse_parkissat_output_unsat():
     assert parse_parkissat_output(["c x", "s UNSATISFIABLE"]) == ("UNSATISFIABLE", "")
 
 
-# A solver that crashes, is killed or answers unknown must raise a SolverCrashedError naming the solver and the reason,
-# instead of an unrelated error (e.g. an IndexError) or a wrong answer (e.g. unknown read as unsatisfiable). The fake
-# solvers below are shell scripts printing what a failed solver prints.
+# A solver that crashes or is killed must raise a SolverCrashedError naming the solver and the reason, instead of an
+# unrelated error (e.g. an IndexError) or a wrong answer. The fake solvers below are shell scripts printing what a
+# failed solver prints. A solver answering UNKNOWN does not crash (see sat_model_test.py).
 
 
 # every solver run by run_sat_solver: those reading the formula in DIMACS format from the standard input
@@ -118,9 +118,9 @@ RUN_SAT_SOLVER_SOLVERS = [
     [
         ("echo 'c crashed' >&2; exit 1", "printed no status line (exit code 1)"),
         ("kill -9 $$", "printed no status line (killed by SIGKILL)"),
-        ("echo 's UNKNOWN'", "answered UNKNOWN (exit code 0)"),
+        ("echo 's NOT_AN_ANSWER'", "answered NOT_AN_ANSWER (exit code 0)"),
     ],
-    ids=["crash", "killed", "unknown"],
+    ids=["crash", "killed", "no answer"],
 )
 def test_run_sat_solver_without_answer(solver_name, shell_script, reason):
     specs = _fake_solver_specs(solver_name, shell_script)
@@ -131,10 +131,9 @@ def test_run_sat_solver_without_answer(solver_name, shell_script, reason):
 
 
 def test_run_minisat_without_answer(tmp_path):
-    # MiniSat answers INDETERMINATE when it reaches a limit
-    specs = _fake_solver_specs(solvers.MINISAT_EXT, "echo INDETERMINATE")
+    specs = _fake_solver_specs(solvers.MINISAT_EXT, "kill -9 $$")
     input_file, output_file = str(tmp_path / "input.cnf"), str(tmp_path / "output.txt")
-    with pytest.raises(SolverCrashedError, match=re.escape("MINISAT_EXT answered INDETERMINATE (exit code 0)")):
+    with pytest.raises(SolverCrashedError, match=re.escape("MINISAT_EXT printed no status line (killed by SIGKILL)")):
         run_minisat(specs, [], "p cnf 3 0\n", input_file, output_file)
 
     assert not os.path.exists(input_file)
@@ -150,9 +149,9 @@ def test_run_parkissat_without_answer(tmp_path):
 
 
 def test_run_yices_without_answer(tmp_path):
-    specs = _fake_solver_specs(solvers.YICES_SAT_EXT, "echo unknown")
+    specs = _fake_solver_specs(solvers.YICES_SAT_EXT, "kill -9 $$")
     input_file = str(tmp_path / "input.cnf")
-    with pytest.raises(SolverCrashedError, match=re.escape("YICES_SAT_EXT answered unknown (exit code 0)")):
+    with pytest.raises(SolverCrashedError, match=re.escape("YICES_SAT_EXT printed no status line (killed by SIGKILL)")):
         run_yices(specs, [], "p cnf 3 0\n", input_file)
 
     assert not os.path.exists(input_file)
@@ -173,3 +172,28 @@ def test_cms_satisfiability_checker():
         is_satisfiable({"a": 0b100})
     with pytest.raises(ValueError, match="has no variable in the model"):
         is_satisfiable({"b": 1})
+
+
+def test_cms_satisfiability_checker_answering_unknown(monkeypatch):
+    """
+    Goal: the CryptoMiniSat checker raises when CryptoMiniSat stops before deciding, instead of answering False.
+
+    Method: CryptoMiniSat answers None (stopped before deciding), which was returned as is and read as unsatisfiable
+    by the impossible-property search, which then called the property impossible.
+    """
+    pycryptosat = pytest.importorskip("pycryptosat")
+
+    class SolverStoppingBeforeDeciding:
+        def add_clause(self, clause):
+            pass
+
+        def solve(self, assumptions=None):
+            return None, None
+
+    monkeypatch.setattr(pycryptosat, "Solver", SolverStoppingBeforeDeciding)
+    cipher = SimpleNamespace(inputs_size_to_dict=lambda: {"a": 2}, all_components=lambda: [])
+    is_satisfiable = _cms_satisfiability_checker(["a_0 -a_1", "-a_0 a_1"], SatModel.fix_variables_value_constraints,
+                                                 cipher)
+    with pytest.raises(SolverInconclusiveError, match="CryptoMiniSat answered UNKNOWN"):
+        is_satisfiable({"a": 0b11})
+

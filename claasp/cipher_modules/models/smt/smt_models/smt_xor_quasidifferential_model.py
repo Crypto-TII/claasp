@@ -2651,7 +2651,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         return constraints
 
-    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT):
+    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, allow_unknown=False):
         """
         Solve, and attach the raw variable assignment to the solution.
 
@@ -2666,6 +2666,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         - ``model_type`` -- **string**; the model to solve, ``'xor_quasidifferential'``
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+        - ``allow_unknown`` -- **boolean** (default: `False`); as in :py:meth:`SmtModel.solve`
 
         EXAMPLES::
 
@@ -2683,7 +2684,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: 'qdt_variable_assignment' in solution
             True
         """
-        solution = super().solve(model_type, solver_name=solver_name)
+        solution = super().solve(model_type, solver_name=solver_name, allow_unknown=allow_unknown)
 
         if solution["status"] == SATISFIABLE:
             solution["qdt_variable_assignment"] = dict(getattr(self, "_variable2value", {}))
