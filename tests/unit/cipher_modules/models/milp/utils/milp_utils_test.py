@@ -1,4 +1,10 @@
-from claasp.cipher_modules.models.milp.utils.utils import _get_variables_value
+import subprocess
+
+import pytest
+
+from claasp.cipher_modules.models.milp.solvers import MILP_SOLVERS_EXTERNAL
+from claasp.cipher_modules.models.milp.utils.utils import _get_external_solver_status, _get_variables_value
+from claasp.name_mappings import UNSATISFIABLE
 
 
 def test_get_variables_value_reads_numbers_written_with_numerical_errors():
@@ -34,3 +40,12 @@ def test_get_variables_value_keeps_the_first_value_of_each_variable():
     # e.g. HiGHS writes the primal values, then the dual values, of the same variables
     solution = "# Primal solution values\nx_1 1\ny_2 0\n# Dual solution values\nx_1 0\ny_2 1\n"
     assert _get_variables_value({"a": "x_0", "b": "x_1"}, solution) == {"a": 1.0, "b": 0.0}
+
+
+# glpsol prints "LP HAS NO ..." when the LP relaxation is already infeasible
+@pytest.mark.parametrize("message", ["PROBLEM HAS NO PRIMAL FEASIBLE SOLUTION", "LP HAS NO PRIMAL FEASIBLE SOLUTION"])
+def test_get_external_solver_status_reads_glpk_infeasibility(message):
+    glpk = next(specs for specs in MILP_SOLVERS_EXTERNAL if specs["solver_name"] == "GLPK_EXT")
+    output = f"{message}\nTime used:   0.0 secs\nMemory used: 0.1 Mb\n"
+    glpsol = subprocess.CompletedProcess(args=["glpsol"], returncode=0, stdout=output, stderr="")
+    assert _get_external_solver_status(glpk, glpsol) == UNSATISFIABLE

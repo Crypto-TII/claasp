@@ -77,7 +77,7 @@ MILP_SOLVERS_EXTERNAL = [
             "memory": r"Memory used:[\s]+([0-9]*[.]?[0-9]+) Mb",
             # "OPTIMAL LP SOLUTION FOUND" is only about the LP relaxation
             "sat_condition": "INTEGER OPTIMAL SOLUTION FOUND",
-            "unsat_condition": r"PROBLEM HAS NO (\w+) FEASIBLE SOLUTION",
+            "unsat_condition": r"(?:PROBLEM|LP) HAS NO \w+ FEASIBLE SOLUTION",
         },
     },
     {
