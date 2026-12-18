@@ -1,11 +1,14 @@
 import copy
 import os
 import re
+from types import SimpleNamespace
 
 import pytest
 
 from claasp.cipher_modules.models.sat import solvers
+from claasp.cipher_modules.models.sat.sat_model import SatModel
 from claasp.cipher_modules.models.sat.utils.utils import (
+    _cms_satisfiability_checker,
     cnf_or,
     cnf_xor_seq,
     run_mallob,
@@ -153,3 +156,20 @@ def test_run_yices_without_answer(tmp_path):
         run_yices(specs, [], "p cnf 3 0\n", input_file)
 
     assert not os.path.exists(input_file)
+
+
+def test_cms_satisfiability_checker():
+    pytest.importorskip("pycryptosat")
+    # a_0 = a_1, c_0 is true, and b and c_1 appear in no clause
+    cipher = SimpleNamespace(inputs_size_to_dict=lambda: {"a": 2, "b": 1, "c": 2}, all_components=lambda: [])
+    is_satisfiable = _cms_satisfiability_checker(["a_0 -a_1", "-a_0 a_1", "c_0"],
+                                                 SatModel.fix_variables_value_constraints, cipher)
+    assert is_satisfiable({"a": 0b11})
+    assert not is_satisfiable({"a": 0b10})
+    assert is_satisfiable({"a": 0b00})
+    assert is_satisfiable({"c": 0b11})
+    assert not is_satisfiable({"c": 0b01})
+    with pytest.raises(ValueError, match="does not fit"):
+        is_satisfiable({"a": 0b100})
+    with pytest.raises(ValueError, match="has no variable in the model"):
+        is_satisfiable({"b": 1})

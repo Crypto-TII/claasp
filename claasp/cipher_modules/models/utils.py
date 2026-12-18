@@ -20,6 +20,9 @@ import json
 import math
 import os
 import re
+import signal
+import threading
+import time
 from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
 
@@ -435,14 +438,123 @@ def exponential_predict(
     ]
 
 
-def save_trail_lower_bounds_and_time_estimates(file_name, solution, searched_weights, search_times):
+def _format_duration(seconds, decimals=0):
     """
-    Append to ``file_name`` the result of the last step of an incremental lowest-weight trail search.
+    Return ``seconds`` as ``h:mm:ss``, with ``decimals`` decimals for the seconds, e.g. ``0:01:02.35``.
 
-    The search tries weights in increasing order. If the last step is UNSATISFIABLE, the weight just searched is a lower
-    bound for the weight of the trails, and, from the second UNSATISFIABLE step on, an estimate of the time needed by
-    the next 10 steps is also written (see :py:func:`exponential_predict`). If the last step is SATISFIABLE, the
-    weight of the found trail and the full solution are written.
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.utils import _format_duration
+        sage: _format_duration(62.349, 2), _format_duration(3599.996, 2), _format_duration(61.5)
+        ('0:01:02.35', '1:00:00.00', '0:01:02')
+    """
+    seconds = round(float(seconds), decimals)
+    whole_seconds = int(seconds)
+    text = str(datetime.timedelta(seconds=whole_seconds))
+    if decimals:
+        text += f"{seconds - whole_seconds:.{decimals}f}"[1:]
+
+    return text
+
+
+def _format_weight(weight):
+    """Return ``weight`` with 2 decimals, as in the MILP logs, e.g. ``9.00``."""
+    return f"{float(weight):.2f}"
+
+
+def _log_line_prefix(elapsed_time):
+    """Return the beginning of a line of the trail search logs: the timestamp and the elapsed time of the search."""
+    timestamp = str(datetime.datetime.now().replace(microsecond=0))
+
+    return f"{timestamp} | {_format_duration(elapsed_time)} | "
+
+
+def forecast_file_name(file_name):
+    """
+    Return the name of the file with the latest time estimates of a lowest-weight trail search from below.
+
+    It is ``file_name`` with the extension replaced by ``.forecast`` (see
+    :py:func:`save_trail_lower_bounds_and_time_estimates`).
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.utils import forecast_file_name
+        sage: forecast_file_name('speck_p32_k64_o32_r5__sat_find_lowest_weight_xor_differential_trail_from_below.log')
+        'speck_p32_k64_o32_r5__sat_find_lowest_weight_xor_differential_trail_from_below.forecast'
+    """
+    return f"{os.path.splitext(file_name)[0]}.forecast"
+
+
+def _replace_file_content(file_name, content):
+    """Replace the content of ``file_name`` atomically, so that a killed process never leaves it half written."""
+    temporary_file_name = f"{file_name}.tmp"
+    with open(temporary_file_name, "w") as f:
+        f.write(content)
+    os.replace(temporary_file_name, file_name)
+
+
+def _remove_file_if_exists(file_name):
+    if os.path.exists(file_name):
+        os.remove(file_name)
+
+
+def _time_estimates(searched_weights, search_times):
+    """
+    Return the line part with the estimated time of the next weight and the content of the forecast file.
+
+    See :py:func:`save_trail_lower_bounds_and_time_estimates`.
+    """
+    prediction_quantile, ci = 0.6, 95
+    current_weight = searched_weights[-1]
+    estimates = exponential_predict(
+        searched_weights,
+        search_times,
+        x_new=[current_weight + i for i in range(1, 11)],
+        prediction_quantile=prediction_quantile,
+        ci=ci,
+    )
+    next_estimate = estimates[0]
+    line_part = (
+        f" next <={int(next_estimate['x'])} est {_format_duration(next_estimate['y_pred'], 2)} "
+        f"[{_format_duration(next_estimate['y_low'], 2)}, {_format_duration(next_estimate['y_high'], 2)}]"
+    )
+    timestamp = str(datetime.datetime.now().replace(microsecond=0))
+    forecast = (
+        f"{timestamp} estimates after the search for weight <= {current_weight}\n"
+        f"obs_weights = {searched_weights}\n"
+        f"obs_solveTime_h = {[round(t / 3600, 4) for t in search_times]}\n"
+        f"next_weights = {[int(e['x']) for e in estimates]}\n"
+        f"estim_upperTime_h = {[round(e['y_high'] / 3600, 4) for e in estimates]} # {ci}% confidence\n"
+        f"estim_expecTime_h = {[round(e['y_pred'] / 3600, 4) for e in estimates]} "
+        f"# {int(prediction_quantile * 100)}th percentile\n"
+        f"estim_lowerTime_h = {[round(e['y_low'] / 3600, 4) for e in estimates]} # {ci}% confidence\n"
+    )
+
+    return line_part, forecast
+
+
+def save_trail_lower_bounds_and_time_estimates(
+    file_name, solution, searched_weights, search_times, elapsed_time=None, lower_bound=None
+):
+    """
+    Append to ``file_name`` one line with the result of the last step of an incremental lowest-weight trail search.
+
+    The search tries weights in increasing order. The line is
+
+    * ``<timestamp> | <elapsed> | UNSAT wc <=<weight> t <time> [next <=<weight + 1> est <time> [<low>, <high>]]``
+      if no trail of weight at most ``<weight>`` exists: ``<weight> + 1`` is a lower bound for the lowest weight.
+      From the second step on, the expected time of the next step is written with its confidence interval (see
+      :py:func:`exponential_predict`), and the estimates of the next 10 steps replace the content of the file
+      :py:func:`forecast_file_name`, which therefore never holds outdated estimates
+    * ``<timestamp> | <elapsed> | SAT wc <=<weight> wg <weight of the trail> t <time> pt <input> [k <key>] ct
+      <output>`` if a trail is found (see :py:func:`save_trail_upper_bounds_and_times`). It is followed by a line
+      with the conclusion of the search: ``OPTIMAL`` if the previous steps (or ``lower_bound``) prove that no
+      lighter trail exists, ``SAT`` otherwise (a trail found by the first step at a weight above `0` is not proved
+      to have the lowest weight). The forecast file is removed
+    * ``<timestamp> | <elapsed> | <status> wc <=<weight> t <time>`` for any other status of the solver
+
+    where ``wc`` is the weight constraint, ``t`` is the duration of the step and ``elapsed`` the time elapsed from the
+    start of the search.
 
     INPUT:
 
@@ -450,74 +562,507 @@ def save_trail_lower_bounds_and_time_estimates(file_name, solution, searched_wei
     - ``solution`` -- **dictionary**; the solution of the last step, as returned by the ``solve`` method of the model
     - ``searched_weights`` -- **list**; the weights searched so far, the last one being the weight of ``solution``
     - ``search_times`` -- **list**; the elapsed wall-clock time (in seconds) of each searched weight
+    - ``elapsed_time`` -- **float** (default: `None`); the elapsed wall-clock time (in seconds) from the start of the
+      search; if `None`, the sum of ``search_times``
+    - ``lower_bound`` -- **integer** (default: `None`); a lower bound for the lowest weight known before the search
+      (e.g. from Matsui's bounding conditions), used to tell whether a trail found by the first step has the lowest
+      weight
 
     EXAMPLES::
 
         sage: import os
         sage: from sage.misc.temporary_file import tmp_filename
-        sage: from claasp.cipher_modules.models.utils import save_trail_lower_bounds_and_time_estimates
+        sage: from claasp.cipher_modules.models.utils import (
+        ....:     forecast_file_name, save_trail_lower_bounds_and_time_estimates)
         sage: file_name = tmp_filename(ext='.log')
         sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
         ....:             'solver_name': 'CADICAL_EXT', 'status': 'UNSATISFIABLE', 'total_weight': None}
+        sage: save_trail_lower_bounds_and_time_estimates(file_name, solution, [0], [1.0])
         sage: save_trail_lower_bounds_and_time_estimates(file_name, solution, [0, 1], [1.0, 2.0])
-        sage: with open(file_name) as f:
-        ....:     'has no xor_differential trail of weight <= 1' in f.read()
+        sage: os.path.exists(forecast_file_name(file_name))
         True
+        sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
+        ....:             'solver_name': 'CADICAL_EXT', 'status': 'SATISFIABLE', 'total_weight': 2.0,
+        ....:             'components_values': {'plaintext': {'value': '0x0211'},
+        ....:                                   'key': {'value': '0x0000'},
+        ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
+        sage: save_trail_lower_bounds_and_time_estimates(file_name, solution, [0, 1, 2], [1.0, 2.0, 4.0])
+        sage: with open(file_name) as f:
+        ....:     [line.split(' | ', 2)[2].split(' next ')[0] for line in f.read().splitlines()]
+        ['UNSAT wc <=0 t 0:00:01.00',
+         'UNSAT wc <=1 t 0:00:02.00',
+         'SAT wc <=2 wg 2.00 t 0:00:04.00 pt 0x0211 ct 0x8000',
+         'OPTIMAL wg 2.00 (no trail <=1) pt 0x0211 ct 0x8000']
+        sage: os.path.exists(forecast_file_name(file_name))
+        False
+        sage: os.remove(file_name)
+    """
+    searched_weights = [int(weight) for weight in searched_weights]
+    search_times = [float(search_time) for search_time in search_times]
+    if elapsed_time is None:
+        elapsed_time = sum(search_times)
+    current_weight = searched_weights[-1]
+    forecast_file = forecast_file_name(file_name)
+    message = _step_line(solution, current_weight, search_times[-1], elapsed_time)
+    if solution["status"] == UNSATISFIABLE and len(searched_weights) >= 2:
+        try:
+            line_part, forecast = _time_estimates(searched_weights, search_times)
+            message += line_part
+            _replace_file_content(forecast_file, forecast)
+        except (ValueError, RuntimeError, OverflowError) as error:
+            message += f" next <={current_weight + 1} est unavailable: {error}"
+            _remove_file_if_exists(forecast_file)
+    with open(file_name, "a") as f:
+        f.write(f"{message}\n")
+    if solution["status"] == SATISFIABLE:
+        _remove_file_if_exists(forecast_file)
+        if len(searched_weights) >= 2:
+            reason = f"no trail <={current_weight - 1}"
+            _save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
+        elif current_weight == 0 or (lower_bound is not None and lower_bound >= current_weight):
+            reason = "weight 0" if current_weight == 0 else f"lower bound {int(lower_bound)}"
+            _save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
+        else:
+            reason = f"first search wc <={current_weight}, lowest weight not proved"
+            _save_trail_search_conclusion(file_name, "SAT", reason, solution, elapsed_time)
+
+
+def _format_fixed_values(fixed_values):
+    """
+    Return a compact description of ``fixed_values``, e.g. ``plaintext[0:64]=0 cipher_output_5_73[64:128]!=0``.
+
+    The bit positions are written as half-open ranges and the bit values as ``0`` if they are all zero, as a
+    hexadecimal number if their number is a multiple of 4, as a binary number otherwise. An empty ``fixed_values``
+    is written as ``default``, i.e. the default constraints of the model.
+    """
+    if not fixed_values:
+        return "default"
+    descriptions = []
+    for fixed_value in fixed_values:
+        positions = list(fixed_value["bit_positions"])
+        ranges = []
+        for position in positions:
+            if ranges and ranges[-1][1] == position:
+                ranges[-1][1] = position + 1
+            else:
+                ranges.append([position, position + 1])
+        ranges_text = ",".join(f"{first}:{last}" for first, last in ranges)
+        bits = [int(bit) for bit in fixed_value["bit_values"]]
+        if not any(bits):
+            value = "0"
+        elif len(bits) % 4 == 0:
+            value = f"0x{int(''.join(map(str, bits)), 2):0{len(bits) // 4}x}"
+        else:
+            value = f"0b{''.join(map(str, bits))}"
+        constraint_type = fixed_value["constraint_type"]
+        relation = {"equal": "=", "not_equal": "!="}.get(constraint_type, f" {constraint_type} ")
+        descriptions.append(f"{fixed_value['component_id']}[{ranges_text}]{relation}{value}")
+
+    return " ".join(descriptions)
+
+
+def _format_trail_inputs_and_output(solution):
+    """
+    Return the input, the key (only if not zero) and the output of the trail in ``solution``, e.g.
+    ``pt 0x0040 ct 0x8000``.
+
+    The input is the value of ``plaintext``; the key is the value of the other inputs of the cipher; the output is the
+    value of the cipher output component (the output mask, for linear trails).
+    """
+    components_values = solution.get("components_values", {})
+    cipher_inputs = getattr(solution["cipher"], "inputs", ["plaintext", "key"])
+    parts = []
+    if "plaintext" in components_values:
+        parts.append(f"pt {components_values['plaintext']['value']}")
+    key_values = {
+        cipher_input: components_values[cipher_input]["value"]
+        for cipher_input in cipher_inputs
+        if cipher_input != "plaintext"
+        and cipher_input in components_values
+        and int(components_values[cipher_input]["value"], 16) != 0
+    }
+    if list(key_values) == ["key"]:
+        parts.append(f"k {key_values['key']}")
+    elif key_values:
+        parts.append("k " + " ".join(f"{cipher_input}={value}" for cipher_input, value in key_values.items()))
+    outputs = [component_id for component_id in components_values if component_id.startswith(CIPHER_OUTPUT)]
+    output_masks = [component_id for component_id in outputs if component_id.endswith("_o")]
+    if output_masks or outputs:
+        parts.append(f"ct {components_values[(output_masks or outputs)[-1]]['value']}")
+
+    return " ".join(parts)
+
+
+def save_trail_search_header(
+    file_name,
+    cipher_id,
+    model_type,
+    search_from,
+    solver_name,
+    options,
+    fixed_values,
+    start_weight=None,
+    end_weight=0,
+):
+    r"""
+    Append to ``file_name`` a line describing a lowest-weight trail search, before its first step.
+
+    The line is ``<timestamp> | 0:00:00 | <cipher> <model> search from <search_from> s <solver> o <options> f <fixed
+    values> [start <start_weight>] [end <end_weight>]``: ``start`` is written only if ``start_weight`` is not `None`,
+    ``end`` only if ``end_weight`` is not `0`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
+    (``!=`` for ``not_equal``), the bit ranges being half-open, e.g. ``plaintext[0:64]=0
+    cipher_output_5_73[64:128]!=0``; ``default`` means the default constraints of the model.
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``cipher_id`` -- **string**; the id of the cipher
+    - ``model_type`` -- **string**; the type of the trails, e.g. ``xor_differential``
+    - ``search_from`` -- **string**; the search strategy, e.g. ``below`` or ``above``
+    - ``solver_name`` -- **string**; the name of the solver
+    - ``options`` -- **list of strings**; the options of the solver, or `None`
+    - ``fixed_values`` -- **list**; the fixed values of the search (see ``set_fixed_variables``)
+    - ``start_weight`` -- **integer** (default: `None`); the weight bound of the first step, if given
+    - ``end_weight`` -- **integer** (default: `0`); the search stops when a trail of weight at most ``end_weight``
+      is found
+
+    EXAMPLES::
+
+        sage: import os
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import save_trail_search_header, set_fixed_variables
+        sage: file_name = tmp_filename(ext='.log')
+        sage: key = set_fixed_variables('key', 'equal', range(64), [0] * 64)
+        sage: plaintext = set_fixed_variables('plaintext', 'not_equal', range(16, 32), [0] * 16)
+        sage: save_trail_search_header(
+        ....:     file_name, 'speck_p32_k64_o32_r5', 'xor_differential', 'above', 'KISSAT_EXT', None, [key, plaintext],
+        ....:     start_weight=12)
+        sage: with open(file_name) as f:
+        ....:     f.read().split(' | ', 2)[2].split(' f ')
+        ['speck_p32_k64_o32_r5 xor_differential search from above s KISSAT_EXT o none',
+         'key[0:64]=0 plaintext[16:32]!=0 start 12\n']
+        sage: os.remove(file_name)
+    """
+    options_text = " ".join(options) if options else "none"
+    start_text = "" if start_weight is None else f" start {int(start_weight)}"
+    end_text = f" end {end_weight}" if end_weight else ""
+    with open(file_name, "a") as f:
+        f.write(
+            f"{_log_line_prefix(0)}{cipher_id} {model_type} search from {search_from} s {solver_name} "
+            f"o {options_text} f {_format_fixed_values(fixed_values)}{start_text}{end_text}\n"
+        )
+
+
+def _step_line(solution, searched_weight, search_time, elapsed_time):
+    """
+    Return the line (without the final newline) with the result of one step of a trail search.
+
+    The data come first and the input, key and output of the trail, which can be long, last (see
+    :py:func:`save_trail_upper_bounds_and_times`).
+    """
+    status = {SATISFIABLE: "SAT", UNSATISFIABLE: "UNSAT"}.get(solution["status"], solution["status"])
+    weight_constraint = "none" if searched_weight is None else f"<={int(searched_weight)}"
+    message = f"{_log_line_prefix(elapsed_time)}{status} wc {weight_constraint}"
+    if solution["status"] == SATISFIABLE:
+        message += f" wg {_format_weight(solution['total_weight'])}"
+    message += f" t {_format_duration(search_time, 2)}"
+    if solution["status"] == SATISFIABLE:
+        trail_text = _format_trail_inputs_and_output(solution)
+        if trail_text:
+            message += f" {trail_text}"
+
+    return message
+
+
+def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, search_time, elapsed_time):
+    """
+    Append to ``file_name`` one line with the result of the last step of a decreasing (from above) trail search.
+
+    The search looks for a trail of weight at most ``searched_weight``, each time lowering ``searched_weight`` below
+    the weight of the last trail found. The line is
+
+    * ``<timestamp> | <elapsed> | SAT wc <=<searched_weight> wg <weight> t <time> pt <input> [k <key>] ct <output>``
+      if a trail is found: its weight is an upper bound for the lowest weight. The key is written only if it is not
+      zero, i.e. not in the single-key setting. The input, key and output come last, since they can be long
+    * ``<timestamp> | <elapsed> | UNSAT wc <=<searched_weight> t <time>`` if no trail of weight at most
+      ``searched_weight`` exists (with the fixed values of the search): ``searched_weight + 1`` is a lower bound for
+      the lowest weight
+    * ``<timestamp> | <elapsed> | <status> wc <=<searched_weight> t <time>`` for any other status of the solver
+
+    where ``wc`` is the weight constraint (``none`` if the weight was not bounded), ``wg`` the weight of the trail
+    (with 2 decimals), ``t`` the duration of the step (with 2 decimals for the seconds) and ``elapsed`` the time
+    elapsed from the start of the search.
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``solution`` -- **dictionary**; the solution of the last step, as returned by the ``solve`` method of the model
+    - ``searched_weight`` -- **integer**; the weight bound of the last step, or `None` if the weight was not bounded
+    - ``search_time`` -- **float**; the elapsed wall-clock time (in seconds) of the last step
+    - ``elapsed_time`` -- **float**; the elapsed wall-clock time (in seconds) from the start of the search
+
+    EXAMPLES::
+
+        sage: import os
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import save_trail_upper_bounds_and_times
+        sage: file_name = tmp_filename(ext='.log')
+        sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
+        ....:             'solver_name': 'CADICAL_EXT', 'status': 'SATISFIABLE', 'total_weight': 9.0,
+        ....:             'components_values': {'plaintext': {'value': '0x0211'},
+        ....:                                   'key': {'value': '0x0000'},
+        ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
+        sage: save_trail_upper_bounds_and_times(file_name, solution, 12, 1.234, 3.0)
+        sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
+        ....:             'solver_name': 'CADICAL_EXT', 'status': 'UNSATISFIABLE', 'total_weight': None}
+        sage: save_trail_upper_bounds_and_times(file_name, solution, 8, 61.0, 64.0)
+        sage: with open(file_name) as f:
+        ....:     [line.split(' ', 2)[2] for line in f.read().splitlines()]
+        ['| 0:00:03 | SAT wc <=12 wg 9.00 t 0:00:01.23 pt 0x0211 ct 0x8000',
+         '| 0:01:04 | UNSAT wc <=8 t 0:01:01.00']
+        sage: os.remove(file_name)
+    """
+    with open(file_name, "a") as f:
+        f.write(f"{_step_line(solution, searched_weight, search_time, elapsed_time)}\n")
+
+
+def _save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_time):
+    """
+    Append to ``file_name`` the line with the conclusion of a lowest-weight trail search.
+
+    The line is ``<timestamp> | <elapsed> | <outcome> [wg <weight>] (<reason>) [pt <input> [k <key>] ct <output>]``,
+    the weight and the trail being written only if ``solution`` contains a trail. The outcomes used by the searches
+    are:
+
+    * ``OPTIMAL``: the trail has the lowest weight, e.g. ``OPTIMAL wg 9.00 (no trail <=8)``
+    * ``END``: the search from above stopped at a trail of weight at most its end weight, e.g.
+      ``END wg 11.00 (<= end 12)``
+    * ``SAT``: a trail was found, but it is not proved to have the lowest weight
+    * ``UNSAT``: no trail exists with the weight bound of the first step, e.g. ``UNSAT (no trail <=8)``
+    * ``STOPPED``: the solver gave neither SAT nor UNSAT (e.g. a timeout), the trail is the last one found
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``outcome`` -- **string**; the outcome of the search, e.g. ``OPTIMAL``
+    - ``reason`` -- **string**; why the search concluded so, e.g. ``no trail <=8``
+    - ``solution`` -- **dictionary**; the solution returned by the search
+    - ``elapsed_time`` -- **float**; the elapsed wall-clock time (in seconds) from the start of the search
+
+    EXAMPLES::
+
+        sage: import os
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import _save_trail_search_conclusion
+        sage: file_name = tmp_filename(ext='.log')
+        sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
+        ....:             'solver_name': 'CADICAL_EXT', 'status': 'SATISFIABLE', 'total_weight': 9.0,
+        ....:             'components_values': {'plaintext': {'value': '0x0211'},
+        ....:                                   'key': {'value': '0x0000'},
+        ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
+        sage: _save_trail_search_conclusion(file_name, 'OPTIMAL', 'no trail <=8', solution, 64.0)
+        sage: with open(file_name) as f:
+        ....:     f.read().split(' ', 2)[2].strip()
+        '| 0:01:04 | OPTIMAL wg 9.00 (no trail <=8) pt 0x0211 ct 0x8000'
+        sage: os.remove(file_name)
+    """
+    message = f"{_log_line_prefix(elapsed_time)}{outcome}"
+    has_trail = solution.get("total_weight") is not None
+    if has_trail:
+        message += f" wg {_format_weight(solution['total_weight'])}"
+    message += f" ({reason})"
+    if has_trail:
+        trail_text = _format_trail_inputs_and_output(solution)
+        if trail_text:
+            message += f" {trail_text}"
+    with open(file_name, "a") as f:
+        f.write(f"{message}\n")
+
+
+def save_trail_search_from_above_conclusion(
+    file_name, best_solution, last_solution, searched_weight, start_weight, end_weight, elapsed_time
+):
+    """
+    Append to ``file_name`` the line with the conclusion of a decreasing (from above) trail search.
+
+    The line is ``<timestamp> | <elapsed> | <outcome> [wg <weight>] (<reason>) [pt <input> [k <key>] ct <output>]``,
+    where the outcome and its reason are:
+
+    * ``UNSAT (no trail <=<start_weight>)`` if the first step found no trail (``no trail`` if it had no weight bound)
+    * ``OPTIMAL wg 0.00 (weight 0)`` if a trail of weight `0` was found
+    * ``END wg <weight> (<= end <end_weight>)`` if the search stopped at a trail of weight at most ``end_weight``
+    * ``OPTIMAL wg <weight> (no trail <=<searched_weight>)`` if the last step proved that no lighter trail exists
+    * ``STOPPED`` if the solver gave neither SAT nor UNSAT (e.g. a timeout), with the best trail found, if any
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``best_solution`` -- **dictionary**; the lightest trail found, or the solution of the first step if it found
+      no trail
+    - ``last_solution`` -- **dictionary**; the solution of the last step
+    - ``searched_weight`` -- **integer**; the weight bound of the last step, or `None` if the weight was not bounded
+    - ``start_weight`` -- **integer**; the weight bound of the first step, or `None` if the weight was not bounded
+    - ``end_weight`` -- **integer**; the search stops when a trail of weight at most ``end_weight`` is found
+    - ``elapsed_time`` -- **float**; the elapsed wall-clock time (in seconds) from the start of the search
+
+    EXAMPLES::
+
+        sage: import os
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import save_trail_search_from_above_conclusion
+        sage: file_name = tmp_filename(ext='.log')
+        sage: best_solution = {'cipher': 'speck_p32_k64_o32_r5', 'status': 'SATISFIABLE', 'total_weight': 9.0,
+        ....:                  'components_values': {'plaintext': {'value': '0x0211'},
+        ....:                                        'key': {'value': '0x0000'},
+        ....:                                        'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
+        sage: last_solution = {'status': 'UNSATISFIABLE', 'total_weight': None}
+        sage: save_trail_search_from_above_conclusion(file_name, best_solution, last_solution, 8, None, 0, 64.0)
+        sage: with open(file_name) as f:
+        ....:     f.read().split(' | ', 2)[2].strip()
+        'OPTIMAL wg 9.00 (no trail <=8) pt 0x0211 ct 0x8000'
+        sage: os.remove(file_name)
+    """
+    if best_solution["total_weight"] is None:
+        if best_solution["status"] == UNSATISFIABLE:
+            outcome = "UNSAT"
+            reason = "no trail" if start_weight is None else f"no trail <={int(start_weight)}"
+        else:
+            outcome, reason = "STOPPED", f"{best_solution['status']} at the first step"
+    elif best_solution["total_weight"] == 0:
+        outcome, reason = "OPTIMAL", "weight 0"
+    elif last_solution["total_weight"] is not None:
+        outcome, reason = "END", f"<= end {end_weight}"
+    elif last_solution["status"] == UNSATISFIABLE:
+        outcome, reason = "OPTIMAL", f"no trail <={int(searched_weight)}"
+    else:
+        outcome, reason = "STOPPED", f"{last_solution['status']} at <={int(searched_weight)}"
+    _save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
+
+
+# a SystemExit rather than an Exception, so that no `except Exception` can stop the exit
+class _SigtermReceived(SystemExit):  # NOSONAR
+    """Raised by :py:class:`TrailSearchInterruptionLog` when the process receives SIGTERM, to exit with status 143."""
+
+    def __init__(self):
+        super().__init__(128 + signal.SIGTERM)
+
+
+class TrailSearchInterruptionLog:
+    """
+    Context manager logging the interruption of a lowest-weight trail search by SIGINT (Ctrl+C) or SIGTERM, or its
+    failure by an exception.
+
+    While the search runs inside it, SIGTERM raises a ``SystemExit`` with status 143 instead of killing the process at
+    once (in the main thread only: elsewhere, the handlers cannot be changed). If the search is interrupted, the line
+
+    ``<timestamp> | <elapsed> | INTERRUPTED wc <=<weight> t <time> by <signal> [<result>]``
+
+    is appended to the log file, where ``wc`` is the weight bound of the step that was running, ``t`` how long it had
+    been running and ``result`` what the search had established so far (see :py:meth:`set_result`). If it fails
+    instead, because an ``Exception`` is raised (e.g. by a solver that crashed), the line
+
+    ``<timestamp> | <elapsed> | FAILED wc <=<weight> t <time> by <exception class> [<result>] [| <message>]``
+
+    is appended, where ``message`` is the first line of the exception message. Then the interruption or the exception
+    goes on, so the process still stops. The previous SIGTERM handler is restored on exit. Nothing can be logged if
+    the process is killed by SIGKILL (e.g. by the out-of-memory killer) or crashes itself.
+
+    The search calls :py:meth:`start_step` before each step and :py:meth:`set_result` after it.
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``search_start_time`` -- **float**; the time (as returned by ``time.time()``) the search started
+    - ``enabled`` -- **boolean** (default: `True`); if ``False``, nothing is logged and the handlers are unchanged
+
+    EXAMPLES::
+
+        sage: import os
+        sage: import time
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import TrailSearchInterruptionLog
+        sage: file_name = tmp_filename(ext='.log')
+        sage: try:
+        ....:     with TrailSearchInterruptionLog(file_name, time.time()) as interruption_log:
+        ....:         interruption_log.start_step(13)
+        ....:         interruption_log.set_result('no trail <=12')
+        ....:         raise KeyboardInterrupt
+        ....: except KeyboardInterrupt:
+        ....:     pass
+        sage: with open(file_name) as f:
+        ....:     f.read().split(' | ', 2)[2].strip()
+        'INTERRUPTED wc <=13 t 0:00:00.00 by SIGINT no trail <=12'
         sage: os.remove(file_name)
     """
 
-    def to_timedelta(seconds):
-        return datetime.timedelta(seconds=round(seconds))
+    def __init__(self, file_name, search_start_time, enabled=True):
+        self._file_name = file_name
+        self._search_start_time = search_start_time
+        self._enabled = enabled
+        self._searched_weight = None
+        self._step_start_time = search_start_time
+        self._result = ""
+        self._previous_sigterm_handler = None
 
-    searched_weights = [int(weight) for weight in searched_weights]
-    search_times = [float(search_time) for search_time in search_times]
-    current_weight = searched_weights[-1]
-    timestamp = str(datetime.datetime.now().replace(microsecond=0))
-    message = ""
-    if solution["status"] == UNSATISFIABLE:
-        message += (
-            f"{timestamp} {solution['cipher']} has no {solution['model_type']} trail of weight <= {current_weight}\n"
-        )
-    else:
-        message += (
-            f"{timestamp} {solution['cipher']} has a {solution['model_type']} trail of weight "
-            f"{solution['total_weight']}\n"
-        )
-    message += (
-        f"{timestamp} {solution['solver_name']} terminated the search for weight {current_weight} in "
-        f"{to_timedelta(search_times[-1])} (status: {solution['status']})\n"
-    )
-    if solution["status"] == UNSATISFIABLE and len(searched_weights) >= 2:
-        prediction_quantile, ci = 0.6, 95
-        try:
-            estimates = exponential_predict(
-                searched_weights,
-                search_times,
-                x_new=[current_weight + i for i in range(1, 11)],
-                prediction_quantile=prediction_quantile,
-                ci=ci,
+    def start_step(self, searched_weight):
+        """Record the start of a step looking for a trail of weight at most ``searched_weight`` (`None`: no bound)."""
+        self._searched_weight = searched_weight
+        self._step_start_time = time.time()
+
+    def set_result(self, result):
+        """Record what the search has established so far, e.g. ``no trail <=12``, written if it is interrupted."""
+        self._result = result
+
+    def __enter__(self):
+        if self._enabled and threading.current_thread() is threading.main_thread():
+            self._previous_sigterm_handler = signal.signal(signal.SIGTERM, self._raise_sigterm_received)
+        return self
+
+    @staticmethod
+    def _raise_sigterm_received(signum, frame):
+        raise _SigtermReceived()
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if self._previous_sigterm_handler is not None:
+            signal.signal(signal.SIGTERM, self._previous_sigterm_handler)
+            self._previous_sigterm_handler = None
+        logged_exceptions = (KeyboardInterrupt, _SigtermReceived, Exception)
+        if self._enabled and exc_type is not None and issubclass(exc_type, logged_exceptions):
+            error_message = ""
+            if issubclass(exc_type, _SigtermReceived):
+                outcome, cause = "INTERRUPTED", "SIGTERM"
+            elif issubclass(exc_type, KeyboardInterrupt):
+                outcome, cause = "INTERRUPTED", "SIGINT"
+            else:
+                outcome, cause = "FAILED", exc_type.__name__
+                error_message = next(iter(str(exc_value).splitlines()), "").strip()
+            now = time.time()
+            weight_constraint = "none" if self._searched_weight is None else f"<={int(self._searched_weight)}"
+            message = (
+                f"{_log_line_prefix(now - self._search_start_time)}{outcome} wc {weight_constraint} "
+                f"t {_format_duration(now - self._step_start_time, 2)} by {cause}"
             )
-            next_estimate = estimates[0]
-            message += (
-                f"{timestamp} If UNSAT, the search for weight {int(next_estimate['x'])} is expected to terminate in "
-                f"{to_timedelta(next_estimate['y_pred'])} or within the time interval "
-                f"[{to_timedelta(next_estimate['y_low'])}, {to_timedelta(next_estimate['y_high'])}]\n"
-            )
-            message += f"obs_weights = {searched_weights}\n"
-            message += f"obs_solveTime_h = {[round(t / 3600, 4) for t in search_times]}\n"
-            message += f"next_weights = {[int(e['x']) for e in estimates]}\n"
-            message += f"estim_upperTime_h = {[round(e['y_high'] / 3600, 4) for e in estimates]} # {ci}% confidence\n"
-            message += (
-                f"estim_expecTime_h = {[round(e['y_pred'] / 3600, 4) for e in estimates]} "
-                f"# {int(prediction_quantile * 100)}th percentile\n"
-            )
-            message += f"estim_lowerTime_h = {[round(e['y_low'] / 3600, 4) for e in estimates]} # {ci}% confidence\n"
-        except (ValueError, RuntimeError, OverflowError) as error:
-            message += f"{timestamp} Time estimate unavailable: {error}\n"
-    elif solution["status"] == SATISFIABLE:
-        message += f"{solution}\n"
-    with open(file_name, "a") as f:
-        f.write(message)
+            if self._result:
+                message += f" {self._result}"
+            if error_message:
+                message += f" | {error_message}"
+            with open(self._file_name, "a") as f:
+                f.write(f"{message}\n")
+
+        return False
+
+
+def trail_search_result_from_above(best_solution):
+    """
+    Return what a search from above has established, written if it is interrupted (see
+    :py:class:`TrailSearchInterruptionLog`): the best trail found, e.g. ``best wg 15.00 pt 0x0211 ct 0x8000``.
+    """
+    message = f"best wg {_format_weight(best_solution['total_weight'])}"
+    trail_text = _format_trail_inputs_and_output(best_solution)
+    if trail_text:
+        message += f" {trail_text}"
+
+    return message
 
 
 def write_model_to_file(model_to_write, file_name):

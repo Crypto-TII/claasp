@@ -16,22 +16,24 @@
 # ****************************************************************************
 
 import time
+from functools import partial
 
 from claasp.cipher_modules.models.sat import solvers
-from claasp.cipher_modules.models.sat.sat_model import SatModel
+from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
 from claasp.cipher_modules.models.sat.utils import constants, utils
 from claasp.cipher_modules.models.sat.utils.constants import INPUT_BIT_ID_SUFFIX, OUTPUT_BIT_ID_SUFFIX
 from claasp.cipher_modules.models.utils import (
     get_bit_bindings,
     get_single_key_scenario_format_for_fixed_values,
     join_and_sanitize_strings,
-    save_trail_lower_bounds_and_time_estimates,
     set_component_solution,
+    set_fixed_variables,
 )
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
     INPUT_KEY,
+    INPUT_PLAINTEXT,
     INTERMEDIATE_OUTPUT,
     LINEAR_LAYER,
     MIX_COLUMN,
@@ -42,7 +44,7 @@ from claasp.name_mappings import (
 )
 
 
-class SatXorLinearModel(SatModel):
+class SatXorLinearModel(SatTrailSearchModel):
     def __init__(self, cipher, counter="sequential", compact=False):
         super().__init__(cipher, counter, compact)
         self.bit_bindings, self.bit_bindings_for_intermediate_output = get_bit_bindings(cipher, "_".join)
@@ -268,7 +270,13 @@ class SatXorLinearModel(SatModel):
         return solutions_list
 
     def find_lowest_weight_xor_linear_trail(
-        self, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None, start_weight=0, log=False
+        self,
+        fixed_values=[],
+        solver_name=solvers.SOLVER_DEFAULT,
+        options=None,
+        start_weight=None,
+        log=False,
+        search_from="below",
     ):
         """
         Return the solution representing a XOR linear trail with the lowest possible weight.
@@ -286,13 +294,33 @@ class SatXorLinearModel(SatModel):
         - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
         - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
-        - ``start_weight`` -- **integer** (default: `0`); the first weight to be searched. Use it to resume a search
-          from a known lower bound: if a trail is found at ``start_weight`` itself, it is only guaranteed to have weight
-          at most ``start_weight``
+        - ``start_weight`` -- **integer** (default: `None`); the meaning depends on ``search_from``:
+
+          * ``below``: the first weight to be searched (`0` if `None`), i.e. a known lower bound for the
+            lowest weight. Use it to resume a search: if a trail is found at ``start_weight`` itself, it is only
+            guaranteed to have weight at most ``start_weight``
+          * ``above``: an upper bound for the weight of the first trail (no bound if `None`), i.e. a weight
+            above the lowest one. If no trail of weight at most ``start_weight`` exists, the UNSATISFIABLE
+            solution is returned
+
         - ``log`` -- **boolean** (default: `False`); if ``True``, after each searched weight, append to the file
           ``<cipher_id>__sat_find_lowest_weight_xor_linear_trail_from_below__<solver_name>solver[_<options>].log``
-          the lower bound proved so far, the time spent and an estimate of the time needed by the next weights
-          (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`)
+          a line describing the search, then the lower bound proved so far, the time spent and the expected time
+          of the next weight, and finally the conclusion of the search; the estimates of the next 10 weights are
+          kept up to date in a ``.forecast`` file
+          (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`). When
+          searching from above, the file is
+          ``<cipher_id>__sat_find_lowest_weight_xor_linear_trail_from_above__<solver_name>solver[_<options>].log``
+          and it contains a line describing the search and one line per searched weight bound (see
+          :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search
+        - ``search_from`` -- **string** (default: `below`); the search strategy:
+
+          * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
+          * ``above``: a first trail of weight at most ``start_weight`` is found, then trails of lower and lower
+            weight are searched, until none is found (see
+            :py:meth:`~SatXorLinearModel.search_xor_linear_trail_down_to_weight`).
+            Each step gives an upper bound, so stopping the search early still provides a trail
 
         .. SEEALSO::
 
@@ -308,6 +336,16 @@ class SatXorLinearModel(SatModel):
             sage: trail['total_weight']
             1.0
 
+            # search from above
+            sage: trail = sat.find_lowest_weight_xor_linear_trail(search_from="above")
+            sage: trail['total_weight']
+            1.0
+
+            # search from above, starting from a trail of weight at most 4
+            sage: trail = sat.find_lowest_weight_xor_linear_trail(search_from="above", start_weight=4)
+            sage: trail['total_weight']
+            1.0
+
             # including the key schedule in the model
             sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
@@ -319,33 +357,99 @@ class SatXorLinearModel(SatModel):
             sage: trail['total_weight']
             3.0
         """
+        if search_from not in ("below", "above"):
+            raise ValueError("search_from must be 'below' or 'above'")
         log_file_name = (
-            f"{self._cipher}__sat_find_lowest_weight_xor_linear_trail_from_below"
+            f"{self._cipher}__sat_find_lowest_weight_xor_linear_trail_from_{search_from}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
-        searched_weights, search_times = [], []
-        current_weight = start_weight
-        total_time = 0
-        max_memory = 0
-        while True:
-            start_building_time = time.time()
-            self.build_xor_linear_trail_model(weight=current_weight, fixed_variables=fixed_values)
-            end_building_time = time.time()
-            solution = self.solve(XOR_LINEAR, solver_name=solver_name, options=options)
-            end_solving_time = time.time()
-            solution["building_time_seconds"] = end_building_time - start_building_time
-            total_time += solution["solving_time_seconds"]
-            max_memory = max((max_memory, solution["memory_megabytes"]))
-            if log:
-                searched_weights.append(current_weight)
-                search_times.append(end_solving_time - end_building_time)
-                save_trail_lower_bounds_and_time_estimates(log_file_name, solution, searched_weights, search_times)
-            if solution["total_weight"] is not None:
-                break
-            current_weight += 1
-        solution["solving_time_seconds"] = total_time
-        solution["memory_megabytes"] = max_memory
+        build_model = partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values)
+        if search_from == "above":
+            solution = self._search_trail_down_to_weight(
+                build_model, XOR_LINEAR, 0, start_weight, log_file_name, solver_name, options, log, fixed_values
+            )
+        else:
+            solution = self._search_trail_up_from_weight(
+                build_model, XOR_LINEAR, start_weight, log_file_name, solver_name, options, log, fixed_values
+            )
         solution["test_name"] = "find_lowest_weight_xor_linear_trail"
+
+        return solution
+
+    def search_xor_linear_trail_down_to_weight(
+        self,
+        end_weight,
+        fixed_values=[],
+        solver_name=solvers.SOLVER_DEFAULT,
+        options=None,
+        start_weight=None,
+        log=False,
+    ):
+        """
+        Return the lowest weight XOR linear trail found by a search from above, stopping at ``end_weight``.
+
+        First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
+        Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
+        the last trail minus 1 is searched. Therefore, the returned solution is:
+
+        * a trail of weight at most ``end_weight``, if it exists (not necessarily the lowest weight one)
+        * the lowest weight trail, otherwise
+        * the UNSATISFIABLE solution (``total_weight`` is `None`), if no trail of weight at most ``start_weight``
+          exists
+
+        With ``end_weight=0`` the search finds the lowest weight trail, as
+        :py:meth:`~SatXorLinearModel.find_lowest_weight_xor_linear_trail` with ``search_from="above"``.
+        By default, the search removes the key schedule, if any.
+
+        INPUT:
+
+        - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
+        - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
+        - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
+        - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
+        - ``start_weight`` -- **integer** (default: `None`); an upper bound for the weight of the first trail. If
+          `None`, the first trail is searched without any weight bound
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__sat_search_xor_linear_trail_down_to_weight_<end_weight>__<solver_name>solver[_<options>].log``
+          a line describing the search, then one line per searched weight bound (see
+          :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search
+
+        .. SEEALSO::
+
+            :ref:`sat-solvers`
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(number_of_rounds=4)
+            sage: sat = SatXorLinearModel(speck)
+            sage: trail = sat.search_xor_linear_trail_down_to_weight(0)
+            sage: trail['total_weight']
+            3.0
+
+            # no trail of weight at most 2 exists
+            sage: trail = sat.search_xor_linear_trail_down_to_weight(0, start_weight=2)
+            sage: trail['status'], trail['total_weight']
+            ('UNSATISFIABLE', None)
+        """
+        log_file_name = (
+            f"{self._cipher}__sat_search_xor_linear_trail_down_to_weight_{end_weight}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+        )
+        solution = self._search_trail_down_to_weight(
+            partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values),
+            XOR_LINEAR,
+            end_weight,
+            start_weight,
+            log_file_name,
+            solver_name,
+            options,
+            log,
+            fixed_values,
+        )
+        solution["test_name"] = "search_xor_linear_trail_down_to_weight"
 
         return solution
 
@@ -398,7 +502,9 @@ class SatXorLinearModel(SatModel):
           bound given by ``matsui_bounds``
         - ``log`` -- **boolean** (default: `False`); if ``True``, after each searched weight, append to the file
           ``<cipher_id>__sat_find_lowest_weight_xor_linear_trail_with_matsui_bounds__<solver_name>solver[_<options>].log``
-          the lower bound proved so far, the time spent and an estimate of the time needed by the next weights
+          a line describing the search, then the lower bound proved so far, the time spent and the expected time
+          of the next weight, and finally the conclusion of the search; the estimates of the next 10 weights are
+          kept up to date in a ``.forecast`` file
           (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`)
 
         .. SEEALSO::
@@ -443,6 +549,7 @@ class SatXorLinearModel(SatModel):
             options,
             start_weight,
             log,
+            fixed_values,
         )
         solution["test_name"] = "find_lowest_weight_xor_linear_trail_with_matsui_bounds"
 
@@ -576,6 +683,36 @@ class SatXorLinearModel(SatModel):
                 constraints.append(" ".join(variables_ids))
 
         return constraints
+
+    def get_xor_linear_trail_checker(self):
+        """
+        Return a function deciding whether an XOR linear trail is compatible with given component masks.
+
+        The model is built with no bound on the weight and no default fixed values, replacing any earlier build,
+        and loaded once into CryptoMiniSat (``pycryptosat``). Each call of the returned function solves it with the
+        given masks as assumptions, which hold for that call only. As in every linear build without a fixed key
+        mask, the key schedule is replaced by independent round keys.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, rotation_alpha=3, rotation_beta=1,
+            ....:                          number_of_rounds=4)
+            sage: has_trail = SatXorLinearModel(speck).get_xor_linear_trail_checker()
+            sage: output_id = speck.all_components_ids()[-1]
+            sage: has_trail({"plaintext": 0x80, output_id: 0x01})
+            False
+            sage: has_trail({"plaintext": 0x01, output_id: 0x02})
+            True
+        """
+        # x OR NOT x: constrains nothing, and keeps the build from adding its default (plaintext mask nonzero)
+        self.build_xor_linear_trail_model(
+            weight=-1, fixed_variables=[set_fixed_variables(INPUT_PLAINTEXT, "not_equal", [0, 0], [0, 1])]
+        )
+        return utils._cms_satisfiability_checker(
+            self.model_constraints, self.fix_variables_value_xor_linear_constraints, self._cipher
+        )
 
     def weight_xor_linear_constraints(self, weight):
         return self.weight_constraints(weight)

@@ -74,7 +74,7 @@ MILP_SOLVERS_EXTERNAL = [
             },
             "time": r"Time used:[\s]+([0-9]*[.]?[0-9]+) secs",
             "memory": r"Memory used:[\s]+([0-9]*[.]?[0-9]+) Mb",
-            "unsat_condition": r"PROBLEM HAS NO (\w+) FEASIBLE SOLUTION",
+            "unsat_condition": r"(?:PROBLEM|LP) HAS NO \w+ FEASIBLE SOLUTION",
         },
     },
     {

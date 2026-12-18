@@ -183,6 +183,18 @@ class SmtModel(CandidateValidationMixin):
         if greater_or_equal:
             weight = n - weight
             hw_list = [utils.smt_not(id_) for id_ in hw_list]
+        # From here on, the constraint is "at most ``weight`` of the n formulae in hw_list are true", the formulae
+        # being the variables, or their negations for greater_or_equal.
+        # The encoding below needs n >= 2 and 1 <= weight <= n - 1; the other limits need no counter:
+        # - a limit below 0 (e.g. at least w > n) makes the model unsatisfiable;
+        if weight < 0:
+            return [], [utils.smt_assert("false")]
+        # - a limit of n or more (at most w >= n, or at least w <= 0) adds nothing;
+        if weight >= n:
+            return [], []
+        # - a limit of 0 (at most 0, or at least n) makes every formula false.
+        if weight == 0:
+            return [], [utils.smt_assert(utils.smt_not(formula)) for formula in hw_list]
         dummy_variables = [[f"{dummy_id}_{i}_{j}" for j in range(weight)] for i in range(n - 1)]
         constraints = [utils.smt_assert(utils.smt_implies(hw_list[0], dummy_variables[0][0]))]
         for j in range(1, weight):
