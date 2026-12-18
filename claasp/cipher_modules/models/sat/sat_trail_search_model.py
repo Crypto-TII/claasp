@@ -39,6 +39,7 @@ from claasp.cipher_modules.models.sat.sat_model import SatModel
 from claasp.cipher_modules.models.sat.utils.matsui_bounds import matsui_lower_bound, matsui_weight_constraints
 from claasp.cipher_modules.models.utils import (
     TrailSearchInterruptionLog,
+    is_satisfiable,
     save_trail_lower_bounds_and_time_estimates,
     save_trail_search_from_above_conclusion,
     save_trail_search_header,
@@ -142,7 +143,7 @@ class SatTrailSearchModel(SatModel):
                         end_solving_time - search_start_time,
                         lower_bound,
                     )
-                if solution["total_weight"] is not None:
+                if is_satisfiable(solution):
                     break
                 interruption_log.set_result(f"no trail <={current_weight}")
                 current_weight += 1
@@ -201,7 +202,7 @@ class SatTrailSearchModel(SatModel):
                     save_trail_lower_bounds_and_time_estimates(
                         log_file_name, solution, searched_weights, search_times, end_solving_time - search_start_time
                     )
-                if solution["total_weight"] is not None:
+                if is_satisfiable(solution):
                     break
                 interruption_log.set_result(f"no trail <={current_weight}")
                 current_weight += 1
@@ -273,7 +274,7 @@ class SatTrailSearchModel(SatModel):
                     end_solving_time - end_building_time,
                     end_solving_time - search_start_time,
                 )
-            if solution["total_weight"] is not None:
+            if is_satisfiable(solution):
                 interruption_log.set_result(trail_search_result_from_above(solution))
             return solution
 
@@ -281,13 +282,13 @@ class SatTrailSearchModel(SatModel):
         with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
             best_solution = solution = search_weight_at_most(searched_weight)
             while (
-                solution["total_weight"] is not None
+                is_satisfiable(solution)
                 and solution["total_weight"] > end_weight
                 and searched_weight != 0
             ):
                 searched_weight = max(int(solution["total_weight"]) - 1, 0)
                 solution = search_weight_at_most(searched_weight)
-                if solution["total_weight"] is not None:
+                if is_satisfiable(solution):
                     best_solution = solution
         if log:
             save_trail_search_from_above_conclusion(

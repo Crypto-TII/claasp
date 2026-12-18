@@ -240,3 +240,39 @@ def test_get_operands():
     assert operands[:2] == ["plaintext_0", "plaintext_1"]
     assert operands[31] == "(not plaintext_31)"
     assert operands[-1] == "key_63"
+
+def _answer_unknown_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) give a solver answer UNKNOWN, with no trail."""
+    solve = model.solve
+    calls = []
+
+    def solve_answering_unknown(*args, **kwargs):
+        calls.append(None)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status="UNKNOWN", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_answering_unknown)
+
+
+@pytest.mark.parametrize("solver_name", [Z3_EXT, YICES_EXT])
+@pytest.mark.parametrize(
+    "search, call",
+    [
+        (lambda smt, solver_name: smt.find_lowest_weight_xor_differential_trail(solver_name=solver_name), 1),
+        (lambda smt, solver: smt.find_all_xor_differential_trails_with_fixed_weight(3, solver_name=solver), 2),
+    ],
+    ids=["lowest weight", "all with fixed weight"],
+)
+def test_exact_search_with_a_solver_answering_unknown(monkeypatch, search, call, solver_name):
+    """
+    Goal: an exact search raises when the solver answers neither SATISFIABLE nor UNSATISFIABLE.
+
+    Method: a solver answer UNKNOWN has no weight, like UNSATISFIABLE. Read as UNSATISFIABLE, the search for the lowest
+    weight went on to the next weight, and the search for all the trails stopped early.
+    """
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+    _answer_unknown_at_call(monkeypatch, smt, call)
+    with pytest.raises(ValueError, match="The solver answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
+        search(smt, solver_name)
