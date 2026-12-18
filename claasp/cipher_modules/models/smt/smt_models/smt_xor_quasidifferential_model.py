@@ -25,6 +25,7 @@ from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
     integer_to_bit_list,
+    is_satisfiable,
     set_component_solution,
     set_fixed_variables,
 )
@@ -38,6 +39,7 @@ from claasp.name_mappings import (
     LINEAR_LAYER,
     MIX_COLUMN,
     PERMUTATION_COMPONENT,
+    SATISFIABLE,
     SBOX,
     WORD_OPERATION,
     XOR_QUASIDIFFERENTIAL,
@@ -1275,7 +1277,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         total_time = solution["solving_time_seconds"]
         max_memory = solution["memory_megabytes"]
 
-        while solution["total_weight"] is None:
+        while not is_satisfiable(solution):
             current_weight += 1
             start_building_time = time.time()
             self.build_xor_quasidifferential_trail_model(weight=current_weight, fixed_variables=fixed_values)
@@ -1615,7 +1617,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         )
         characteristic = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-        if characteristic["total_weight"] is None:
+        if not is_satisfiable(characteristic):
             raise ValueError(
                 f"No characteristic of weight {fixed_weight} satisfies fixed_values with zero masks: "
                 "the basis exists only at the weight of the characteristic."
@@ -1638,7 +1640,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
             self._model_constraints = model + outside_span + constants.MODEL_SUFFIX
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-            if solution["total_weight"] is None:
+            if not is_satisfiable(solution):
                 break
 
             masks = solution["qdt_variable_assignment"]
@@ -1856,7 +1858,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         self._model_constraints = model + constants.MODEL_SUFFIX
         solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             characteristics.append(solution)
             model.append(utils.smt_assert(utils.smt_or(self._blocking_clause_operands(solution))))
             self._model_constraints = model + constants.MODEL_SUFFIX
@@ -2404,7 +2406,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         started_at = time.time()
         solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             solution["building_time_seconds"] = building_time
             solutions.append(solution)
 
@@ -2683,10 +2685,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
         """
         solution = super().solve(model_type, solver_name=solver_name)
 
-        if solution["total_weight"] is None:
-            solution["qdt_variable_assignment"] = {}
-        else:
+        if solution["status"] == SATISFIABLE:
             solution["qdt_variable_assignment"] = dict(getattr(self, "_variable2value", {}))
+        else:
+            solution["qdt_variable_assignment"] = {}
 
         return solution
 
