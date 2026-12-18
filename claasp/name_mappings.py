@@ -48,3 +48,8 @@ CIPHER_INVERSE_SUFFIX = "_inverse"
 # models
 SATISFIABLE = "SATISFIABLE"
 UNSATISFIABLE = "UNSATISFIABLE"
+# the solver stopped before finding a solution or proving that there is none: e.g. it reached a limit (time, conflicts,
+# memory), was interrupted (e.g. by Ctrl+C or a job manager), or cannot prove that there is no solution. It is an
+# answer, but not a proof either way; the SAT and SMT models give the reason, when known, in the "unknown_reason" of
+# their solutions
+UNKNOWN = "UNKNOWN"

@@ -46,9 +46,10 @@ from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import (
     convert_solver_solution_to_dictionary,
+    is_satisfiable,
     set_component_solution,
 )
-from claasp.name_mappings import SATISFIABLE, SBOX, UNSATISFIABLE
+from claasp.name_mappings import SATISFIABLE, SBOX, UNKNOWN, UNSATISFIABLE
 
 
 class SmtModel(CandidateValidationMixin):
@@ -385,7 +386,7 @@ class SmtModel(CandidateValidationMixin):
             solver_names.append({key: solver[key] for key in keys})
         return solver_names
 
-    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT):
+    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, allow_unknown=False):
         """
         Return the solution of the model using the ``solver_name`` SMT solver.
 
@@ -397,6 +398,10 @@ class SmtModel(CandidateValidationMixin):
           * ``'xor_differential'``
           * ``'xor_linear'``
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+        - ``allow_unknown`` -- **boolean** (default: `False`); what to do when the solver stops before deciding (it
+          answers ``unknown``): if `True`, return a solution whose status is ``UNKNOWN``, without values and weight,
+          and with the ``unknown_reason`` ``'solver'`` (the solver stopped by itself); otherwise raise
+          ``SolverInconclusiveError``, as the searches need an exact answer
 
         .. SEEALSO::
 
@@ -421,10 +426,11 @@ class SmtModel(CandidateValidationMixin):
         smt_input = "\n".join(self._model_constraints) + "\n"
         solver_process = subprocess.run(command, input=smt_input, capture_output=True, text=True)
         solver_output = solver_process.stdout
-        # the answer, sat or unsat, is on the first line; anything else (unknown when a limit was reached, an error, or
-        # nothing when the solver crashed) is no answer, and the rest of the output is then possibly missing
+        # the answer, sat, unsat or unknown (the solver stopped before deciding, e.g. at a limit), is on the first
+        # line; anything else (an error, or nothing when the solver crashed) is no answer, and the rest of the output
+        # is then possibly missing
         answer = next(iter(solver_output.splitlines()), "").strip()
-        if answer not in ("sat", "unsat"):
+        if answer not in ("sat", "unsat", "unknown"):
             reason = f"answered {answer}" if answer else "printed no answer"
             raise SolverCrashedError.from_process(solver_name, reason, solver_process)
         solve_time = float(re.search(rf"{solver_specs['keywords']['time']}\s+(\d+(?:\.\d+)?)", solver_output).group(1))
@@ -438,7 +444,7 @@ class SmtModel(CandidateValidationMixin):
             status = SATISFIABLE
         else:
             component2attributes, total_weight = {}, None
-            status = UNSATISFIABLE
+            status = UNSATISFIABLE if answer == "unsat" else UNKNOWN
         if total_weight is not None:
             total_weight = float(total_weight)
 
@@ -446,6 +452,10 @@ class SmtModel(CandidateValidationMixin):
             self._cipher, model_type, solver_name, solve_time, memory, component2attributes, total_weight
         )
         solution["status"] = status
+        if status == UNKNOWN:
+            solution["unknown_reason"] = "solver"
+            if not allow_unknown:
+                is_satisfiable(solution)  # raises SolverInconclusiveError
 
         return solution
 

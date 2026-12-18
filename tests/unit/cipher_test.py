@@ -648,12 +648,13 @@ def test_find_impossible_property_with_a_solver_answering_unknown(monkeypatch):
     trail found, so the impossible differential (0x01, 0x01) was missing from the result.
     """
     from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
+    from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
 
     def find_one_answering_unknown(self, *args, **kwargs):
         return {"status": "UNKNOWN", "components_values": {}, "total_weight": None}
 
     monkeypatch.setattr(SmtXorDifferentialModel, "find_one_xor_differential_trail", find_one_answering_unknown)
-    with pytest.raises(ValueError, match="The solver answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
+    with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
         _speck_8_16(4).impossible_differential_search(
             "smt", solver="Z3_EXT", plaintext_values=[0x01], output_values=[0x01]
         )

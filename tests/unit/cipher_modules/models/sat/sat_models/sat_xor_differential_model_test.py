@@ -13,6 +13,7 @@ from claasp.cipher_modules.models.sat.solvers import (
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
+from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
 from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
@@ -1142,5 +1143,5 @@ def test_exact_search_with_a_solver_answering_unknown(monkeypatch, search, call,
     """
     sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
     _answer_unknown_at_call(monkeypatch, sat, call)
-    with pytest.raises(ValueError, match="The solver answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
+    with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
         search(sat, solver_name)

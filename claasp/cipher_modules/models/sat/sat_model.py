@@ -66,6 +66,7 @@ from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.utils import utils
 from claasp.cipher_modules.models.utils import (
     convert_solver_solution_to_dictionary,
+    is_satisfiable,
     set_component_solution,
 )
 from claasp.editor import (
@@ -79,7 +80,10 @@ from claasp.name_mappings import (
     LINEAR_LAYER,
     MIX_COLUMN,
     PERMUTATION_COMPONENT,
+    SATISFIABLE,
     SBOX,
+    UNKNOWN,
+    UNSATISFIABLE,
     WORD_OPERATION,
 )
 
@@ -389,10 +393,11 @@ class SatModel(CandidateValidationMixin):
             values = [f"{v - 1}" for v in values[1:]]
             variable_to_value = self._get_solver_solution_parsed(variable_to_number, values)
             component_to_fields, total_weight = self._parse_solver_output(variable_to_value)
-            status = "SATISFIABLE"
+            status = SATISFIABLE
         else:
             component_to_fields, total_weight = {}, None
-            status = "UNSATISFIABLE"
+            # the solvers of Sage answer False when unsatisfiable, None when they stopped before deciding
+            status = UNSATISFIABLE if values is False else UNKNOWN
         if total_weight is not None:
             total_weight = float(total_weight)
         solution = convert_solver_solution_to_dictionary(
@@ -535,7 +540,7 @@ class SatModel(CandidateValidationMixin):
             solver_names.append({key: solver[key] for key in keys})
         return solver_names
 
-    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, options=None):
+    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, options=None, allow_unknown=False):
         """
         Return the solution of the model using the ``solver_name`` SAT solver.
 
@@ -554,6 +559,11 @@ class SatModel(CandidateValidationMixin):
           * ``'xor_differential'``
           * ``'xor_linear'``
         - ``solver_name`` -- **string** (default: `cryptominisat`); the name of the solver
+        - ``options`` -- **list** (default: `None`); the options of an external solver
+        - ``allow_unknown`` -- **boolean** (default: `False`); what to do when the solver stops before deciding (e.g.
+          at a limit given in ``options``): if `True`, return a solution whose status is ``UNKNOWN``, without values
+          and weight, and with the ``unknown_reason`` ``'solver'`` (the solver stopped by itself); otherwise raise
+          ``SolverInconclusiveError``, as the searches need an exact answer
 
         .. SEEALSO::
 
@@ -584,6 +594,10 @@ class SatModel(CandidateValidationMixin):
             if options:
                 raise ValueError("Options not allowed for SageMath solvers.")
             solution = self._solve_with_sage_sat_solver(model_type, solver_name)
+        if solution["status"] == UNKNOWN:
+            solution["unknown_reason"] = "solver"
+            if not allow_unknown:
+                is_satisfiable(solution)  # raises SolverInconclusiveError
 
         return solution
 
