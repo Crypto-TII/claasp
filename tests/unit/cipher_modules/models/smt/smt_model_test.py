@@ -1,3 +1,4 @@
+import itertools
 import shutil
 
 import pytest
@@ -205,3 +206,76 @@ def test_parallel_counter_branch():
     assert "dummy_hw_3" in variables
     # the weight 5 = 0b101 is fixed on the result bits, MSB first
     assert constraints[-3:] == ["(assert r_0_0_0)", "(assert (not r_0_0_1))", "(assert r_0_0_2)"]
+
+
+def _parse_smt_formula(tokens):
+    """Read one formula from a list of SMT-LIB tokens: a name, or a list [operator, arguments...]."""
+    token = tokens.pop(0)
+    if token != "(":
+        return token
+    expression = []
+    while tokens[0] != ")":
+        expression.append(_parse_smt_formula(tokens))
+    tokens.pop(0)
+    return expression
+
+
+def _evaluate_smt_formula(formula, assignment):
+    """Evaluate a formula written with the operators of the counters: assert, not, and, =>."""
+    if isinstance(formula, str):
+        return {"true": True, "false": False}.get(formula, assignment.get(formula))
+    operator, *arguments = formula
+    values = [_evaluate_smt_formula(argument, assignment) for argument in arguments]
+    if operator in ("assert", "and"):
+        return all(values)
+    if operator == "not":
+        return not values[0]
+    if operator == "=>":
+        return not values[0] or values[1]
+    raise ValueError(f"operator {operator} not supported")
+
+
+def _satisfiable_hamming_weights(variables, asserts):
+    """
+    Return the numbers of 1s of the values of ``variables`` that satisfy every assert, with some value of the other
+    variables of the asserts.
+    """
+    formulae = [_parse_smt_formula(assertion.replace("(", " ( ").replace(")", " ) ").split()) for assertion in asserts]
+
+    def names(formula):
+        return {formula} if isinstance(formula, str) else set().union(*(names(argument) for argument in formula[1:]))
+
+    auxiliary_variables = sorted(set().union(*map(names, formulae)) - set(variables) - {"true", "false"})
+    hamming_weights = set()
+    for values in itertools.product((False, True), repeat=len(variables) + len(auxiliary_variables)):
+        assignment = dict(zip(variables + auxiliary_variables, values))
+        if all(_evaluate_smt_formula(formula, assignment) for formula in formulae):
+            hamming_weights.add(sum(values[: len(variables)]))
+    return hamming_weights
+
+
+@pytest.mark.parametrize("greater_or_equal", [False, True])
+def test_sequential_counter_algorithm_with_every_small_number_of_variables_and_limit(greater_or_equal):
+    """
+    The sequential counter allows exactly the assignments satisfying its limit, for every small case.
+
+    Goal: "at most w" (or "at least w" for greater_or_equal) of n variables must allow exactly the assignments whose
+    number of 1s respects the limit, for n from 0 to 3 and w from -1 to 5. These include the limits handled without
+    the counter (no variables, w = 0, w >= n and impossible limits), several of which used to raise an IndexError.
+
+    Method: brute force. Every value of the n variables and of the counter's own variables is tried against the
+    SMT-LIB asserts returned; the numbers of 1s among the n variables in the satisfying assignments must be exactly
+    the numbers allowed by the limit.
+    """
+    smt = SmtModel(SpeckBlockCipher(number_of_rounds=1))
+    for number_of_variables in range(4):
+        variables = [f"hw_{i}" for i in range(number_of_variables)]
+        for weight in range(-1, 6):
+            _, asserts = smt._sequential_counter_algorithm(variables, weight, "dummy", greater_or_equal)
+            # the numbers of 1s among the n variables allowed by the limit
+            expected = {
+                hamming_weight
+                for hamming_weight in range(number_of_variables + 1)
+                if (hamming_weight >= weight if greater_or_equal else hamming_weight <= weight)
+            }
+            assert _satisfiable_hamming_weights(variables, asserts) == expected, (number_of_variables, weight)
