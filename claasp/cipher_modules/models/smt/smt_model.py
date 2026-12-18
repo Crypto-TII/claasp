@@ -43,6 +43,7 @@ import subprocess
 from claasp.cipher_modules.models.candidate_validation import CandidateValidationMixin
 from claasp.cipher_modules.models.smt import solvers
 from claasp.cipher_modules.models.smt.utils import constants, utils
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import (
     convert_solver_solution_to_dictionary,
     set_component_solution,
@@ -404,17 +405,13 @@ class SmtModel(CandidateValidationMixin):
         EXAMPLES::
 
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-            sage: from claasp.cipher_modules.models.smt.smt_model import SmtModel
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
             sage: speck = SpeckBlockCipher(number_of_rounds=4)
-            sage: smt = SmtModel(speck)
-            sage: smt.solve('xor_differential') # random
-            {'cipher_id': 'speck_p32_k64_o32_r4',
-             'model_type': 'xor_differential',
-             'solver_name': 'Z3_EXT',
-             'solving_time_seconds': 0.0,
-             'memory_megabytes': 0.09,
-             'components_values': {},
-             'total_weight': None}
+            sage: smt = SmtXorDifferentialModel(speck)
+            sage: smt.build_xor_differential_trail_model()
+            sage: solution = smt.solve('xor_differential', solver_name='Z3_EXT')
+            sage: solution['solver_name'], solution['status']
+            ('Z3_EXT', 'SATISFIABLE')
         """
         solver_specs = [specs for specs in solvers.SMT_SOLVERS_EXTERNAL if specs["solver_name"] == solver_name.upper()][
             0
@@ -424,9 +421,15 @@ class SmtModel(CandidateValidationMixin):
         smt_input = "\n".join(self._model_constraints) + "\n"
         solver_process = subprocess.run(command, input=smt_input, capture_output=True, text=True)
         solver_output = solver_process.stdout
+        # the answer, sat or unsat, is on the first line; anything else (unknown when a limit was reached, an error, or
+        # nothing when the solver crashed) is no answer, and the rest of the output is then possibly missing
+        answer = next(iter(solver_output.splitlines()), "").strip()
+        if answer not in ("sat", "unsat"):
+            reason = f"answered {answer}" if answer else "printed no answer"
+            raise SolverCrashedError.from_process(solver_name, reason, solver_process)
         solve_time = float(re.search(rf"{solver_specs['keywords']['time']}\s+(\d+(?:\.\d+)?)", solver_output).group(1))
         memory = float(re.search(rf"{solver_specs['keywords']['memory']}\s+(\d+(?:\.\d+)?)", solver_output).group(1))
-        if solver_output[0:3] == "sat":
+        if answer == "sat":
             pattern = re.compile(r"\(define-fun\s+(\w+)\s+\(\)\s+(?:Bool\s+)?(true|false)\s*\)")
             variable2value = {
                 variable: int(value == "true") for variable, value in pattern.findall(solver_output)

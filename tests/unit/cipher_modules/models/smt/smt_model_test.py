@@ -3,10 +3,12 @@ import shutil
 
 import pytest
 
+from claasp.cipher_modules.models.smt import solvers
 from claasp.cipher_modules.models.smt.smt_model import SmtModel
 from claasp.cipher_modules.models.smt.smt_models.smt_cipher_model import SmtCipherModel
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
 from claasp.cipher_modules.models.smt.solvers import MATHSAT_EXT, YICES_EXT, Z3_EXT
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
@@ -39,6 +41,30 @@ def test_solve_with_other_solvers(solver_name):
     assert solution["status"] == SATISFIABLE
     assert int(solution["components_values"]["rot_0_3"]["value"], 16) >= 0
     assert int(solution["components_values"]["cipher_output_31_13"]["value"], 16) >= 0
+
+
+@pytest.mark.parametrize(
+    "shell_script, first_line_of_the_error",
+    [
+        ("echo 'segmentation fault' >&2; exit 139", "Z3_EXT printed no answer (exit code 139)"),
+        ("echo unknown", "Z3_EXT answered unknown (exit code 0)"),
+    ],
+    ids=["crash", "unknown"],
+)
+def test_solve_without_answer(monkeypatch, shell_script, first_line_of_the_error):
+    # A solver that crashes or answers unknown must raise a SolverCrashedError naming the solver and the reason, instead
+    # of an unrelated error (an AttributeError) or a wrong answer (unknown read as unsatisfiable). The fake solver is a
+    # shell script printing what a failed solver prints.
+    z3_specs = next(spec for spec in solvers.SMT_SOLVERS_EXTERNAL if spec["solver_name"] == Z3_EXT)
+    command = {**z3_specs["keywords"]["command"], "executable": "sh", "options": ["-c", shell_script]}
+    specs = {**z3_specs, "keywords": {**z3_specs["keywords"], "command": command}}
+    monkeypatch.setattr(solvers, "SMT_SOLVERS_EXTERNAL", [specs])
+    smt = SmtModel(SpeckBlockCipher(number_of_rounds=1))
+
+    with pytest.raises(SolverCrashedError) as error:
+        smt.solve("xor_differential", solver_name=Z3_EXT)
+
+    assert str(error.value).splitlines()[0] == first_line_of_the_error
 
 
 def test_solver_names():

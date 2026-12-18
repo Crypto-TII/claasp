@@ -53,6 +53,7 @@ import subprocess
 import time
 
 from claasp.cipher_modules.models.sat import solvers
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 
 # ----------------- #
@@ -805,6 +806,20 @@ def incompatibility(incompatibility_var, forward_var, backward_var):
 # ---------------------------- #
 
 
+def _answer_or_raise(solver_name, status, solver_process):
+    """
+    Return ``status`` if it is a solver's answer, SATISFIABLE or UNSATISFIABLE; raise a SolverCrashedError otherwise.
+
+    ``status`` is ``None`` when the solver printed no status: it crashed or was killed. Any other status (e.g. UNKNOWN
+    or INDETERMINATE, when a limit was reached) is no answer either: reading it as unsatisfiable would be wrong.
+    It is checked before anything else is read from the output, which is incomplete when the solver failed.
+    """
+    if status in ("SATISFIABLE", "UNSATISFIABLE"):
+        return status
+    reason = "printed no status line" if status is None else f"answered {status}"
+    raise SolverCrashedError.from_process(solver_name, reason, solver_process)
+
+
 def _get_data(data_keywords, lines):
     data_line = [line for line in lines if data_keywords in line][0]
     data = float(re.findall(r"[0-9]+\.?[0-9]*", data_line)[0])
@@ -822,7 +837,8 @@ def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_stri
         command = ["ssh", f"{host}"] + [env_vars_string] + command
     solver_process = subprocess.run(command, input=dimacs_input, capture_output=True, text=True)
     solver_output = solver_process.stdout.splitlines()
-    status = [line for line in solver_output if line.startswith("s")][0].split()[1]
+    status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    status = _answer_or_raise(solver_name, status_line.split()[1] if status_line else None, solver_process)
     values = []
     if status == "SATISFIABLE":
         for line in solver_output:
@@ -863,17 +879,24 @@ def run_minisat(solver_specs, options, dimacs_input, input_file_name, output_fil
     )
     command.append(input_file_name)
     command.append(output_file_name)
-    solver_process = subprocess.run(command, capture_output=True, text=True)
-    solver_output = solver_process.stdout.splitlines()
-    solver_time = _get_data(solver_specs["keywords"]["time"], solver_output)
-    solver_memory = _get_data(solver_specs["keywords"]["memory"], solver_output)
-    status = solver_output[-1]
-    values = []
-    if status == "SATISFIABLE":
-        with open(output_file_name, "rt") as output_file:
-            values = output_file.read().splitlines()[1].split()[:-1]
-    os.remove(input_file_name)
-    os.remove(output_file_name)
+    try:
+        solver_process = subprocess.run(command, capture_output=True, text=True)
+        solver_output = solver_process.stdout.splitlines()
+        # MiniSat prints its answer on the last line
+        status = _answer_or_raise(
+            solver_specs["solver_name"], solver_output[-1] if solver_output else None, solver_process
+        )
+        solver_time = _get_data(solver_specs["keywords"]["time"], solver_output)
+        solver_memory = _get_data(solver_specs["keywords"]["memory"], solver_output)
+        values = []
+        if status == "SATISFIABLE":
+            with open(output_file_name, "rt") as output_file:
+                values = output_file.read().splitlines()[1].split()[:-1]
+    finally:
+        # also when the solver failed, the output file then possibly missing
+        os.remove(input_file_name)
+        if os.path.exists(output_file_name):
+            os.remove(output_file_name)
 
     return status, solver_time, solver_memory, values
 
@@ -886,23 +909,20 @@ def run_parkissat(solver_specs, options, dimacs_input, input_file_name):
         [solver_specs["keywords"]["command"]["executable"]] + solver_specs["keywords"]["command"]["options"] + options
     )
     command.append(input_file_name)
-    start = time.time()
-    solver_process = subprocess.run(command, capture_output=True, text=True)
-    end = time.time()
+    try:
+        start = time.time()
+        solver_process = subprocess.run(command, capture_output=True, text=True)
+        end = time.time()
+    finally:
+        os.remove(input_file_name)
     solver_output = solver_process.stdout.splitlines()
     solver_time = end - start
     solver_memory = 0
     # ParKissat is a parallel solver: comment lines (c ...) may appear before the
     # status line in any order depending on thread scheduling.
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
-    if status_line is None:
-        raise RuntimeError(
-            f"parkissat produced no status line.\n"
-            f"stdout: {solver_process.stdout[:500]}\n"
-            f"stderr: {solver_process.stderr[:500]}"
-        )
+    _answer_or_raise(solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process)
     status, values = parse_parkissat_output(solver_output, status_line)
-    os.remove(input_file_name)
 
     return status, solver_time, solver_memory, values
 
@@ -984,13 +1004,9 @@ def run_mallob(solver_specs, options, dimacs_input, input_file_name):
         os.remove(input_file_name)
     solver_output = solver_process.stdout.splitlines()
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
-    if status_line is None:
-        raise RuntimeError(
-            f"mallob produced no status line (exit code {solver_process.returncode}).\n"
-            f"stdout: {solver_process.stdout[-500:]}\n"
-            f"stderr: {solver_process.stderr[-500:]}"
-        )
-    status = status_line.split()[1]
+    status = _answer_or_raise(
+        solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process
+    )
     time_line = next((line for line in solver_output if solver_specs["keywords"]["time"] in line), None)
     if time_line is None:
         solver_time = end - start
@@ -1015,16 +1031,21 @@ def run_yices(solver_specs, options, dimacs_input, input_file_name):
         [solver_specs["keywords"]["command"]["executable"]] + solver_specs["keywords"]["command"]["options"] + options
     )
     command.append(input_file_name)
-    solver_process = subprocess.run(command, capture_output=True, text=True)
+    try:
+        solver_process = subprocess.run(command, capture_output=True, text=True)
+    finally:
+        os.remove(input_file_name)
     solver_stats = solver_process.stderr.splitlines()
     solver_output = solver_process.stdout.splitlines()
+    # Yices prints its answer, sat, unsat or unknown, on the first line
+    first_line = solver_output[0] if solver_output else None
+    answer = {"sat": "SATISFIABLE", "unsat": "UNSATISFIABLE"}.get(first_line, first_line)
+    status = _answer_or_raise(solver_specs["solver_name"], answer, solver_process)
     solver_time = _get_data(solver_specs["keywords"]["time"], solver_stats)
     solver_memory = _get_data(solver_specs["keywords"]["memory"], solver_stats)
-    status = "SATISFIABLE" if solver_output[0] == "sat" else "UNSATISFIABLE"
     values = []
     if status == "SATISFIABLE":
         values = solver_output[1].split()[:-1]
-    os.remove(input_file_name)
 
     return status, solver_time, solver_memory, values
 
