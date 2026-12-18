@@ -102,7 +102,9 @@ MILP_SOLVERS_EXTERNAL = [
             },
             "time": r"Solving Time \(sec\)[\s]+:[\s]+([0-9]*[.]?[0-9]+)",
             "sat_condition": r"problem is solved \[optimal solution found\]",
-            "unsat_condition": r"problem is solved \[infeasible\]",
+            # "infeasible or unbounded" (e.g. from presolve) is infeasible: a minimized weight (at least 0), or a model
+            # without objective, cannot be unbounded
+            "unsat_condition": r"problem is solved \[infeasible(?: or unbounded)?\]",
         },
     },
     {
@@ -147,7 +149,8 @@ MILP_SOLVERS_EXTERNAL = [
             # e.g. HiGHS 1.10.0 writes "Timing <seconds> (total)", HiGHS 1.15.1 writes "Timing <seconds>"
             "time": r"[\s]+Timing [\s]+([0-9]*[.]?[0-9]+)(?: \(total\))?",
             "sat_condition": r"[\s]+Status[\s]+Optimal",
-            "unsat_condition": r"[\s]+Status[\s]+Infeasible",
+            # "Primal infeasible or unbounded" is infeasible, as for SCIP_EXT
+            "unsat_condition": r"[\s]+Status[\s]+(?:Infeasible|Primal infeasible or unbounded)",
         },
     },
 ]

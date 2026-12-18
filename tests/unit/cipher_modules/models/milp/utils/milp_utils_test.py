@@ -49,3 +49,20 @@ def test_get_external_solver_status_reads_glpk_infeasibility(message):
     output = f"{message}\nTime used:   0.0 secs\nMemory used: 0.1 Mb\n"
     glpsol = subprocess.CompletedProcess(args=["glpsol"], returncode=0, stdout=output, stderr="")
     assert _get_external_solver_status(glpk, glpsol) == UNSATISFIABLE
+
+
+# a minimized weight, or a model without objective, cannot be unbounded: "infeasible or unbounded" is infeasible
+@pytest.mark.parametrize(
+    "solver_name, output",
+    [
+        ("SCIP_EXT", "SCIP Status        : problem is solved [infeasible]\n"),
+        ("SCIP_EXT", "SCIP Status        : problem is solved [infeasible or unbounded]\n"),
+        ("HIGHS_EXT", "  Status            Infeasible\n"),
+        ("HIGHS_EXT", "  Status            Primal infeasible or unbounded\n"),
+    ],
+    ids=["SCIP infeasible", "SCIP infeasible or unbounded", "HiGHS infeasible", "HiGHS infeasible or unbounded"],
+)
+def test_get_external_solver_status_reads_infeasible_or_unbounded(solver_name, output):
+    specs = next(specs for specs in MILP_SOLVERS_EXTERNAL if specs["solver_name"] == solver_name)
+    solver_process = subprocess.CompletedProcess(args=[solver_name], returncode=0, stdout=output, stderr="")
+    assert _get_external_solver_status(specs, solver_process) == UNSATISFIABLE
