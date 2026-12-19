@@ -813,6 +813,8 @@ def incompatibility(incompatibility_var, forward_var, backward_var):
 
 # the answers of the solvers that stopped before deciding (e.g. at a limit given in their options, or interrupted)
 _UNKNOWN_ANSWERS = ("UNKNOWN", "INDETERMINATE")
+# the status line standing for the answers of the solvers stopped before deciding that print none
+_UNKNOWN_STATUS_LINE = "s UNKNOWN"
 
 
 def _answer_or_raise(solver_name, status, solver_process):
@@ -840,6 +842,26 @@ def _get_data(data_keywords, lines):
     return data
 
 
+def _status_line(solver_name, solver_output, returncode):
+    """
+    Return the status line (``s ...``) printed by a solver reading DIMACS, or ``None`` if there is none.
+
+    The solvers stopped at a limit that print no status line get ``s UNKNOWN``:
+
+    * CaDiCaL prints only the comment ``c UNKNOWN``
+    * Kissat before 4.0 ends normally, with exit code 0 (10 and 20 being SAT and UNSAT) and the last line
+      ``c exit 0``, which a Kissat that crashed or was killed does not print
+    """
+    status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    if status_line is not None:
+        return status_line
+    if "c UNKNOWN" in solver_output:
+        return _UNKNOWN_STATUS_LINE
+    if solver_name == solvers.KISSAT_EXT and returncode == 0 and solver_output[-1:] == ["c exit 0"]:
+        return _UNKNOWN_STATUS_LINE
+    return None
+
+
 def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_string=""):
     """Call the SAT solver specified in `solver_specs`, using input and output pipes."""
     solver_name = solver_specs["solver_name"]
@@ -850,19 +872,7 @@ def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_stri
         command = ["ssh", f"{host}"] + [env_vars_string] + command
     solver_process = subprocess.run(command, input=dimacs_input, capture_output=True, text=True)
     solver_output = solver_process.stdout.splitlines()
-    status_line = next((line for line in solver_output if line.startswith("s ")), None)
-    if status_line is None and "c UNKNOWN" in solver_output:
-        # CaDiCaL prints no status line when it stops at a limit, only this comment
-        status_line = "s UNKNOWN"
-    if (
-        status_line is None
-        and solver_name == solvers.KISSAT_EXT
-        and solver_process.returncode == 0
-        and solver_output[-1:] == ["c exit 0"]
-    ):
-        # Kissat before 4.0 prints no status line when it stops at a limit: it ends normally, with exit code 0 (10 and
-        # 20 being SAT and UNSAT); a Kissat that crashed or was killed does not print its "c exit 0" line
-        status_line = "s UNKNOWN"
+    status_line = _status_line(solver_name, solver_output, solver_process.returncode)
     status = _answer_or_raise(solver_name, status_line.split()[1] if status_line else None, solver_process)
     values = []
     if status == "SATISFIABLE":
@@ -1034,7 +1044,7 @@ def run_mallob(solver_specs, options, dimacs_input, input_file_name):
     if status_line is None and any(" TIMEOUT/UNKNOWN #" in line for line in solver_output):
         # Mallob prints no status line when a job stops at its limit (e.g. -jwl), only a comment such as
         # "c 1.020 0 TIMEOUT/UNKNOWN #1 rev. 0 1.013753 <= [0]"
-        status_line = "s UNKNOWN"
+        status_line = _UNKNOWN_STATUS_LINE
     status = _answer_or_raise(
         solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process
     )
