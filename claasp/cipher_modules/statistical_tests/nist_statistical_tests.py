@@ -92,6 +92,7 @@ class NISTStatisticalTests:
         round_end=0,
         nist_report_folder_prefix="nist_statistics_report",
         statistical_test_option_list=15 * '1',
+        workers=1,
     ):
         """
         Run NIST STS tests for a dataset generated from the cipher.
@@ -107,6 +108,7 @@ class NISTStatisticalTests:
         - ``round_end`` -- **int**; last round index (exclusive). ``0`` means all rounds.
         - ``nist_report_folder_prefix`` -- **str**; preserved in ``input_parameters`` for traceability.
         - ``statistical_test_option_list`` -- **str**; 15-bit mask selecting tests.
+        - ``workers`` -- **int** (default: 1); processes used for independent test families.
 
         OUTPUT:
 
@@ -296,6 +298,7 @@ class NISTStatisticalTests:
             round_end=round_end,
             statistical_test_option_list=statistical_test_option_list,
             execution_times=nist_test['execution_times'],
+            workers=workers,
         )
         nist_test['input_parameters']['bits_in_one_sequence'] = bits_in_one_sequence
         nist_test['input_parameters']['number_of_sequences'] = number_of_sequences
@@ -318,6 +321,7 @@ class NISTStatisticalTests:
         number_of_bit_streams=10,
         input_file_format=1,
         statistical_test_option_list=15 * '1',
+        workers=1,
     ):
         """
         Run the NIST STS tests on packed or unpacked binary data.
@@ -329,6 +333,7 @@ class NISTStatisticalTests:
         - ``number_of_bit_streams`` -- **int**; number of sequences to test.
         - ``input_file_format`` -- **int**; ``0`` for unpacked bits, ``1`` for packed bytes.
         - ``statistical_test_option_list`` -- **str**; 15-bit mask selecting tests.
+        - ``workers`` -- **int** (default: 1); processes used for independent test families.
         """
         option = NISTTests._normalize_test_option_list(statistical_test_option_list)
         test_names = [name for flag, name in zip(option, NISTTests._test_name_map()) if flag == '1']
@@ -360,7 +365,7 @@ class NISTStatisticalTests:
                 for i in range(number_of_bit_streams)
             ]
 
-        results = NISTTests.run_all_tests(sequences, test_names=test_names)
+        results = NISTTests.run_all_tests(sequences, test_names=test_names, workers=workers)
         return NISTStatisticalTests._build_report_from_results(results)
 
     @staticmethod
@@ -384,6 +389,7 @@ class NISTStatisticalTests:
         round_end,
         statistical_test_option_list=15 * '1',
         execution_times=None,
+        workers=1,
     ):
         """Run the NIST STS tests per round and return report dictionaries."""
         sts_report_dicts = []
@@ -397,6 +403,7 @@ class NISTStatisticalTests:
                 self.number_of_sequences,
                 1,
                 statistical_test_option_list=statistical_test_option_list,
+                workers=workers,
             )
             sts_execution_time = time.time() - sts_execution_time
             if execution_times is not None:

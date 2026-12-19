@@ -151,6 +151,17 @@ class TestNISTTests:
         assert 'passed' in result
         assert 0 <= result['p_value'] <= 1
 
+    def test_rank_test_known_matrix_ranks(self):
+        full = np.eye(32, dtype=np.uint8)
+        rank_31 = full.copy()
+        rank_31[-1] = 0
+        rank_30 = full.copy()
+        rank_30[-2:] = 0
+        sequence = np.concatenate([full.ravel(), rank_31.ravel(), rank_30.ravel()])
+        info = NISTTests.rank_test(sequence)['computational_information']
+        assert (info['F_32'], info['F_31'], info['F_30']) == (1, 1, 1)
+        assert info['discarded_bits'] == 0
+
     def test_dft_test_random(self, random_binary_sequence):
         """Test discrete Fourier transform (spectral) test with random data."""
         result = NISTTests.dft_test(random_binary_sequence)
@@ -177,6 +188,28 @@ class TestNISTTests:
         assert 'p_value' in result
         assert 'passed' in result
         assert 0 <= result['p_value'] <= 1
+
+    @pytest.mark.parametrize('template_length', [2, 9])
+    def test_non_overlapping_template_set_matches_single_template(self, random_binary_sequence, template_length):
+        templates = NISTTests._load_nonoverlap_templates(template_length)
+        results = NISTTests.non_overlapping_template_test(random_binary_sequence, block_size=template_length)
+        assert len(results) == len(templates)
+        for index, template in enumerate(templates):
+            reference = NISTTests.non_overlapping_template_test_given_template(
+                random_binary_sequence, template, num_blocks=8, template_index=index
+            )
+            np.testing.assert_allclose(results[index]['p_value'], reference['p_value'], rtol=0, atol=1e-14)
+            assert results[index]['computational_information']['W'] == reference['computational_information']['W']
+            assert results[index]['computational_information']['Template'] == reference['computational_information']['Template']
+
+    def test_non_overlapping_template_periodic_fallback(self, random_binary_sequence):
+        periodic = np.array([1, 1, 1], dtype=np.uint8)
+        result = NISTTests._non_overlapping_template_test_all(random_binary_sequence, [periodic])[0]
+        reference = NISTTests.non_overlapping_template_test_given_template(
+            random_binary_sequence, periodic, num_blocks=8, template_index=0
+        )
+        assert result['computational_information']['W'] == reference['computational_information']['W']
+        assert result['p_value'] == reference['p_value']
 
     def test_overlapping_template_test_random(self, random_binary_sequence):
         """Test overlapping template matching test with random data."""
@@ -538,3 +571,14 @@ class TestNISTTests:
         short_seq = np.random.randint(0, 2, 50, dtype=np.uint8)
         result = NISTTests.overlapping_template_test(short_seq, block_size=1000)
         self._assert_not_applicable_or_failed(result)
+
+    def test_parallel_results_match_serial(self, random_binary_sequence):
+        sequences = [random_binary_sequence, np.roll(random_binary_sequence, 13)]
+        names = ['frequency', 'non_overlapping_template', 'rank', 'serial']
+        serial = NISTTests.run_all_tests(sequences, test_names=names)
+        parallel = NISTTests.run_all_tests(sequences, test_names=names, workers=2)
+        np.testing.assert_equal(parallel, serial)
+
+    def test_invalid_worker_count(self, random_binary_sequence):
+        with pytest.raises(ValueError, match='workers must be a positive integer'):
+            NISTTests.run_all_tests([random_binary_sequence], test_names=['frequency'], workers=0)
