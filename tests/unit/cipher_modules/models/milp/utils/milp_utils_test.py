@@ -1,8 +1,10 @@
+import subprocess
+
 import pytest
 
 from claasp.cipher_modules.models.milp.solvers import MILP_SOLVERS_EXTERNAL
-from claasp.cipher_modules.models.milp.utils.utils import _get_variables_value, _parse_external_solver_output
-from claasp.name_mappings import UNSATISFIABLE, XOR_DIFFERENTIAL
+from claasp.cipher_modules.models.milp.utils.utils import _get_external_solver_status, _get_variables_value
+from claasp.name_mappings import UNSATISFIABLE
 
 
 def test_get_variables_value_reads_numbers_written_with_numerical_errors():
@@ -42,7 +44,25 @@ def test_get_variables_value_keeps_the_first_value_of_each_variable():
 
 # glpsol prints "LP HAS NO ..." when the LP relaxation is already infeasible
 @pytest.mark.parametrize("message", ["PROBLEM HAS NO PRIMAL FEASIBLE SOLUTION", "LP HAS NO PRIMAL FEASIBLE SOLUTION"])
-def test_parse_external_solver_output_reads_glpk_infeasibility(message):
+def test_get_external_solver_status_reads_glpk_infeasibility(message):
     glpk = next(specs for specs in MILP_SOLVERS_EXTERNAL if specs["solver_name"] == "GLPK_EXT")
     output = f"{message}\nTime used:   0.0 secs\nMemory used: 0.1 Mb\n"
-    assert _parse_external_solver_output(None, glpk, XOR_DIFFERENTIAL, None, output)[1] == UNSATISFIABLE
+    glpsol = subprocess.CompletedProcess(args=["glpsol"], returncode=0, stdout=output, stderr="")
+    assert _get_external_solver_status(glpk, glpsol) == UNSATISFIABLE
+
+
+# a minimized weight, or a model without objective, cannot be unbounded: "infeasible or unbounded" is infeasible
+@pytest.mark.parametrize(
+    "solver_name, output",
+    [
+        ("SCIP_EXT", "SCIP Status        : problem is solved [infeasible]\n"),
+        ("SCIP_EXT", "SCIP Status        : problem is solved [infeasible or unbounded]\n"),
+        ("HIGHS_EXT", "  Status            Infeasible\n"),
+        ("HIGHS_EXT", "  Status            Primal infeasible or unbounded\n"),
+    ],
+    ids=["SCIP infeasible", "SCIP infeasible or unbounded", "HiGHS infeasible", "HiGHS infeasible or unbounded"],
+)
+def test_get_external_solver_status_reads_infeasible_or_unbounded(solver_name, output):
+    specs = next(specs for specs in MILP_SOLVERS_EXTERNAL if specs["solver_name"] == solver_name)
+    solver_process = subprocess.CompletedProcess(args=[solver_name], returncode=0, stdout=output, stderr="")
+    assert _get_external_solver_status(specs, solver_process) == UNSATISFIABLE

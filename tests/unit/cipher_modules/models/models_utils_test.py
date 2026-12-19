@@ -1158,11 +1158,14 @@ def test_save_trail_search_from_above_conclusion(
         ),
     ],
 )
-def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, error, expected_line):
+def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, monkeypatch, error, expected_line):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
+    # a frozen clock keeps the elapsed times in the line exact, however slow the machine running the test is
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
     try:
-        interruption_log = TrailSearchInterruptionLog(file_name, time.time() - 75)
+        interruption_log = TrailSearchInterruptionLog(file_name, now - 75)
         interruption_log.start_step(13)
         interruption_log.set_result("no trail <=12")
         with pytest.raises(type(error)), interruption_log:
@@ -1181,11 +1184,14 @@ def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, err
 @pytest.mark.skipif(
     threading.current_thread() is not threading.main_thread(), reason="signal handlers need the main thread"
 )
-def test_trail_search_interruption_log_with_sigterm(tmp_path):
+def test_trail_search_interruption_log_with_sigterm(tmp_path, monkeypatch):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
+    # a frozen clock keeps the elapsed times in the line exact, however slow the machine running the test is
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
     try:
-        interruption_log = TrailSearchInterruptionLog(file_name, time.time())
+        interruption_log = TrailSearchInterruptionLog(file_name, now)
         interruption_log.start_step(None)
         pid = os.getpid()
         with pytest.raises(SystemExit) as exit_info, interruption_log:

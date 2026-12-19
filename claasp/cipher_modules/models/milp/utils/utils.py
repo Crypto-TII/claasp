@@ -44,7 +44,34 @@ from claasp.cipher_modules.models.milp.utils.milp_name_mappings import (
     MILP_XOR_DIFFERENTIAL_NUMBER_OF_ACTIVE_SBOXES,
     MILP_XOR_DIFFERENTIAL_OBJECTIVE,
 )
-from claasp.name_mappings import SBOX
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
+from claasp.name_mappings import SATISFIABLE, SBOX, UNSATISFIABLE
+
+
+class MilpSolverCrashedError(SolverCrashedError, MIPSolverException):
+    """
+    A MILP solver ended without proving that the model has an optimal solution or no solution.
+
+    It is both a ``SolverCrashedError``, as for the other models, and the ``MIPSolverException`` raised before for an
+    external solver not installed or without a licence, which code catching it keeps catching.
+    """
+
+
+# what Sage's backends say when they prove that the model has no solution (the other exceptions are failures):
+INTERNAL_SOLVER_INFEASIBILITY_MESSAGES = (
+    # GLPK and InteractiveLP, e.g. "GLPK: Problem has no feasible solution"
+    "Problem has no feasible solution",
+    # GLPK, when the LP relaxation already has no solution
+    "The LP (relaxation) problem has no primal feasible solution",
+    # Coin (CBC); "or its dual" is unboundedness, which a minimized weight (at least 0) cannot have
+    "The problem or its dual has been proven infeasible",
+    # Gurobi, also as "The problem is infeasible or unbounded", for the same reason
+    "The problem is infeasible",
+    # PPL
+    "There is no feasible solution",
+    # CVXOPT
+    "primal infeasible",
+)
 
 ### -------------------------External solver parsing methods------------------------- ###
 
@@ -60,9 +87,46 @@ def _write_model_to_lp_file(model, model_type):
 def _get_data(data_keywords, lines):
     data_line = re.search(data_keywords, lines, re.DOTALL)
     if data_line is None:
-        raise MIPSolverException("Solver seems installed but license file might be missing.")
+        raise MIPSolverException(f"The solver output has no line matching {data_keywords!r}.")
     data = float(re.findall(data_keywords, data_line.group(0))[0])
     return data
+
+
+def _get_external_solver_status(solver_specs, solver_process):
+    """
+    Return SATISFIABLE or UNSATISFIABLE, as the external solver proved it, or raise ``MilpSolverCrashedError``.
+
+    The model is satisfiable only if the solver says that it found an optimal solution (``sat_condition``) and
+    unsatisfiable only if the solver says that it has no solution (``unsat_condition``). Anything else (e.g. a time
+    limit reached, the solver crashed or was killed, is not installed or has no licence) is no answer, and what the
+    solver wrote then (e.g. its solution file) is possibly missing or meaningless.
+    """
+    solver_name = solver_specs["solver_name"]
+    keywords = solver_specs["keywords"]
+    if solver_process.returncode != 0:
+        reason = "failed"
+    elif solver_process.stderr:
+        reason = "wrote an error"
+    elif re.search(keywords["unsat_condition"], solver_process.stdout):
+        return UNSATISFIABLE
+    elif re.search(keywords["sat_condition"], solver_process.stdout):
+        return SATISFIABLE
+    else:
+        reason = "found no optimal solution and did not prove that there is none"
+    raise MilpSolverCrashedError.from_process(solver_name, reason, solver_process)
+
+
+def _check_internal_solver_infeasibility(milp_exception):
+    """
+    Return if ``milp_exception``, raised by a solver of Sage, proves that the model has no solution; else raise.
+
+    Sage raises ``MIPSolverException`` both when the model has no solution and when the solver failed (e.g. a time
+    limit reached, a numerical failure, no licence): only the first is an answer, UNSATISFIABLE.
+    """
+    message = str(milp_exception)
+    if any(infeasibility in message for infeasibility in INTERNAL_SOLVER_INFEASIBILITY_MESSAGES):
+        return
+    raise MilpSolverCrashedError(f"The MILP solver of Sage failed: {message}") from milp_exception
 
 
 def _get_variables_value(internal_variables, read_file):
@@ -80,16 +144,13 @@ def _get_variables_value(internal_variables, read_file):
     return variables_value
 
 
-def _parse_external_solver_output(model, solver_specs, model_type, solution_file_path, solver_process):
-    solve_time = _get_data(solver_specs["keywords"]["time"], solver_process)
+def _parse_external_solver_output(model, solver_specs, model_type, solution_file_path, solver_output, status):
+    solve_time = _get_data(solver_specs["keywords"]["time"], solver_output)
 
-    status = "UNSATISFIABLE"
     objective_value = None
     components_values = None
 
-    if re.findall(solver_specs["keywords"]["unsat_condition"], solver_process) == []:
-        status = "SATISFIABLE"
-
+    if status == SATISFIABLE:
         with open(solution_file_path, "r") as lp_file:
             read_file = lp_file.read()
 

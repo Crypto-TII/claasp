@@ -37,7 +37,7 @@ import subprocess
 from sage.combinat.permutation import Permutation
 from sage.crypto.sbox import SBox
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, MznModel
+from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, MznModel, get_solver_status
 from claasp.cipher_modules.models.cp.mzn_models.mzn_impossible_xor_differential_model import (
     MznImpossibleXorDifferentialModel,
 )
@@ -54,9 +54,8 @@ from claasp.name_mappings import (
     INPUT_KEY,
     INPUT_PLAINTEXT,
     INTERMEDIATE_OUTPUT,
-    SATISFIABLE,
     SBOX,
-    UNSATISFIABLE,
+    UNKNOWN,
     WORD_OPERATION,
 )
 
@@ -836,6 +835,8 @@ class MznHybridImpossibleXorDifferentialModel(MznImpossibleXorDifferentialModel)
         command = self.get_command_for_solver_process(model_type, solver_name, processes_, timeout_in_seconds_)
         model = self.assemble_model()
         solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
+        # before parsing the output, which has no solution and no status if the solver gave no answer
+        status = get_solver_status(solver_name, solver_process)
         if solver_process.returncode >= 0:
             solutions = []
             solver_output = solver_process.stdout.splitlines()
@@ -847,13 +848,12 @@ class MznHybridImpossibleXorDifferentialModel(MznImpossibleXorDifferentialModel)
                 summed_weight = sum(2 ** (-x) for x in weight_list if x)
                 cumulated_weight = math.log(summed_weight) / math.log(2) if summed_weight else 0
             if components_values == {}:
+                if status == UNKNOWN:
+                    total_weight = None
                 solution = convert_solver_solution_to_dictionary(
                     self.cipher_id, model_type, solver_name, solve_time, memory, components_values, total_weight
                 )
-                if UNSATISFIABLE in solver_output[0]:
-                    solution["status"] = UNSATISFIABLE
-                else:
-                    solution["status"] = SATISFIABLE
+                solution["status"] = status
                 solutions.append(solution)
             else:
                 MznModel.add_solutions_from_components_values(

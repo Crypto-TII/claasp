@@ -1,8 +1,11 @@
 import os
+import re
 import time
 
 import pytest
+from sage.numerical.mip import MIPSolverException
 
+from claasp.cipher_modules.models.milp import milp_model
 from claasp.cipher_modules.models.milp.milp_model import (
     MilpModel,
     _run_and_stream_output,
@@ -12,10 +15,12 @@ from claasp.cipher_modules.models.milp.milp_model import (
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_differential_model import MilpXorDifferentialModel
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import MilpXorLinearModel
 from claasp.cipher_modules.models.milp.solvers import SOLVER_DEFAULT
+from claasp.cipher_modules.models.milp.utils.utils import MilpSolverCrashedError
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import set_fixed_variables
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-from claasp.name_mappings import INPUT_PLAINTEXT, XOR_DIFFERENTIAL, XOR_LINEAR
+from claasp.name_mappings import INPUT_PLAINTEXT, SATISFIABLE, UNSATISFIABLE, XOR_DIFFERENTIAL, XOR_LINEAR
 
 
 def test_solver_names():
@@ -179,3 +184,81 @@ def test_run_and_stream_output_stops_the_solver_when_interrupted():
     while _is_running(process_ids[0]) and time.time() < deadline:
         time.sleep(0.1)
     assert not _is_running(process_ids[0])
+
+
+# zero plaintext difference, and also a nonzero one: no trail has both
+IMPOSSIBLE_PLAINTEXT_DIFFERENCE = [
+    set_fixed_variables(INPUT_PLAINTEXT, "equal", range(32), [0] * 32),
+    set_fixed_variables(INPUT_PLAINTEXT, "not_equal", range(32), [0] * 32),
+]
+
+
+@pytest.mark.parametrize("solver_name", ["HIGHS_EXT", "GLPK_EXT", "SCIP_EXT", "GLPK"])
+def test_solve_reads_the_answer_of_the_solver(solver_name):
+    """
+    Goal: a solver that answers is still read correctly, now that only its explicit answer counts.
+
+    Method: with each installed solver, a model with a solution is SATISFIABLE and one without is UNSATISFIABLE.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+    milp = MilpXorDifferentialModel(speck)
+    trail = milp.find_one_xor_differential_trail(upper_bound=5, solver_name=solver_name)
+    assert trail["status"] == SATISFIABLE
+    assert 0.0 <= trail["total_weight"] <= 5.0
+    trail = milp.find_one_xor_differential_trail(fixed_values=IMPOSSIBLE_PLAINTEXT_DIFFERENCE, solver_name=solver_name)
+    assert trail["status"] == UNSATISFIABLE
+
+
+@pytest.mark.parametrize(
+    "solver_script, message",
+    [
+        # what HiGHS prints when its time limit is reached before it finds a solution
+        (
+            'echo "  Status            Time limit reached"; echo "  Timing            0.00 (total)"',
+            "HIGHS_EXT found no optimal solution and did not prove that there is none (exit code 0)",
+        ),
+        ('echo "free(): invalid pointer" >&2; exit 134', "HIGHS_EXT failed (exit code 134)"),
+        # the solver runs in a shell, which reports a solver killed by signal 9 as exit code 128 + 9
+        ("kill -9 $$", "HIGHS_EXT failed (exit code 137)"),
+        ('echo "ERROR: cannot read the model" >&2', "HIGHS_EXT wrote an error (exit code 0)"),
+    ],
+    ids=["time limit", "crash", "killed", "error"],
+)
+def test_solve_with_external_solver_without_answer(monkeypatch, tmp_path, solver_script, message):
+    """
+    Goal: an external solver that gives no answer raises an error instead of being read as SATISFIABLE.
+
+    Method: a shell script stands for HiGHS (keeping its patterns), after writing an empty solution file at the path
+    given to it, as a solver stopped while writing would; the error names the solver and why it gave no answer, it is
+    also a MIPSolverException, and neither the model file nor the solution file is left.
+    """
+    highs_specs = next(specs for specs in milp_model.MILP_SOLVERS_EXTERNAL if specs["solver_name"] == "HIGHS_EXT")
+    # the solution file path, written after the executable, is the script's $0
+    command = {"executable": f"sh -c 'touch \"$0\"; {solver_script}'", "output_file": "", "format": ["executable", "output_file"]}
+    fake_specs = {**highs_specs, "keywords": {**highs_specs["keywords"], "command": command}}
+    monkeypatch.setattr(milp_model, "MILP_SOLVERS_EXTERNAL", [fake_specs])
+    monkeypatch.setattr(milp_model, "MODEL_DEFAULT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+    milp = MilpXorDifferentialModel(speck)
+    with pytest.raises(MilpSolverCrashedError, match=re.escape(message)) as error:
+        milp.find_one_xor_differential_trail(solver_name="HIGHS_EXT")
+    assert isinstance(error.value, SolverCrashedError)
+    assert isinstance(error.value, MIPSolverException)
+    assert os.listdir(tmp_path) == []
+
+
+def test_solve_with_internal_solver_failing():
+    """
+    Goal: a solver of Sage that fails raises an error instead of being read as UNSATISFIABLE.
+
+    Method: GLPK, with a time limit of 0, stops before it finds a solution; the error keeps what it raised as its cause.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+    milp = MilpXorDifferentialModel(speck)
+    milp.init_model_in_sage_milp_class("GLPK")
+    milp.add_constraints_to_build_in_sage_milp_class()
+    milp.model.solver_parameter("timelimit", 0)
+    with pytest.raises(MilpSolverCrashedError, match="The MILP solver of Sage failed: GLPK: The time limit") as error:
+        milp.solve(XOR_DIFFERENTIAL, solver_name="GLPK")
+    assert isinstance(error.value.__cause__, MIPSolverException)
