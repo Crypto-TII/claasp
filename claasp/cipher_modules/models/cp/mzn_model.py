@@ -19,6 +19,7 @@ import itertools
 import math
 import subprocess
 import time
+import warnings
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -34,6 +35,7 @@ from claasp.cipher_modules.models.cp.solvers import (
     CP_SOLVERS_INTERNAL,
     SOLVER_DEFAULT,
 )
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import convert_solver_solution_to_dictionary
 from claasp.name_mappings import (
     CIPHER,
@@ -48,6 +50,7 @@ from claasp.name_mappings import (
     SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL,
     SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
     SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
+    UNKNOWN,
     UNSATISFIABLE,
     WORD_OPERATION,
     XOR_DIFFERENTIAL_LINEAR_ONE_SOLUTION,
@@ -55,6 +58,65 @@ from claasp.name_mappings import (
 
 SOLVE_SATISFY = "solve satisfy;"
 CONSTRAINT_TYPE_ERROR = "Constraint type not defined"
+
+# MiniZinc ends each solution with this line
+SOLUTION_SEPARATOR = "----------"
+# what MiniZinc prints when the model has no solution; "UNSATorUNBOUNDED" (e.g. from MIP solvers) is unsatisfiable
+# too, as a minimized weight (at least 0) cannot be unbounded
+UNSATISFIABLE_STATUSES = ("=====UNSATISFIABLE=====", "=====UNSATorUNBOUNDED=====")
+# what MiniZinc prints when it stopped (e.g. at its time limit) before finding a solution or proving that there is none
+UNKNOWN_STATUS = "=====UNKNOWN====="
+SATISFIABLE_RESULTS = (Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION)
+
+
+def get_solver_status(solver_name, solver_process):
+    """
+    Return SATISFIABLE, UNSATISFIABLE or UNKNOWN, as MiniZinc, run as ``solver_process``, answered; else raise.
+
+    A run with solutions is SATISFIABLE, even if a time limit stopped it before it found all of them or the best one,
+    or if it then ended with an error (each solution printed is complete). A run stopped (e.g. by its time limit)
+    before the first solution is UNKNOWN; it used to be read as SATISFIABLE, with no solution. Anything else (killed,
+    an exit code other than 0 without solutions, e.g. an error or a crash, or no status) is no answer and raises
+    ``SolverCrashedError``.
+    """
+    lines = [line.strip() for line in solver_process.stdout.splitlines()]
+    if solver_process.returncode < 0:
+        reason = "failed"
+    elif SOLUTION_SEPARATOR in lines:
+        if solver_process.returncode != 0:
+            warnings.warn(
+                f"{solver_name} ended with exit code {solver_process.returncode} after printing solutions, which are "
+                f"returned; end of stderr: {solver_process.stderr[-500:]}"
+            )
+        return SATISFIABLE
+    elif solver_process.returncode != 0:
+        reason = "failed"
+    elif any(status in lines for status in UNSATISFIABLE_STATUSES):
+        return UNSATISFIABLE
+    elif UNKNOWN_STATUS in lines:
+        return UNKNOWN
+    else:
+        statuses = [line.strip("=") for line in lines if line.startswith("=====")]
+        reason = f"answered {statuses[0]}" if statuses else "printed no solution and no status"
+    raise SolverCrashedError.from_process(solver_name, reason, solver_process)
+
+
+def get_solver_result_status(solver_name, result):
+    """
+    Return SATISFIABLE, UNSATISFIABLE or UNKNOWN, as the MiniZinc ``result`` says; else raise.
+
+    As for :func:`get_solver_status`; the status UNKNOWN used to be read as UNSATISFIABLE, and so did ERROR, which now
+    raises ``SolverCrashedError``.
+    """
+    if result.status in SATISFIABLE_RESULTS:
+        return SATISFIABLE
+    # UNBOUNDED is also how the interface reads "=====UNSATorUNBOUNDED=====" (e.g. from MIP solvers), unsatisfiable
+    # as a minimized weight (at least 0) cannot be unbounded
+    if result.status in (Status.UNSATISFIABLE, Status.UNBOUNDED):
+        return UNSATISFIABLE
+    if result.status == Status.UNKNOWN:
+        return UNKNOWN
+    raise SolverCrashedError(f"{solver_name} answered {result.status.name}")
 
 
 @dataclass
@@ -752,10 +814,12 @@ class MznModel(CandidateValidationMixin):
             else:
                 memory = "-1"
             if output_to_parse.status not in [Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION]:
+                # UNSATISFIABLE, or UNKNOWN when the solver stopped (e.g. at its time limit) before the first solution
+                unknown = output_to_parse.status == Status.UNKNOWN
                 solutions = convert_solver_solution_to_dictionary(
-                    self._cipher, model_type, solver_name, time, memory, {}, "0"
+                    self._cipher, model_type, solver_name, time, memory, {}, None if unknown else "0"
                 )
-                solutions["status"] = UNSATISFIABLE
+                solutions["status"] = UNKNOWN if unknown else UNSATISFIABLE
             else:
                 if output_to_parse.statistics["nSolutions"] == 1 or (not isinstance(output_to_parse.solution, list)):
                     components_values, total_weight = set_solution_values_internal(output_to_parse.solution)
@@ -873,8 +937,9 @@ class MznModel(CandidateValidationMixin):
             solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
             end = time.time()
             solve_time = end - start
-            if solver_process.returncode >= 0:
-                solver_output = solver_process.stdout.splitlines()
+            # before parsing the output, which has no solution and no status if the solver gave no answer
+            status = get_solver_status(solver_name, solver_process)
+            solver_output = solver_process.stdout.splitlines()
         else:
             mzn_model_string = self.assemble_model()
             solver_name_mzn = Solver.lookup(solver_name)
@@ -904,6 +969,8 @@ class MznModel(CandidateValidationMixin):
                 )
             end = time.time()
             solve_time = end - start
+            # raises if the solver gave no answer (e.g. ERROR); UNSATISFIABLE and UNKNOWN are parsed as such
+            get_solver_result_status(solver_name, solver_output)
             return self._parse_solver_output(
                 solver_output, model_type, truncated=truncated, solve_external=solve_external, solver_name=solver_name
             )
@@ -917,13 +984,12 @@ class MznModel(CandidateValidationMixin):
                 solver_output, model_type, solve_external=solve_external, solver_name=solver_name
             )
         if components_values == {}:
+            if status == UNKNOWN:
+                total_weight = None
             solution = convert_solver_solution_to_dictionary(
                 self._cipher, model_type, solver_name, solve_time, memory, components_values, total_weight
             )
-            if "=====UNSATISFIABLE=====" in solver_output:
-                solution["status"] = UNSATISFIABLE
-            else:
-                solution["status"] = SATISFIABLE
+            solution["status"] = status
             solutions.append(solution)
         else:
             self.add_solutions_from_components_values(

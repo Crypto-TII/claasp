@@ -18,7 +18,7 @@
 import subprocess
 import time
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY
+from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, get_solver_status
 from claasp.cipher_modules.models.cp.mzn_models.mzn_deterministic_truncated_xor_differential_model import (
     MznDeterministicTruncatedXorDifferentialModel,
 )
@@ -32,8 +32,7 @@ from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
     IMPOSSIBLE_XOR_DIFFERENTIAL,
-    SATISFIABLE,
-    UNSATISFIABLE,
+    UNKNOWN,
 )
 
 
@@ -1413,6 +1412,8 @@ class MznImpossibleXorDifferentialModel(MznDeterministicTruncatedXorDifferential
         solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
         end = time.time()
         solve_time = end - start
+        # before parsing the output, which has no solution and no status if the solver gave no answer
+        status = get_solver_status(solver_name, solver_process)
         if solver_process.returncode >= 0:
             solutions = []
             solver_output = solver_process.stdout.splitlines()
@@ -1432,13 +1433,12 @@ class MznImpossibleXorDifferentialModel(MznDeterministicTruncatedXorDifferential
                     solver_output, number_of_rounds, initial_round, middle_round, final_round, fully_automatic
                 )
             if components_values == {}:
+                if status == UNKNOWN:
+                    total_weight = None
                 solution = convert_solver_solution_to_dictionary(
                     self.cipher_id, model_type, solver_name, solve_time, memory, components_values, total_weight
                 )
-                if UNSATISFIABLE in solver_output[0]:
-                    solution["status"] = UNSATISFIABLE
-                else:
-                    solution["status"] = SATISFIABLE
+                solution["status"] = status
                 solutions.append(solution)
             else:
                 self.add_solutions_from_components_values(

@@ -29,6 +29,7 @@ from claasp.name_mappings import (
     LINEAR_LAYER,
     MIX_COLUMN,
     SBOX,
+    UNKNOWN,
     WORD_OPERATION,
     XOR_DIFFERENTIAL_LINEAR_ONE_SOLUTION,
     XOR_DIFFERENTIAL_LINEAR_OPTIMAL_SOLUTION,
@@ -498,7 +499,8 @@ class MznDifferentialLinearModel(MznModel):
             return
 
         components_values = solution.get("components_values")
-        if not isinstance(components_values, dict):
+        # a solver stopped before a solution (e.g. by its time limit) has no weight, not the weight of no components
+        if not isinstance(components_values, dict) or solution.get("status") == UNKNOWN:
             return
 
         solution["total_weight"] = str(self._differential_linear_total_weight_from_components(components_values))

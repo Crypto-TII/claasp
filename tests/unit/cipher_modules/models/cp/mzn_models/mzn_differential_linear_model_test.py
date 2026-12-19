@@ -1,8 +1,11 @@
 import itertools
 import math
+from types import SimpleNamespace
 
 import pytest
+from minizinc import Status
 
+import claasp.cipher_modules.models.cp.mzn_model as mzn_model_module
 from claasp.cipher_modules.models.cp.mzn_models.mzn_differential_linear_model import MznDifferentialLinearModel
 from claasp.cipher_modules.models.cp.solvers import CPSAT
 from claasp.cipher_modules.models.utils import (
@@ -16,7 +19,7 @@ from claasp.ciphers.block_ciphers.ballet_block_cipher import BalletBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.mac.siphash_mac import SiphashMAC
 from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, ChachaPermutation
-from claasp.name_mappings import INPUT_KEY, INPUT_MESSAGE, INPUT_PLAINTEXT, SATISFIABLE
+from claasp.name_mappings import INPUT_KEY, INPUT_MESSAGE, INPUT_PLAINTEXT, SATISFIABLE, UNKNOWN
 
 
 def _split_components(cipher, top_rounds_end, middle_rounds_end):
@@ -724,12 +727,17 @@ def test_diff_lin_chacha_permutation_cases(
 
 
 def test_optimal_semi_deterministic_differential_linear_trail_siphash():
+    """
+    Goal: CP-SAT finds the optimal semi-deterministic differential-linear trail of a small SipHash.
 
-
-    siphash = SiphashMAC(message_byte_size=15, compression_rounds=2, finalization_rounds=1)
-    # Siphash has 6 rounds (0..5). With no top part, split as 0/5/1.
+    Method: SipHash-1-1 is small enough for CP-SAT to prove the optimum in about 40 s with 4 processes (the time limit
+    only guards against a hang); its weight, 6, is also the lowest weight found by the SAT differential-linear model
+    with a semi-deterministic truncated middle part.
+    """
+    siphash = SiphashMAC(message_byte_size=15, compression_rounds=1, finalization_rounds=1)
+    # Siphash has 4 rounds (0..3). With no top part, split as 0/3/1.
     first_cryptanalytic_round = 0
-    top_len, middle_len, bottom_len = 0, 5, 1
+    top_len, middle_len, bottom_len = 0, 3, 1
 
     top_rounds = range(first_cryptanalytic_round, first_cryptanalytic_round + top_len)
     middle_rounds = range(first_cryptanalytic_round + top_len, first_cryptanalytic_round + top_len + middle_len)
@@ -804,7 +812,7 @@ def test_optimal_semi_deterministic_differential_linear_trail_siphash():
         solver_name=CPSAT,
         solve_external=True,
         num_of_processors=4,
-        timelimit=70000,
+        timelimit=600000,
         include_non_optimal_solutions=True
     )
 
@@ -816,3 +824,28 @@ def test_optimal_semi_deterministic_differential_linear_trail_siphash():
     print("Status:", trail["status"])
     print("Total weight:", trail["total_weight"])
     assert trail["status"] == SATISFIABLE
+    assert float(trail["total_weight"]) == 6.0
+
+
+def test_optimal_differential_linear_trail_reaching_the_time_limit_before_a_solution(monkeypatch):
+    """
+    Goal: a differential-linear search stopped by its time limit before any solution is UNKNOWN, with no weight.
+
+    Method: MiniZinc's Python interface answers with the status UNKNOWN and no solution, as when its time limit is
+    reached first; the weight of the differential-linear trail is not computed from the missing components.
+    """
+
+    class InstanceReachingTheTimeLimit:
+        def __init__(self, *args):
+            pass
+
+        def solve(self, **kwargs):
+            return SimpleNamespace(status=Status.UNKNOWN, statistics={}, solution=None)
+
+    monkeypatch.setattr(mzn_model_module, "Instance", InstanceReachingTheTimeLimit)
+    speck = SpeckBlockCipher(number_of_rounds=6)
+    model = MznDifferentialLinearModel(speck, _split_components(speck, top_rounds_end=2, middle_rounds_end=4))
+    trail = model.find_optimal_weight_xor_differential_linear_trail(solver_name=CPSAT, timelimit=1)
+    assert trail["status"] == UNKNOWN
+    assert trail["components_values"] == {}
+    assert trail["total_weight"] is None
