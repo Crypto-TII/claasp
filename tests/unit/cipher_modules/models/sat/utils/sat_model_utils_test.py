@@ -222,10 +222,9 @@ def test_run_sat_solver_with_kissat_before_4_stopped_at_a_limit():
     assert solver_memory == 424914944 / 10**6
 
     # the same output, but with another exit code, is not an answer
+    specs = _fake_solver_specs(solvers.KISSAT_EXT, _KISSAT_3_STOPPED_AT_A_LIMIT + "; exit 1")
     with pytest.raises(SolverCrashedError, match="^KISSAT_EXT printed no status line \\(exit code 1\\)"):
-        run_sat_solver(
-            _fake_solver_specs(solvers.KISSAT_EXT, _KISSAT_3_STOPPED_AT_A_LIMIT + "; exit 1"), [], "p cnf 3 0\n"
-        )
+        run_sat_solver(specs, [], "p cnf 3 0\n")
 
 
 # A solver run with a timeout is cut off when it is still running after it: it is killed with every process it started,
