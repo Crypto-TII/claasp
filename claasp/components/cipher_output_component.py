@@ -632,7 +632,7 @@ class CipherOutput(Component):
 
         return out_ids_0 + out_ids_1, constraints
 
-    def sat_semi_deterministic_truncated_xor_differential_constraints(self):
+    def sat_probabilistic_truncated_xor_differential_constraints(self):
         return self.sat_bitwise_deterministic_truncated_xor_differential_constraints()
 
     def sat_xor_differential_propagation_constraints(self, model=None):

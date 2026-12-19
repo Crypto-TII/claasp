@@ -465,7 +465,7 @@ def test_differential_linear_trail_with_fixed_weight_3_rounds_chacha():
     _update_component_model_types_for_truncated_components(
         component_model_types,
         bottom_part_components,
-        truncated_model_type="sat_semi_deterministic_truncated_xor_differential_constraints",
+        truncated_model_type="sat_probabilistic_truncated_xor_differential_constraints",
     )
 
     sat_heterogeneous_model = SatProbabilisticXorTruncatedDifferentialModel(chacha, component_model_types)

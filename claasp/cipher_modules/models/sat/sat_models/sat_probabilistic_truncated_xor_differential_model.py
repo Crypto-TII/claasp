@@ -25,7 +25,7 @@ from claasp.cipher_modules.models.utils import set_component_solution
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
-    DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL,
     INTERMEDIATE_OUTPUT,
     LINEAR_LAYER,
     MIX_COLUMN,
@@ -65,15 +65,15 @@ def group_triples(var_names):
     return triples_dict
 
 
-class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferentialModel):
+class SatProbabilisticTruncatedXorDifferentialModel(SatTruncatedXorDifferentialModel):
     def __init__(self, cipher, counter="sequential", compact=False):
         super().__init__(cipher, counter, compact)
 
-    def build_semi_deterministic_truncated_xor_differential_trail_model(
+    def build_probabilistic_truncated_xor_differential_trail_model(
         self, number_of_unknowns_per_component=None, unknown_window_size_configuration=None, fixed_variables=[]
     ):
         """
-        Build the model for the search of deterministic truncated XOR DIFFERENTIAL trails.
+        Build the model for the search of probabilistic truncated XOR differential trails.
 
         INPUT:
 
@@ -88,15 +88,15 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
 
         EXAMPLES::
 
-            sage: from claasp.cipher_modules.models.sat.sat_models.sat_semi_deterministic_truncated_xor_differential_model import SatSemiDeterministicTruncatedXorDifferentialModel
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_probabilistic_truncated_xor_differential_model import SatProbabilisticTruncatedXorDifferentialModel
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=2)
-            sage: sat = SatSemiDeterministicTruncatedXorDifferentialModel(speck)
-            sage: sat.build_semi_deterministic_truncated_xor_differential_trail_model()
+            sage: sat = SatProbabilisticTruncatedXorDifferentialModel(speck)
+            sage: sat.build_probabilistic_truncated_xor_differential_trail_model()
             ...
         """
         variables = []
-        constraints = SatSemiDeterministicTruncatedXorDifferentialModel.fix_variables_value_constraints(fixed_variables)
+        constraints = SatProbabilisticTruncatedXorDifferentialModel.fix_variables_value_constraints(fixed_variables)
         self._variables_list = []
         self._model_constraints = constraints
         component_types = (
@@ -114,7 +114,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         for component in self._cipher.all_components():
             operation = component.description[0]
             if component.type in component_types and (component.type != WORD_OPERATION or operation in operation_types):
-                variables, constraints = component.sat_semi_deterministic_truncated_xor_differential_constraints()
+                variables, constraints = component.sat_probabilistic_truncated_xor_differential_constraints()
             else:
                 print(f"{component.id} not yet implemented")
 
@@ -126,7 +126,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
 
         if unknown_window_size_configuration is not None:
             variables, constraints = (
-                SatSemiDeterministicTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
+                SatProbabilisticTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
                     unknown_window_size_configuration,
                     variables_list=self._variables_list,
                     cardinality_constraint_method=self._counter,
@@ -135,7 +135,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
             self._variables_list.extend(variables)
             self._model_constraints.extend(constraints)
 
-    def find_one_semi_deterministic_truncated_xor_differential_trail(
+    def find_one_probabilistic_truncated_xor_differential_trail(
         self,
         fixed_values=[],
         solver_name=solvers.SOLVER_DEFAULT,
@@ -144,7 +144,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         options=None,
     ):
         """
-        Returns one deterministic truncated XOR differential trail.
+        Returns one probabilistic truncated XOR differential trail.
 
         INPUTS:
 
@@ -155,14 +155,14 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         - ``number_of_unknowns_per_component`` -- *dict*, the number of unknowns per component
         """
         start_building_time = time.time()
-        self.build_semi_deterministic_truncated_xor_differential_trail_model(
+        self.build_probabilistic_truncated_xor_differential_trail_model(
             fixed_variables=fixed_values,
             unknown_window_size_configuration=unknown_window_size_configuration,
             number_of_unknowns_per_component=number_of_unknowns_per_component,
         )
 
         end_building_time = time.time()
-        solution = self.solve(DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
+        solution = self.solve(PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
         solution["building_time_seconds"] = end_building_time - start_building_time
 
         return solution
@@ -341,7 +341,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         total_weight = 0
         for component in self._cipher.all_components():
             value = self._get_component_value_double_ids(component, variable2value)
-            weight = SatSemiDeterministicTruncatedXorDifferentialModel._calculate_component_weight(
+            weight = SatProbabilisticTruncatedXorDifferentialModel._calculate_component_weight(
                 component, variable2value, self._variables_list
             )
             total_weight += weight

@@ -296,7 +296,7 @@ class Permutation(Component):
             constraints.extend(sat_utils.cnf_equivalent([output_id, input_ids[source_position]]))
         return input_ids + output_ids, constraints
 
-    def sat_semi_deterministic_truncated_xor_differential_constraints(self):
+    def sat_probabilistic_truncated_xor_differential_constraints(self):
         return self.sat_bitwise_deterministic_truncated_xor_differential_constraints()
 
     def smt_constraints(self):

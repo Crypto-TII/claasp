@@ -1475,9 +1475,10 @@ class Modular(Component):
 
         return out_ids_0 + out_ids_1 + carry_ids_0 + carry_ids_1, constraints
 
-    def sat_semi_deterministic_truncated_xor_differential_constraints(self):
+    def sat_probabilistic_truncated_xor_differential_constraints(self):
         """
-        Return a list of variables and a list of clauses representing MODULAR ADDITION/SUBTRACTION for SAT SEMI-DETERMINISTIC TRUNCATED XOR DIFFERENTIAL model
+        Return variables and clauses representing modular addition or subtraction
+        in the SAT probabilistic truncated XOR differential model.
         """
 
         def position_0_constraints(a_t15, b_t15, c_t15, a_v15, b_v15, c_v15):
@@ -1532,7 +1533,7 @@ class Modular(Component):
                 if bit_position + i < word_size:
                     A_t_bit_positions.append(A_t[bit_position + i])
             if len(A_t_bit_positions) == 3:
-                cnf_clauses = sat_utils.get_cnf_semi_deterministic_window_1(
+                cnf_clauses = sat_utils.get_cnf_probabilistic_truncated_window_1(
                     A_t[bit_position],
                     A_t[bit_position + 1],
                     A_t[bit_position + 2],
@@ -1555,7 +1556,7 @@ class Modular(Component):
                     r[bit_position],
                 )
             elif len(A_t_bit_positions) == 2:
-                cnf_clauses = sat_utils.get_semi_deterministic_cnf_window_0(
+                cnf_clauses = sat_utils.get_probabilistic_truncated_cnf_window_0(
                     A_t[bit_position],
                     A_t[bit_position + 1],
                     A_v[bit_position],
@@ -1573,7 +1574,7 @@ class Modular(Component):
                     r[bit_position],
                 )
             elif len(A_t_bit_positions) == 4:
-                cnf_clauses = sat_utils.get_cnf_semi_deterministic_window_2(
+                cnf_clauses = sat_utils.get_cnf_probabilistic_truncated_window_2(
                     A_t[bit_position],
                     A_t[bit_position + 1],
                     A_t[bit_position + 2],
@@ -1601,7 +1602,7 @@ class Modular(Component):
                     r[bit_position],
                 )
             elif len(A_t_bit_positions) == 5:
-                cnf_clauses = sat_utils.get_cnf_semi_deterministic_window_3(
+                cnf_clauses = sat_utils.get_cnf_probabilistic_truncated_window_3(
                     A_t[bit_position],
                     A_t[bit_position + 1],
                     A_t[bit_position + 2],

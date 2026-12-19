@@ -220,7 +220,7 @@ class Component:
     def sat_bitwise_deterministic_truncated_xor_differential_constraints(self):
         self._raise_method_not_implemented_error("sat_bitwise_deterministic_truncated_xor_differential_constraints")
 
-    def sat_semi_deterministic_truncated_xor_differential_constraints(self):
+    def sat_probabilistic_truncated_xor_differential_constraints(self):
         return self.sat_bitwise_deterministic_truncated_xor_differential_constraints()
 
     def sat_xor_differential_propagation_constraints(self, *args, **kwargs):

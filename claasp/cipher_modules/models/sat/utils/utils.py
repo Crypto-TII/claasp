@@ -1082,7 +1082,7 @@ def _update_component_model_types_for_linear_components(component_model_types, l
             component_model_type["model_type"] = "sat_xor_linear_mask_propagation_constraints"
 
 
-def get_semi_deterministic_cnf_window_0(
+def get_probabilistic_truncated_cnf_window_0(
     A_t0, A_t1, A_v0, A_v1, B_t0, B_t1, B_v0, B_v1, C_t0, C_t1, C_v0, C_v1, p0, q0, r0
 ):
     return [
@@ -1189,7 +1189,7 @@ def get_semi_deterministic_cnf_window_0(
     ]
 
 
-def get_cnf_semi_deterministic_window_1(
+def get_cnf_probabilistic_truncated_window_1(
     A_t0, A_t1, A_t2, A_v0, A_v1, A_v2, B_t0, B_t1, B_t2, B_v0, B_v1, B_v2, C_t0, C_t1, C_t2, C_v0, C_v1, p0, q0, r0
 ):
     return [
@@ -1330,7 +1330,7 @@ def get_cnf_semi_deterministic_window_1(
     ]
 
 
-def get_cnf_semi_deterministic_window_2(
+def get_cnf_probabilistic_truncated_window_2(
     A_t0,
     A_t1,
     A_t2,
@@ -1410,7 +1410,7 @@ def get_cnf_semi_deterministic_window_2(
     ]
 
 
-def get_cnf_semi_deterministic_window_3(
+def get_cnf_probabilistic_truncated_window_3(
     A_t0,
     A_t1,
     A_t2,
