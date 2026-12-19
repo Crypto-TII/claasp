@@ -313,13 +313,15 @@ def test_run_solver_process_without_cutoff_gives_the_output_of_the_solver():
 
 @pytest.mark.parametrize("solver_name", RUN_SAT_SOLVER_SOLVERS)
 def test_run_sat_solver_cut_off(solver_name):
+    specs = _fake_solver_specs(solver_name, "sleep 300")
     with pytest.raises(SolverCutOff, match=f"^{solver_name} was cut off after 0.5 seconds$"):
-        run_sat_solver(_fake_solver_specs(solver_name, "sleep 300"), [], "p cnf 3 0\n", timeout=0.5)
+        run_sat_solver(specs, [], "p cnf 3 0\n", timeout=0.5)
 
 
 def test_run_sat_solver_on_a_remote_host_cannot_be_cut_off():
+    specs = _fake_solver_specs(solvers.KISSAT_EXT, "sleep 300")
     with pytest.raises(ValueError, match="remote host cannot be cut off"):
-        run_sat_solver(_fake_solver_specs(solvers.KISSAT_EXT, "sleep 300"), [], "p cnf 3 0\n", "host", timeout=1)
+        run_sat_solver(specs, [], "p cnf 3 0\n", "host", timeout=1)
 
 
 @pytest.mark.parametrize(
@@ -338,8 +340,9 @@ def test_run_sat_solver_on_a_remote_host_cannot_be_cut_off():
 )
 def test_runner_with_files_cut_off_removes_its_files(tmp_path, solver_name, run):
     input_file, output_file = str(tmp_path / "input.cnf"), str(tmp_path / "output.txt")
+    specs = _fake_solver_specs(solver_name, "sleep 300")
     with pytest.raises(SolverCutOff, match=f"^{solver_name} was cut off after 0.5 seconds$"):
-        run(_fake_solver_specs(solver_name, "sleep 300"), input_file, output_file)
+        run(specs, input_file, output_file)
     assert os.listdir(tmp_path) == []
 
 
