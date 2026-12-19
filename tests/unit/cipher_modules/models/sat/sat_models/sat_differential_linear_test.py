@@ -674,7 +674,7 @@ def test_differential_linear_trail_with_fixed_weight_8_rounds_chacha_one_case():
     }
 
     sat_heterogeneous_model = SatDifferentialLinearModel(
-        chacha, component_model_list, middle_part_model="sat_probabilistic_truncated_xor_differential_constraints"
+        chacha, component_model_list, middle_part_model="sat_windowed_probabilistic_truncated_xor_differential_constraints"
     )
 
     trail = sat_heterogeneous_model.find_one_differential_linear_trail_with_fixed_weight(
@@ -735,7 +735,7 @@ def test_differential_linear_trail_with_fixed_weight_4_rounds_chacha_golden():
     }
 
     sat_heterogeneous_model = SatDifferentialLinearModel(
-        chacha, component_model_list, middle_part_model="sat_probabilistic_truncated_xor_differential_constraints"
+        chacha, component_model_list, middle_part_model="sat_windowed_probabilistic_truncated_xor_differential_constraints"
     )
 
     trail = sat_heterogeneous_model.find_one_differential_linear_trail_with_fixed_weight(

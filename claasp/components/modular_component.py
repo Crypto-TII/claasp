@@ -1475,7 +1475,7 @@ class Modular(Component):
 
         return out_ids_0 + out_ids_1 + carry_ids_0 + carry_ids_1, constraints
 
-    def sat_probabilistic_truncated_xor_differential_constraints(self):
+    def sat_windowed_probabilistic_truncated_xor_differential_constraints(self):
         """
         Return variables and clauses representing modular addition or subtraction
         in the SAT probabilistic truncated XOR differential model.

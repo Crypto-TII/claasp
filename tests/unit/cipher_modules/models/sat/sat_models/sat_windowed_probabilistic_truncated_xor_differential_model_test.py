@@ -1,5 +1,5 @@
-from claasp.cipher_modules.models.sat.sat_models.sat_probabilistic_truncated_xor_differential_model import (
-    SatProbabilisticTruncatedXorDifferentialModel,
+from claasp.cipher_modules.models.sat.sat_models.sat_windowed_probabilistic_truncated_xor_differential_model import (
+    SatWindowedProbabilisticTruncatedXorDifferentialModel,
 )
 from claasp.cipher_modules.models.sat.solvers import CADICAL_EXT
 from claasp.cipher_modules.models.utils import (
@@ -12,9 +12,9 @@ from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, Chac
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
 
 
-def test_find_one_probabilistic_truncated_xor_differential_trail():
+def test_find_one_windowed_probabilistic_truncated_xor_differential_trail():
     speck = SpeckBlockCipher(number_of_rounds=3)
-    sat = SatProbabilisticTruncatedXorDifferentialModel(speck)
+    sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(speck)
     bit_values = [0] * 32
     bit_values[10] = 1
     plaintext = set_fixed_variables(
@@ -45,16 +45,16 @@ def test_find_one_probabilistic_truncated_xor_differential_trail():
     key = set_fixed_variables(
         component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64
     )
-    trail = sat.find_one_probabilistic_truncated_xor_differential_trail(
+    trail = sat.find_one_windowed_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, intermediate_output_0_6, intermediate_output_1_12, cipher_output_2_12, key]
     )
 
     assert trail["components_values"]["cipher_output_2_12"]["value"] == "???????????????0????????????????"
 
 
-def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_size_configuration():
+def test_find_one_windowed_probabilistic_truncated_xor_differential_trail_with_window_size_configuration():
     speck = SpeckBlockCipher(number_of_rounds=3)
-    sat = SatProbabilisticTruncatedXorDifferentialModel(speck)
+    sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(speck)
 
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
@@ -87,7 +87,7 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
     key = set_fixed_variables(
         component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64
     )
-    trail = sat.find_one_probabilistic_truncated_xor_differential_trail(
+    trail = sat.find_one_windowed_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, intermediate_output_0_6, intermediate_output_1_12, cipher_output_2_12, key],
         unknown_window_size_configuration={
             "max_number_of_sequences_window_size_0": 20,
@@ -99,9 +99,9 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
     assert trail["components_values"]["cipher_output_2_12"]["value"] == "????0??????????0???????????????1"
 
 
-def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_size_configuration_unsat():
+def test_find_one_windowed_probabilistic_truncated_xor_differential_trail_with_window_size_configuration_unsat():
     speck = SpeckBlockCipher(number_of_rounds=3)
-    sat = SatProbabilisticTruncatedXorDifferentialModel(speck)
+    sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(speck)
 
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
@@ -134,7 +134,7 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
     key = set_fixed_variables(
         component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64
     )
-    trail = sat.find_one_probabilistic_truncated_xor_differential_trail(
+    trail = sat.find_one_windowed_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, intermediate_output_0_6, intermediate_output_1_12, cipher_output_2_12, key],
         unknown_window_size_configuration={
             "max_number_of_sequences_window_size_0": 20,
@@ -146,9 +146,9 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
     assert trail["status"] == "UNSATISFIABLE"
 
 
-def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_size_configuration_chacha():
+def test_find_one_windowed_probabilistic_truncated_xor_differential_trail_with_window_size_configuration_chacha():
     chacha = ChachaPermutation(number_of_rounds=6, round_mode=ROUND_MODE_HALF)
-    sat = SatProbabilisticTruncatedXorDifferentialModel(chacha)
+    sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(chacha)
     state_size = 512
     initial_state = [0] * state_size
     initial_state[389] = 1
@@ -156,7 +156,7 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
         component_id=INPUT_PLAINTEXT, constraint_type="equal", bit_positions=range(state_size), bit_values=initial_state
     )
 
-    trail = sat.find_one_probabilistic_truncated_xor_differential_trail(
+    trail = sat.find_one_windowed_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext],
         unknown_window_size_configuration={
             "max_number_of_sequences_window_size_0": 20,
@@ -168,9 +168,9 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
     assert trail["status"] == "UNSATISFIABLE"
 
 
-def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_size_for_chacha_1_round_satisfiable():
+def test_find_one_windowed_probabilistic_truncated_xor_differential_trail_with_window_size_for_chacha_1_round_satisfiable():
     chacha = ChachaPermutation(number_of_rounds=2, round_mode=ROUND_MODE_HALF)
-    sat = SatProbabilisticTruncatedXorDifferentialModel(chacha)
+    sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(chacha)
     state_size = 512
     initial_state_positions = [0] * state_size
     initial_state_positions[508] = 1
@@ -199,7 +199,7 @@ def test_find_one_probabilistic_truncated_xor_differential_trail_with_window_siz
         bit_values=cipher_output_1_24_int_temp,
     )
 
-    trail = sat.find_one_probabilistic_truncated_xor_differential_trail(
+    trail = sat.find_one_windowed_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, intermediate_output_0_24, cipher_output_1_24],
         unknown_window_size_configuration={
             "max_number_of_sequences_window_size_0": 3,

@@ -123,13 +123,13 @@ def test_smt_constraints():
     ]
 
 
-def test_sat_probabilistic_truncated_wrapper_matches_bitwise():
+def test_sat_windowed_probabilistic_truncated_wrapper_matches_bitwise():
     permutation_component = make_permutation_component()
 
     bitwise_variables, bitwise_constraints = (
         permutation_component.sat_bitwise_deterministic_truncated_xor_differential_constraints()
     )
-    probabilistic_variables, probabilistic_constraints = permutation_component.sat_probabilistic_truncated_xor_differential_constraints()
+    probabilistic_variables, probabilistic_constraints = permutation_component.sat_windowed_probabilistic_truncated_xor_differential_constraints()
 
     assert probabilistic_variables == bitwise_variables
     assert probabilistic_constraints == bitwise_constraints
