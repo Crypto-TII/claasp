@@ -229,7 +229,8 @@ def test_xor_differential_model_gives_the_weight_of_a_published_trail(published_
 
 # Goal: with nothing fixed by the user, the search finds the published weight of the best trail, for Speck with two
 # block sizes (ARX), Simon (AND-rotation-XOR), PRESENT and RECTANGLE (SPN with a bit permutation) and SKINNY (AES-like
-# SPN). Each solver gets the most rounds it searches within about half a minute.
+# SPN). Each solver gets the most rounds it searches within about half a minute. Simon is searched with CP-SAT only:
+# Chuffed crashes (segmentation fault) on this Simon model on the x86_64 CI runner.
 # Data sources: Speck32, Speck48: Biryukov, Velichkov, Le Corre, FSE 2016, through yaarx, and Sun, Wang, Wang,
 # ToSC 2021(1), Table 10; Simon32, PRESENT, RECTANGLE: Sun, Wang, Wang, ToSC 2021(1), Tables 9, 3 and 6; SKINNY-64:
 # Beierle et al., CRYPTO 2016, Table 7, and Delaune et al., ePrint 2020/1402, Tables 2 and 3 (see published_results).
@@ -256,12 +257,6 @@ def test_xor_differential_model_gives_the_weight_of_a_published_trail(published_
             SPECK48_BEST_DIFFERENTIAL_TRAIL_WEIGHTS,
             CPSAT,
             id="speck48-4-cpsat",
-        ),
-        pytest.param(
-            SimonBlockCipher(number_of_rounds=6),
-            SIMON32_BEST_DIFFERENTIAL_TRAIL_WEIGHTS,
-            CHUFFED,
-            id="simon32-6-chuffed",
         ),
         pytest.param(
             SimonBlockCipher(number_of_rounds=6), SIMON32_BEST_DIFFERENTIAL_TRAIL_WEIGHTS, CPSAT, id="simon32-6-cpsat"
