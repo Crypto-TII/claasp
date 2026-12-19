@@ -928,7 +928,7 @@ def _stop_process_tree(process):
     process.wait()
 
 
-def _run_solver_process(solver_name, command, input_text=None, timeout=None, after_kill=None):
+def _run_solver_process(solver_name, command, input_text=None, timeout=None, after_stop=None):
     """
     Run ``command``, giving it ``input_text`` on its standard input, and return the ``CompletedProcess``.
 
@@ -936,8 +936,9 @@ def _run_solver_process(solver_name, command, input_text=None, timeout=None, aft
     seconds (wall-clock time), it is stopped with all the processes it started (see :py:func:`_stop_process_tree`)
     and :py:class:`SolverCutOff` is raised. A solver that ended just at the deadline is not cut off: its answer is
     returned. The same stop happens if the wait is interrupted (e.g. by Ctrl+C, which the solver does not receive,
-    being in its own session), and the interruption goes on. After a stop, ``after_kill``, if given, is called with
-    the process id of the solver, e.g. to remove what the solver would have removed when ending normally.
+    being in its own session), and the interruption goes on. After a stop, ``after_stop``, if given, is called with
+    the process id of the solver, e.g. to remove what the solver would have removed if it had ended normally, in case
+    it had to be killed with SIGKILL.
     """
     if timeout is None:
         return subprocess.run(command, input=input_text, capture_output=True, text=True)
@@ -953,8 +954,8 @@ def _run_solver_process(solver_name, command, input_text=None, timeout=None, aft
 
     def stop():
         _stop_process_tree(process)
-        if after_kill is not None:
-            after_kill(process.pid)
+        if after_stop is not None:
+            after_stop(process.pid)
 
     try:
         try:
@@ -1185,8 +1186,8 @@ _MALLOB_SHARED_MEMORY = "/dev/shm"
 def _remove_mallob_shared_memory(pid):
     """
     Remove the shared memory files of the Mallob of process id ``pid``, e.g. ``edu.kit.iti.mallob.<pid>.0.#1~1`` and its
-    two pipes (about 0.5 MB in all): Mallob removes them when it ends, but not when it is killed, and they stay in
-    memory until reboot.
+    two pipes (about 0.5 MB in all): Mallob removes them when it ends, also after SIGTERM, but not when it is killed
+    with SIGKILL, and they would stay in memory until reboot.
     """
     prefix = f"edu.kit.iti.mallob.{pid}."
     try:
@@ -1221,7 +1222,7 @@ def run_mallob(solver_specs, options, dimacs_input, input_file_name, timeout=Non
     try:
         start = time.time()
         solver_process = _run_solver_process(
-            solver_specs["solver_name"], command, timeout=timeout, after_kill=_remove_mallob_shared_memory
+            solver_specs["solver_name"], command, timeout=timeout, after_stop=_remove_mallob_shared_memory
         )
         end = time.time()
     finally:

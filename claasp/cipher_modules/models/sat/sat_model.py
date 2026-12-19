@@ -347,7 +347,7 @@ class SatModel(CandidateValidationMixin):
                 solver_specs, options, dimacs, host, env_vars_string, timeout_in_seconds
             )
         except utils.SolverCutOff as cut_off:
-            # a killed solver reports nothing: its memory is unknown, counted as 0
+            # a solver cut off reports nothing: its memory is unknown, counted as 0
             status, sat_time, sat_memory, values = UNKNOWN, cut_off.elapsed_time, 0, []
             unknown_reason = "timeout"
 
@@ -577,11 +577,12 @@ class SatModel(CandidateValidationMixin):
           (the solver was cut off, see ``timeout_in_seconds``); otherwise raise ``SolverInconclusiveError``, as the
           searches need an exact answer
         - ``timeout_in_seconds`` -- **number** (default: `None`); if given, the solver is cut off when it is still
-          running after this wall-clock time: it is killed, with all the processes it started, and its answer is
-          UNKNOWN. Only for the external solvers (those ending with ``_EXT``). The solver runs in a session of its
-          own: it is also killed if the run is interrupted by Ctrl+C, or by SIGTERM inside the trail searches, but
-          not if Python itself is killed (e.g. by SIGTERM outside the trail searches, or by SIGKILL), in which case
-          the solver keeps running until it decides
+          running after this wall-clock time: it is stopped, with all the processes it started (SIGTERM, then SIGKILL
+          if it is still running a second later), and its answer is UNKNOWN. Only for the external solvers (those
+          ending with ``_EXT``). The solver runs in a session of its own: it is also stopped if the run is
+          interrupted by Ctrl+C, or by SIGTERM inside the trail searches, but not if Python itself is killed (e.g.
+          by SIGTERM outside the trail searches, or by SIGKILL), in which case the solver keeps running until it
+          decides
 
         .. SEEALSO::
 

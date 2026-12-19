@@ -474,7 +474,7 @@ class SatXorLinearModel(SatTrailSearchModel):
         :py:meth:`~SatXorLinearModel.search_xor_linear_trail_down_to_weight`.
 
         Each run of the solver is cut off after ``timeout_in_seconds`` seconds of wall-clock time, the time starting
-        again at each run, i.e. after each trail found: the solver is killed, with all the processes it started, and
+        again at each run, i.e. after each trail found: the solver is stopped, with all the processes it started, and
         the search stops. This turns the exact
         search into a heuristic: it returns the best trail found in the time given, without proving it to be the
         lowest weight one.
