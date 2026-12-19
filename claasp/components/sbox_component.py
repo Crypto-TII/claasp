@@ -910,8 +910,8 @@ class Sbox(Component):
         """
         return self.cp_deterministic_truncated_xor_differential_constraints(sbox_cache, inverse)
 
-    def cp_semi_deterministic_truncated_xor_differential_constraints(self, sbox_cache=None, inverse=False):
-        raise NotImplementedError("Semi-deterministic CP model not supported for SBOX component yet")
+    def cp_probabilistic_truncated_xor_differential_constraints(self, sbox_cache=None, inverse=False):
+        raise NotImplementedError("Probabilistic truncated CP model not supported for SBOX component yet")
 
     def cp_hybrid_deterministic_truncated_xor_differential_constraints(
         self, sbox_cache, inverse=False, list_of_component_number=[]

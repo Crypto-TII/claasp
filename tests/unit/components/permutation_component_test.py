@@ -123,16 +123,16 @@ def test_smt_constraints():
     ]
 
 
-def test_sat_semi_deterministic_wrapper_matches_bitwise():
+def test_sat_windowed_probabilistic_truncated_wrapper_matches_bitwise():
     permutation_component = make_permutation_component()
 
     bitwise_variables, bitwise_constraints = (
         permutation_component.sat_bitwise_deterministic_truncated_xor_differential_constraints()
     )
-    semi_variables, semi_constraints = permutation_component.sat_semi_deterministic_truncated_xor_differential_constraints()
+    probabilistic_variables, probabilistic_constraints = permutation_component.sat_windowed_probabilistic_truncated_xor_differential_constraints()
 
-    assert semi_variables == bitwise_variables
-    assert semi_constraints == bitwise_constraints
+    assert probabilistic_variables == bitwise_variables
+    assert probabilistic_constraints == bitwise_constraints
 
 
 def test_cp_deterministic_wrapper_matches_trail():
@@ -145,14 +145,14 @@ def test_cp_deterministic_wrapper_matches_trail():
     assert det_constraints == trail_constraints
 
 
-def test_cp_semi_deterministic_wrapper_matches_trail():
+def test_cp_probabilistic_truncated_wrapper_matches_trail():
     permutation_component = make_permutation_component()
 
     trail_declarations, trail_constraints = permutation_component.cp_deterministic_truncated_xor_differential_trail_constraints()
-    semi_declarations, semi_constraints = permutation_component.cp_semi_deterministic_truncated_xor_differential_constraints()
+    probabilistic_declarations, probabilistic_constraints = permutation_component.cp_probabilistic_truncated_xor_differential_constraints()
 
-    assert semi_declarations == trail_declarations
-    assert semi_constraints == trail_constraints
+    assert probabilistic_declarations == trail_declarations
+    assert probabilistic_constraints == trail_constraints
 
 
 def test_smt_xor_differential_wrapper_matches_smt_constraints():

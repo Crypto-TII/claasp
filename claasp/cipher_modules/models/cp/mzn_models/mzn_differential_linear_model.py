@@ -40,13 +40,13 @@ class MznDifferentialLinearModel(MznModel):
     """
     CP model combining three parts:
     - top: XOR differential
-    - middle: deterministic/semi-deterministic truncated XOR differential
+    - middle: deterministic or probabilistic truncated XOR differential
     - bottom: XOR linear
     """
 
     _ALLOWED_MIDDLE_MODELS = {
         "cp_deterministic_truncated_xor_differential_constraints",
-        "cp_semi_deterministic_truncated_xor_differential_constraints",
+        "cp_probabilistic_truncated_xor_differential_constraints",
         "cp_deterministic_truncated_xor_differential_trail_constraints",
     }
 
@@ -66,7 +66,7 @@ class MznDifferentialLinearModel(MznModel):
         self,
         cipher,
         list_of_components,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
         standard_differential_part=True,
     ):
         super().__init__(cipher)

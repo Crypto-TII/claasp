@@ -608,7 +608,7 @@ def test_differential_linear_trail_with_fixed_weight_4_rounds_chacha_second_case
 
 def test_differential_linear_trail_with_fixed_weight_8_rounds_chacha_one_case():
     """Test for finding a differential-linear trail with fixed weight for 4 rounds of ChaCha permutation.
-    This test is using in the middle part the semi-deterministic model.
+    This test is using in the middle part the probabilistic truncated model.
     """
     chacha = ChachaPermutation(number_of_rounds=8, round_mode=ROUND_MODE_HALF)
     top_part_components = []
@@ -674,7 +674,7 @@ def test_differential_linear_trail_with_fixed_weight_8_rounds_chacha_one_case():
     }
 
     sat_heterogeneous_model = SatDifferentialLinearModel(
-        chacha, component_model_list, middle_part_model="sat_semi_deterministic_truncated_xor_differential_constraints"
+        chacha, component_model_list, middle_part_model="sat_windowed_probabilistic_truncated_xor_differential_constraints"
     )
 
     trail = sat_heterogeneous_model.find_one_differential_linear_trail_with_fixed_weight(
@@ -696,7 +696,7 @@ def test_differential_linear_trail_with_fixed_weight_8_rounds_chacha_one_case():
                     reason="SAT solve exceeds isolate-timeout on slower ARM runners")
 def test_differential_linear_trail_with_fixed_weight_4_rounds_chacha_golden():
     """Test for finding a differential-linear trail with fixed weight for 4 rounds of ChaCha permutation.
-    This test is using in the middle part the semi-deterministic model.
+    This test is using in the middle part the probabilistic truncated model.
     """
     chacha = ChachaPermutation(number_of_rounds=8, round_mode=ROUND_MODE_HALF)
     # import ipdb; ipdb.set_trace()
@@ -735,7 +735,7 @@ def test_differential_linear_trail_with_fixed_weight_4_rounds_chacha_golden():
     }
 
     sat_heterogeneous_model = SatDifferentialLinearModel(
-        chacha, component_model_list, middle_part_model="sat_semi_deterministic_truncated_xor_differential_constraints"
+        chacha, component_model_list, middle_part_model="sat_windowed_probabilistic_truncated_xor_differential_constraints"
     )
 
     trail = sat_heterogeneous_model.find_one_differential_linear_trail_with_fixed_weight(

@@ -434,8 +434,8 @@ class MixColumn(LinearLayer):
     def cp_deterministic_truncated_xor_differential_trail_constraints(self):
         return self.cp_deterministic_truncated_xor_differential_constraints()
 
-    def cp_semi_deterministic_truncated_xor_differential_constraints(self):
-        raise NotImplementedError("Semi-deterministic CP model not supported for MIX_COLUMN component yet")
+    def cp_probabilistic_truncated_xor_differential_constraints(self):
+        raise NotImplementedError("Probabilistic truncated CP model not supported for MIX_COLUMN component yet")
 
     def cp_xor_differential_propagation_first_step_constraints(self, model):
         """

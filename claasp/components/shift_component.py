@@ -172,7 +172,7 @@ class Shift(Component):
     def cp_deterministic_truncated_xor_differential_trail_constraints(self):
         return self.cp_constraints()
 
-    def cp_semi_deterministic_truncated_xor_differential_constraints(self):
+    def cp_probabilistic_truncated_xor_differential_constraints(self):
         return self.cp_constraints()
 
     def cp_inverse_constraints(self):
