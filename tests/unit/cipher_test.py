@@ -654,10 +654,9 @@ def test_find_impossible_property_with_a_solver_answering_unknown(monkeypatch):
         return {"status": "UNKNOWN", "components_values": {}, "total_weight": None}
 
     monkeypatch.setattr(SmtXorDifferentialModel, "find_one_xor_differential_trail", find_one_answering_unknown)
+    speck = _speck_8_16(4)
     with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
-        _speck_8_16(4).impossible_differential_search(
-            "smt", solver="Z3_EXT", plaintext_values=[0x01], output_values=[0x01]
-        )
+        speck.impossible_differential_search("smt", solver="Z3_EXT", plaintext_values=[0x01], output_values=[0x01])
 
 
 @pytest.mark.parametrize(
