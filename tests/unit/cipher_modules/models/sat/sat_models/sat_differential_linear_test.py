@@ -606,90 +606,58 @@ def test_differential_linear_trail_with_fixed_weight_4_rounds_chacha_second_case
     assert trail["total_weight"] <= 32
 
 
-def test_differential_linear_trail_with_fixed_weight_8_rounds_chacha_one_case():
-    """Test for finding a differential-linear trail with fixed weight for 4 rounds of ChaCha permutation.
-    This test is using in the middle part the semi-deterministic model.
+def test_differential_linear_trail_with_a_semi_deterministic_middle_part_6_rounds_speck():
     """
-    chacha = ChachaPermutation(number_of_rounds=8, round_mode=ROUND_MODE_HALF)
-    top_part_components = []
-    middle_part_components = []
-    bottom_part_components = []
-    for round_number in range(2):
-        top_part_components.append(chacha.components_in_round(round_number))
-    for round_number in range(2, 3):
-        middle_part_components.append(chacha.components_in_round(round_number))
-    for round_number in range(3, 8):
-        bottom_part_components.append(chacha.components_in_round(round_number))
+    Goal: the SAT differential-linear model with the semi-deterministic truncated model in the middle part finds a
+    trail whose middle part has undetermined (``?``) bits, as in [BGGMP2023]_.
 
-    middle_part_components = list(itertools.chain(*middle_part_components))
-    bottom_part_components = list(itertools.chain(*bottom_part_components))
-
-    middle_part_components = [component.id for component in middle_part_components]
-    bottom_part_components = [component.id for component in bottom_part_components]
-
-    state_size = 512
-    initial_state_positions = [0] * state_size
-    initial_state_positions[508] = 1
-
+    Method: 6 rounds of Speck32/64 with the plaintext difference and the output mask of the 6-round test above, and
+    round 2 in the middle part. This small case takes under a second; the 4-round ChaCha case of the paper, which needs
+    several minutes and about 17 GB of memory, is in ``tests/benchmark/sat_differential_linear_model_test.py``.
+    """
+    speck = SpeckBlockCipher(number_of_rounds=6)
+    middle_part_components = [component.id for component in speck.components_in_round(2)]
+    bottom_part_components = [
+        component.id for round_number in range(3, 6) for component in speck.components_in_round(round_number)
+    ]
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
         constraint_type="equal",
-        bit_positions=list(range(state_size)),
-        bit_values=integer_to_bit_list(
-            0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000040000000,
-            state_size,
-            "big",
-        ),
+        bit_positions=range(32),
+        bit_values=integer_to_bit_list(0x05020402, 32, "big"),
     )
-
-    intermediate_output_2_24_string = "0000000000000000000000000000000000000000000000000000000000000000001000000010000000000?10000000100000010000000000000000000000000000000000010000000000000000000000?100000000000100000000000000000000000100000000000100000000000100001000100010001000100010001000100000001000000010001000000010000000000000000000000000010000000000000000000000?1000000000001000000000000000100000001000000000001000000000000000000000000000000000000000?100000001000100000001000000000000000000000000001000000000000000000000011000000000001000000"
-    intermediate_output_2_24_position_values = []
-    for intermediate_output_2_24_char in intermediate_output_2_24_string:
-        if intermediate_output_2_24_char == "?":
-            intermediate_output_2_24_position_values.append(2)
-        else:
-            intermediate_output_2_24_position_values.append(int(intermediate_output_2_24_char))
-
-    intermediate_output_2_24 = set_fixed_variables(
-        component_id="intermediate_output_2_24",
+    key = set_fixed_variables(
+        component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64
+    )
+    ciphertext_mask = set_fixed_variables(
+        component_id="cipher_output_5_12",
         constraint_type="equal",
-        bit_positions=list(range(state_size)),
-        bit_values=intermediate_output_2_24_position_values,
+        bit_positions=range(32),
+        bit_values=integer_to_bit_list(0x00040004, 32, "big"),
     )
-
-    ciphertext = set_fixed_variables(
-        component_id="cipher_output_7_24",
-        constraint_type="equal",
-        bit_positions=list(range(state_size)),
-        bit_values=integer_to_bit_list(
-            0x00000001000000000000000101010181000080800000000000000000000800800000100000000101000000010000000000000000000000010100000100000101,
-            state_size,
-            "big",
-        ),
-    )
-
     component_model_list = {
         "middle_part_components": middle_part_components,
         "bottom_part_components": bottom_part_components,
     }
-
     sat_heterogeneous_model = SatDifferentialLinearModel(
-        chacha, component_model_list, middle_part_model="sat_semi_deterministic_truncated_xor_differential_constraints"
+        speck, component_model_list, middle_part_model="sat_semi_deterministic_truncated_xor_differential_constraints"
     )
 
     trail = sat_heterogeneous_model.find_one_differential_linear_trail_with_fixed_weight(
-        weight=60,
-        fixed_values=[plaintext, ciphertext, intermediate_output_2_24],
+        weight=10,
+        fixed_values=[key, plaintext, ciphertext_mask],
         solver_name=CADICAL_EXT,
-        num_unknown_vars=8,
+        num_unknown_vars=2,
         unknown_window_size_configuration={
             "max_number_of_sequences_window_size_0": 80,
             "max_number_of_sequences_window_size_1": 25,
             "max_number_of_sequences_window_size_2": 190,
         },
     )
+
     assert trail["status"] == SATISFIABLE
-    assert trail["total_weight"] == 13
+    assert trail["total_weight"] == 10
+    assert "?" in trail["components_values"]["intermediate_output_2_12"]["value"]
 
 
 @pytest.mark.skipif(platform.machine() in ("aarch64", "arm64"),
