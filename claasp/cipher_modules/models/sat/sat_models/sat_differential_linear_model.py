@@ -544,7 +544,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
           ``<cipher_id>__sat_find_lowest_weight_xor_differential_linear_trail_from_above__<solver_name>solver``
           ``[_<options>].log`` and it contains a line describing the search and one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
-          and a final line with the conclusion of the search
+          and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
+          in the file of the same name ending with ``.best.json``
         - ``search_from`` -- **str** (default: `below`); the search strategy:
 
           * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
@@ -671,7 +672,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
           ``<cipher_id>__sat_search_xor_differential_linear_trail_down_to_weight_<end_weight>__<solver_name>solver``
           ``[_<options>].log`` a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
-          and a final line with the conclusion of the search
+          and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
+          in the file of the same name ending with ``.best.json``
 
         RETURN:
 
@@ -789,7 +791,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
           ``_with_time_cutoff_<timeout_in_seconds>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
-          and a final line with the conclusion of the search
+          and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
+          in the file of the same name ending with ``.best.json``
 
         .. SEEALSO::
 

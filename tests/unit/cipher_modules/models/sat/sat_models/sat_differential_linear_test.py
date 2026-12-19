@@ -8,6 +8,7 @@ import pytest
 from claasp.cipher_modules.models.sat.sat_models.sat_differential_linear_model import SatDifferentialLinearModel
 from claasp.cipher_modules.models.sat.solvers import CADICAL_EXT
 from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
     differential_linear_checker_for_block_cipher_single_key,
     forecast_file_name,
     integer_to_bit_list,
@@ -157,7 +158,7 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
             log_content = f.read()
         forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -269,8 +270,9 @@ def test_lowest_differential_linear_trail_from_above_with_log_6_rounds_speck(tmp
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()

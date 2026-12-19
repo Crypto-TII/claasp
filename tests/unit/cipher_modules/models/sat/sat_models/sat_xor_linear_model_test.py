@@ -6,6 +6,7 @@ import pytest
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
 from claasp.cipher_modules.models.sat.solvers import CADICAL_EXT, CRYPTOMINISAT_EXT, KISSAT_EXT
 from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
     forecast_file_name,
     integer_to_bit_list,
     linear_checker_for_block_cipher_single_key,
@@ -265,7 +266,7 @@ def test_find_lowest_weight_xor_linear_trail_with_log(tmp_path, monkeypatch):
             log_content = f.read()
         forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -328,8 +329,9 @@ def test_find_lowest_weight_xor_linear_trail_from_above_with_log(tmp_path, monke
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
@@ -450,8 +452,9 @@ def test_find_lowest_weight_xor_linear_trail_with_matsui_bounds_start_weight_and
         assert trail["total_weight"] == 9
         assert path.exists(log_file_name)
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
 
 # Goal: the weight variables of the linear model are correctly grouped by round, also when the key schedule is

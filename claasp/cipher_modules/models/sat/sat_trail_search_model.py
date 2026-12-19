@@ -259,8 +259,10 @@ class SatTrailSearchModel(SatModel):
 
         If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
         before the first step, then one line per step (see
-        :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`) and a final line with the
-        conclusion (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_from_above_conclusion`).
+        :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`, which also saves the best
+        trail found so far in its own file, see :py:func:`~claasp.cipher_modules.models.utils.best_trail_file_name`)
+        and a final line with the conclusion (see
+        :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_from_above_conclusion`).
         If the search is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so (see
         :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
         """

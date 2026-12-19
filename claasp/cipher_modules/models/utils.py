@@ -18,6 +18,7 @@
 import datetime
 import json
 import math
+import numbers
 import os
 import re
 import signal
@@ -524,6 +525,34 @@ def forecast_file_name(file_name):
     return f"{os.path.splitext(file_name)[0]}.forecast"
 
 
+def _json_value(value):
+    """
+    Return ``value``, which JSON cannot hold as it is, in a form it can: a number (e.g. a Sage or NumPy number) as a
+    Python number, anything else (e.g. a cipher object) as text.
+    """
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    if isinstance(value, numbers.Real):
+        return float(value)
+    return str(value)
+
+
+def best_trail_file_name(file_name):
+    """
+    Return the name of the file with the best trail found so far by a trail search from above.
+
+    It is ``file_name`` with the extension replaced by ``.best.json`` (see
+    :py:func:`save_trail_upper_bounds_and_times`).
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.utils import best_trail_file_name
+        sage: best_trail_file_name('speck_p32_k64_o32_r5__sat_find_lowest_weight_xor_differential_trail_from_above.log')
+        'speck_p32_k64_o32_r5__sat_find_lowest_weight_xor_differential_trail_from_above.best.json'
+    """
+    return f"{os.path.splitext(file_name)[0]}.best.json"
+
+
 def _replace_file_content(file_name, content):
     """Replace the content of ``file_name`` atomically, so that a killed process never leaves it half written."""
     temporary_file_name = f"{file_name}.tmp"
@@ -843,6 +872,11 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
     (with 2 decimals), ``t`` the duration of the step (with 2 decimals for the seconds) and ``elapsed`` the time
     elapsed from the start of the search.
 
+    When a trail is found, the whole solution is also written, as JSON, to the file named by
+    :py:func:`best_trail_file_name`, replacing the previous one: each trail found is lighter than the one before, so
+    the file always holds the best trail found so far, even if the search, or Python, is killed afterwards. The file
+    is replaced atomically, so it is never half written.
+
     INPUT:
 
     - ``file_name`` -- **string**; the path of the log file; the content is appended
@@ -863,6 +897,11 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
         ....:                                   'key': {'value': '0x0000'},
         ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
         sage: save_trail_upper_bounds_and_times(file_name, solution, 12, 1.234, 3.0)
+        sage: import json
+        sage: from claasp.cipher_modules.models.utils import best_trail_file_name
+        sage: with open(best_trail_file_name(file_name)) as f:
+        ....:     json.load(f)['total_weight']
+        9.0
         sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
         ....:             'solver_name': 'CADICAL_EXT', 'status': 'UNSATISFIABLE', 'total_weight': None}
         sage: save_trail_upper_bounds_and_times(file_name, solution, 8, 61.0, 64.0)
@@ -871,9 +910,13 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
         ['| 0:00:03 | SAT wc <=12 wg 9.00 t 0:00:01.23 pt 0x0211 ct 0x8000',
          '| 0:01:04 | UNSAT wc <=8 t 0:01:01.00']
         sage: os.remove(file_name)
+        sage: os.remove(best_trail_file_name(file_name))
     """
     with open(file_name, "a") as f:
         f.write(f"{_step_line(solution, searched_weight, search_time, elapsed_time)}\n")
+    if solution["status"] == SATISFIABLE:
+        trail = json.dumps(solution, indent=2, default=_json_value)
+        _replace_file_content(best_trail_file_name(file_name), f"{trail}\n")
 
 
 def _save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_time):

@@ -1,3 +1,4 @@
+import json
 import shutil
 from os import path, remove
 
@@ -14,7 +15,12 @@ from claasp.cipher_modules.models.sat.solvers import (
     PARKISSAT_EXT,
 )
 from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
-from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
+from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
+    forecast_file_name,
+    integer_to_bit_list,
+    set_fixed_variables,
+)
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
@@ -525,7 +531,7 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
             log_content = f.read()
         forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -567,8 +573,9 @@ def test_find_lowest_weight_xor_differential_trail_with_start_weight(tmp_path, m
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["total_weight"] == 5.0
     assert log_content.splitlines()[0].endswith(" o none f default start 3")
@@ -617,8 +624,9 @@ def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path,
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
@@ -688,8 +696,9 @@ def test_search_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeyp
                 log_contents.append(f.read().splitlines())
     finally:
         for log_file_name in log_file_names:
-            if path.exists(log_file_name):
-                remove(log_file_name)
+            for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+                if path.exists(file_name):
+                    remove(file_name)
 
     end_lines, unsat_lines = log_contents
     assert end_lines[0].endswith(" o none f default start 20 end 12")
@@ -743,7 +752,7 @@ def test_find_lowest_weight_xor_differential_trail_interrupted_or_failing(
         with open(log_file_name) as f:
             log_lines = f.read().splitlines()
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -1043,8 +1052,9 @@ def test_find_lowest_weight_xor_differential_trail_with_matsui_bounds_start_weig
         assert trail["total_weight"] == 9
         assert path.exists(log_file_name)
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
 
 # Goal: the weight variables are correctly grouped by round, and a mismatch with the model raises an error.
@@ -1246,8 +1256,9 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_on_a_hard
         with open(log_file_name) as f:
             lines = f.read().splitlines()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
     assert trail["total_weight"] >= 30
@@ -1298,14 +1309,20 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_sol
         )
         with open(log_file_name) as f:
             conclusion = f.read().splitlines()[-1].split(" | ")[2]
+        # the best trail found is also in its own file, which would remain if Python itself were killed
+        with open(best_trail_file_name(log_file_name)) as f:
+            saved_trail = json.load(f)
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
     assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
     assert 9 <= trail["total_weight"] <= 20
     assert trail["solver_error"] == "SolverCrashedError: KISSAT_EXT printed no status line (killed by SIGKILL)"
     last_bound = int(trail["total_weight"]) - 1
     assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (crash at <={last_bound}) pt ")
+    assert saved_trail["total_weight"] == trail["total_weight"]
+    assert saved_trail["components_values"] == trail["components_values"]
 
     # the exact search raises
     _crash_at_call(monkeypatch, sat, 2)
