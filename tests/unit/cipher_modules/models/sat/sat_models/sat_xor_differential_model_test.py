@@ -13,7 +13,7 @@ from claasp.cipher_modules.models.sat.solvers import (
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
-from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
 from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
@@ -1262,3 +1262,57 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_sol
     sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
     with pytest.raises(ValueError, match="SageMath solvers run inside Python and cannot be cut off"):
         sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=CRYPTOMINISAT)
+
+
+def _crash_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) raise SolverCrashedError, as a solver killed."""
+    solve = model.solve
+    calls = []
+
+    def crashing_solve(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == call:
+            raise SolverCrashedError("KISSAT_EXT printed no status line (killed by SIGKILL)\nend of stdout: ...")
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(model, "solve", crashing_solve)
+
+
+def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_solver_crashing(
+    tmp_path, monkeypatch
+):
+    """
+    Goal: with a cut-off, a solver failing after a trail was found stops the search, which returns the best trail
+    found instead of losing it; the exact search, and a failure of the first run, still raise.
+    """
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=5)
+    sat = SatXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_with_time_cutoff_60__{KISSAT_EXT}solver.log"
+    )
+    _crash_at_call(monkeypatch, sat, 2)
+    try:
+        trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+            0, 60, solver_name=KISSAT_EXT, start_weight=20, log=True
+        )
+        with open(log_file_name) as f:
+            conclusion = f.read().splitlines()[-1].split(" | ")[2]
+    finally:
+        if path.exists(log_file_name):
+            remove(log_file_name)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 9 <= trail["total_weight"] <= 20
+    assert trail["solver_error"] == "SolverCrashedError: KISSAT_EXT printed no status line (killed by SIGKILL)"
+    last_bound = int(trail["total_weight"]) - 1
+    assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (crash at <={last_bound}) pt ")
+
+    # the exact search raises
+    _crash_at_call(monkeypatch, sat, 2)
+    with pytest.raises(SolverCrashedError):
+        sat.search_xor_differential_trail_down_to_weight(0, solver_name=KISSAT_EXT, start_weight=20)
+
+    # no trail to return if the first run fails
+    _crash_at_call(monkeypatch, sat, 1)
+    with pytest.raises(SolverCrashedError):
+        sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)

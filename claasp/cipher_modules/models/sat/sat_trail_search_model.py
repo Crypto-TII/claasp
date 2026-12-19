@@ -46,6 +46,7 @@ from claasp.cipher_modules.models.utils import (
     save_trail_upper_bounds_and_times,
     trail_search_result_from_above,
 )
+from claasp.cipher_modules.models.solver_errors import SolverError
 from claasp.name_mappings import OPTIMAL_SOLUTION, SATISFIABLE, SATISFIED, UNKNOWN, UNSATISFIABLE
 
 
@@ -250,6 +251,12 @@ class SatTrailSearchModel(SatModel):
         * ``UNKNOWN`` if the first run was cut off: ``status`` is UNKNOWN, with ``unknown_reason`` ``'timeout'``, and
           there is no trail
 
+        With a cut-off, if the solver fails (``SolverError``, e.g. it crashed or was killed for lack of memory) after
+        a trail was found, the search stops too, and returns the best trail found, with ``solver_status``
+        ``SATISFIED`` and the error in ``solver_error`` (e.g. ``'SolverCrashedError: KISSAT_EXT printed no status
+        line (killed by SIGKILL)'``): hours of search are not lost. A failure of the first run, or of any run without a
+        cut-off, raises the error.
+
         If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
         before the first step, then one line per step (see
         :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`) and a final line with the
@@ -319,7 +326,15 @@ class SatTrailSearchModel(SatModel):
                 and searched_weight != 0
             ):
                 searched_weight = max(int(solution["total_weight"]) - 1, 0)
-                solution = search_weight_at_most(searched_weight)
+                try:
+                    solution = search_weight_at_most(searched_weight)
+                except SolverError as error:
+                    if not cut_off:
+                        raise
+                    # the best trail found is returned rather than lost
+                    first_line = next(iter(str(error).splitlines()), "")
+                    best_solution["solver_error"] = f"{type(error).__name__}: {first_line}"
+                    solution = {"status": UNKNOWN, "unknown_reason": "crash", "total_weight": None}
                 if found_trail(solution):
                     best_solution = solution
         if log:

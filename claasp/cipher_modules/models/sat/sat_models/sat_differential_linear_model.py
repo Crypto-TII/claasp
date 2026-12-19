@@ -766,6 +766,10 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         * ``SATISFIED``: not proved, since a run was cut off or the search stopped at ``end_weight``
         * ``UNSATISFIABLE`` or ``UNKNOWN``, as ``status``, when there is no trail
 
+        If the solver fails after a trail was found (e.g. it crashed, or was killed for lack of memory), the search
+        stops and returns the best trail found, with ``solver_status`` ``SATISFIED`` and the error in
+        ``solver_error``, instead of raising it.
+
         Only the external solvers (those ending with ``_EXT``) can be cut off. The time and memory of a run cut off
         are not reported by the solver: its time is the wall-clock time and its memory is counted as `0`.
 

@@ -944,7 +944,8 @@ def save_trail_search_from_above_conclusion(
     * ``OPTIMAL wg <weight> (no trail <=<searched_weight>)`` if the last step proved that no lighter trail exists
     * ``STOPPED`` if the solver gave neither SAT nor UNSAT, with the best trail found, if any: the reason is
       ``cutoff at <=<searched_weight>`` if the run was cut off (its ``unknown_reason`` is ``timeout``), e.g.
-      ``STOPPED wg 11.00 (cutoff at <=10)``, otherwise the answer of the solver, e.g. ``UNKNOWN at <=10``
+      ``STOPPED wg 11.00 (cutoff at <=10)``, ``crash at <=<searched_weight>`` if the solver failed (its
+      ``unknown_reason`` is ``crash``), otherwise the answer of the solver, e.g. ``UNKNOWN at <=10``
 
     INPUT:
 
@@ -997,8 +998,11 @@ def save_trail_search_from_above_conclusion(
 
 
 def _stop_cause(solution):
-    """Return why a step of a search gave neither SAT nor UNSAT: ``cutoff`` if it was cut off, else its status."""
-    return "cutoff" if solution.get("unknown_reason") == "timeout" else solution["status"]
+    """
+    Return why a step of a search gave neither SAT nor UNSAT: ``cutoff`` if it was cut off, ``crash`` if the solver
+    failed, else its status.
+    """
+    return {"timeout": "cutoff", "crash": "crash"}.get(solution.get("unknown_reason"), solution["status"])
 
 
 # a SystemExit rather than an Exception, so that no `except Exception` can stop the exit
