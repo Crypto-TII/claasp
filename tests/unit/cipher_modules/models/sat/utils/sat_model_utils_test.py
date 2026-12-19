@@ -197,3 +197,27 @@ def test_cms_satisfiability_checker_answering_unknown(monkeypatch):
     with pytest.raises(SolverInconclusiveError, match="CryptoMiniSat answered UNKNOWN"):
         is_satisfiable({"a": 0b11})
 
+
+# the end of the output of a Kissat before 4.0 stopped by --conflicts=10 (seen in CI): it prints no status line then
+_KISSAT_3_STOPPED_AT_A_LIMIT = """printf '%s\\n' 'c ---- [ resources ] ----' 'c' \\
+'c maximum-resident-set-size:        424914944 bytes        405 MB' \\
+'c process-time:                                              0.01 seconds' 'c' \\
+'c ---- [ shutting down ] ----' 'c' 'c exit 0'"""
+
+
+def test_run_sat_solver_with_kissat_before_4_stopped_at_a_limit():
+    """
+    Goal: Kissat before 4.0, stopped at a limit, answers UNKNOWN, although it prints no status line, instead of
+    raising SolverCrashedError (it did not crash).
+    """
+    status, solver_time, solver_memory, values = run_sat_solver(
+        _fake_solver_specs(solvers.KISSAT_EXT, _KISSAT_3_STOPPED_AT_A_LIMIT), [], "p cnf 3 0\n"
+    )
+    assert (status, solver_time, values) == ("UNKNOWN", 0.01, [])
+    assert solver_memory == 424914944 / 10**6
+
+    # the same output, but with another exit code, is not an answer
+    with pytest.raises(SolverCrashedError, match="^KISSAT_EXT printed no status line \\(exit code 1\\)"):
+        run_sat_solver(
+            _fake_solver_specs(solvers.KISSAT_EXT, _KISSAT_3_STOPPED_AT_A_LIMIT + "; exit 1"), [], "p cnf 3 0\n"
+        )

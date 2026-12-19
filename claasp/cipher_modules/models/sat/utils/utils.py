@@ -854,6 +854,15 @@ def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_stri
     if status_line is None and "c UNKNOWN" in solver_output:
         # CaDiCaL prints no status line when it stops at a limit, only this comment
         status_line = "s UNKNOWN"
+    if (
+        status_line is None
+        and solver_name == solvers.KISSAT_EXT
+        and solver_process.returncode == 0
+        and solver_output[-1:] == ["c exit 0"]
+    ):
+        # Kissat before 4.0 prints no status line when it stops at a limit: it ends normally, with exit code 0 (10 and
+        # 20 being SAT and UNSAT); a Kissat that crashed or was killed does not print its "c exit 0" line
+        status_line = "s UNKNOWN"
     status = _answer_or_raise(solver_name, status_line.split()[1] if status_line else None, solver_process)
     values = []
     if status == "SATISFIABLE":
