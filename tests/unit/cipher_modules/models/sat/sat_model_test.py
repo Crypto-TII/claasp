@@ -1,4 +1,5 @@
 import itertools
+import shutil
 
 import pytest
 
@@ -277,7 +278,18 @@ STOPPING_OPTIONS = {
 }
 
 
-@pytest.mark.parametrize("solver_name", list(STOPPING_OPTIONS))
+@pytest.mark.parametrize(
+    "solver_name",
+    [
+        pytest.param(
+            solver_name,
+            marks=pytest.mark.skipif(
+                solver_name == MALLOB_EXT and shutil.which("mallob") is None, reason="Mallob not available in PATH"
+            ),
+        )
+        for solver_name in STOPPING_OPTIONS
+    ],
+)
 def test_solve_with_a_solver_stopping_before_deciding(solver_name):
     """
     Goal: a solver stopping before deciding, e.g. at a limit given in its options, gives the status UNKNOWN when it is
