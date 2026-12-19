@@ -1,5 +1,7 @@
 import itertools
+import os
 import shutil
+import time
 
 import pytest
 
@@ -7,6 +9,7 @@ from claasp.cipher_modules.models.sat.sat_model import SatModel
 from claasp.cipher_modules.models.sat.sat_models.sat_cipher_model import SatCipherModel
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model import SatXorDifferentialModel
 import claasp.cipher_modules.models.sat.sat_model as sat_model_module
+from claasp.cipher_modules.models.sat.utils import utils as sat_utils
 from claasp.cipher_modules.models.sat.solvers import (
     CADICAL_EXT,
     CRYPTOMINISAT,
@@ -22,7 +25,7 @@ from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_va
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.block_ciphers.tea_block_cipher import TeaBlockCipher
-from claasp.name_mappings import UNKNOWN, UNSATISFIABLE
+from claasp.name_mappings import SATISFIABLE, UNKNOWN, UNSATISFIABLE
 
 
 def test_solve():
@@ -337,3 +340,102 @@ def test_solve_with_a_solver_of_sage_answering_unsatisfiable_or_unknown(monkeypa
     sat.build_xor_differential_trail_model()
     assert sat.solve("xor_differential", solver_name=CRYPTOMINISAT, allow_unknown=True)["status"] == status
 
+
+def _very_hard_xor_differential_model():
+    """Return the model of the 9-round Speck32/64 trails of weight at most 29: none (the lowest is 30), very hard."""
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=9))
+    sat.build_xor_differential_trail_model(weight=29)
+    return sat
+
+
+def _record_killed_processes(monkeypatch):
+    """Record the solvers cut off, with all the processes they started, when they are killed."""
+    psutil = pytest.importorskip("psutil")
+    stop_process_tree = sat_utils._stop_process_tree
+    killed = []
+
+    def recording_stop_process_tree(process):
+        solver = psutil.Process(process.pid)
+        killed.append([solver] + solver.children(recursive=True))
+        stop_process_tree(process)
+
+    monkeypatch.setattr(sat_utils, "_stop_process_tree", recording_stop_process_tree)
+    return killed
+
+
+def _are_dead(processes, timeout=5):
+    # SIGKILL is delivered asynchronously: a killed process may still be listed as running for a short while
+    psutil = pytest.importorskip("psutil")
+
+    def is_dead(process):
+        try:
+            return process.status() == psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return True
+
+    deadline = time.time() + timeout
+    while not all(is_dead(process) for process in processes):
+        if time.time() > deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+# CryptoMiniSat with several threads, ParKissat with several threads and Mallob, which starts processes of its own
+CUT_OFF_SOLVERS = [
+    (KISSAT_EXT, None),
+    (CADICAL_EXT, None),
+    (CRYPTOMINISAT_EXT, ["--threads=4"]),
+    (PARKISSAT_EXT, ["-c=4"]),
+    pytest.param(MALLOB_EXT, None, marks=pytest.mark.skipif(shutil.which("mallob") is None, reason="no Mallob")),
+]
+
+
+@pytest.mark.parametrize("solver_name, options", CUT_OFF_SOLVERS)
+def test_solve_with_a_solver_cut_off(monkeypatch, solver_name, options):
+    """
+    Goal: a solver still running after timeout_in_seconds is killed, with every process it started, and gives the
+    status UNKNOWN with the unknown_reason "timeout" when it is allowed; otherwise SolverInconclusiveError is raised.
+
+    Method: real solvers, on a model they need much longer than the timeout to decide.
+    """
+    killed = _record_killed_processes(monkeypatch)
+    sat = _very_hard_xor_differential_model()
+    solution = sat.solve("xor_differential", solver_name=solver_name, options=options, allow_unknown=True,
+                         timeout_in_seconds=2)
+    assert solution["status"] == UNKNOWN
+    assert solution["unknown_reason"] == "timeout"
+    assert solution["components_values"] == {}
+    assert solution["total_weight"] is None
+    assert 2 <= solution["solving_time_seconds"] < 20
+    assert solution["memory_megabytes"] == 0
+    assert len(killed) == 1
+    if solver_name == MALLOB_EXT:
+        assert len(killed[0]) > 1  # Mallob runs its solvers in processes of their own
+        # Mallob removes its shared memory files when it ends: claasp removes them when it kills it
+        prefix = f"edu.kit.iti.mallob.{killed[0][0].pid}."
+        assert not [name for name in os.listdir("/dev/shm") if name.startswith(prefix)]
+    assert _are_dead(killed[0])
+
+    with pytest.raises(SolverInconclusiveError, match=f"{solver_name} answered 'UNKNOWN', neither SATISFIABLE nor "
+                                                      "UNSATISFIABLE \\(unknown_reason: timeout\\)"):
+        sat.solve("xor_differential", solver_name=solver_name, options=options, timeout_in_seconds=1)
+    assert len(killed) == 2
+    assert _are_dead(killed[1])
+
+
+def test_solve_with_a_timeout_not_reached():
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+    sat.build_xor_differential_trail_model()
+    solution = sat.solve("xor_differential", solver_name=KISSAT_EXT, timeout_in_seconds=60)
+    assert solution["status"] == SATISFIABLE
+    assert "unknown_reason" not in solution
+
+
+def test_solve_with_a_timeout_and_a_solver_of_sage_or_a_wrong_timeout():
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+    sat.build_xor_differential_trail_model()
+    with pytest.raises(ValueError, match="SageMath solvers run inside Python and cannot be cut off"):
+        sat.solve("xor_differential", solver_name=CRYPTOMINISAT, timeout_in_seconds=60)
+    with pytest.raises(ValueError, match="timeout_in_seconds must be positive"):
+        sat.solve("xor_differential", solver_name=KISSAT_EXT, timeout_in_seconds=0)

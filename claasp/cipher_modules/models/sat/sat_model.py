@@ -327,7 +327,9 @@ class SatModel(CandidateValidationMixin):
         self._variables_list.extend(variables)
         self._model_constraints.extend(constraints)
 
-    def _solve_with_external_sat_solver(self, model_type, solver_name, options, host=None, env_vars_string=""):
+    def _solve_with_external_sat_solver(
+        self, model_type, solver_name, options, host=None, env_vars_string="", timeout_in_seconds=None
+    ):
         solver_specs = [specs for specs in solvers.SAT_SOLVERS_EXTERNAL if specs["solver_name"] == solver_name.upper()][
             0
         ]
@@ -339,29 +341,15 @@ class SatModel(CandidateValidationMixin):
         dimacs = utils.numerical_cnf_to_dimacs(variables, numerical_cnf)
 
         # running the SAT solver
-        file_id = f"{uuid.uuid4()}"
-        if host is not None:
-            status, sat_time, sat_memory, values = utils.run_sat_solver(
-                solver_specs, options, dimacs, host, env_vars_string
+        unknown_reason = "solver"
+        try:
+            status, sat_time, sat_memory, values = self._run_external_sat_solver(
+                solver_specs, options, dimacs, host, env_vars_string, timeout_in_seconds
             )
-        else:
-            if solver_specs["keywords"]["is_dimacs_compliant"]:
-                status, sat_time, sat_memory, values = utils.run_sat_solver(solver_specs, options, dimacs)
-            elif solver_specs["solver_name"] == solvers.MINISAT_EXT:
-                input_file = f"{self.cipher_id}_{file_id}_sat_input.cnf"
-                output_file = f"{self.cipher_id}_{file_id}_sat_output.cnf"
-                status, sat_time, sat_memory, values = utils.run_minisat(
-                    solver_specs, options, dimacs, input_file, output_file
-                )
-            elif solver_specs["solver_name"] == solvers.PARKISSAT_EXT:
-                input_file = f"{self.cipher_id}_{file_id}_sat_input.cnf"
-                status, sat_time, sat_memory, values = utils.run_parkissat(solver_specs, options, dimacs, input_file)
-            elif solver_specs["solver_name"] == solvers.MALLOB_EXT:
-                input_file = f"{self.cipher_id}_{file_id}_sat_input.cnf"
-                status, sat_time, sat_memory, values = utils.run_mallob(solver_specs, options, dimacs, input_file)
-            elif solver_specs["solver_name"] == solvers.YICES_SAT_EXT:
-                input_file = f"{self.cipher_id}_{file_id}_sat_input.cnf"
-                status, sat_time, sat_memory, values = utils.run_yices(solver_specs, options, dimacs, input_file)
+        except utils.SolverCutOff as cut_off:
+            # a solver cut off reports nothing: its memory is unknown, counted as 0
+            status, sat_time, sat_memory, values = UNKNOWN, cut_off.elapsed_time, 0, []
+            unknown_reason = "timeout"
 
         # parsing the solution
         if status == "SATISFIABLE":
@@ -376,8 +364,29 @@ class SatModel(CandidateValidationMixin):
             self._cipher, model_type, solver_name, sat_time, sat_memory, component_to_fields, total_weight
         )
         solution["status"] = status
+        if status == UNKNOWN:
+            solution["unknown_reason"] = unknown_reason
 
         return solution
+
+    def _run_external_sat_solver(self, solver_specs, options, dimacs, host, env_vars_string, timeout):
+        """Run the external solver of ``solver_specs`` on ``dimacs``; return its status, time, memory and values."""
+        file_id = f"{uuid.uuid4()}"
+        if host is not None:
+            return utils.run_sat_solver(solver_specs, options, dimacs, host, env_vars_string, timeout)
+        if solver_specs["keywords"]["is_dimacs_compliant"]:
+            return utils.run_sat_solver(solver_specs, options, dimacs, timeout=timeout)
+        input_file = f"{self.cipher_id}_{file_id}_sat_input.cnf"
+        if solver_specs["solver_name"] == solvers.MINISAT_EXT:
+            output_file = f"{self.cipher_id}_{file_id}_sat_output.cnf"
+            return utils.run_minisat(solver_specs, options, dimacs, input_file, output_file, timeout)
+        if solver_specs["solver_name"] == solvers.PARKISSAT_EXT:
+            return utils.run_parkissat(solver_specs, options, dimacs, input_file, timeout)
+        if solver_specs["solver_name"] == solvers.MALLOB_EXT:
+            return utils.run_mallob(solver_specs, options, dimacs, input_file, timeout)
+        if solver_specs["solver_name"] == solvers.YICES_SAT_EXT:
+            return utils.run_yices(solver_specs, options, dimacs, input_file, timeout)
+        raise ValueError(f"{solver_specs['solver_name']} not supported.")
 
     def _solve_with_sage_sat_solver(self, model_type, solver_name):
         variable_to_number, numerical_cnf = utils.create_numerical_cnf(self._model_constraints)
@@ -540,7 +549,9 @@ class SatModel(CandidateValidationMixin):
             solver_names.append({key: solver[key] for key in keys})
         return solver_names
 
-    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, options=None, allow_unknown=False):
+    def solve(
+        self, model_type, solver_name=solvers.SOLVER_DEFAULT, options=None, allow_unknown=False, timeout_in_seconds=None
+    ):
         """
         Return the solution of the model using the ``solver_name`` SAT solver.
 
@@ -562,8 +573,16 @@ class SatModel(CandidateValidationMixin):
         - ``options`` -- **list** (default: `None`); the options of an external solver
         - ``allow_unknown`` -- **boolean** (default: `False`); what to do when the solver stops before deciding (e.g.
           at a limit given in ``options``): if `True`, return a solution whose status is ``UNKNOWN``, without values
-          and weight, and with the ``unknown_reason`` ``'solver'`` (the solver stopped by itself); otherwise raise
-          ``SolverInconclusiveError``, as the searches need an exact answer
+          and weight, and with the ``unknown_reason`` ``'solver'`` (the solver stopped by itself) or ``'timeout'``
+          (the solver was cut off, see ``timeout_in_seconds``); otherwise raise ``SolverInconclusiveError``, as the
+          searches need an exact answer
+        - ``timeout_in_seconds`` -- **number** (default: `None`); if given, the solver is cut off when it is still
+          running after this wall-clock time: it is stopped, with all the processes it started (SIGTERM, then SIGKILL
+          if it is still running a second later), and its answer is UNKNOWN. Only for the external solvers (those
+          ending with ``_EXT``). The solver runs in a session of its own: it is also stopped if the run is
+          interrupted by Ctrl+C, or by SIGTERM inside the trail searches, but not if Python itself is killed (e.g.
+          by SIGTERM outside the trail searches, or by SIGKILL), in which case the solver keeps running until it
+          decides
 
         .. SEEALSO::
 
@@ -588,14 +607,20 @@ class SatModel(CandidateValidationMixin):
         """
         if options is None:
             options = []
+        if timeout_in_seconds is not None and timeout_in_seconds <= 0:
+            raise ValueError("timeout_in_seconds must be positive")
         if solver_name.endswith("_EXT"):
-            solution = self._solve_with_external_sat_solver(model_type, solver_name, options)
+            solution = self._solve_with_external_sat_solver(
+                model_type, solver_name, options, timeout_in_seconds=timeout_in_seconds
+            )
         else:
             if options:
                 raise ValueError("Options not allowed for SageMath solvers.")
+            if timeout_in_seconds is not None:
+                raise ValueError("The SageMath solvers run inside Python and cannot be cut off: use an external one.")
             solution = self._solve_with_sage_sat_solver(model_type, solver_name)
         if solution["status"] == UNKNOWN:
-            solution["unknown_reason"] = "solver"
+            solution.setdefault("unknown_reason", "solver")
             if not allow_unknown:
                 is_satisfiable(solution)  # raises SolverInconclusiveError
 

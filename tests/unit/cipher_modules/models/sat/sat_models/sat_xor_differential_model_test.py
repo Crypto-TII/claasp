@@ -1,3 +1,4 @@
+import json
 import shutil
 from os import path, remove
 
@@ -13,8 +14,13 @@ from claasp.cipher_modules.models.sat.solvers import (
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
-from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
-from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
+from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
+    forecast_file_name,
+    integer_to_bit_list,
+    set_fixed_variables,
+)
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
@@ -22,7 +28,16 @@ from claasp.ciphers.block_ciphers.skinny_block_cipher import SkinnyBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.components.modadd_component import ModAdd
-from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE, XOR_DIFFERENTIAL
+from claasp.name_mappings import (
+    INPUT_KEY,
+    INPUT_PLAINTEXT,
+    OPTIMAL_SOLUTION,
+    SATISFIABLE,
+    SATISFIED,
+    UNKNOWN,
+    UNSATISFIABLE,
+    XOR_DIFFERENTIAL,
+)
 
 requires_mallob = pytest.mark.skipif(shutil.which("mallob") is None, reason="Mallob not available in PATH")
 
@@ -516,7 +531,7 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
             log_content = f.read()
         forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -558,8 +573,9 @@ def test_find_lowest_weight_xor_differential_trail_with_start_weight(tmp_path, m
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["total_weight"] == 5.0
     assert log_content.splitlines()[0].endswith(" o none f default start 3")
@@ -608,8 +624,9 @@ def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path,
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
@@ -679,8 +696,9 @@ def test_search_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeyp
                 log_contents.append(f.read().splitlines())
     finally:
         for log_file_name in log_file_names:
-            if path.exists(log_file_name):
-                remove(log_file_name)
+            for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+                if path.exists(file_name):
+                    remove(file_name)
 
     end_lines, unsat_lines = log_contents
     assert end_lines[0].endswith(" o none f default start 20 end 12")
@@ -734,7 +752,7 @@ def test_find_lowest_weight_xor_differential_trail_interrupted_or_failing(
         with open(log_file_name) as f:
             log_lines = f.read().splitlines()
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -1034,8 +1052,9 @@ def test_find_lowest_weight_xor_differential_trail_with_matsui_bounds_start_weig
         assert trail["total_weight"] == 9
         assert path.exists(log_file_name)
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
 
 # Goal: the weight variables are correctly grouped by round, and a mismatch with the model raises an error.
@@ -1145,3 +1164,172 @@ def test_exact_search_with_a_solver_answering_unknown(monkeypatch, search, call,
     _answer_unknown_at_call(monkeypatch, sat, call)
     with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
         search(sat, solver_name)
+
+
+def _cut_off_at_call(monkeypatch, model, call):
+    """
+    Make the ``call``-th call of ``model.solve`` (counted from 1) give a run cut off: UNKNOWN, with the unknown_reason
+    "timeout" and no trail. Return the list of the keyword arguments of every call.
+    """
+    solve = model.solve
+    calls = []
+
+    def solve_cut_off(*args, **kwargs):
+        calls.append(kwargs)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status="UNKNOWN", unknown_reason="timeout", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_cut_off)
+    return calls
+
+
+# Goal: with a cut-off time long enough, the search is the exact search from above, and it says whether its trail is
+# proved to have the lowest weight.
+def test_search_xor_differential_trail_down_to_weight_with_time_cutoff():
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=5))
+
+    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)
+    assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (SATISFIABLE, OPTIMAL_SOLUTION, 9.0)
+    assert trail["test_name"] == "search_xor_differential_trail_down_to_weight_with_time_cutoff"
+
+    # stopped at end_weight: a trail of weight at most 12, not proved to have the lowest weight
+    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(12, 60, solver_name=KISSAT_EXT)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 9 <= trail["total_weight"] <= 12
+
+    # no trail of weight at most start_weight
+    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+        0, 60, solver_name=KISSAT_EXT, start_weight=8
+    )
+    assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (UNSATISFIABLE, UNSATISFIABLE, None)
+
+
+@pytest.mark.parametrize(
+    "call, status, solver_status",
+    [(1, UNKNOWN, UNKNOWN), (2, SATISFIABLE, SATISFIED)],
+    ids=["first run cut off", "second run cut off"],
+)
+def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_cut_off(monkeypatch, call, status,
+                                                                               solver_status):
+    """
+    Goal: the search stops at the first run cut off. It returns the best trail found, not proved to have the lowest
+    weight, or UNKNOWN if none was found. Each run of the solver has the whole cut-off time.
+
+    Method: a run of the solver cut off at a chosen step.
+    """
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=5))
+    calls = _cut_off_at_call(monkeypatch, sat, call)
+
+    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+        0, 60, solver_name=KISSAT_EXT, start_weight=20
+    )
+    assert (trail["status"], trail["solver_status"]) == (status, solver_status)
+    if call == 1:
+        assert trail["unknown_reason"] == "timeout"
+        assert trail["total_weight"] is None
+    else:  # the trail of the first run, of weight at most start_weight
+        assert 9 <= trail["total_weight"] <= 20
+        assert trail["components_values"]
+    assert len(calls) == call
+    assert all(kwargs["timeout_in_seconds"] == 60 and kwargs["allow_unknown"] for kwargs in calls)
+
+
+def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_on_a_hard_search(tmp_path, monkeypatch):
+    """
+    Goal: on a search too long for the cut-off time, the solver is cut off and the search returns the best trail
+    found, logging the cut-off.
+
+    Method: the lowest weight of 9-round Speck32/64 is 30, which needs much longer than 3 seconds to prove.
+    """
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=9)
+    sat = SatXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_with_time_cutoff_3__{KISSAT_EXT}solver.log"
+    )
+    try:
+        trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+            0, 3, solver_name=KISSAT_EXT, log=True
+        )
+        with open(log_file_name) as f:
+            lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert trail["total_weight"] >= 30
+    assert lines[0].endswith(" o none f default cutoff 3s")
+    assert lines[-2].split(" | ")[2].startswith("UNKNOWN wc <=")
+    conclusion = lines[-1].split(" | ")[2]
+    last_bound = int(trail["total_weight"]) - 1
+    assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (cutoff at <={last_bound}) pt ")
+
+
+def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_solver_of_sage():
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+    with pytest.raises(ValueError, match="SageMath solvers run inside Python and cannot be cut off"):
+        sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=CRYPTOMINISAT)
+
+
+def _crash_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) raise SolverCrashedError, as a solver killed."""
+    solve = model.solve
+    calls = []
+
+    def crashing_solve(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == call:
+            raise SolverCrashedError("KISSAT_EXT printed no status line (killed by SIGKILL)\nend of stdout: ...")
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(model, "solve", crashing_solve)
+
+
+def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_solver_crashing(
+    tmp_path, monkeypatch
+):
+    """
+    Goal: with a cut-off, a solver failing after a trail was found stops the search, which returns the best trail
+    found instead of losing it; the exact search, and a failure of the first run, still raise.
+    """
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=5)
+    sat = SatXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_with_time_cutoff_60__{KISSAT_EXT}solver.log"
+    )
+    _crash_at_call(monkeypatch, sat, 2)
+    try:
+        trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+            0, 60, solver_name=KISSAT_EXT, start_weight=20, log=True
+        )
+        with open(log_file_name) as f:
+            conclusion = f.read().splitlines()[-1].split(" | ")[2]
+        # the best trail found is also in its own file, which would remain if Python itself were killed
+        with open(best_trail_file_name(log_file_name)) as f:
+            saved_trail = json.load(f)
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 9 <= trail["total_weight"] <= 20
+    assert trail["solver_error"] == "SolverCrashedError: KISSAT_EXT printed no status line (killed by SIGKILL)"
+    last_bound = int(trail["total_weight"]) - 1
+    assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (crash at <={last_bound}) pt ")
+    assert saved_trail["total_weight"] == trail["total_weight"]
+    assert saved_trail["components_values"] == trail["components_values"]
+
+    # the exact search raises
+    _crash_at_call(monkeypatch, sat, 2)
+    with pytest.raises(SolverCrashedError):
+        sat.search_xor_differential_trail_down_to_weight(0, solver_name=KISSAT_EXT, start_weight=20)
+
+    # no trail to return if the first run fails
+    _crash_at_call(monkeypatch, sat, 1)
+    with pytest.raises(SolverCrashedError):
+        sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)
