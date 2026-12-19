@@ -56,6 +56,7 @@ MILP_SOLVERS_EXTERNAL = [
                 "format": ["executable", "output_file", "input_file"],
             },
             "time": r"Explored \d+ nodes \(\d+ simplex iterations\) in ([0-9]*[.]?[0-9]+) seconds",
+            "sat_condition": "Optimal solution found",
             "unsat_condition": "Model is infeasible",
         },
     },
@@ -74,6 +75,8 @@ MILP_SOLVERS_EXTERNAL = [
             },
             "time": r"Time used:[\s]+([0-9]*[.]?[0-9]+) secs",
             "memory": r"Memory used:[\s]+([0-9]*[.]?[0-9]+) Mb",
+            # "OPTIMAL LP SOLUTION FOUND" is only about the LP relaxation
+            "sat_condition": "INTEGER OPTIMAL SOLUTION FOUND",
             "unsat_condition": r"(?:PROBLEM|LP) HAS NO \w+ FEASIBLE SOLUTION",
         },
     },
@@ -98,7 +101,10 @@ MILP_SOLVERS_EXTERNAL = [
                 ],
             },
             "time": r"Solving Time \(sec\)[\s]+:[\s]+([0-9]*[.]?[0-9]+)",
-            "unsat_condition": r"problem is solved \[infeasible\]",
+            "sat_condition": r"problem is solved \[optimal solution found\]",
+            # "infeasible or unbounded" (e.g. from presolve) is infeasible: a minimized weight (at least 0), or a model
+            # without objective, cannot be unbounded
+            "unsat_condition": r"problem is solved \[infeasible(?: or unbounded)?\]",
         },
     },
     {
@@ -122,6 +128,8 @@ MILP_SOLVERS_EXTERNAL = [
                 ],
             },
             "time": r"Solution time =[\s]+([0-9]*[.]?[0-9]+) sec.",
+            # e.g. "MIP - Integer optimal solution:" or "MIP - Integer optimal, tolerance (...)"
+            "sat_condition": "MIP - Integer optimal",
             "unsat_condition": "MIP - Integer infeasible.",
         },
     },
@@ -140,7 +148,9 @@ MILP_SOLVERS_EXTERNAL = [
             },
             # e.g. HiGHS 1.10.0 writes "Timing <seconds> (total)", HiGHS 1.15.1 writes "Timing <seconds>"
             "time": r"[\s]+Timing [\s]+([0-9]*[.]?[0-9]+)(?: \(total\))?",
-            "unsat_condition": r"[\s]+Status[\s]+Infeasible",
+            "sat_condition": r"[\s]+Status[\s]+Optimal",
+            # "Primal infeasible or unbounded" is infeasible, as for SCIP_EXT
+            "unsat_condition": r"[\s]+Status[\s]+(?:Infeasible|Primal infeasible or unbounded)",
         },
     },
 ]
