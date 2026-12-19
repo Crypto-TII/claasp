@@ -742,13 +742,15 @@ def save_trail_search_header(
     fixed_values,
     start_weight=None,
     end_weight=0,
+    timeout_in_seconds=None,
 ):
     r"""
     Append to ``file_name`` a line describing a lowest-weight trail search, before its first step.
 
     The line is ``<timestamp> | 0:00:00 | <cipher> <model> search from <search_from> s <solver> o <options> f <fixed
-    values> [start <start_weight>] [end <end_weight>]``: ``start`` is written only if ``start_weight`` is not `None`,
-    ``end`` only if ``end_weight`` is not `0`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
+    values> [start <start_weight>] [end <end_weight>] [cutoff <timeout_in_seconds>s]``: ``start`` is written only if
+    ``start_weight`` is not `None`, ``end`` only if ``end_weight`` is not `0`, ``cutoff`` only if
+    ``timeout_in_seconds`` is not `None`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
     (``!=`` for ``not_equal``), the bit ranges being half-open, e.g. ``plaintext[0:64]=0
     cipher_output_5_73[64:128]!=0``; ``default`` means the default constraints of the model.
 
@@ -764,6 +766,8 @@ def save_trail_search_header(
     - ``start_weight`` -- **integer** (default: `None`); the weight bound of the first step, if given
     - ``end_weight`` -- **integer** (default: `0`); the search stops when a trail of weight at most ``end_weight``
       is found
+    - ``timeout_in_seconds`` -- **number** (default: `None`); the time after which each run of the solver is cut
+      off, if any
 
     EXAMPLES::
 
@@ -780,15 +784,22 @@ def save_trail_search_header(
         ....:     f.read().split(' | ', 2)[2].split(' f ')
         ['speck_p32_k64_o32_r5 xor_differential search from above s KISSAT_EXT o none',
          'key[0:64]=0 plaintext[16:32]!=0 start 12\n']
+        sage: save_trail_search_header(
+        ....:     file_name, 'speck_p32_k64_o32_r5', 'xor_differential', 'above', 'KISSAT_EXT', None, [key],
+        ....:     timeout_in_seconds=60)
+        sage: with open(file_name) as f:
+        ....:     f.read().splitlines()[-1].split(' f ')[1]
+        'key[0:64]=0 cutoff 60s'
         sage: os.remove(file_name)
     """
     options_text = " ".join(options) if options else "none"
     start_text = "" if start_weight is None else f" start {int(start_weight)}"
     end_text = f" end {end_weight}" if end_weight else ""
+    cutoff_text = "" if timeout_in_seconds is None else f" cutoff {timeout_in_seconds}s"
     with open(file_name, "a") as f:
         f.write(
             f"{_log_line_prefix(0)}{cipher_id} {model_type} search from {search_from} s {solver_name} "
-            f"o {options_text} f {_format_fixed_values(fixed_values)}{start_text}{end_text}\n"
+            f"o {options_text} f {_format_fixed_values(fixed_values)}{start_text}{end_text}{cutoff_text}\n"
         )
 
 
@@ -931,7 +942,9 @@ def save_trail_search_from_above_conclusion(
     * ``OPTIMAL wg 0.00 (weight 0)`` if a trail of weight `0` was found
     * ``END wg <weight> (<= end <end_weight>)`` if the search stopped at a trail of weight at most ``end_weight``
     * ``OPTIMAL wg <weight> (no trail <=<searched_weight>)`` if the last step proved that no lighter trail exists
-    * ``STOPPED`` if the solver gave neither SAT nor UNSAT (e.g. a timeout), with the best trail found, if any
+    * ``STOPPED`` if the solver gave neither SAT nor UNSAT, with the best trail found, if any: the reason is
+      ``cutoff at <=<searched_weight>`` if the run was cut off (its ``unknown_reason`` is ``timeout``), e.g.
+      ``STOPPED wg 11.00 (cutoff at <=10)``, otherwise the answer of the solver, e.g. ``UNKNOWN at <=10``
 
     INPUT:
 
@@ -959,6 +972,11 @@ def save_trail_search_from_above_conclusion(
         sage: with open(file_name) as f:
         ....:     f.read().split(' | ', 2)[2].strip()
         'OPTIMAL wg 9.00 (no trail <=8) pt 0x0211 ct 0x8000'
+        sage: last_solution = {'status': 'UNKNOWN', 'total_weight': None, 'unknown_reason': 'timeout'}
+        sage: save_trail_search_from_above_conclusion(file_name, best_solution, last_solution, 8, None, 0, 64.0)
+        sage: with open(file_name) as f:
+        ....:     f.read().splitlines()[-1].split(' | ', 2)[2]
+        'STOPPED wg 9.00 (cutoff at <=8) pt 0x0211 ct 0x8000'
         sage: os.remove(file_name)
     """
     if best_solution["total_weight"] is None:
@@ -966,7 +984,7 @@ def save_trail_search_from_above_conclusion(
             outcome = "UNSAT"
             reason = "no trail" if start_weight is None else f"no trail <={int(start_weight)}"
         else:
-            outcome, reason = "STOPPED", f"{best_solution['status']} at the first step"
+            outcome, reason = "STOPPED", f"{_stop_cause(best_solution)} at the first step"
     elif best_solution["total_weight"] == 0:
         outcome, reason = "OPTIMAL", "weight 0"
     elif last_solution["total_weight"] is not None:
@@ -974,8 +992,13 @@ def save_trail_search_from_above_conclusion(
     elif last_solution["status"] == UNSATISFIABLE:
         outcome, reason = "OPTIMAL", f"no trail <={int(searched_weight)}"
     else:
-        outcome, reason = "STOPPED", f"{last_solution['status']} at <={int(searched_weight)}"
+        outcome, reason = "STOPPED", f"{_stop_cause(last_solution)} at <={int(searched_weight)}"
     _save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
+
+
+def _stop_cause(solution):
+    """Return why a step of a search gave neither SAT nor UNSAT: ``cutoff`` if it was cut off, else its status."""
+    return "cutoff" if solution.get("unknown_reason") == "timeout" else solution["status"]
 
 
 # a SystemExit rather than an Exception, so that no `except Exception` can stop the exit

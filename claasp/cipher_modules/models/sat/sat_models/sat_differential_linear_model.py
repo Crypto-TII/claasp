@@ -732,6 +732,113 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
 
         return solution
 
+    def search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+        self,
+        end_weight,
+        timeout_in_seconds,
+        fixed_values=[],
+        solver_name=solvers.SOLVER_DEFAULT,
+        num_unknown_vars=1,
+        options=None,
+        start_weight=None,
+        log=False,
+    ):
+        """
+        Return the lowest weight differential-linear trail found by a search from above in which each solver run is
+        cut off after ``timeout_in_seconds`` seconds, stopping at ``end_weight``.
+
+        First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
+        Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
+        the last trail minus 1 is searched, as in
+        :py:meth:`~SatDifferentialLinearModel.search_xor_differential_linear_trail_down_to_weight`.
+
+        Each run of the solver is cut off after ``timeout_in_seconds`` seconds of wall-clock time, the time starting
+        again at each run, i.e. after each trail found: the solver is killed, with all the processes it started, and
+        the search stops. This turns the exact
+        search into a heuristic: it returns the best trail found in the time given, without proving it to be the
+        lowest weight one.
+
+        The ``status`` of the returned solution is SATISFIABLE if a trail was found, UNSATISFIABLE if no trail of
+        weight at most ``start_weight`` exists, and UNKNOWN (with ``unknown_reason`` ``'timeout'``, and no trail) if
+        the first run was cut off. Its ``solver_status`` tells whether the trail is proved to have the lowest weight:
+
+        * ``OPTIMAL_SOLUTION``: the solver found no lighter trail, or the trail has weight `0`
+        * ``SATISFIED``: not proved, since a run was cut off or the search stopped at ``end_weight``
+        * ``UNSATISFIABLE`` or ``UNKNOWN``, as ``status``, when there is no trail
+
+        Only the external solvers (those ending with ``_EXT``) can be cut off. The time and memory of a run cut off
+        are not reported by the solver: its time is the wall-clock time and its memory is counted as `0`.
+
+        INPUT:
+
+        - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
+        - ``timeout_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut off
+        - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
+        - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver, an external one
+        - ``num_unknown_vars`` -- **integer** (default: `1`); number of unknown variables in the output of the middle
+          round
+        - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
+        - ``start_weight`` -- **integer** (default: `None`); an upper bound for the weight of the first trail. If
+          `None`, the first trail is searched without any weight bound
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__sat_search_xor_differential_linear_trail_down_to_weight_<end_weight>``
+          ``_with_time_cutoff_<timeout_in_seconds>__<solver_name>solver[_<options>].log``
+          a line describing the search, then one line per searched weight bound (see
+          :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search
+
+        .. SEEALSO::
+
+            :ref:`sat-solvers`
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_differential_linear_model import SatDifferentialLinearModel
+            sage: from claasp.cipher_modules.models.utils import set_fixed_variables
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(number_of_rounds=6)
+            sage: component_model_list = {
+            ....:     'middle_part_components': [component.id for component in speck.components_in_round(2)],
+            ....:     'bottom_part_components': [
+            ....:         component.id
+            ....:         for round_number in range(3, 6)
+            ....:         for component in speck.components_in_round(round_number)
+            ....:     ]
+            ....: }
+            sage: plaintext = set_fixed_variables('plaintext', 'not_equal', range(32), (0,) * 32)
+            sage: key = set_fixed_variables('key', 'equal', range(64), (0,) * 64)
+            sage: ciphertext_difference = set_fixed_variables('cipher_output_5_12', 'not_equal', range(32), (0,) * 32)
+            sage: sat = SatDifferentialLinearModel(speck, component_model_list)
+            sage: trail = sat.search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+            ....:     0, timeout_in_seconds=60, fixed_values=[key, plaintext, ciphertext_difference],
+            ....:     solver_name="CADICAL_EXT", num_unknown_vars=2)
+            sage: trail['status'], trail['solver_status'], trail['total_weight']
+            ('SATISFIABLE', 'OPTIMAL_SOLUTION', 10.0)
+        """
+        log_file_name = (
+            f"{self._cipher}__sat_search_xor_differential_linear_trail_down_to_weight_{end_weight}"
+            f"_with_time_cutoff_{timeout_in_seconds}__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+        )
+        solution = self._search_trail_down_to_weight(
+            partial(
+                self.build_xor_differential_linear_model,
+                num_unknown_vars=num_unknown_vars,
+                fixed_variables=fixed_values,
+            ),
+            "XOR_DIFFERENTIAL_LINEAR_MODEL",
+            end_weight,
+            start_weight,
+            log_file_name,
+            solver_name,
+            options,
+            log,
+            fixed_values,
+            timeout_in_seconds=timeout_in_seconds,
+        )
+        solution["test_name"] = "search_xor_differential_linear_trail_down_to_weight_with_time_cutoff"
+
+        return solution
+
     @property
     def cipher(self):
         """

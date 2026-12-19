@@ -46,6 +46,7 @@ from claasp.cipher_modules.models.utils import (
     save_trail_upper_bounds_and_times,
     trail_search_result_from_above,
 )
+from claasp.name_mappings import OPTIMAL_SOLUTION, SATISFIABLE, SATISFIED, UNKNOWN, UNSATISFIABLE
 
 
 class SatTrailSearchModel(SatModel):
@@ -212,7 +213,17 @@ class SatTrailSearchModel(SatModel):
         return solution
 
     def _search_trail_down_to_weight(
-        self, build_model, model_type, end_weight, start_weight, log_file_name, solver_name, options, log, fixed_values
+        self,
+        build_model,
+        model_type,
+        end_weight,
+        start_weight,
+        log_file_name,
+        solver_name,
+        options,
+        log,
+        fixed_values,
+        timeout_in_seconds=None,
     ):
         """
         Return the lowest weight trail found by a search from above, stopping at ``end_weight``.
@@ -227,6 +238,18 @@ class SatTrailSearchModel(SatModel):
 
         If no trail of weight at most ``start_weight`` exists, the UNSATISFIABLE solution is returned.
 
+        If ``timeout_in_seconds`` is not `None`, each run of the solver is cut off after ``timeout_in_seconds`` seconds
+        (the time starts again at each run, i.e. after each trail found), and the search stops at the first run cut
+        off. The returned solution then has a ``solver_status``:
+
+        * ``OPTIMAL_SOLUTION`` if the trail is proved to have the lowest weight: the solver found no lighter trail, or
+          the trail has weight `0`
+        * ``SATISFIED`` if the trail is not proved to have the lowest weight: a run was cut off, or the search stopped
+          at ``end_weight``
+        * ``UNSATISFIABLE`` if no trail of weight at most ``start_weight`` exists (``status`` is UNSATISFIABLE)
+        * ``UNKNOWN`` if the first run was cut off: ``status`` is UNKNOWN, with ``unknown_reason`` ``'timeout'``, and
+          there is no trail
+
         If ``log`` is ``True``, a line describing the search (with ``fixed_values``) is appended to ``log_file_name``
         before the first step, then one line per step (see
         :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`) and a final line with the
@@ -238,6 +261,8 @@ class SatTrailSearchModel(SatModel):
             raise ValueError("end_weight must be non-negative")
         if start_weight is not None and start_weight < end_weight:
             raise ValueError("start_weight must be greater than or equal to end_weight")
+        cut_off = timeout_in_seconds is not None
+        solve_arguments = {"allow_unknown": True, "timeout_in_seconds": timeout_in_seconds} if cut_off else {}
 
         total_time = 0
         max_memory = 0
@@ -253,7 +278,14 @@ class SatTrailSearchModel(SatModel):
                 fixed_values,
                 start_weight=start_weight,
                 end_weight=end_weight,
+                timeout_in_seconds=timeout_in_seconds,
             )
+
+        def found_trail(solution):
+            # a run cut off finds no trail; without cut-off, is_satisfiable raises for any answer but SAT and UNSAT
+            if cut_off and solution["status"] == UNKNOWN:
+                return False
+            return is_satisfiable(solution)
 
         def search_weight_at_most(weight):
             nonlocal total_time, max_memory
@@ -261,7 +293,7 @@ class SatTrailSearchModel(SatModel):
             start_building_time = time.time()
             build_model(-1 if weight is None else weight)
             end_building_time = time.time()
-            solution = self.solve(model_type, solver_name=solver_name, options=options)
+            solution = self.solve(model_type, solver_name=solver_name, options=options, **solve_arguments)
             end_solving_time = time.time()
             solution["building_time_seconds"] = end_building_time - start_building_time
             total_time += solution["solving_time_seconds"]
@@ -274,7 +306,7 @@ class SatTrailSearchModel(SatModel):
                     end_solving_time - end_building_time,
                     end_solving_time - search_start_time,
                 )
-            if is_satisfiable(solution):
+            if found_trail(solution):
                 interruption_log.set_result(trail_search_result_from_above(solution))
             return solution
 
@@ -282,13 +314,13 @@ class SatTrailSearchModel(SatModel):
         with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
             best_solution = solution = search_weight_at_most(searched_weight)
             while (
-                is_satisfiable(solution)
+                found_trail(solution)
                 and solution["total_weight"] > end_weight
                 and searched_weight != 0
             ):
                 searched_weight = max(int(solution["total_weight"]) - 1, 0)
                 solution = search_weight_at_most(searched_weight)
-                if is_satisfiable(solution):
+                if found_trail(solution):
                     best_solution = solution
         if log:
             save_trail_search_from_above_conclusion(
@@ -302,8 +334,34 @@ class SatTrailSearchModel(SatModel):
             )
         best_solution["solving_time_seconds"] = total_time
         best_solution["memory_megabytes"] = max_memory
+        if cut_off:
+            best_solution["solver_status"] = self._solver_status_from_above(best_solution, solution)
 
         return best_solution
+
+    @staticmethod
+    def _solver_status_from_above(best_solution, last_solution):
+        """
+        Return the ``solver_status`` of the result of a search from above (see
+        :py:meth:`~SatTrailSearchModel._search_trail_down_to_weight`): whether its trail is proved to have the lowest
+        weight.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSearchModel
+            sage: trail = {'status': 'SATISFIABLE', 'total_weight': 9.0}
+            sage: SatTrailSearchModel._solver_status_from_above(trail, {'status': 'UNSATISFIABLE'})
+            'OPTIMAL_SOLUTION'
+            sage: SatTrailSearchModel._solver_status_from_above(trail, {'status': 'UNKNOWN'})
+            'SATISFIED'
+            sage: SatTrailSearchModel._solver_status_from_above(trail, trail)  # stopped at end_weight
+            'SATISFIED'
+        """
+        if best_solution["status"] != SATISFIABLE:
+            return best_solution["status"]  # UNSATISFIABLE or UNKNOWN: no trail
+        if best_solution["total_weight"] == 0 or last_solution["status"] == UNSATISFIABLE:
+            return OPTIMAL_SOLUTION
+        return SATISFIED
 
     def _hw_variables_by_round(self):
         """

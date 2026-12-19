@@ -16,7 +16,7 @@ from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCi
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.skinny_block_cipher import SkinnyBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-from claasp.name_mappings import SATISFIABLE
+from claasp.name_mappings import OPTIMAL_SOLUTION, SATISFIABLE, SATISFIED
 
 
 def test_branch_xor_linear_constraints():
@@ -495,3 +495,35 @@ def test_get_xor_linear_trail_checker_has_no_key_mask():
     has_trail = SatXorLinearModel(speck).get_xor_linear_trail_checker()
     with pytest.raises(ValueError, match="unknown component"):
         has_trail({"key": 1})
+
+
+def _cut_off_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) give a run cut off: UNKNOWN, with no trail."""
+    solve = model.solve
+    calls = []
+
+    def solve_cut_off(*args, **kwargs):
+        calls.append(kwargs)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status="UNKNOWN", unknown_reason="timeout", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_cut_off)
+    return calls
+
+
+# Goal: with a cut-off time long enough, the search is the exact search from above and proves the lowest weight; when
+# a run is cut off, it returns the best trail found, not proved to have the lowest weight.
+def test_search_xor_linear_trail_down_to_weight_with_time_cutoff(monkeypatch):
+    sat = SatXorLinearModel(SpeckBlockCipher(number_of_rounds=4))
+    trail = sat.search_xor_linear_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)
+    assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (SATISFIABLE, OPTIMAL_SOLUTION, 3.0)
+    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight_with_time_cutoff"
+
+    calls = _cut_off_at_call(monkeypatch, sat, 2)
+    trail = sat.search_xor_linear_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT, start_weight=10)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 3 <= trail["total_weight"] <= 10
+    assert len(calls) == 2
+    assert all(kwargs["timeout_in_seconds"] == 60 and kwargs["allow_unknown"] for kwargs in calls)
