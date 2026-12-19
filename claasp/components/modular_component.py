@@ -269,14 +269,14 @@ class Modular(Component):
         return self.cp_deterministic_truncated_xor_differential_constraints()
 
     @staticmethod
-    def _cp_semideterministic_stage_name(prefix, output_id_link, index, use_index_suffix):
+    def _cp_probabilistic_truncated_stage_name(prefix, output_id_link, index, use_index_suffix):
         if use_index_suffix:
             return f"{prefix}_{output_id_link}_{index}"
 
         return f"{prefix}_{output_id_link}"
 
     @staticmethod
-    def _cp_append_semideterministic_stage(
+    def _cp_append_probabilistic_truncated_stage(
         cp_declarations,
         cp_constraints,
         left_input,
@@ -296,13 +296,13 @@ class Modular(Component):
         )
 
         cp_constraints.append(
-            f"constraint counter_based_modadd_semideterministic({left_input}, {right_input}, {output_var}, {delta_carry}, {costs}, {input_len}, {stage_probability_var});"
+            f"constraint counter_based_modadd_probabilistic_truncated({left_input}, {right_input}, {output_var}, {delta_carry}, {costs}, {input_len}, {stage_probability_var});"
         )
 
-    def cp_semi_deterministic_truncated_xor_differential_constraints(self):
+    def cp_probabilistic_truncated_xor_differential_constraints(self):
         """
         Return declarations, constraints, and metadata for modular addition/subtraction in the CP
-        semi-deterministic truncated XOR differential model.
+        probabilistic truncated XOR differential model.
         """
 
         output_id_link = self.id
@@ -332,13 +332,13 @@ class Modular(Component):
         use_index_suffix = num_add > 2
 
         for i in range(num_add - 2):
-            delta_carry = self._cp_semideterministic_stage_name("delta_carry", output_id_link, i, use_index_suffix)
-            costs = self._cp_semideterministic_stage_name("costs", output_id_link, i, use_index_suffix)
-            stage_probability_var = self._cp_semideterministic_stage_name(
+            delta_carry = self._cp_probabilistic_truncated_stage_name("delta_carry", output_id_link, i, use_index_suffix)
+            costs = self._cp_probabilistic_truncated_stage_name("costs", output_id_link, i, use_index_suffix)
+            stage_probability_var = self._cp_probabilistic_truncated_stage_name(
                 "probability", output_id_link, i, use_index_suffix
             )
 
-            self._cp_append_semideterministic_stage(
+            self._cp_append_probabilistic_truncated_stage(
                 cp_declarations,
                 cp_constraints,
                 f"pre_{output_id_link}_{i + 1}",
@@ -354,15 +354,15 @@ class Modular(Component):
                 stage_probability_vars.append(stage_probability_var)
 
         final_index = num_add - 2
-        final_delta_carry = self._cp_semideterministic_stage_name(
+        final_delta_carry = self._cp_probabilistic_truncated_stage_name(
             "delta_carry", output_id_link, final_index, use_index_suffix
         )
-        final_costs = self._cp_semideterministic_stage_name("costs", output_id_link, final_index, use_index_suffix)
-        final_probability_var = self._cp_semideterministic_stage_name(
+        final_costs = self._cp_probabilistic_truncated_stage_name("costs", output_id_link, final_index, use_index_suffix)
+        final_probability_var = self._cp_probabilistic_truncated_stage_name(
             "probability", output_id_link, final_index, use_index_suffix
         )
 
-        self._cp_append_semideterministic_stage(
+        self._cp_append_probabilistic_truncated_stage(
             cp_declarations,
             cp_constraints,
             f"pre_{output_id_link}_0",

@@ -517,9 +517,9 @@ class Permutation(Component):
     def cp_deterministic_truncated_xor_differential_constraints(self):
         return self.cp_deterministic_truncated_xor_differential_trail_constraints()
 
-    def cp_semi_deterministic_truncated_xor_differential_constraints(self):
+    def cp_probabilistic_truncated_xor_differential_constraints(self):
         """
-        Return lists of declarations and constraints for PERMUTATION in CP semi-deterministic
+        Return lists of declarations and constraints for PERMUTATION in CP probabilistic truncated
         truncated XOR differential model.
 
         Delegates to :meth:`cp_deterministic_truncated_xor_differential_trail_constraints`
@@ -533,7 +533,7 @@ class Permutation(Component):
 
             sage: from claasp.components.permutation_component import Permutation
             sage: component = Permutation(0, 0, ['input'], [[0, 1, 2, 3]], 4, [1, 3, 2, 0])
-            sage: component.cp_semi_deterministic_truncated_xor_differential_constraints() == component.cp_deterministic_truncated_xor_differential_trail_constraints()
+            sage: component.cp_probabilistic_truncated_xor_differential_constraints() == component.cp_deterministic_truncated_xor_differential_trail_constraints()
             True
         """
         return self.cp_deterministic_truncated_xor_differential_trail_constraints()

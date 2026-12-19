@@ -145,11 +145,11 @@ def test_cp_deterministic_wrapper_matches_trail():
     assert det_constraints == trail_constraints
 
 
-def test_cp_semi_deterministic_wrapper_matches_trail():
+def test_cp_probabilistic_truncated_wrapper_matches_trail():
     permutation_component = make_permutation_component()
 
     trail_declarations, trail_constraints = permutation_component.cp_deterministic_truncated_xor_differential_trail_constraints()
-    semi_declarations, semi_constraints = permutation_component.cp_semi_deterministic_truncated_xor_differential_constraints()
+    semi_declarations, semi_constraints = permutation_component.cp_probabilistic_truncated_xor_differential_constraints()
 
     assert semi_declarations == trail_declarations
     assert semi_constraints == trail_constraints
