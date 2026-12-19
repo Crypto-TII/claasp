@@ -1015,6 +1015,42 @@ def _status_line(solver_name, solver_output, returncode):
     return None
 
 
+def _sat_solver_values(solver_output):
+    """Return the values of the variables on the ``v`` lines of ``solver_output``, without the ending 0."""
+    values = []
+    for line in solver_output:
+        if line.startswith("v"):
+            values.extend(line.split()[1:])
+    return values[:-1]
+
+
+def _sat_solver_time(solver_specs, solver_output):
+    """Return the solving time, in seconds, that the SAT solver of ``solver_specs`` printed in ``solver_output``."""
+    if solver_specs["solver_name"] != solvers.KISSAT_EXT:
+        return _get_data(solver_specs["keywords"]["time"], solver_output)
+    data_line = [line for line in solver_output if solver_specs["keywords"]["time"] in line][0]
+    seconds_str_index = data_line.find("seconds") - 2
+    output_str = ""
+    while data_line[seconds_str_index] != " ":
+        output_str += data_line[seconds_str_index]
+        seconds_str_index -= 1
+    return float(output_str[::-1])
+
+
+def _sat_solver_memory(solver_specs, solver_output, status):
+    """Return the memory, in MB, that the SAT solver of ``solver_specs`` printed, or infinity when it printed none."""
+    solver_name = solver_specs["solver_name"]
+    solver_memory = float("inf")
+    memory_keywords = solver_specs["keywords"]["memory"]
+    if memory_keywords and not (solver_name == solvers.GLUCOSE_SYRUP_EXT and status != "SATISFIABLE"):
+        solver_memory = _get_data(memory_keywords, solver_output)
+    if solver_name == solvers.KISSAT_EXT:
+        solver_memory = solver_memory / 10**6
+    if solver_name == solvers.CRYPTOMINISAT_EXT:
+        solver_memory = solver_memory / 10**3
+    return solver_memory
+
+
 def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_string="", timeout=None):
     """
     Call the SAT solver specified in `solver_specs`, using input and output pipes.
@@ -1034,33 +1070,9 @@ def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_stri
     solver_output = solver_process.stdout.splitlines()
     status_line = _status_line(solver_name, solver_output, solver_process.returncode)
     status = _answer_or_raise(solver_name, status_line.split()[1] if status_line else None, solver_process)
-    values = []
-    if status == "SATISFIABLE":
-        for line in solver_output:
-            if line.startswith("v"):
-                values.extend(line.split()[1:])
-        values = values[:-1]
-    if solver_name == solvers.KISSAT_EXT:
-        data_keywords = solver_specs["keywords"]["time"]
-        lines = solver_output
-        data_line = [line for line in lines if data_keywords in line][0]
-        seconds_str_index = data_line.find("seconds") - 2
-        output_str = ""
-        while data_line[seconds_str_index] != " ":
-            output_str += data_line[seconds_str_index]
-            seconds_str_index -= 1
-        solver_time = float(output_str[::-1])
-    else:
-        solver_time = _get_data(solver_specs["keywords"]["time"], solver_output)
-    solver_memory = float("inf")
-    memory_keywords = solver_specs["keywords"]["memory"]
-    if memory_keywords:
-        if not (solver_name == solvers.GLUCOSE_SYRUP_EXT and status != "SATISFIABLE"):
-            solver_memory = _get_data(memory_keywords, solver_output)
-    if solver_name == solvers.KISSAT_EXT:
-        solver_memory = solver_memory / 10**6
-    if solver_name == solvers.CRYPTOMINISAT_EXT:
-        solver_memory = solver_memory / 10**3
+    values = _sat_solver_values(solver_output) if status == "SATISFIABLE" else []
+    solver_time = _sat_solver_time(solver_specs, solver_output)
+    solver_memory = _sat_solver_memory(solver_specs, solver_output, status)
 
     return status, solver_time, solver_memory, values
 
@@ -1188,7 +1200,8 @@ def parse_parkissat_output(solver_output, status_line=None):
     return status, values
 
 
-_MALLOB_SHARED_MEMORY = "/dev/shm"
+# Mallob itself puts its shared memory there; only its own files, named after its process id, are removed
+_MALLOB_SHARED_MEMORY = "/dev/shm"  # NOSONAR
 
 
 def _remove_mallob_shared_memory(pid):
