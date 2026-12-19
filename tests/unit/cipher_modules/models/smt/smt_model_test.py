@@ -8,12 +8,12 @@ from claasp.cipher_modules.models.smt.smt_model import SmtModel
 from claasp.cipher_modules.models.smt.smt_models.smt_cipher_model import SmtCipherModel
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
 from claasp.cipher_modules.models.smt.solvers import MATHSAT_EXT, YICES_EXT, Z3_EXT
-from claasp.cipher_modules.models.solver_errors import SolverCrashedError
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.block_ciphers.tea_block_cipher import TeaBlockCipher
-from claasp.name_mappings import INPUT_PLAINTEXT, SATISFIABLE, UNSATISFIABLE
+from claasp.name_mappings import INPUT_PLAINTEXT, SATISFIABLE, UNKNOWN, UNSATISFIABLE
 
 requires_mathsat = pytest.mark.skipif(shutil.which("mathsat") is None, reason="MathSAT not available in PATH")
 
@@ -47,14 +47,14 @@ def test_solve_with_other_solvers(solver_name):
     "shell_script, first_line_of_the_error",
     [
         ("echo 'segmentation fault' >&2; exit 139", "Z3_EXT printed no answer (exit code 139)"),
-        ("echo unknown", "Z3_EXT answered unknown (exit code 0)"),
+        ("echo 'not an answer'", "Z3_EXT answered not an answer (exit code 0)"),
     ],
-    ids=["crash", "unknown"],
+    ids=["crash", "no answer"],
 )
 def test_solve_without_answer(monkeypatch, shell_script, first_line_of_the_error):
-    # A solver that crashes or answers unknown must raise a SolverCrashedError naming the solver and the reason, instead
-    # of an unrelated error (an AttributeError) or a wrong answer (unknown read as unsatisfiable). The fake solver is a
-    # shell script printing what a failed solver prints.
+    # A solver that crashes must raise a SolverCrashedError naming the solver and the reason, instead of an unrelated
+    # error (an AttributeError) or a wrong answer. The fake solver is a shell script printing what a failed solver
+    # prints. A solver answering unknown does not crash (see the next test).
     z3_specs = next(spec for spec in solvers.SMT_SOLVERS_EXTERNAL if spec["solver_name"] == Z3_EXT)
     command = {**z3_specs["keywords"]["command"], "executable": "sh", "options": ["-c", shell_script]}
     specs = {**z3_specs, "keywords": {**z3_specs["keywords"], "command": command}}
@@ -65,6 +65,38 @@ def test_solve_without_answer(monkeypatch, shell_script, first_line_of_the_error
         smt.solve("xor_differential", solver_name=Z3_EXT)
 
     assert str(error.value).splitlines()[0] == first_line_of_the_error
+
+
+# options stopping each solver at its time limit, long before it decides
+STOPPING_OPTIONS = {Z3_EXT: ["-t:50"], YICES_EXT: ["--timeout=1"]}
+
+
+@pytest.mark.parametrize("solver_name", list(STOPPING_OPTIONS))
+def test_solve_with_a_solver_stopping_before_deciding(monkeypatch, solver_name):
+    """
+    Goal: a solver stopping before deciding gives the status UNKNOWN when it is allowed, and otherwise raises
+    SolverInconclusiveError, instead of a SolverCrashedError (it did not crash).
+
+    Method: real solvers, with a time limit stopping them long before they decide whether a 7-round Speck32/64 trail
+    of weight at most 17 exists (none does: the lowest weight is 21).
+    """
+    specs = next(spec for spec in solvers.SMT_SOLVERS_EXTERNAL if spec["solver_name"] == solver_name)
+    command = {**specs["keywords"]["command"]}
+    command["options"] = command["options"] + STOPPING_OPTIONS[solver_name]
+    stopping_specs = {**specs, "keywords": {**specs["keywords"], "command": command}}
+    monkeypatch.setattr(solvers, "SMT_SOLVERS_EXTERNAL", [stopping_specs])
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=7))
+    smt.build_xor_differential_trail_model(weight=17)
+
+    solution = smt.solve("xor_differential", solver_name=solver_name, allow_unknown=True)
+    assert solution["status"] == UNKNOWN
+    assert solution["unknown_reason"] == "solver"
+    assert solution["components_values"] == {}
+    assert solution["total_weight"] is None
+
+    with pytest.raises(SolverInconclusiveError, match=f"{solver_name} answered 'UNKNOWN', neither SATISFIABLE nor "
+                                                      "UNSATISFIABLE \\(unknown_reason: solver\\)"):
+        smt.solve("xor_differential", solver_name=solver_name)
 
 
 def test_solver_names():

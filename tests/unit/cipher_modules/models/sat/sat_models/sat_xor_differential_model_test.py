@@ -7,11 +7,13 @@ import pytest
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model import SatXorDifferentialModel
 from claasp.cipher_modules.models.sat.solvers import (
     CADICAL_EXT,
+    CRYPTOMINISAT,
     CRYPTOMINISAT_EXT,
     KISSAT_EXT,
     MALLOB_EXT,
     PARKISSAT_EXT,
 )
+from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
 from claasp.cipher_modules.models.utils import forecast_file_name, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
 from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
@@ -1105,3 +1107,41 @@ def test_get_xor_differential_trail_checker_without_default_single_key_values():
     speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=1)
     has_trail = SatXorDifferentialModel(speck).get_xor_differential_trail_checker()
     assert has_trail({"plaintext": 0, "key": 0x0001})
+
+def _answer_unknown_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) give a solver answer UNKNOWN, with no trail."""
+    solve = model.solve
+    calls = []
+
+    def solve_answering_unknown(*args, **kwargs):
+        calls.append(None)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status="UNKNOWN", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_answering_unknown)
+
+
+@pytest.mark.parametrize("solver_name", [KISSAT_EXT, CRYPTOMINISAT_EXT, CRYPTOMINISAT])
+@pytest.mark.parametrize(
+    "search, call",
+    [
+        (lambda sat, solver_name: sat.find_lowest_weight_xor_differential_trail(solver_name=solver_name), 1),
+        (lambda sat, solver_name: sat.search_xor_differential_trail_down_to_weight(0, solver_name=solver_name), 2),
+        (lambda sat, solver: sat.find_all_xor_differential_trails_with_fixed_weight(3, solver_name=solver), 2),
+    ],
+    ids=["lowest weight from below", "from above", "all with fixed weight"],
+)
+def test_exact_search_with_a_solver_answering_unknown(monkeypatch, search, call, solver_name):
+    """
+    Goal: an exact search raises when the solver answers neither SATISFIABLE nor UNSATISFIABLE.
+
+    Method: a solver answer UNKNOWN has no weight, like UNSATISFIABLE. Read as UNSATISFIABLE, the search from below
+    went on to the next weight, the search from above returned the previous trail as the best, and the search for all
+    the trails stopped early. The solvers are external ones and one of Sage.
+    """
+    sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+    _answer_unknown_at_call(monkeypatch, sat, call)
+    with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
+        search(sat, solver_name)

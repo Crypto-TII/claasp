@@ -28,6 +28,7 @@ from copy import deepcopy
 
 import numpy as np
 
+from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
@@ -75,6 +76,44 @@ def check_if_implemented_component(component):
         print(f"{component.id} not yet implemented")
         return False
     return True
+
+
+def is_satisfiable(solution):
+    """
+    Return whether ``solution``, the result of a solver, says that the model is satisfiable; raise
+    ``SolverInconclusiveError`` if it says neither.
+
+    The exact searches (e.g. for the lowest weight, or for all the trails) decide on the status of the solution, not on
+    its weight: a solution without weight is not a proof that there is no solution. Read as UNSATISFIABLE, a status
+    other than SATISFIABLE or UNSATISFIABLE (e.g. the solver stopped before deciding) would make a search from below go
+    on to the next weight and return a trail that is not the lowest, or a search for all the trails stop early.
+
+    INPUT:
+
+    - ``solution`` -- **dict**; the result of a solver, whose ``"status"`` is ``SATISFIABLE`` or ``UNSATISFIABLE``
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.utils import is_satisfiable
+        sage: is_satisfiable({'status': 'SATISFIABLE', 'total_weight': 0.0})
+        True
+        sage: is_satisfiable({'status': 'UNSATISFIABLE', 'total_weight': None})
+        False
+        sage: is_satisfiable({'solver_name': 'KISSAT_EXT', 'status': 'UNKNOWN', 'total_weight': None,
+        ....:                 'unknown_reason': 'solver'})
+        Traceback (most recent call last):
+        ...
+        SolverInconclusiveError: KISSAT_EXT answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE ...
+    """
+    if solution["status"] == SATISFIABLE:
+        return True
+    if solution["status"] == UNSATISFIABLE:
+        return False
+    solver_name = solution.get("solver_name", "The solver")
+    reason = f" (unknown_reason: {solution['unknown_reason']})" if "unknown_reason" in solution else ""
+    raise SolverInconclusiveError(
+        f"{solver_name} answered {solution['status']!r}, neither SATISFIABLE nor UNSATISFIABLE{reason}."
+    )
 
 
 def convert_solver_solution_to_dictionary(

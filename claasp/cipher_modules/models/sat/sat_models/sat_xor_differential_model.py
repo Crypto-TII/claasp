@@ -28,6 +28,7 @@ from claasp.cipher_modules.models.sat.utils.utils import _cms_satisfiability_che
 from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
     hex_to_bitlist,
+    is_satisfiable,
     join_and_sanitize_strings,
     set_component_solution,
     set_fixed_variables,
@@ -275,7 +276,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         end_building_time = time.time()
         solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
         solutions_list = []
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             solution["building_time_seconds"] = end_building_time - start_building_time
             solution["test_name"] = "find_all_xor_differential_trails_with_fixed_weight"
             solutions_list.append(solution)
@@ -496,7 +497,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         end_building_time = time.time()
         solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
         solutions_list = []
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             solution["building_time_seconds"] = end_building_time - start_building_time
             solution["test_name"] = (
                 f"find_xor_differential_trails_with_fix_plaintext_{plaintext}_ciphertext_{ciphertext}"
