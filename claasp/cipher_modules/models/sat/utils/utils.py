@@ -849,7 +849,7 @@ class SolverCutOff(Exception):
         self.elapsed_time = elapsed_time
 
 
-# how long a solver may take to end after SIGTERM, before it is killed with SIGKILL
+# how long a solver may take to end after SIGTERM, before its process group is killed with SIGKILL
 _STOP_GRACE_SECONDS = 1
 
 
@@ -903,24 +903,21 @@ def _stop_process_tree(process):
     """
     Stop ``process``, started in a session of its own, and every process it started.
 
-    They are sent SIGTERM, so that they can end cleanly (e.g. Mallob stops its MPI daemon and removes its shared
-    memory files), and SIGKILL if the solver is still running after ``_STOP_GRACE_SECONDS`` seconds. The signals go to
-    the process group of the session, holding the solver and the processes it started there (e.g. the
-    ``mallob_sat_process`` of Mallob), and to the descendants of the solver, read with ``ps`` before, which include
-    those that started a session of their own (e.g. the ``orted`` of the MPI used by Mallob).
+    SIGTERM goes to the process group of the session, holding the solver and the processes it started there (e.g. the
+    ``mallob_sat_process`` of Mallob), and to the descendants of the solver, read with ``ps``, which include those
+    that started a session of their own (e.g. the ``orted`` of the MPI used by Mallob): they can end cleanly (e.g.
+    Mallob stops its MPI daemon and removes its shared memory files). Every solver tried ends within 0.1 s.
+
+    If the solver is still running after ``_STOP_GRACE_SECONDS`` seconds, SIGKILL goes to the process group: its id
+    cannot be reused while the group exists, unlike the id of a single process that has ended. A process in a
+    session of its own that ignores SIGTERM is therefore not killed; none of the solvers starts one.
     """
-    parents = _process_parents()
-    descendants = _descendants(process.pid, parents)
+    descendants = _descendants(process.pid, _process_parents())
     _signal_process_tree(process.pid, descendants, signal.SIGTERM)
     deadline = time.time() + _STOP_GRACE_SECONDS
     while process.poll() is None and time.time() < deadline:
         time.sleep(0.01)
-    # SIGKILL to those still there: a process id of the first list is killed only if its parent is still in the tree
-    # or is init (1) after the death of its parent, so that a process id reused meanwhile by another process is not
-    current_parents = _process_parents()
-    tree = {process.pid, 1, *descendants}
-    still_there = [pid for pid in descendants if current_parents.get(pid) in tree]
-    _signal_process_tree(process.pid, still_there, signal.SIGKILL)
+    _signal_process_tree(process.pid, [], signal.SIGKILL)
     # the output is not read: a descendant that is not dead yet could keep the pipes open
     for pipe in (process.stdin, process.stdout, process.stderr):
         if pipe is not None:

@@ -371,16 +371,15 @@ def test_run_solver_process_sends_sigterm_first(tmp_path):
 
 
 def test_run_solver_process_kills_what_ignores_sigterm(tmp_path, monkeypatch):
-    # Goal: a solver, or a process it started in a session of its own, ignoring SIGTERM is killed with SIGKILL.
+    # Goal: a solver, or a process it started in its process group, ignoring SIGTERM is killed with SIGKILL.
     monkeypatch.setattr(sat_utils, "_STOP_GRACE_SECONDS", 0.3)
     pid_file = str(tmp_path / "pids")
-    script = (
-        f"trap '' TERM; setsid sh -c 'sleep 300 & echo $! >> {pid_file}; wait' & echo $! >> {pid_file}; "
-        f"echo $$ >> {pid_file}; wait"
-    )
+    script = f"trap '' TERM; sleep 300 & echo $! >> {pid_file}; echo $$ >> {pid_file}; wait"
+    start_time = time.time()
     with pytest.raises(SolverCutOff):
-        _run_solver_process("FAKE_EXT", ["sh", "-c", script], timeout=1)
-    assert _processes_are_dead(_wait_for_pids(pid_file, 3))
+        _run_solver_process("FAKE_EXT", ["sh", "-c", script], timeout=0.5)
+    assert time.time() - start_time >= 0.5 + 0.3  # SIGKILL only after the grace time
+    assert _processes_are_dead(_wait_for_pids(pid_file, 2))
 
 
 def test_run_solver_process_keeps_the_answer_of_a_solver_ending_at_the_deadline(monkeypatch):
