@@ -8,6 +8,7 @@ from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCi
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.name_mappings import INPUT_PLAINTEXT, SATISFIABLE
+from published_results import PRESENT_BEST_LINEAR_TRAIL_WEIGHTS, RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS
 
 
 def test_build_xor_linear_trail_model():
@@ -201,13 +202,6 @@ def test_fix_variables_value_xor_linear_constraints():
     assert str(constraints[1]) == "x_1 == 0"
     assert str(constraints[7]) == "x_10 == x_11"
     assert str(constraints[8]) == "1 <= x_4 + x_6 + x_8 + x_10"
-
-
-# Sun, Wang, Wang, "Accelerating the Search of Differential and Linear Characteristics with the SAT Method",
-# ToSC 2021(1) (https://doi.org/10.46586/tosc.v2021.i1.269-315): the correlation weights of the best linear trails for
-# 1 to 6 rounds of PRESENT (Table 3) and RECTANGLE (Table 6).
-PRESENT_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 4, 6, 8, 10)
-RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 4, 6, 8, 10)
 
 
 # Goal: the search finds the published correlation weight of the best linear trail, for a cipher whose linear
