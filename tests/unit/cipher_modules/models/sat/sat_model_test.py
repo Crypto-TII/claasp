@@ -351,15 +351,15 @@ def _very_hard_xor_differential_model():
 def _record_killed_processes(monkeypatch):
     """Record the solvers cut off, with all the processes they started, when they are killed."""
     psutil = pytest.importorskip("psutil")
-    kill_process_tree = sat_utils._kill_process_tree
+    stop_process_tree = sat_utils._stop_process_tree
     killed = []
 
-    def recording_kill_process_tree(process):
+    def recording_stop_process_tree(process):
         solver = psutil.Process(process.pid)
         killed.append([solver] + solver.children(recursive=True))
-        kill_process_tree(process)
+        stop_process_tree(process)
 
-    monkeypatch.setattr(sat_utils, "_kill_process_tree", recording_kill_process_tree)
+    monkeypatch.setattr(sat_utils, "_stop_process_tree", recording_stop_process_tree)
     return killed
 
 

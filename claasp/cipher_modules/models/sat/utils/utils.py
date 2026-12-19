@@ -837,7 +837,7 @@ def _answer_or_raise(solver_name, status, solver_process):
 class SolverCutOff(Exception):
     """
     Raised by the functions running a solver when it is cut off: it was still running after the time given in
-    ``timeout``, so it was killed with all the processes it started.
+    ``timeout``, so it was stopped with all the processes it started.
 
     ``elapsed_time`` is the wall-clock time (in seconds) the solver ran.
     """
@@ -847,30 +847,78 @@ class SolverCutOff(Exception):
         self.elapsed_time = elapsed_time
 
 
-def _kill_process_tree(process):
-    """
-    Kill ``process``, started in a session of its own, and every process it started.
+# how long a solver may take to end after SIGTERM, before it is killed with SIGKILL
+_STOP_GRACE_SECONDS = 1
 
-    Killing the process group of the session kills the solver and the processes it started there (e.g. the
-    ``mallob_sat_process`` of Mallob); a process that started a session of its own (e.g. the ``orted`` of the MPI used
-    by Mallob) is killed through the list of the descendants of the solver, read before, if ``psutil`` is available.
+
+def _process_parents():
     """
+    Return a dictionary giving the parent process id of every process, read with ``ps`` (POSIX), or an empty one if
+    ``ps`` cannot be run.
+    """
+    try:
+        output = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True).stdout
+    except OSError:
+        return {}
+    parents = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[0].isdigit() and fields[1].isdigit():
+            parents[int(fields[0])] = int(fields[1])
+    return parents
+
+
+def _descendants(pid, parents):
+    """Return the process ids of the descendants of ``pid``, given the parent of every process."""
+    children = {}
+    for child, parent in parents.items():
+        children.setdefault(parent, []).append(child)
     descendants = []
-    try:
-        import psutil
+    to_visit = [pid]
+    while to_visit:
+        for child in children.get(to_visit.pop(), []):
+            descendants.append(child)
+            to_visit.append(child)
+    return descendants
 
-        descendants = psutil.Process(process.pid).children(recursive=True)
-    except Exception:  # psutil missing, or the process already gone
-        pass
+
+def _signal_process_tree(group_id, pids, signal_number):
+    """Send ``signal_number`` to the process group ``group_id`` and to the processes ``pids``, if they still exist."""
+    # OSError: the group or the process is already gone (ProcessLookupError), or, on macOS, the group holds only
+    # zombies (PermissionError)
     try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
+        os.killpg(group_id, signal_number)
+    except OSError:
         pass
-    for descendant in descendants:
+    for pid in pids:
         try:
-            descendant.kill()
-        except Exception:  # already gone
+            os.kill(pid, signal_number)
+        except OSError:
             pass
+
+
+def _stop_process_tree(process):
+    """
+    Stop ``process``, started in a session of its own, and every process it started.
+
+    They are sent SIGTERM, so that they can end cleanly (e.g. Mallob stops its MPI daemon and removes its shared
+    memory files), and SIGKILL if the solver is still running after ``_STOP_GRACE_SECONDS`` seconds. The signals go to
+    the process group of the session, holding the solver and the processes it started there (e.g. the
+    ``mallob_sat_process`` of Mallob), and to the descendants of the solver, read with ``ps`` before, which include
+    those that started a session of their own (e.g. the ``orted`` of the MPI used by Mallob).
+    """
+    parents = _process_parents()
+    descendants = _descendants(process.pid, parents)
+    _signal_process_tree(process.pid, descendants, signal.SIGTERM)
+    deadline = time.time() + _STOP_GRACE_SECONDS
+    while process.poll() is None and time.time() < deadline:
+        time.sleep(0.01)
+    # SIGKILL to those still there: a process id of the first list is killed only if its parent is still in the tree
+    # or is init (1) after the death of its parent, so that a process id reused meanwhile by another process is not
+    current_parents = _process_parents()
+    tree = {process.pid, 1, *descendants}
+    still_there = [pid for pid in descendants if current_parents.get(pid) in tree]
+    _signal_process_tree(process.pid, still_there, signal.SIGKILL)
     # the output is not read: a descendant that is not dead yet could keep the pipes open
     for pipe in (process.stdin, process.stdout, process.stderr):
         if pipe is not None:
@@ -883,11 +931,11 @@ def _run_solver_process(solver_name, command, input_text=None, timeout=None, aft
     Run ``command``, giving it ``input_text`` on its standard input, and return the ``CompletedProcess``.
 
     If ``timeout`` is not `None`, the solver is run in a session of its own: if it is still running after ``timeout``
-    seconds (wall-clock time), it is killed with all the processes it started (see :py:func:`_kill_process_tree`) and
-    :py:class:`SolverCutOff` is raised. The same kill happens if the wait is interrupted (e.g. by Ctrl+C, which the
-    solver does not receive, being in its own session), and the interruption goes on. After a kill,
-    ``after_kill``, if given, is called with the process id of the solver, e.g. to remove what the solver would have
-    removed when ending normally.
+    seconds (wall-clock time), it is stopped with all the processes it started (see :py:func:`_stop_process_tree`)
+    and :py:class:`SolverCutOff` is raised. A solver that ended just at the deadline is not cut off: its answer is
+    returned. The same stop happens if the wait is interrupted (e.g. by Ctrl+C, which the solver does not receive,
+    being in its own session), and the interruption goes on. After a stop, ``after_kill``, if given, is called with
+    the process id of the solver, e.g. to remove what the solver would have removed when ending normally.
     """
     if timeout is None:
         return subprocess.run(command, input=input_text, capture_output=True, text=True)
@@ -900,17 +948,30 @@ def _run_solver_process(solver_name, command, input_text=None, timeout=None, aft
         text=True,
         start_new_session=True,
     )
+
+    def stop():
+        _stop_process_tree(process)
+        if after_kill is not None:
+            after_kill(process.pid)
+
     try:
-        stdout, stderr = process.communicate(input=input_text, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        _kill_process_tree(process)
-        if after_kill is not None:
-            after_kill(process.pid)
-        raise SolverCutOff(solver_name, timeout, time.time() - start_time) from None
+        try:
+            stdout, stderr = process.communicate(input=input_text, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            if process.poll() is None:
+                stop()
+                raise SolverCutOff(solver_name, timeout, time.time() - start_time) from None
+            # the solver ended just at the deadline: the rest of its output is read (a process it started could keep
+            # the pipes open, hence the timeout)
+            try:
+                stdout, stderr = process.communicate(timeout=_STOP_GRACE_SECONDS)
+            except subprocess.TimeoutExpired:
+                stop()
+                raise SolverCutOff(solver_name, timeout, time.time() - start_time) from None
+    except SolverCutOff:
+        raise
     except BaseException:
-        _kill_process_tree(process)
-        if after_kill is not None:
-            after_kill(process.pid)
+        stop()
         raise
 
     return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
