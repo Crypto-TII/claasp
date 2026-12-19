@@ -50,6 +50,49 @@ from claasp.cipher_modules.models.solver_errors import SolverError
 from claasp.name_mappings import OPTIMAL_SOLUTION, SATISFIABLE, SATISFIED, UNKNOWN, UNSATISFIABLE
 
 
+def _found_trail(solution, cut_off):
+    """
+    Return whether the step of a search from above with ``solution`` found a trail: a run cut off (``cut_off``)
+    finds none; without cut-off, :py:func:`is_satisfiable` raises for any answer but SAT and UNSAT.
+    """
+    if cut_off and solution["status"] == UNKNOWN:
+        return False
+    return is_satisfiable(solution)
+
+
+def _step_or_crash(search_weight_at_most, weight, best_solution, cut_off):
+    """
+    Return the solution of the step of a search from above looking for a trail of weight at most ``weight``.
+
+    With a cut-off (``cut_off``), a solver failing (``SolverError``) does not lose the best trail found: the error is
+    recorded in ``best_solution['solver_error']``, with the first line of its message, and the step gives UNKNOWN,
+    with ``unknown_reason`` ``'crash'``, which stops the search. Without cut-off, the error goes on.
+    """
+    try:
+        return search_weight_at_most(weight)
+    except SolverError as error:
+        if not cut_off:
+            raise
+        first_line = next(iter(str(error).splitlines()), "")
+        best_solution["solver_error"] = f"{type(error).__name__}: {first_line}"
+        return {"status": UNKNOWN, "unknown_reason": "crash", "total_weight": None}
+
+
+def _search_down(search_weight_at_most, start_weight, end_weight, cut_off):
+    """
+    Run the steps of a search from above, from ``start_weight`` down to ``end_weight``, each looking for a trail
+    lighter than the last one found: return the best solution, the last one and the last weight bound searched.
+    """
+    searched_weight = start_weight
+    best_solution = solution = search_weight_at_most(searched_weight)
+    while _found_trail(solution, cut_off) and solution["total_weight"] > end_weight and searched_weight != 0:
+        searched_weight = max(int(solution["total_weight"]) - 1, 0)
+        solution = _step_or_crash(search_weight_at_most, searched_weight, best_solution, cut_off)
+        if _found_trail(solution, cut_off):
+            best_solution = solution
+    return best_solution, solution, searched_weight
+
+
 class SatTrailSearchModel(SatModel):
     """
     SAT model searching trails of lowest weight.
@@ -290,12 +333,6 @@ class SatTrailSearchModel(SatModel):
                 timeout_in_seconds=timeout_in_seconds,
             )
 
-        def found_trail(solution):
-            # a run cut off finds no trail; without cut-off, is_satisfiable raises for any answer but SAT and UNSAT
-            if cut_off and solution["status"] == UNKNOWN:
-                return False
-            return is_satisfiable(solution)
-
         def search_weight_at_most(weight):
             nonlocal total_time, max_memory
             interruption_log.start_step(weight)
@@ -315,30 +352,14 @@ class SatTrailSearchModel(SatModel):
                     end_solving_time - end_building_time,
                     end_solving_time - search_start_time,
                 )
-            if found_trail(solution):
+            if _found_trail(solution, cut_off):
                 interruption_log.set_result(trail_search_result_from_above(solution))
             return solution
 
-        searched_weight = start_weight
         with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
-            best_solution = solution = search_weight_at_most(searched_weight)
-            while (
-                found_trail(solution)
-                and solution["total_weight"] > end_weight
-                and searched_weight != 0
-            ):
-                searched_weight = max(int(solution["total_weight"]) - 1, 0)
-                try:
-                    solution = search_weight_at_most(searched_weight)
-                except SolverError as error:
-                    if not cut_off:
-                        raise
-                    # the best trail found is returned rather than lost
-                    first_line = next(iter(str(error).splitlines()), "")
-                    best_solution["solver_error"] = f"{type(error).__name__}: {first_line}"
-                    solution = {"status": UNKNOWN, "unknown_reason": "crash", "total_weight": None}
-                if found_trail(solution):
-                    best_solution = solution
+            best_solution, solution, searched_weight = _search_down(
+                search_weight_at_most, start_weight, end_weight, cut_off
+            )
         if log:
             save_trail_search_from_above_conclusion(
                 log_file_name,

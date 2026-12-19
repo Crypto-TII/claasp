@@ -925,6 +925,32 @@ def _stop_process_tree(process):
     process.wait()
 
 
+def _communicate_until(process, input_text, timeout):
+    """
+    Give ``input_text`` to ``process`` and return its output ``(stdout, stderr)``, or ``None`` if it is still running
+    after ``timeout`` seconds.
+
+    A solver that ended just at the deadline is not cut off: the rest of its output is read, within
+    ``_STOP_GRACE_SECONDS`` seconds, since a process it started could keep the pipes open.
+    """
+    try:
+        return process.communicate(input=input_text, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if process.poll() is None:
+            return None
+    try:
+        return process.communicate(timeout=_STOP_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def _stop_process(process, after_stop):
+    """Stop ``process`` and every process it started, then call ``after_stop``, if given, with its process id."""
+    _stop_process_tree(process)
+    if after_stop is not None:
+        after_stop(process.pid)
+
+
 def _run_solver_process(solver_name, command, input_text=None, timeout=None, after_stop=None):
     """
     Run ``command``, giving it ``input_text`` on its standard input, and return the ``CompletedProcess``.
@@ -949,30 +975,15 @@ def _run_solver_process(solver_name, command, input_text=None, timeout=None, aft
         start_new_session=True,
     )
 
-    def stop():
-        _stop_process_tree(process)
-        if after_stop is not None:
-            after_stop(process.pid)
-
     try:
-        try:
-            stdout, stderr = process.communicate(input=input_text, timeout=timeout)
-        except subprocess.TimeoutExpired:
-            if process.poll() is None:
-                stop()
-                raise SolverCutOff(solver_name, timeout, time.time() - start_time) from None
-            # the solver ended just at the deadline: the rest of its output is read (a process it started could keep
-            # the pipes open, hence the timeout)
-            try:
-                stdout, stderr = process.communicate(timeout=_STOP_GRACE_SECONDS)
-            except subprocess.TimeoutExpired:
-                stop()
-                raise SolverCutOff(solver_name, timeout, time.time() - start_time) from None
-    except SolverCutOff:
-        raise
+        output = _communicate_until(process, input_text, timeout)
     except BaseException:
-        stop()
+        _stop_process(process, after_stop)
         raise
+    if output is None:
+        _stop_process(process, after_stop)
+        raise SolverCutOff(solver_name, timeout, time.time() - start_time)
+    stdout, stderr = output
 
     return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
