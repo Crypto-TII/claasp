@@ -1,9 +1,29 @@
+import pytest
+
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_linear_model import MznXorLinearModel
-from claasp.cipher_modules.models.cp.solvers import CHUFFED
+from claasp.cipher_modules.models.cp.solvers import CHUFFED, CPSAT
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
+from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+from claasp.ciphers.block_ciphers.skinny_block_cipher import SkinnyBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.toys.fancy_block_cipher import FancyBlockCipher
+from claasp.name_mappings import SATISFIABLE, UNSATISFIABLE
+from published_results import (
+    PRESENT_18_ROUNDS_LINEAR_TRAIL,
+    PRESENT_BEST_LINEAR_TRAIL_WEIGHTS,
+    RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS,
+    SIMON32_BEST_LINEAR_TRAIL_WEIGHTS,
+    SKINNY64_BEST_LINEAR_TRAIL_WEIGHTS,
+    SPECK32_BEST_LINEAR_TRAIL_WEIGHTS,
+    SPECK48_10_ROUNDS_LINEAR_TRAIL,
+    SPECK48_BEST_LINEAR_TRAIL_WEIGHTS,
+    fixed_round_inputs,
+    speck_fixed_masks,
+)
+
+SOLVERS = [CHUFFED, CPSAT]
 
 
 def test_and_xor_linear_probability_lat():
@@ -144,3 +164,111 @@ def test_input_xor_linear_constraints():
     )
     assert declarations[3] == "array[0..127] of var {0, 100, 200, 300, 400, 500, 600}: p;"
     assert constraints == []
+
+
+# The tests below validate the model against published results, as the tests of the SAT model do, with the default
+# solver Chuffed and with OR-Tools CP-SAT. CP is slower than SAT on some of these searches: when a solver does not end
+# the case of the SAT tests within a minute, it gets a smaller case of the same paper (fewer rounds).
+
+
+def _speck48_10_rounds_trail():
+    speck = SpeckBlockCipher(block_bit_size=48, key_bit_size=72, number_of_rounds=10)
+    return speck, speck_fixed_masks(48, 10, dict(enumerate(SPECK48_10_ROUNDS_LINEAR_TRAIL)))
+
+
+def _present_8_rounds_trail():
+    present = PresentBlockCipher(number_of_rounds=8)
+    return present, fixed_round_inputs(present, PRESENT_18_ROUNDS_LINEAR_TRAIL[:9])
+
+
+# Goal: the model gives published trails, fixed round by round, the correlation reported by the paper, and no trail
+# with the same masks has a higher correlation.
+# Data sources: Liu, Wang, Rijmen, ACNS 2016, Tables 2 and 3 (SPECK48_10_ROUNDS_LINEAR_TRAIL); Zhou, Zhang, Ding,
+# Xiang, ToSC 2019(4), Table 9 (PRESENT_18_ROUNDS_LINEAR_TRAIL, its first 8 rounds).
+@pytest.mark.parametrize("solver_name", SOLVERS)
+@pytest.mark.parametrize(
+    "published_trail, weight",
+    [
+        pytest.param(_speck48_10_rounds_trail, 22, id="speck48-10-rounds"),
+        pytest.param(_present_8_rounds_trail, 15, id="present-8-rounds"),
+    ],
+)
+def test_xor_linear_model_gives_the_weight_of_a_published_trail(published_trail, weight, solver_name):
+    cipher, fixed_values = published_trail()
+    trail = MznXorLinearModel(cipher).find_one_xor_linear_trail(
+        fixed_values, lower_bound=weight, upper_bound=weight, solver_name=solver_name
+    )
+    assert trail["status"] == SATISFIABLE
+    assert float(trail["total_weight"]) == weight
+    trail = MznXorLinearModel(cipher).find_one_xor_linear_trail(
+        fixed_values, upper_bound=weight - 1, solver_name=solver_name
+    )
+    assert trail["status"] == UNSATISFIABLE
+
+
+# Goal: with nothing fixed by the user, the search finds the published correlation weight of the best trail, for Speck
+# with two block sizes (ARX), Simon (AND-rotation-XOR), PRESENT and RECTANGLE (SPN with a bit permutation) and SKINNY
+# (AES-like SPN). Each solver gets the most rounds it searches within about half a minute.
+# Data sources: Speck32, Speck48: Liu, Wang, Rijmen, ACNS 2016, Table 2, and Sun, Wang, Wang, ToSC 2021(1), Table 10;
+# Simon32, PRESENT, RECTANGLE: Sun, Wang, Wang, ToSC 2021(1), Tables 9, 3 and 6; SKINNY-64: Beierle et al.,
+# CRYPTO 2016, Table 7 (see published_results).
+@pytest.mark.parametrize(
+    "cipher, best_trail_weights, solver_name",
+    [
+        pytest.param(
+            SpeckBlockCipher(number_of_rounds=5), SPECK32_BEST_LINEAR_TRAIL_WEIGHTS, CHUFFED, id="speck32-5-chuffed"
+        ),
+        pytest.param(
+            SpeckBlockCipher(number_of_rounds=5), SPECK32_BEST_LINEAR_TRAIL_WEIGHTS, CPSAT, id="speck32-5-cpsat"
+        ),
+        pytest.param(
+            SpeckBlockCipher(block_bit_size=48, key_bit_size=72, number_of_rounds=4),
+            SPECK48_BEST_LINEAR_TRAIL_WEIGHTS,
+            CHUFFED,
+            id="speck48-4-chuffed",
+        ),
+        pytest.param(
+            SpeckBlockCipher(block_bit_size=48, key_bit_size=72, number_of_rounds=4),
+            SPECK48_BEST_LINEAR_TRAIL_WEIGHTS,
+            CPSAT,
+            id="speck48-4-cpsat",
+        ),
+        pytest.param(
+            SimonBlockCipher(number_of_rounds=6), SIMON32_BEST_LINEAR_TRAIL_WEIGHTS, CHUFFED, id="simon32-6-chuffed"
+        ),
+        pytest.param(
+            SimonBlockCipher(number_of_rounds=6), SIMON32_BEST_LINEAR_TRAIL_WEIGHTS, CPSAT, id="simon32-6-cpsat"
+        ),
+        pytest.param(
+            PresentBlockCipher(number_of_rounds=4), PRESENT_BEST_LINEAR_TRAIL_WEIGHTS, CHUFFED, id="present-4-chuffed"
+        ),
+        pytest.param(
+            PresentBlockCipher(number_of_rounds=4), PRESENT_BEST_LINEAR_TRAIL_WEIGHTS, CPSAT, id="present-4-cpsat"
+        ),
+        pytest.param(
+            RectangleBlockCipher(number_of_rounds=4),
+            RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS,
+            CHUFFED,
+            id="rectangle-4-chuffed",
+        ),
+        pytest.param(
+            RectangleBlockCipher(number_of_rounds=4), RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS, CPSAT, id="rectangle-4-cpsat"
+        ),
+        pytest.param(
+            SkinnyBlockCipher(block_bit_size=64, key_bit_size=64, number_of_rounds=5),
+            SKINNY64_BEST_LINEAR_TRAIL_WEIGHTS,
+            CHUFFED,
+            id="skinny64-5-chuffed",
+        ),
+        pytest.param(
+            SkinnyBlockCipher(block_bit_size=64, key_bit_size=64, number_of_rounds=5),
+            SKINNY64_BEST_LINEAR_TRAIL_WEIGHTS,
+            CPSAT,
+            id="skinny64-5-cpsat",
+        ),
+    ],
+)
+def test_find_lowest_weight_xor_linear_trail_gives_the_published_best_weight(cipher, best_trail_weights, solver_name):
+    trail = MznXorLinearModel(cipher).find_lowest_weight_xor_linear_trail(solver_name=solver_name)
+    assert trail["status"] == SATISFIABLE
+    assert float(trail["total_weight"]) == best_trail_weights[cipher.number_of_rounds - 1]
