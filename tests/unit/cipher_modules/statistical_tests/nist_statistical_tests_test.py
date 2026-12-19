@@ -63,6 +63,11 @@ def test_run_nist_statistical_tests_tool():
     assert isinstance(result_bytes, dict)
     assert result_bytes['randomness_test'][0]['total_seqs'] == 10
 
+    parallel_result = NISTStatisticalTests._run_nist_statistical_tests_tool(
+        binary_data, 10000, 10, 0, statistical_test_option_list='1' + 14 * '0', workers=2
+    )
+    np.testing.assert_equal(parallel_result, result)
+
     try:
         small_data = np.random.randint(0, 2, 5000, dtype=np.uint8)
         NISTStatisticalTests._run_nist_statistical_tests_tool(
