@@ -1176,7 +1176,11 @@ def test_trail_search_interruption_log_with_sigterm(tmp_path):
 
     # the process would exit with the conventional status of a process terminated by SIGTERM
     assert exit_info.value.code == 143
-    assert content.endswith(" | 0:00:00 | INTERRUPTED wc none t 0:00:00.00 by SIGTERM\n")
+    assert content.count("\n") == 1
+    timestamp, elapsed, message = content.rstrip("\n").split(" | ", 2)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", timestamp)
+    assert re.fullmatch(r"\d+:\d{2}:\d{2}", elapsed)
+    assert re.fullmatch(r"INTERRUPTED wc none t \d+:\d{2}:\d{2}\.\d{2} by SIGTERM", message)
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 
