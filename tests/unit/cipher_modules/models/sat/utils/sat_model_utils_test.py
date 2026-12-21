@@ -1,14 +1,19 @@
 import copy
 import os
 import re
+import subprocess
+import time
 from types import SimpleNamespace
 
 import pytest
 
 from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_model import SatModel
+from claasp.cipher_modules.models.sat.utils import utils as sat_utils
 from claasp.cipher_modules.models.sat.utils.utils import (
+    SolverCutOff,
     _cms_satisfiability_checker,
+    _run_solver_process,
     cnf_or,
     cnf_xor_seq,
     run_mallob,
@@ -220,3 +225,195 @@ def test_run_sat_solver_with_kissat_before_4_stopped_at_a_limit():
     specs = _fake_solver_specs(solvers.KISSAT_EXT, _KISSAT_3_STOPPED_AT_A_LIMIT + "; exit 1")
     with pytest.raises(SolverCrashedError, match="^KISSAT_EXT printed no status line \\(exit code 1\\)"):
         run_sat_solver(specs, [], "p cnf 3 0\n")
+
+
+# A solver run with a timeout is cut off when it is still running after it: it is killed with every process it started,
+# also those in a session of their own (as the MPI daemon started by Mallob), and SolverCutOff is raised.
+
+
+def _processes_are_dead(pids, timeout=5):
+    # SIGKILL is delivered asynchronously: a killed process may still be listed as running for a short while
+    psutil = pytest.importorskip("psutil")
+
+    def is_dead(pid):
+        try:
+            return psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return True
+
+    deadline = time.time() + timeout
+    while not all(is_dead(pid) for pid in pids):
+        if time.time() > deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def _wait_for_pids(pid_file, count):
+    # the pids written by a fake solver, once it has started its processes
+    for _ in range(100):
+        if os.path.exists(pid_file):
+            with open(pid_file) as f:
+                pids = [int(pid) for pid in f.read().split()]
+            if len(pids) == count:
+                return pids
+        time.sleep(0.05)
+    raise AssertionError(f"{pid_file} not written")
+
+
+# a fake solver starting a process in its process group and one in a session of its own, then waiting
+_SOLVER_WITH_CHILDREN = (
+    "sleep 300 & echo $! >> {pid_file}; setsid sleep 300 & echo $! >> {pid_file}; echo $$ >> {pid_file}; wait"
+)
+
+
+def test_run_solver_process_cuts_off_the_solver_and_every_process_it_started(tmp_path):
+    pid_file = str(tmp_path / "pids")
+    command = ["sh", "-c", _SOLVER_WITH_CHILDREN.format(pid_file=pid_file)]
+    start_time = time.time()
+    with pytest.raises(SolverCutOff, match="^FAKE_EXT was cut off after 1 seconds$") as cut_off:
+        _run_solver_process("FAKE_EXT", command, timeout=1)
+
+    assert 1 <= cut_off.value.elapsed_time < 10
+    assert time.time() - start_time < 10
+    pids = _wait_for_pids(pid_file, 3)
+    assert _processes_are_dead(pids)
+
+
+def test_run_solver_process_kills_the_solver_when_interrupted(tmp_path, monkeypatch):
+    # Goal: the solver runs in a session of its own, so Ctrl+C does not reach it: claasp must kill it.
+    pid_file = str(tmp_path / "pids")
+    command = ["sh", "-c", _SOLVER_WITH_CHILDREN.format(pid_file=pid_file)]
+
+    communicate = subprocess.Popen.communicate
+    calls = []
+
+    def interrupted_communicate(process, input=None, timeout=None):
+        # only the wait for the solver is interrupted, not the runs of ps made to stop it
+        calls.append(None)
+        if len(calls) > 1:
+            return communicate(process, input, timeout)
+        _wait_for_pids(pid_file, 3)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", interrupted_communicate)
+    with pytest.raises(KeyboardInterrupt):
+        _run_solver_process("FAKE_EXT", command, timeout=60)
+
+    assert _processes_are_dead(_wait_for_pids(pid_file, 3))
+
+
+def test_run_solver_process_without_cutoff_gives_the_output_of_the_solver():
+    completed = _run_solver_process("FAKE_EXT", ["sh", "-c", "cat; echo done >&2"], "s SATISFIABLE\n", timeout=60)
+    assert (completed.returncode, completed.stdout, completed.stderr) == (0, "s SATISFIABLE\n", "done\n")
+    completed = _run_solver_process("FAKE_EXT", ["sh", "-c", "cat"], "s SATISFIABLE\n")
+    assert completed.stdout == "s SATISFIABLE\n"
+
+
+@pytest.mark.parametrize("solver_name", RUN_SAT_SOLVER_SOLVERS)
+def test_run_sat_solver_cut_off(solver_name):
+    specs = _fake_solver_specs(solver_name, "sleep 300")
+    with pytest.raises(SolverCutOff, match=f"^{solver_name} was cut off after 0.5 seconds$"):
+        run_sat_solver(specs, [], "p cnf 3 0\n", timeout=0.5)
+
+
+def test_run_sat_solver_on_a_remote_host_cannot_be_cut_off():
+    specs = _fake_solver_specs(solvers.KISSAT_EXT, "sleep 300")
+    with pytest.raises(ValueError, match="remote host cannot be cut off"):
+        run_sat_solver(specs, [], "p cnf 3 0\n", "host", timeout=1)
+
+
+@pytest.mark.parametrize(
+    "solver_name, run",
+    [
+        (solvers.MINISAT_EXT, lambda specs, input_file, output_file: run_minisat(
+            specs, [], "p cnf 3 0\n", input_file, output_file, timeout=0.5)),
+        (solvers.PARKISSAT_EXT, lambda specs, input_file, _: run_parkissat(
+            specs, [], "p cnf 3 0\n", input_file, timeout=0.5)),
+        (solvers.MALLOB_EXT, lambda specs, input_file, _: run_mallob(
+            specs, [], "p cnf 3 0\n", input_file, timeout=0.5)),
+        (solvers.YICES_SAT_EXT, lambda specs, input_file, _: run_yices(
+            specs, [], "p cnf 3 0\n", input_file, timeout=0.5)),
+    ],
+    ids=["minisat", "parkissat", "mallob", "yices"],
+)
+def test_runner_with_files_cut_off_removes_its_files(tmp_path, solver_name, run):
+    input_file, output_file = str(tmp_path / "input.cnf"), str(tmp_path / "output.txt")
+    specs = _fake_solver_specs(solver_name, "sleep 300")
+    with pytest.raises(SolverCutOff, match=f"^{solver_name} was cut off after 0.5 seconds$"):
+        run(specs, input_file, output_file)
+    assert os.listdir(tmp_path) == []
+
+
+def test_remove_mallob_shared_memory_removes_only_the_files_of_the_mallob_killed(tmp_path, monkeypatch):
+    monkeypatch.setattr(sat_utils, "_MALLOB_SHARED_MEMORY", str(tmp_path))
+    files_of_8 = ["edu.kit.iti.mallob.8.0.#1~1", "edu.kit.iti.mallob.8.0.#1~1.pipe-childtoparent"]
+    other_files = ["edu.kit.iti.mallob.80.0.#1~1", "edu.kit.iti.mallob.colleaguerecognition.ac4d9c6e5abcf465.0"]
+    for file_name in files_of_8 + other_files:
+        (tmp_path / file_name).write_text("")
+
+    sat_utils._remove_mallob_shared_memory(8)
+    assert sorted(os.listdir(tmp_path)) == sorted(other_files)
+
+    monkeypatch.setattr(sat_utils, "_MALLOB_SHARED_MEMORY", str(tmp_path / "missing"))
+    sat_utils._remove_mallob_shared_memory(80)  # no error without the folder
+
+
+def test_run_solver_process_sends_sigterm_first(tmp_path):
+    # Goal: the solver is first asked to end (SIGTERM), so that it can clean up, e.g. Mallob its shared memory files.
+    cleaned_file = tmp_path / "cleaned"
+    command = ["sh", "-c", f"trap 'echo cleaned > {cleaned_file}; exit 0' TERM; sleep 300 & wait"]
+    start_time = time.time()
+    with pytest.raises(SolverCutOff):
+        _run_solver_process("FAKE_EXT", command, timeout=0.5)
+    assert cleaned_file.read_text() == "cleaned\n"
+    assert time.time() - start_time < sat_utils._STOP_GRACE_SECONDS + 0.5  # no wait once it has ended
+
+
+def test_run_solver_process_kills_what_ignores_sigterm(tmp_path, monkeypatch):
+    # Goal: a solver, or a process it started in its process group, ignoring SIGTERM is killed with SIGKILL.
+    monkeypatch.setattr(sat_utils, "_STOP_GRACE_SECONDS", 0.3)
+    pid_file = str(tmp_path / "pids")
+    script = f"trap '' TERM; sleep 300 & echo $! >> {pid_file}; echo $$ >> {pid_file}; wait"
+    start_time = time.time()
+    with pytest.raises(SolverCutOff):
+        _run_solver_process("FAKE_EXT", ["sh", "-c", script], timeout=0.5)
+    assert time.time() - start_time >= 0.5 + 0.3  # SIGKILL only after the grace time
+    assert _processes_are_dead(_wait_for_pids(pid_file, 2))
+
+
+def test_run_solver_process_keeps_the_answer_of_a_solver_ending_at_the_deadline(monkeypatch):
+    # Goal: a solver that ended just when the time ran out is not cut off: its answer is returned.
+    communicate = subprocess.Popen.communicate
+    calls = []
+
+    def communicate_until_the_end(process, input=None, timeout=None):
+        calls.append(None)
+        if len(calls) == 1:  # the time runs out as the solver ends
+            process.wait()
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        return communicate(process, input, timeout)
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", communicate_until_the_end)
+    completed = _run_solver_process("FAKE_EXT", ["sh", "-c", "echo 's SATISFIABLE'"], timeout=1)
+    assert (completed.returncode, completed.stdout) == (0, "s SATISFIABLE\n")
+
+
+def test_descendants():
+    parents = {10: 1, 11: 10, 12: 11, 13: 10, 20: 1, 21: 20}
+    assert sorted(sat_utils._descendants(10, parents)) == [11, 12, 13]
+    assert sat_utils._descendants(12, parents) == []
+
+
+def test_signal_process_tree_ignores_processes_already_gone(monkeypatch):
+    # on macOS, killpg on a group holding only zombies fails with PermissionError; gone processes give
+    # ProcessLookupError: neither is an error when stopping a solver
+    def killpg(group_id, signal_number):
+        raise PermissionError
+
+    def kill(pid, signal_number):
+        raise ProcessLookupError
+
+    monkeypatch.setattr(sat_utils.os, "killpg", killpg)
+    monkeypatch.setattr(sat_utils.os, "kill", kill)
+    sat_utils._signal_process_tree(123, [124, 125], 9)
