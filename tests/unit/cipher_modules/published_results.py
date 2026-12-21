@@ -1,7 +1,8 @@
 """
 Published results against which the tests validate the trail search models of ``claasp/cipher_modules/models``:
 published trails, given round by round, and the weights of the best trails of several ciphers, each with the paper it
-comes from, and the fixed values that put a published trail, or its ends, into a model.
+comes from, a published quasidifferential characteristic, and the fixed values that put a published trail, or its
+ends, into a model.
 
 The SAT and MILP models are tested on the same data. The module is imported as ``published_results``: as the tests are
 not packages, pytest puts the folder of ``tests/unit/cipher_modules/conftest.py``, where this module is, on the path.
@@ -153,6 +154,31 @@ RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 4, 6, 8, 10)
 # of a trail is at least its number of active S-boxes, and the best trails reach this bound.
 SKINNY64_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 5, 8, 13, 19)
 
+# ---------------------------------------------------------------------------------------------------------------------
+# XOR quasidifferential trails
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Beyne, Rijmen, "Differential Cryptanalysis in the Fixed-Key Model", CRYPTO 2022 (https://eprint.iacr.org/2022/837).
+# The paper assumes independent round keys and numbers them from 1, so its k_i is the round key of round i, that is the
+# input key_{i-1}_* of a cipher without its key schedule. Key masks are given as the hexadecimal value of the round key
+# mask, which is also the integer CLAASP reports. The weight of a trail is -log2 of its absolute correlation.
+
+# Appendix E, Table 24: a 6-round characteristic of Simon32, given as the input differences a_i = L <<< 1 and
+# b_i = L <<< 8 and the output difference c_i of the bitwise-and of round i. Its average probability is 2^-23 if the
+# operands of the bitwise-and are taken as independent, and 2^-21 exactly, since they are rotations of the same word.
+SIMON32_6_ROUNDS_QUASIDIFFERENTIAL = {
+    "and_differences": (
+        (0x0001, 0x0080, 0x0001),
+        (0x0000, 0x0000, 0x0000),
+        (0x0001, 0x0080, 0x0080),
+        (0x0104, 0x8200, 0x0004),
+        (0x0419, 0x0C82, 0x0018),
+        (0x1150, 0xA808, 0x0100),
+    ),
+    "independent_operands_weight": 23,
+    "average_weight": 21,
+}
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Fixed values putting a published trail, or its ends, into a model
@@ -260,3 +286,54 @@ def speck_fixed_masks(block_bit_size, number_of_rounds, masks_by_round):
         )
         for round_number, mask in masks_by_round.items()
     ]
+
+
+def fixed_state_differences(cipher, states):
+    """
+    Fix the plaintext to ``states[0]``, every state output of round r to ``states[r + 1]``, and zero differences on the
+    key inputs, which are the round keys of a cipher without its key schedule.
+    """
+    block_bit_size = cipher.output_bit_size
+    fixed_values = [
+        set_fixed_variables(
+            INPUT_PLAINTEXT, "equal", range(block_bit_size), integer_to_bit_list(states[0], block_bit_size, "big")
+        )
+    ]
+    for component in cipher.all_components():
+        if (
+            component.description[0] in ("round_output", "cipher_output")
+            and component.output_bit_size == block_bit_size
+        ):
+            round_number = int(component.id.split("_")[-2])
+            fixed_values.append(
+                set_fixed_variables(
+                    component.id,
+                    "equal",
+                    range(block_bit_size),
+                    integer_to_bit_list(states[round_number + 1], block_bit_size, "big"),
+                )
+            )
+    for input_id, bit_size in zip(cipher.inputs, cipher.inputs_bit_size):
+        if input_id.startswith(INPUT_KEY):
+            fixed_values.append(set_fixed_variables(input_id, "equal", range(bit_size), (0,) * bit_size))
+
+    return fixed_values
+
+
+def simon32_states_from_and_differences(and_differences):
+    """
+    The (left right) differences of Simon32 before the first round and after each round, for a characteristic given
+    as the differences (a_i, b_i, c_i) of the bitwise-and of each round, with a_i = L <<< 1 and a zero key difference.
+
+    A round maps (L, R) to (R ^ (L <<< 1 & L <<< 8) ^ (L <<< 2), L).
+    """
+    def rotate_left(word, amount):
+        return ((word << amount) | (word >> (16 - amount))) & 0xFFFF
+
+    lefts = [rotate_left(a, 15) for a, _, _ in and_differences]
+    last = and_differences[-1][2] ^ lefts[-2] ^ rotate_left(lefts[-1], 2)
+    lefts.append(last)
+    right = lefts[1] ^ and_differences[0][2] ^ rotate_left(lefts[0], 2)
+    rights = [right] + lefts[:-1]
+
+    return tuple((left << 16) | right for left, right in zip(lefts, rights))

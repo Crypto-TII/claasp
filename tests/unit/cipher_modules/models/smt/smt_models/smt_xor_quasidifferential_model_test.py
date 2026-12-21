@@ -20,6 +20,11 @@ from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.toys.heys_block_cipher import HeysBlockCipher
 from claasp.ciphers.toys.toyspn1 import ToySPN1
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, XOR_QUASIDIFFERENTIAL
+from published_results import (
+    SIMON32_6_ROUNDS_QUASIDIFFERENTIAL,
+    fixed_state_differences,
+    simon32_states_from_and_differences,
+)
 
 
 def test_find_lowest_weight_xor_quasidifferential_trail_on_rectangle():
@@ -732,3 +737,22 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
         )
         hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x04, key]) == 0x14 for x in range(64))
         assert listed_sum == basis_sum == hits / 64
+
+
+def test_simon32_average_probability_matches_beyne_rijmen():
+    # Beyne and Rijmen, CRYPTO 2022, Appendix E: the 6-round characteristic of Simon32 of Table 24 has average
+    # probability 2^-21, not the 2^-23 of independent operands, because both operands of each bitwise-and are rotations
+    # of the same word. The trails that account for it carry masks on those operands that cancel where the word is
+    # copied, and differ from the characteristic in nothing else: excluding a trail found by the differences and masks
+    # of the nonlinear outputs alone would miss them, and give 2^-23.
+    published = SIMON32_6_ROUNDS_QUASIDIFFERENTIAL
+    simon = SimonBlockCipher(number_of_rounds=6).remove_key_schedule()
+    states = simon32_states_from_and_differences(published["and_differences"])
+    lightest = published["independent_operands_weight"]
+
+    result = SmtXorQuasidifferentialModel(simon).estimate_fixed_key_probability(
+        lightest + 2, min_weight=lightest, fixed_values=fixed_state_differences(simon, states)
+    )
+
+    assert not result["truncated"]
+    assert result["estimated_probability"] == 2.0 ** -published["average_weight"]
