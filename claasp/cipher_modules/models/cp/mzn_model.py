@@ -47,9 +47,9 @@ from claasp.name_mappings import (
     PERMUTATION_COMPONENT,
     SATISFIABLE,
     SBOX,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
     UNKNOWN,
     UNSATISFIABLE,
     WORD_OPERATION,
@@ -623,7 +623,7 @@ class MznModel(CandidateValidationMixin):
             "deterministic_truncated_xor_differential_one_solution",
             "differential_pair_one_solution",
             "impossible_xor_differential_one_solution",
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
             "xor_differential_one_solution",
             "xor_linear_one_solution",
             XOR_DIFFERENTIAL_LINEAR_ONE_SOLUTION,
@@ -890,6 +890,8 @@ class MznModel(CandidateValidationMixin):
           * 'xor_linear_one_solution'
           * 'deterministic_truncated_xor_differential'
           * 'deterministic_truncated_xor_differential_one_solution'
+          * 'probabilistic_truncated_xor_differential_one_solution'
+          * 'probabilistic_truncated_xor_differential_optimal_solution'
           * 'impossible_xor_differential'
         - ``solver_name`` -- **string** (default: `None`); the name of the solver.
           See also :meth:`MznModel.solver_names`.
@@ -914,9 +916,9 @@ class MznModel(CandidateValidationMixin):
         if model_type in (
             "deterministic_truncated_xor_differential_one_solution",
             "deterministic_truncated_xor_differential",
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL,
             "impossible_xor_differential_attack",
             "impossible_xor_differential_one_solution",
             "impossible_xor_differential",
@@ -1005,7 +1007,7 @@ class MznModel(CandidateValidationMixin):
             )
         if model_type in (
             "deterministic_truncated_one_solution",
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
             "impossible_xor_differential_one_solution",
             "xor_differential_one_solution",
             "xor_linear_one_solution",

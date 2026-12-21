@@ -100,6 +100,21 @@ def create_numerical_cnf(cnf: list[str]) -> tuple[list[str], list[str]]:
     return variables, numerical_cnf
 
 
+def _cms_component_variable_ids(component_id, sizes, component_variables, fix_function, ids):
+    # A bit absent from every clause is unconstrained, and pycryptosat rejects assumptions on it.
+    if component_id in component_variables:
+        return component_variables[component_id]
+    if component_id not in sizes:
+        raise ValueError(f"unknown component or input {component_id!r}")
+    size = sizes[component_id]
+    names = fix_function([set_fixed_variables(component_id, "equal", list(range(size)), [1] * size)])
+    variable_ids = [ids.get(name) for name in names]
+    if all(i is None for i in variable_ids):
+        raise ValueError(f"{component_id!r} has no variable in the model")
+    component_variables[component_id] = variable_ids
+    return variable_ids
+
+
 def _cms_satisfiability_checker(model_constraints, fix_function, cipher):
     """
     Return a function deciding whether ``model_constraints`` is satisfiable with given values of some components.
@@ -131,25 +146,10 @@ def _cms_satisfiability_checker(model_constraints, fix_function, cipher):
     }
     component_variables = {}
 
-    def variables_of(component_id):
-        # A bit that appears in no clause (for instance a key bit that no round uses) is None: it is unconstrained,
-        # and pycryptosat refuses assumptions on it. A component with no bit in any clause cannot be constrained.
-        if component_id in component_variables:
-            return component_variables[component_id]
-        if component_id not in sizes:
-            raise ValueError(f"unknown component or input {component_id!r}")
-        size = sizes[component_id]
-        names = fix_function([set_fixed_variables(component_id, "equal", list(range(size)), [1] * size)])
-        variable_ids = [ids.get(name) for name in names]
-        if all(i is None for i in variable_ids):
-            raise ValueError(f"{component_id!r} has no variable in the model")
-        component_variables[component_id] = variable_ids
-        return variable_ids
-
     def is_satisfiable(values):
         assumptions = []
         for component_id, value in values.items():
-            variable_ids = variables_of(component_id)
+            variable_ids = _cms_component_variable_ids(component_id, sizes, component_variables, fix_function, ids)
             if not 0 <= value < 1 << len(variable_ids):
                 raise ValueError(f"value {value} of {component_id!r} does not fit in {len(variable_ids)} bits")
             bits = integer_to_bit_list(value, len(variable_ids), "big")
@@ -1336,7 +1336,7 @@ def _update_component_model_types_for_linear_components(component_model_types, l
             component_model_type["model_type"] = "sat_xor_linear_mask_propagation_constraints"
 
 
-def get_semi_deterministic_cnf_window_0(
+def get_probabilistic_truncated_cnf_window_0(
     A_t0, A_t1, A_v0, A_v1, B_t0, B_t1, B_v0, B_v1, C_t0, C_t1, C_v0, C_v1, p0, q0, r0
 ):
     return [
@@ -1443,7 +1443,7 @@ def get_semi_deterministic_cnf_window_0(
     ]
 
 
-def get_cnf_semi_deterministic_window_1(
+def get_cnf_probabilistic_truncated_window_1(
     A_t0, A_t1, A_t2, A_v0, A_v1, A_v2, B_t0, B_t1, B_t2, B_v0, B_v1, B_v2, C_t0, C_t1, C_t2, C_v0, C_v1, p0, q0, r0
 ):
     return [
@@ -1584,7 +1584,7 @@ def get_cnf_semi_deterministic_window_1(
     ]
 
 
-def get_cnf_semi_deterministic_window_2(
+def get_cnf_probabilistic_truncated_window_2(
     A_t0,
     A_t1,
     A_t2,
@@ -1664,7 +1664,7 @@ def get_cnf_semi_deterministic_window_2(
     ]
 
 
-def get_cnf_semi_deterministic_window_3(
+def get_cnf_probabilistic_truncated_window_3(
     A_t0,
     A_t1,
     A_t2,

@@ -62,7 +62,7 @@ def test_get_truncated_xor_differential_components_in_border(
     model = MznDifferentialLinearModel(
         cipher,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     expected_border_components = set()
@@ -82,7 +82,7 @@ def test_parse_linear_bit_id_handles_valid_and_invalid_formats():
     model = MznDifferentialLinearModel(
         speck,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     assert model._parse_linear_bit_id("xor_0_4_o[7]") == ("xor_0_4", "o", 7)
@@ -98,7 +98,7 @@ def test_normalize_middle_part_components_values_hex_and_unknown_bits():
     model = MznDifferentialLinearModel(
         speck,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     # middle-part round for this split includes these components.
@@ -124,7 +124,7 @@ def test_component_and_probability_values_example_prints():
     model = MznDifferentialLinearModel(
         speck,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     model.build_xor_differential_linear_model(weight=0, fixed_variables=[])
@@ -206,7 +206,7 @@ def test_differential_linear_trail_with_fixed_weight_6_rounds_speck_cp():
     model = MznDifferentialLinearModel(
         speck,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     trail = model.find_one_differential_linear_trail_with_fixed_weight(
@@ -301,7 +301,7 @@ def test_differential_linear_trail_6_rounds_ballet_cp_case():
     model = MznDifferentialLinearModel(
         ballet,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     plaintext_difference = set_fixed_variables(
@@ -535,7 +535,7 @@ def test_differential_linear_trail_6_rounds_speck_cp_case_2():
     model = MznDifferentialLinearModel(
         speck,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     trail = model.find_optimal_weight_xor_differential_linear_trail(
@@ -580,7 +580,7 @@ def test_differential_linear_trail_with_fixed_weight_4_rounds_chacha_golden():
     model = MznDifferentialLinearModel(
         chacha,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     trail = model.find_one_differential_linear_trail_with_fixed_weight(
@@ -645,7 +645,7 @@ def test_differential_linear_trail_with_fixed_weight_8_rounds_chacha_one_case():
     model = MznDifferentialLinearModel(
         chacha,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
     )
 
     trail = model.find_one_differential_linear_trail_with_fixed_weight(
@@ -726,13 +726,13 @@ def test_diff_lin_chacha_permutation_cases(
     assert abs(math.log(absolute_correlation, 2)) < threshold
 
 
-def test_optimal_semi_deterministic_differential_linear_trail_siphash():
+def test_optimal_probabilistic_truncated_differential_linear_trail_siphash():
     """
-    Goal: CP-SAT finds the optimal semi-deterministic differential-linear trail of a small SipHash.
+    Goal: CP-SAT finds the optimal probabilistic truncated differential-linear trail of a small SipHash.
 
     Method: SipHash-1-1 is small enough for CP-SAT to prove the optimum in about 40 s with 4 processes (the time limit
     only guards against a hang); its weight, 6, is also the lowest weight found by the SAT differential-linear model
-    with a semi-deterministic truncated middle part.
+    with a probabilistic truncated middle part.
     """
     siphash = SiphashMAC(message_byte_size=15, compression_rounds=1, finalization_rounds=1)
     # Siphash has 4 rounds (0..3). With no top part, split as 0/3/1.
@@ -775,7 +775,7 @@ def test_optimal_semi_deterministic_differential_linear_trail_siphash():
     mzn_differential_linear_model = MznDifferentialLinearModel(
         siphash,
         component_model_list,
-        middle_part_model="cp_semi_deterministic_truncated_xor_differential_constraints",
+        middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
         standard_differential_part=False,
     )
 

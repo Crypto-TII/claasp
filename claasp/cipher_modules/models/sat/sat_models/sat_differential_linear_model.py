@@ -24,8 +24,8 @@ from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSear
 from claasp.cipher_modules.models.sat.sat_models.sat_bitwise_deterministic_truncated_xor_differential_model import (
     SatBitwiseDeterministicTruncatedXorDifferentialModel,
 )
-from claasp.cipher_modules.models.sat.sat_models.sat_semi_deterministic_truncated_xor_differential_model import (
-    SatSemiDeterministicTruncatedXorDifferentialModel,
+from claasp.cipher_modules.models.sat.sat_models.sat_windowed_probabilistic_truncated_xor_differential_model import (
+    SatWindowedProbabilisticTruncatedXorDifferentialModel,
 )
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_linear_model import SatXorLinearModel
 from claasp.cipher_modules.models.sat.utils import constants
@@ -91,7 +91,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         ]
 
         allow_truncated_models_types = [
-            "sat_semi_deterministic_truncated_xor_differential_constraints",
+            "sat_windowed_probabilistic_truncated_xor_differential_constraints",
             "sat_bitwise_deterministic_truncated_xor_differential_constraints",
         ]
 
@@ -309,7 +309,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
 
         if unknown_window_size_configuration is not None:
             variables, constraints = (
-                SatSemiDeterministicTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
+                SatWindowedProbabilisticTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
                     unknown_window_size_configuration,
                     variables_list=self._variables_list,
                     cardinality_constraint_method=self._counter,

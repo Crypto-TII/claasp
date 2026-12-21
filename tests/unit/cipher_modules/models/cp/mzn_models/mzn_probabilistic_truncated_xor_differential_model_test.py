@@ -2,8 +2,8 @@ import pytest
 from minizinc import Instance, Model, Solver
 
 from claasp.cipher_modules.models.cp.minizinc_utils.usefulfunctions import MINIZINC_USEFUL_FUNCTIONS
-from claasp.cipher_modules.models.cp.mzn_models.mzn_semi_deterministic_truncated_xor_differential_model import (
-    MznSemiDeterministicTruncatedXorDifferentialModel,
+from claasp.cipher_modules.models.cp.mzn_models.mzn_probabilistic_truncated_xor_differential_model import (
+    MznProbabilisticTruncatedXorDifferentialModel,
 )
 from claasp.cipher_modules.models.cp.solvers import CHUFFED, CPSAT
 from claasp.cipher_modules.models.utils import (
@@ -16,25 +16,25 @@ from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, Chac
 from claasp.name_mappings import (
     INPUT_KEY,
     INPUT_PLAINTEXT,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
 )
 
 
-def test_build_semi_deterministic_truncated_xor_differential_trail_model():
+def test_build_probabilistic_truncated_xor_differential_trail_model():
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=1)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(speck)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(speck)
     fixed_variables = [set_fixed_variables(INPUT_KEY, "equal", range(64), (0,) * 64)]
-    mzn.build_cp_semi_deterministic_truncated_xor_differential_trail(fixed_variables)
+    mzn.build_cp_probabilistic_truncated_xor_differential_trail(fixed_variables)
 
-    assert any("counter_based_modadd_semideterministic" in c for c in mzn.model_constraints)
+    assert any("counter_based_modadd_probabilistic_truncated" in c for c in mzn.model_constraints)
     assert any("probability_modadd_0_1" in c for c in mzn.model_constraints)
     assert any("var int: weight" in c for c in mzn._variables_declarations)
 
 
-def test_find_one_semi_deterministic_truncated_xor_differential_trail_external():
+def test_find_one_probabilistic_truncated_xor_differential_trail_external():
     speck = SpeckBlockCipher(number_of_rounds=1)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(speck)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(speck)
     block_size, key_size = speck.inputs_bit_size
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
@@ -49,19 +49,19 @@ def test_find_one_semi_deterministic_truncated_xor_differential_trail_external()
         bit_values=(0,) * key_size,
     )
 
-    trail = mzn.find_one_semi_deterministic_truncated_xor_differential_trail(
+    trail = mzn.find_one_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, key], solver_name=CHUFFED, solve_external=True, random_seed=0
     )
 
     assert str(trail["cipher"]) == "speck_p32_k64_o32_r1"
-    assert trail["model_type"] == SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION
+    assert trail["model_type"] == PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION
     assert trail["solver_name"] == CHUFFED
     assert "total_weight" in trail
 
     
-def test_find_optimal_cp_semi_deterministic_truncated_xor_differential_trail():
+def test_find_optimal_cp_probabilistic_truncated_xor_differential_trail():
     speck = SpeckBlockCipher(number_of_rounds=1)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(speck)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(speck)
     block_size, key_size = speck.inputs_bit_size
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
@@ -76,18 +76,18 @@ def test_find_optimal_cp_semi_deterministic_truncated_xor_differential_trail():
         bit_values=(0,) * key_size,
     )
 
-    trail = mzn.find_optimal_cp_semi_deterministic_truncated_xor_differential_trail(
+    trail = mzn.find_optimal_cp_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, key], 
         solver_name=CHUFFED, solve_external=True, random_seed=0
     )[0]
 
     assert str(trail["cipher"]) == "speck_p32_k64_o32_r1"
-    assert trail["model_type"] == SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION
+    assert trail["model_type"] == PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION
     assert trail["solver_name"] == CHUFFED
     assert "total_weight" in trail
 
 
-def test_counter_based_modadd_semideterministic_probability_sample():
+def test_counter_based_modadd_probabilistic_truncated_probability_sample():
     model = Model()
     model.add_string(MINIZINC_USEFUL_FUNCTIONS)
     model.add_string(
@@ -100,7 +100,7 @@ def test_counter_based_modadd_semideterministic_probability_sample():
 array[0..31] of var {100, 41, 19, 9, 4, 2, 1, 0}: costs;
 var int: probability;
 
-constraint counter_based_modadd_semideterministic(a, b, c, delta_carry, costs, 32, probability);
+constraint counter_based_modadd_probabilistic_truncated(a, b, c, delta_carry, costs, 32, probability);
     solve minimize probability;
 """
     )
@@ -112,7 +112,7 @@ constraint counter_based_modadd_semideterministic(a, b, c, delta_carry, costs, 3
     assert result["probability"] == 309
 
 
-def test_modular_component_semideterministic_probability_sample():
+def test_modular_component_probabilistic_truncated_probability_sample():
     from claasp.components.modular_component import Modular
 
     comp = Modular(
@@ -125,7 +125,7 @@ def test_modular_component_semideterministic_probability_sample():
         modulus=2**32,
     )
 
-    cp_declarations, cp_constraints, metadata = comp.cp_semi_deterministic_truncated_xor_differential_constraints()
+    cp_declarations, cp_constraints, metadata = comp.cp_probabilistic_truncated_xor_differential_constraints()
 
     model = Model()
     model.add_string(MINIZINC_USEFUL_FUNCTIONS)
@@ -152,7 +152,7 @@ array[0..31] of var 0..2: modadd_0_0;
     assert result[metadata["probability_var"]] == 309
 
 
-def test_counter_based_modadd_semideterministic_probability_700_sample():
+def test_counter_based_modadd_probabilistic_truncated_probability_700_sample():
     model = Model()
     model.add_string(MINIZINC_USEFUL_FUNCTIONS)
     model.add_string(
@@ -165,7 +165,7 @@ array[0..15] of var 0..2: delta_carry;
 array[0..15] of var {100, 41, 19, 9, 4, 2, 1, 0}: costs;
 var int: probability;
 
-constraint counter_based_modadd_semideterministic(a, b, c, delta_carry, costs, 16, probability);
+constraint counter_based_modadd_probabilistic_truncated(a, b, c, delta_carry, costs, 16, probability);
 solve minimize probability;
 """
     )
@@ -178,7 +178,7 @@ solve minimize probability;
 
 
 
-def test_modular_component_semideterministic_multiple_addends_constraints():
+def test_modular_component_probabilistic_truncated_multiple_addends_constraints():
     from claasp.components.modular_component import Modular
 
     comp = Modular(
@@ -191,20 +191,20 @@ def test_modular_component_semideterministic_multiple_addends_constraints():
         modulus=2**4,
     )
 
-    cp_declarations, cp_constraints, metadata = comp.cp_semi_deterministic_truncated_xor_differential_constraints()
+    cp_declarations, cp_constraints, metadata = comp.cp_probabilistic_truncated_xor_differential_constraints()
 
     assert metadata["probability_var"] == "probability_modadd_0_0"
     assert any("pre_modadd_0_0_3" in declaration for declaration in cp_declarations)
-    assert sum("counter_based_modadd_semideterministic" in constraint for constraint in cp_constraints) == 2
+    assert sum("counter_based_modadd_probabilistic_truncated" in constraint for constraint in cp_constraints) == 2
     assert any(
         "constraint probability_modadd_0_0 = sum([probability_modadd_0_0_0, probability_modadd_0_0_1]);" in constraint
         for constraint in cp_constraints
     )
 
 
-def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_speck():
+def test_find_lowest_probabilistic_truncated_xor_differential_trail_speck():
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(speck)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(speck)
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
         constraint_type="equal",
@@ -221,12 +221,12 @@ def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_speck()
 
     key = set_fixed_variables(component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64)
 
-    trail = mzn.find_optimal_cp_semi_deterministic_truncated_xor_differential_trail(fixed_values=[plaintext, key, ciphertext])
+    trail = mzn.find_optimal_cp_probabilistic_truncated_xor_differential_trail(fixed_values=[plaintext, key, ciphertext])
     assert trail["total_weight"] == '1.0'
     assert trail["components_values"]["cipher_output_1_12"]["value"] == "???????????????1???????????????1"
 
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(speck)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(speck)
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
         constraint_type="equal",
@@ -243,7 +243,7 @@ def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_speck()
 
     key = set_fixed_variables(component_id=INPUT_KEY, constraint_type="equal", bit_positions=range(64), bit_values=(0,) * 64)
 
-    trail = mzn.find_optimal_cp_semi_deterministic_truncated_xor_differential_trail(fixed_values=[plaintext, key, ciphertext])
+    trail = mzn.find_optimal_cp_probabilistic_truncated_xor_differential_trail(fixed_values=[plaintext, key, ciphertext])
     assert trail["total_weight"] == '0.0'
     assert trail["components_values"]["cipher_output_2_12"]["value"] == "???????????????0???????????????1"
 
@@ -255,9 +255,9 @@ def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_speck()
         (3, "cipher_output_2_24"),
     ],
 )
-def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_chacha(number_of_rounds, output_component_id):
+def test_find_lowest_probabilistic_truncated_xor_differential_trail_chacha(number_of_rounds, output_component_id):
     chacha = ChachaPermutation(number_of_rounds=number_of_rounds, round_mode=ROUND_MODE_HALF)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(chacha)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(chacha)
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT,
         constraint_type="not_equal",
@@ -267,7 +267,7 @@ def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_chacha(
     print(
         f"Starting to find trail for Chacha permutation with {number_of_rounds} rounds and half round mode"
     )
-    trail = mzn.find_optimal_cp_semi_deterministic_truncated_xor_differential_trail(
+    trail = mzn.find_optimal_cp_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext], solver_name=CPSAT, num_of_processors=8, solve_external=True
     )[0]
     theoretical_probability = float(trail["total_weight"])
@@ -292,11 +292,11 @@ def test_find_lowest_semi_deterministic_truncated_xor_differential_trail_chacha(
         ('00000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000001000000000000000', '????????????????????????????????????????????????????????????????????????????????????????????1000????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????1000????????????????????????????????????????????????????????????????????????'),
     ],
 )
-def test_find_lowest_four_round_semi_deterministic_truncated_xor_differential_trail_chacha_with_fixed_variables(input_diff, output_diff):
+def test_find_lowest_four_round_probabilistic_truncated_xor_differential_trail_chacha_with_fixed_variables(input_diff, output_diff):
     number_of_rounds = 4
     output_component_id = "cipher_output_3_24"
     chacha = ChachaPermutation(number_of_rounds=number_of_rounds, round_mode=ROUND_MODE_HALF)
-    mzn = MznSemiDeterministicTruncatedXorDifferentialModel(chacha)
+    mzn = MznProbabilisticTruncatedXorDifferentialModel(chacha)
     mapping = {'0': 0, '1': 1, '?': 2}
 
     plaintext = set_fixed_variables(
@@ -314,7 +314,7 @@ def test_find_lowest_four_round_semi_deterministic_truncated_xor_differential_tr
     print(
         f"Starting to find trail for Chacha permutation with {number_of_rounds} rounds and half round mode"
     )
-    trail = mzn.find_optimal_cp_semi_deterministic_truncated_xor_differential_trail(
+    trail = mzn.find_optimal_cp_probabilistic_truncated_xor_differential_trail(
         fixed_values=[plaintext, cipher_output], solver_name=CPSAT, num_of_processors=4, solve_external=True
     )[0]
     assert trail.get("status") == "SATISFIABLE"

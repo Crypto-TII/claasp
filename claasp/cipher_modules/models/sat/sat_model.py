@@ -683,7 +683,7 @@ class SatModel(CandidateValidationMixin):
                 sat_xor_differential_propagation_constraints = getattr(component, model_type)
                 if model_type in (
                     "sat_bitwise_deterministic_truncated_xor_differential_constraints",
-                    "sat_semi_deterministic_truncated_xor_differential_constraints",
+                    "sat_windowed_probabilistic_truncated_xor_differential_constraints",
                 ):
                     variables, constraints = sat_xor_differential_propagation_constraints()
                 else:

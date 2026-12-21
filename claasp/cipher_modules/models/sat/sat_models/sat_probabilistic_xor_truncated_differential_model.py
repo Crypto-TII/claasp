@@ -19,8 +19,8 @@ import time
 
 from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_model import SatModel
-from claasp.cipher_modules.models.sat.sat_models.sat_semi_deterministic_truncated_xor_differential_model import (
-    SatSemiDeterministicTruncatedXorDifferentialModel,
+from claasp.cipher_modules.models.sat.sat_models.sat_windowed_probabilistic_truncated_xor_differential_model import (
+    SatWindowedProbabilisticTruncatedXorDifferentialModel,
 )
 from claasp.cipher_modules.models.sat.sat_models.sat_truncated_xor_differential_model import (
     SatTruncatedXorDifferentialModel,
@@ -49,7 +49,7 @@ class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, Sat
         truncated_model_types = {item for item in model_types if item != "sat_xor_differential_propagation_constraints"}
 
         allow_truncated_models_types = {
-            "sat_semi_deterministic_truncated_xor_differential_constraints",
+            "sat_windowed_probabilistic_truncated_xor_differential_constraints",
             "sat_bitwise_deterministic_truncated_xor_differential_constraints",
         }
 
@@ -177,7 +177,7 @@ class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, Sat
             ....:     component_model_type = {
             ....:         "component_id": component.id,
             ....:         "component_object": component,
-            ....:         "model_type": "sat_semi_deterministic_truncated_xor_differential_constraints"
+            ....:         "model_type": "sat_windowed_probabilistic_truncated_xor_differential_constraints"
             ....:     }
             ....:     component_model_types.append(component_model_type)
             sage: sat = SatProbabilisticXorTruncatedDifferentialModel(speck, component_model_types)
@@ -198,7 +198,7 @@ class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, Sat
 
         if unknown_window_size_configuration is not None:
             variables, constraints = (
-                SatSemiDeterministicTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
+                SatWindowedProbabilisticTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
                     unknown_window_size_configuration,
                     variables_list=self._variables_list,
                     cardinality_constraint_method=self._counter,
@@ -266,9 +266,9 @@ class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, Sat
 
                 if (
                     component.description[0] == "MODADD"
-                    and self.truncated_model_type == "sat_semi_deterministic_truncated_xor_differential_constraints"
+                    and self.truncated_model_type == "sat_windowed_probabilistic_truncated_xor_differential_constraints"
                 ):
-                    weight = SatSemiDeterministicTruncatedXorDifferentialModel._calculate_component_weight(
+                    weight = SatWindowedProbabilisticTruncatedXorDifferentialModel._calculate_component_weight(
                         component, variable2value, self._variables_list
                     )
                     total_weight += weight

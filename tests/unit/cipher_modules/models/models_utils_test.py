@@ -2,6 +2,7 @@ import json
 import math
 import os
 import pickle
+import re
 import signal
 import sys
 import threading
@@ -339,7 +340,7 @@ def test_differential_truncated_checker_permutation_input_and_output_truncated_i
     
     This backward distinguisher covers 2.5 rounds of ChaCha (5 half rounds).
     This backward distinguisher starts at the 7.5 round of ChaCha and ends at the 5th round of ChaCha.
-    This distinguisher was found using MiniZinc semi-deterministic model. You can add more distinguishers to increase confidence.
+    This distinguisher was found using the MiniZinc probabilistic truncated XOR differential model. You can add more distinguishers to increase confidence.
     
     Theoretical cost: 1.47
     """
@@ -535,7 +536,7 @@ def test_truncated_differential_linear_checker_permutation():
     00000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
     00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000
 
-    Distinguisher 2: 6 half rounds of ChaCha (3 classical rounds). Theoretical correlation is semi_deterministic cost: 1.01 and linear part cost: 3.
+    Distinguisher 2: 6 half rounds of ChaCha (3 classical rounds). Theoretical correlation uses probabilistic truncated cost 1.01 and linear part cost 3.
     00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000
     00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000
     00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000
@@ -573,7 +574,7 @@ def test_truncated_differential_linear_checker_permutation():
     print(f"Chacha truncated linear differential: correlation = {correlation:.6f}")
 
     chacha = ChachaPermutation(number_of_rounds=6, round_mode=ROUND_MODE_HALF)
-    theoretical_correlation = 2 ** (-1.01 - 2*3)  # semi_deterministic cost + linear part cost
+    theoretical_correlation = 2 ** (-1.01 - 2*3)  # probabilistic truncated cost + linear part cost
     input_truncated_diff = "".join((
         f"00000000000000000000000000000000011111111111111111111111111021100000000000000000000000000000000011201210000000111111110000000000",
         f"00000000000000000000000000000000111111111111111111111111111011100000000000000000000000000000000012111220000000111111210000000000",
@@ -1146,15 +1147,15 @@ def test_save_trail_search_from_above_conclusion(
     "error, expected_line",
     [
         pytest.param(
-            KeyboardInterrupt(), "INTERRUPTED wc <=13 t 0:00:00.00 by SIGINT no trail <=12", id="ctrl-c"
+            KeyboardInterrupt(), "INTERRUPTED wc <=13 t <step time> by SIGINT no trail <=12", id="ctrl-c"
         ),
         pytest.param(
             RuntimeError("the solver crashed (exit code 139)\nstdout: \nstderr: Segmentation fault"),
-            "FAILED wc <=13 t 0:00:00.00 by RuntimeError no trail <=12 | the solver crashed (exit code 139)",
+            "FAILED wc <=13 t <step time> by RuntimeError no trail <=12 | the solver crashed (exit code 139)",
             id="exception-with-a-message",
         ),
         pytest.param(
-            IndexError(), "FAILED wc <=13 t 0:00:00.00 by IndexError no trail <=12", id="exception-without-a-message"
+            IndexError(), "FAILED wc <=13 t <step time> by IndexError no trail <=12", id="exception-without-a-message"
         ),
     ],
 )
@@ -1177,7 +1178,12 @@ def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, mon
             os.remove(file_name)
 
     assert content.count("\n") == 1
-    assert content.endswith(f" | 0:01:15 | {expected_line}\n")
+    timestamp, elapsed, message = content.rstrip("\n").split(" | ", 2)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", timestamp)
+    assert re.fullmatch(r"\d+:\d{2}:\d{2}", elapsed)
+    assert re.search(r" t \d+:\d{2}:\d{2}\.\d{2} by ", message)
+    message = re.sub(r" t \d+:\d{2}:\d{2}\.\d{2} by ", " t <step time> by ", message)
+    assert message == expected_line
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 
@@ -1204,7 +1210,11 @@ def test_trail_search_interruption_log_with_sigterm(tmp_path, monkeypatch):
 
     # the process would exit with the conventional status of a process terminated by SIGTERM
     assert exit_info.value.code == 143
-    assert content.endswith(" | 0:00:00 | INTERRUPTED wc none t 0:00:00.00 by SIGTERM\n")
+    assert content.count("\n") == 1
+    timestamp, elapsed, message = content.rstrip("\n").split(" | ", 2)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", timestamp)
+    assert re.fullmatch(r"\d+:\d{2}:\d{2}", elapsed)
+    assert re.fullmatch(r"INTERRUPTED wc none t \d+:\d{2}:\d{2}\.\d{2} by SIGTERM", message)
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 

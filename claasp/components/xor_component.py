@@ -388,7 +388,7 @@ class Xor(Component):
     def cp_deterministic_truncated_xor_differential_trail_constraints(self):
         return self.cp_deterministic_truncated_xor_differential_constraints()
 
-    def cp_semi_deterministic_truncated_xor_differential_constraints(self):
+    def cp_probabilistic_truncated_xor_differential_constraints(self):
         return self.cp_deterministic_truncated_xor_differential_constraints()
 
     def cp_wordwise_deterministic_truncated_xor_differential_constraints(self, model):
@@ -1312,7 +1312,7 @@ class Xor(Component):
 
         return out_ids_0 + out_ids_1, constraints
 
-    def sat_semi_deterministic_truncated_xor_differential_constraints(self):
+    def sat_windowed_probabilistic_truncated_xor_differential_constraints(self):
         return self.sat_bitwise_deterministic_truncated_xor_differential_constraints()
 
     def sat_xor_differential_propagation_constraints(self, model=None):

@@ -518,16 +518,18 @@ def test_solve_reads_the_answer_of_the_solver(solve_external):
     assert trail["status"] == UNSATISFIABLE
 
 
-def test_solve_external_reaching_the_time_limit_before_a_solution():
+def test_solve_external_reaching_the_time_limit_before_a_solution(monkeypatch):
     """
     Goal: MiniZinc stopped by its time limit before any solution gives an UNKNOWN result, no longer a SATISFIABLE one.
 
-    Method: with a time limit of 1 ms, MiniZinc prints =====UNKNOWN=====, which gave a SATISFIABLE trail of weight 0
-    with no values; the result is now UNKNOWN, with no values and no weight. The model of 22 rounds is large enough
-    that MiniZinc can never reach a solution within the limit, however fast the machine (3 rounds sometimes could).
+    Method: simulate MiniZinc's =====UNKNOWN===== response when its time limit expires before a solution. The
+    result is UNKNOWN, with no values and no weight. A real 1 ms limit is unreliable because the solver can finish.
     """
-    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=22)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
     cp = MznXorDifferentialModel(speck)
+    monkeypatch.setattr(
+        cp, "get_command_for_solver_process", lambda *args, **kwargs: ["sh", "-c", "echo =====UNKNOWN====="]
+    )
     trail = cp.find_one_xor_differential_trail(solver_name="chuffed", timelimit=1, solve_external=True)
     assert trail["status"] == UNKNOWN
     assert trail["components_values"] == {}

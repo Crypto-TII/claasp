@@ -25,7 +25,7 @@ from claasp.cipher_modules.models.utils import set_component_solution
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
-    DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL,
+    WINDOWED_PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL,
     INTERMEDIATE_OUTPUT,
     LINEAR_LAYER,
     MIX_COLUMN,
@@ -65,15 +65,36 @@ def group_triples(var_names):
     return triples_dict
 
 
-class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferentialModel):
+def _window_probability_counts(variable2value, triples_dict):
+    """Count the modeled carry-window patterns in the solver assignment."""
+    counts = {0: 0, 4: 0, 9: 0, 19: 0, 41: 0, 100: 0}
+    decimal_map = {0: 0, 1: 4, 2: 9, 3: 19, 4: 41, 5: 100}
+    for triple in triples_dict.values():
+        if None in triple:
+            continue
+        p, q, r = (variable2value.get(name) for name in triple)
+        if None in (p, q, r):
+            continue
+        decimal = int(f"{p}{q}{r}", 2)
+        if decimal in decimal_map:
+            counts[decimal_map[decimal]] += 1
+    return counts
+
+
+class SatWindowedProbabilisticTruncatedXorDifferentialModel(SatTruncatedXorDifferentialModel):
+    """Search windowed probabilistic truncated XOR differential trails with SAT.
+
+    Modular-addition clauses use local windows and carry-probability indicators.
+    The reported trail weight is calculated from these indicators after solving.
+    """
     def __init__(self, cipher, counter="sequential", compact=False):
         super().__init__(cipher, counter, compact)
 
-    def build_semi_deterministic_truncated_xor_differential_trail_model(
+    def build_windowed_probabilistic_truncated_xor_differential_trail_model(
         self, number_of_unknowns_per_component=None, unknown_window_size_configuration=None, fixed_variables=[]
     ):
         """
-        Build the model for the search of deterministic truncated XOR DIFFERENTIAL trails.
+        Build the model for the search of probabilistic truncated XOR differential trails.
 
         INPUT:
 
@@ -88,15 +109,15 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
 
         EXAMPLES::
 
-            sage: from claasp.cipher_modules.models.sat.sat_models.sat_semi_deterministic_truncated_xor_differential_model import SatSemiDeterministicTruncatedXorDifferentialModel
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_windowed_probabilistic_truncated_xor_differential_model import SatWindowedProbabilisticTruncatedXorDifferentialModel
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=2)
-            sage: sat = SatSemiDeterministicTruncatedXorDifferentialModel(speck)
-            sage: sat.build_semi_deterministic_truncated_xor_differential_trail_model()
+            sage: sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(speck)
+            sage: sat.build_windowed_probabilistic_truncated_xor_differential_trail_model()
             ...
         """
         variables = []
-        constraints = SatSemiDeterministicTruncatedXorDifferentialModel.fix_variables_value_constraints(fixed_variables)
+        constraints = SatWindowedProbabilisticTruncatedXorDifferentialModel.fix_variables_value_constraints(fixed_variables)
         self._variables_list = []
         self._model_constraints = constraints
         component_types = (
@@ -114,7 +135,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         for component in self._cipher.all_components():
             operation = component.description[0]
             if component.type in component_types and (component.type != WORD_OPERATION or operation in operation_types):
-                variables, constraints = component.sat_semi_deterministic_truncated_xor_differential_constraints()
+                variables, constraints = component.sat_windowed_probabilistic_truncated_xor_differential_constraints()
             else:
                 print(f"{component.id} not yet implemented")
 
@@ -126,7 +147,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
 
         if unknown_window_size_configuration is not None:
             variables, constraints = (
-                SatSemiDeterministicTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
+                SatWindowedProbabilisticTruncatedXorDifferentialModel.unknown_window_size_configuration_constraints(
                     unknown_window_size_configuration,
                     variables_list=self._variables_list,
                     cardinality_constraint_method=self._counter,
@@ -135,7 +156,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
             self._variables_list.extend(variables)
             self._model_constraints.extend(constraints)
 
-    def find_one_semi_deterministic_truncated_xor_differential_trail(
+    def find_one_windowed_probabilistic_truncated_xor_differential_trail(
         self,
         fixed_values=[],
         solver_name=solvers.SOLVER_DEFAULT,
@@ -144,7 +165,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         options=None,
     ):
         """
-        Returns one deterministic truncated XOR differential trail.
+        Returns one probabilistic truncated XOR differential trail.
 
         INPUTS:
 
@@ -155,14 +176,14 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         - ``number_of_unknowns_per_component`` -- *dict*, the number of unknowns per component
         """
         start_building_time = time.time()
-        self.build_semi_deterministic_truncated_xor_differential_trail_model(
+        self.build_windowed_probabilistic_truncated_xor_differential_trail_model(
             fixed_variables=fixed_values,
             unknown_window_size_configuration=unknown_window_size_configuration,
             number_of_unknowns_per_component=number_of_unknowns_per_component,
         )
 
         end_building_time = time.time()
-        solution = self.solve(DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
+        solution = self.solve(WINDOWED_PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
         solution["building_time_seconds"] = end_building_time - start_building_time
 
         return solution
@@ -185,7 +206,6 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         new_variables_list = []
         new_constraints_list = []
 
-        max_number_of_seq_window_size_0 = unknown_window_size_configuration["max_number_of_sequences_window_size_0"]
         max_number_of_seq_window_size_1 = unknown_window_size_configuration["max_number_of_sequences_window_size_1"]
         max_number_of_seq_window_size_2 = unknown_window_size_configuration["max_number_of_sequences_window_size_2"]
 
@@ -249,73 +269,6 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
 
     @staticmethod
     def _calculate_component_weight(component, variable2value, variables_list):
-        def map_dicts(dict1, dict2):
-            """
-            Map values from dict1 to keys defined in dict2.
-
-            Args:
-                dict1 (dict): A dictionary containing keys and their corresponding values.
-                dict2 (dict): A dictionary where keys are tuples and values are tuples of keys from dict1.
-
-            Returns:
-                dict: A dictionary where each key from dict2 maps to a sub-dictionary of values from dict1.
-            """
-            result = {}
-
-            for key, triplets in dict2.items():
-                sub_dict = {triplet: dict1.get(triplet, None) for triplet in triplets}
-                result[key] = sub_dict
-
-            return result
-
-        def get_probability_expressions(input_dict):
-            """
-            Process the input dictionary and calculate the number of times
-            each (P, Q, R) combination occurs.
-
-            Args:
-                input_dict (dict): A dictionary where each key is a tuple,
-                                   and values are dictionaries with keys P, Q, R.
-
-            Returns:
-                dict: A dictionary where keys are decimal equivalents of binary
-                      representations (P, Q, R), and values are the counts of occurrences.
-            """
-            # Initialize a dictionary to store counts for each combination
-            counts = {0: 0, 4: 0, 9: 0, 19: 0, 41: 0, 100: 0}
-
-            # Iterate over the input dictionary
-            for key, values in input_dict.items():
-                # Extract the values of P, Q, R
-                if list(values.keys()) == [None] and list(values.values()) == [None]:
-                    continue
-
-                p = next((v for k, v in values.items() if "p_modadd" in k), None)
-                q = next((v for k, v in values.items() if "q_modadd" in k), None)
-                r = next((v for k, v in values.items() if "r_modadd" in k), None)
-
-                # Ensure all three are present
-                if p is not None and q is not None and r is not None:
-                    # Convert P, Q, R to binary and calculate decimal equivalent
-                    binary = f"{p}{q}{r}"
-                    decimal = int(binary, 2)
-
-                    # Map binary decimal equivalent to the desired output format
-                    decimal_map = {
-                        0: 0,  # 000
-                        1: 4,  # 001
-                        2: 9,  # 010
-                        3: 19,  # 011
-                        4: 41,  # 100
-                        5: 100,  # 101
-                    }
-
-                    # Increment the count for the mapped value
-                    if decimal in decimal_map:
-                        counts[decimal_map[decimal]] += 1
-
-            return counts
-
         weight = 0
         if (
             "MODSUB" in component.description
@@ -328,8 +281,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
             hw_variables = [var_id for var_id in hw_variables if component.id in var_id]
             triples_dict = group_triples(hw_variables)
 
-            result_triples = map_dicts(variable2value, triples_dict)
-            probability_counts = get_probability_expressions(result_triples)
+            probability_counts = _window_probability_counts(variable2value, triples_dict)
 
             for key, value in probability_counts.items():
                 weight += value * (key / 100)
@@ -341,7 +293,7 @@ class SatSemiDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDifferent
         total_weight = 0
         for component in self._cipher.all_components():
             value = self._get_component_value_double_ids(component, variable2value)
-            weight = SatSemiDeterministicTruncatedXorDifferentialModel._calculate_component_weight(
+            weight = SatWindowedProbabilisticTruncatedXorDifferentialModel._calculate_component_weight(
                 component, variable2value, self._variables_list
             )
             total_weight += weight

@@ -27,8 +27,8 @@ class SatTruncatedXorDifferentialModel(SatModel):
         """
         Return constraints for fixed variables
 
-        Return lists of variables and clauses for fixing variables in semi
-        deterministic truncated XOR differential model.
+        Return lists of variables and clauses for fixing variables in the
+        probabilistic truncated XOR differential model.
 
         .. SEEALSO::
 
@@ -41,9 +41,9 @@ class SatTruncatedXorDifferentialModel(SatModel):
         EXAMPLES::
 
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-            sage: from claasp.cipher_modules.models.sat.sat_models.sat_semi_deterministic_truncated_xor_differential_model import SatSemiDeterministicTruncatedXorDifferentialModel
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_windowed_probabilistic_truncated_xor_differential_model import SatWindowedProbabilisticTruncatedXorDifferentialModel
             sage: speck = SpeckBlockCipher(number_of_rounds=3)
-            sage: sat = SatSemiDeterministicTruncatedXorDifferentialModel(speck)
+            sage: sat = SatWindowedProbabilisticTruncatedXorDifferentialModel(speck)
             sage: fixed_variables = [{
             ....:    'component_id': 'plaintext',
             ....:    'constraint_type': 'equal',
@@ -55,7 +55,7 @@ class SatTruncatedXorDifferentialModel(SatModel):
             ....:    'bit_positions': [0, 1, 2, 3],
             ....:    'bit_values': [2, 1, 1, 0]
             ....: }]
-            sage: list_of_constraints = SatSemiDeterministicTruncatedXorDifferentialModel.fix_variables_value_constraints(fixed_variables)
+            sage: list_of_constraints = SatWindowedProbabilisticTruncatedXorDifferentialModel.fix_variables_value_constraints(fixed_variables)
             sage: expected_set_of_constraints = set(['-plaintext_0_0',
             ....: 'plaintext_0_1',
             ....: '-plaintext_1_0',
