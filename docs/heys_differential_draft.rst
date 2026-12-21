@@ -658,49 +658,89 @@ while the key difference is set to zero by
 the default single-key setting.
 
 
-I) Finding differential trails with CLAASP on real cipher
-=========================================================
+I) Reproducing the Heys differential trail with CLAASP
+======================================================
 
-For the next example, we use Speck, a well-known
-primitive, to find an optimal XOR differential trail.
+In Section G, we manually constructed a three-round
+differential characteristic for the Heys toy cipher,
+following the example presented by Howard M. Heys in
+"A Tutorial on Linear and Differential Cryptanalysis".
 
-We use a reduced version of Speck32/64 with three
-rounds, supported by CLAASP v5.
+We now use CLAASP to find the same characteristic
+automatically, fixing the input and output differences.
+
+The input difference is ``0x0B00``. The paper gives
+``0x0606`` as the difference at the input of the
+fourth round.
+
+Since the three-round Heys implementation does not
+apply the permutation after its final S-box layer,
+we fix the output difference to ``0x0550``.
+Applying the permutation to this value gives
+``0x0606``.
 
 .. code-block:: python
 
-   from claasp.primitives import Speck
+   from claasp.primitives import Heys
+   from claasp.analysis import Constraints
 
-   speck = Speck(
-       block_bit_size=32,
-       key_bit_size=64,
-       number_of_rounds=3
+   heys = Heys(number_of_rounds=3)
+
+   constraints = (
+       Constraints()
+      .equal("plaintext", 0b0000101100000000)
+      .equal("output",    0b0000010101010000)
    )
 
-   trail = speck.analysis.find_lowest_weight_xor_differential_trail()
-   trail.to_terminal()
+   trails = heys.analysis.find_all_xor_differential_trails_with_weight_at_most(
+      5.25, constraints=constraints
+   )
 
-An example output is:
+   trails.to_terminal(details=True)
+
+The relevant parts of the output are:
 
 .. code-block:: text
 
-   Trail
+   XOR-differential trail enumeration
 
-   Round trail
+   Characteristics
 
-   Round | Difference | Relative probability | Cumulative probability
-   ------+------------+----------------------+-----------------------
-   input | 0x00102000 |                  1/1 |                    1/1
-       1 | 0x00008000 |                  1/2 |                    1/2
-       2 | 0x80008002 |                  1/1 |                    1/2
-       3 | 0x81028108 |                  1/4 |                    1/8
+   Index | Weight  | Input                    | Output
+   ------+---------+--------------------------+-------
+   0     | 5.24511 | plaintext=0xb00, key=0x0 | 0x550
 
-   Proved optimal.
+   Characteristic 0 components (active S-boxes only)
 
-   Total weight: 3.
+   Component         | Input | Output | Weight
+   ------------------+-------+--------+--------
+   round_0_sbox_1[0] | 0xb   | 0x2    | 1
+   round_1_sbox_2[0] | 0x4   | 0x6    | 1.41504
+   round_2_sbox_1[0] | 0x2   | 0x5    | 1.41504
+   round_2_sbox_2[0] | 0x2   | 0x5    | 1.41504
 
-The search finds an optimal differential trail with
-total weight 3, corresponding to a probability of 1/8.
+CLAASP finds one differential characteristic satisfying
+the specified constraints and weight bound.
+
+The active S-box transitions match those used in
+the manual construction in Section G:
+
+- First round: ``0xb -> 0x2``
+- Second round: ``0x4 -> 0x6``
+- Third round: two transitions ``0x2 -> 0x5``
+
+The total weight is approximately 5.24511,
+corresponding to a probability of:
+
+.. math::
+
+   P_D = \frac{8}{16} \times \frac{6}{16}
+         \times \left(\frac{6}{16}\right)^2
+       = \frac{27}{1024}.
+
+The result confirms that CLAASP finds the same
+three-round differential characteristic described
+in the paper and constructed manually in Section G.
 
 
 J) Summary of Differential Cryptanalysis
