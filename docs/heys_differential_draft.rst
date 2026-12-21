@@ -1,4 +1,4 @@
-F) Differential Cryptanalysis on Heys Toy Cipher
+﻿F) Differential Cryptanalysis on Heys Toy Cipher
 ================================================
 
 Objective
@@ -86,7 +86,7 @@ Let us recall that the inputs of the S-box are represented
 as :math:`X = [X_1\ X_2\ X_3\ X_4]` and the outputs as
 :math:`Y = [Y_1\ Y_2\ Y_3\ Y_4]`.
 
-.. image:: images/heys_sbox.png
+.. image:: ./_static/heys/heys_sbox.png
    :width: 200px
    :align: center
 
@@ -248,7 +248,7 @@ The symbols :math:`U_i` and :math:`V_i` represent
 the 16-bit values at the input and output of the
 S-box layer of round :math:`i`.
 
-.. image:: images/heys_sbox_layer.png
+.. image:: ./_static/heys/heys_sbox_layer.png
    :width: 600px
    :align: center
 
@@ -286,7 +286,7 @@ The probability of this transition is:
 
    P_1 = \frac{8}{16} = \frac{1}{2}.
 
-.. image:: images/heys_1st_round_diff.png
+.. image:: ./_static/heys/heys_1st_round_diff.png
    :width: 600px
    :align: center
 
@@ -368,7 +368,7 @@ differential characteristic is therefore:
        &= \frac{27}{1024}.
    \end{aligned}
 
-.. image:: images/heys_diff_trail.png
+.. image:: ./_static/heys/heys_diff_trail.png
    :width: 500px
    :align: center
 
