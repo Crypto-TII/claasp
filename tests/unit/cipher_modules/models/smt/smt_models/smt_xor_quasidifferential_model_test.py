@@ -21,8 +21,14 @@ from claasp.ciphers.toys.heys_block_cipher import HeysBlockCipher
 from claasp.ciphers.toys.toyspn1 import ToySPN1
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, XOR_QUASIDIFFERENTIAL
 from published_results import (
+    RECTANGLE_3_ROUNDS_QUASIDIFFERENTIAL,
     SIMON32_6_ROUNDS_QUASIDIFFERENTIAL,
+    SPECK32_6_ROUNDS_QUASIDIFFERENTIAL,
+    SPECK32_8_ROUNDS_QUASIDIFFERENTIAL,
+    SPECK64_7_ROUNDS_QUASIDIFFERENTIAL,
     fixed_state_differences,
+    rectangle_paper_bits,
+    rectangle_paper_state,
     simon32_states_from_and_differences,
 )
 
@@ -737,6 +743,240 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
         )
         hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x04, key]) == 0x14 for x in range(64))
         assert listed_sum == basis_sum == hits / 64
+
+
+# Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).
+# Each search fixes every difference of a published characteristic and zero masks at its ends, keeps independent round
+# keys, as the paper does, and lists every trail of the weights asked for.
+
+
+def _trails_by_weight(cipher, fixed_values, weights, fixed_masks=None):
+    """Every trail of each weight in ``weights``, with its sign and key masks, for the characteristic fixed."""
+    result = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
+        max(weights), min_weight=min(weights), fixed_values=fixed_values, fixed_masks=fixed_masks, key=0
+    )
+    assert not result["truncated"]
+    trails = {weight: [] for weight in weights}
+    for trail in result["trails"]:
+        trails[int(trail["weight"])].append(trail)
+
+    return trails
+
+
+def _key_masks(trail):
+    """The non-zero masks of the round keys of ``trail``, by key input."""
+    return {input_id: mask for input_id, mask in trail["key_mask_per_input"].items() if mask}
+
+
+def _by_items(masks):
+    """A sort key for masks by key input."""
+    return sorted(masks.items())
+
+
+def _round_key_masks(masks_by_round, key_suffix):
+    """Masks given by the paper's round numbers, from 1, as masks by key input of a cipher without key schedule."""
+    return {f"key_{round_number - 1}_{key_suffix}": mask for round_number, mask in masks_by_round.items()}
+
+
+def _key_integer(cipher, values_by_round):
+    """
+    The integer of the key inputs of a cipher without key schedule, in the order of its inputs, for round-key values
+    given by the paper's round numbers, from 1: the integer that ``key`` and ``key_mask`` are read against.
+    """
+    key = 0
+    for input_id, bit_size in zip(cipher.inputs, cipher.inputs_bit_size):
+        if input_id.startswith("key"):
+            round_number = int(input_id.split("_")[1]) + 1
+            key = (key << bit_size) | values_by_round.get(round_number, 0)
+
+    return key
+
+
+def _parity(value):
+    return bin(value).count("1") % 2
+
+
+@pytest.mark.parametrize("number_of_rounds", [2, 7])
+def test_speck64_reproduces_the_quasidifferential_trail_of_beyne_rijmen(number_of_rounds):
+    """
+    Speck64, Table 6: over the 7-round characteristic, and over its first two rounds, the characteristic is the only
+    trail of its weight, none weighs one more, and the trail of Fig. 5 weighs two more, alone, with the key mask
+    18000000 on k1 and a positive sign: p ~ 2^-21 + (-1)^(k1 . 18000000) 2^-23 over 7 rounds.
+    """
+    published = SPECK64_7_ROUNDS_QUASIDIFFERENTIAL
+    speck = SpeckBlockCipher(block_bit_size=64, key_bit_size=128, number_of_rounds=number_of_rounds)
+    speck = speck.remove_key_schedule()
+    fixed_values = fixed_state_differences(speck, published["states"][: number_of_rounds + 1])
+    lightest = published["characteristic_weights"][number_of_rounds]
+    heaviest = lightest + published["trail_excess_weight"]
+
+    trails = _trails_by_weight(speck, fixed_values, range(lightest, heaviest + 1))
+
+    assert [len(trails[weight]) for weight in range(lightest, heaviest + 1)] == [1, 0, 1]
+    assert (_key_masks(trails[lightest][0]), trails[lightest][0]["sign"]) == ({}, 1)
+    assert trails[heaviest][0]["sign"] == published["trail_sign"]
+    assert _key_masks(trails[heaviest][0]) == _round_key_masks(published["trail_key_masks"], 2)
+
+
+def test_speck64_trail_has_the_masks_of_fig_5():
+    """Speck64, Fig. 5: with the masks of Fig. 5 fixed, the trail of weight 11 over two rounds is still there, alone."""
+    published = SPECK64_7_ROUNDS_QUASIDIFFERENTIAL
+    speck = SpeckBlockCipher(block_bit_size=64, key_bit_size=128, number_of_rounds=2).remove_key_schedule()
+    weight = published["characteristic_weights"][2] + published["trail_excess_weight"]
+
+    # The second round reads the words xor_0_2 (left) and xor_0_4 (right), not the round output, which is only a tap,
+    # so the masks after the first round go there.
+    mask = published["trail_mask_after_round_1"]
+    masks = SmtXorQuasidifferentialModel(speck).boundary_masks() + [
+        {"component_id": word_id, "bit_positions": range(32), "bit_values": integer_to_bit_list(word, 32, "big")}
+        for word_id, word in (("xor_0_2", mask >> 32), ("xor_0_4", mask & 0xFFFFFFFF))
+    ]
+    trails = _trails_by_weight(
+        speck, fixed_state_differences(speck, published["states"][:3]), [weight], fixed_masks=masks
+    )[weight]
+
+    assert [_key_masks(trail) for trail in trails] == [_round_key_masks(published["trail_key_masks"], 2)]
+
+
+def test_speck32_reproduces_the_quasidifferential_trails_of_beyne_rijmen():
+    """
+    Speck32, Table 7 row i: the 6-round characteristic of weight 13 has two trails of weight 15, with the key masks 0003
+    and 0180 on k5 and positive signs, and two of weight 17, one of them with the key mask 0183 on k5.
+    """
+    published = SPECK32_6_ROUNDS_QUASIDIFFERENTIAL
+    speck = SpeckBlockCipher(number_of_rounds=6).remove_key_schedule()
+    fixed_values = fixed_state_differences(speck, published["states"])
+
+    trails = _trails_by_weight(speck, fixed_values, list(published["trails_per_weight"]))
+
+    assert {weight: len(found) for weight, found in trails.items()} == published["trails_per_weight"]
+    assert _key_masks(trails[published["characteristic_weight"]][0]) == {}
+    assert sorted((_key_masks(trail) for trail in trails[15]), key=_by_items) == sorted(
+        (_round_key_masks(masks, 2) for masks in published["key_masks_of_weight_15"]), key=_by_items
+    )
+    assert _round_key_masks(published["key_mask_of_weight_17"], 2) in [_key_masks(trail) for trail in trails[17]]
+    assert all(trail["sign"] == published["sign"] for weight in (13, 15) for trail in trails[weight])
+
+
+@pytest.mark.parametrize("k5", [0x0000, 0x0001, 0x0080, 0x0081], ids=lambda k5: f"k5={k5:#06x}")
+def test_speck32_fixed_key_probability_matches_beyne_rijmen(k5):
+    """
+    Speck32, Table 7 row i: for a key in each of the four classes of (0003 . k5, 0180 . k5), the fixed-key probability
+    summed over the trails up to weight 17 is the paper's (1 + (-1)^(0003 . k5) / 4) (1 + (-1)^(0180 . k5) / 4) 2^-13
+    up to the one trail of weight 17 the paper leaves out, so it differs from it by exactly 2^-17.
+    """
+    published = SPECK32_6_ROUNDS_QUASIDIFFERENTIAL
+    speck = SpeckBlockCipher(number_of_rounds=6).remove_key_schedule()
+    (first,), (second,) = (masks.values() for masks in published["key_masks_of_weight_15"])
+
+    result = SmtXorQuasidifferentialModel(speck).estimate_fixed_key_probability(
+        max(published["trails_per_weight"]),
+        min_weight=published["characteristic_weight"],
+        fixed_values=fixed_state_differences(speck, published["states"]),
+        key=_key_integer(speck, {5: k5}),
+    )
+
+    paper = (
+        (1 + (-1) ** _parity(first & k5) / 4)
+        * (1 + (-1) ** _parity(second & k5) / 4)
+        * 2.0 ** -published["characteristic_weight"]
+    )
+    assert not result["truncated"]
+    assert abs(result["estimated_probability"] - paper) == 2.0**-17
+
+
+def _speck32_8_rounds():
+    published = SPECK32_8_ROUNDS_QUASIDIFFERENTIAL
+    speck = SpeckBlockCipher(number_of_rounds=8).remove_key_schedule()
+    conditions = [(_key_integer(speck, masks), value) for masks, value in published["weak_key_conditions"]]
+    span = {(0, 0)}
+    for mask, value in conditions:
+        span |= {(other ^ mask, other_value ^ value) for other, other_value in span}
+
+    return published, speck, fixed_state_differences(speck, published["states"]), span
+
+
+def test_speck32_reproduces_the_weak_key_conditions_of_beyne_rijmen():
+    """
+    Speck32, Table 7 row iii, second characteristic: its trails of weight 27 are its deterministic trails, one for each
+    combination of the conditions 0600 . k2 = 0, 1800 . k3 = 1 and 0a00 . k2 = 0, each with the sign that makes the
+    probability zero when a condition fails.
+    """
+    published, speck, fixed_values, span = _speck32_8_rounds()
+    weight = published["characteristic_weight"]
+
+    trails = _trails_by_weight(speck, fixed_values, [weight])[weight]
+
+    assert sorted((trail["key_mask"], trail["sign"]) for trail in trails) == sorted(
+        (mask, (-1) ** value) for mask, value in span
+    )
+
+
+def test_speck32_weak_key_distribution_matches_beyne_rijmen():
+    """
+    Speck32, Table 7 row iii, second characteristic: over the keys, the probability is 2^-24 for the 1/8 that meet the
+    three conditions and zero for the others, and the key equations of the basis are those conditions.
+    """
+    published, speck, fixed_values, span = _speck32_8_rounds()
+
+    result = SmtXorQuasidifferentialModel(speck).estimate_fixed_key_probability_distribution(
+        published["characteristic_weight"], fixed_values=fixed_values
+    )
+
+    (basis,) = result["bases"]
+    equations = {(0, 0)}
+    for mask, value in basis["key_equations"]:
+        equations |= {(other ^ mask, other_value ^ value) for other, other_value in equations}
+    assert equations == span
+    assert basis["weak_key_fraction"] == Fraction(1, 8)
+    assert result["distribution"] == {0.0: Fraction(7, 8), 2.0 ** -published["weak_key_weight"]: Fraction(1, 8)}
+
+
+@pytest.mark.parametrize("characteristic", RECTANGLE_3_ROUNDS_QUASIDIFFERENTIAL["characteristics"])
+def test_rectangle_reproduces_the_quasidifferential_trails_of_beyne_rijmen(characteristic):
+    """
+    RECTANGLE, Table 4: over the three rounds where the masks of Table 4 are not zero, each of the two characteristics
+    of differential i has exactly two trails of its own weight, itself and the trail of Table 4, with the key mask
+    kappa1 = k10,10 + k10,15 + k11,12 + k11,13 and opposite signs for the two characteristics, which are therefore
+    incompatible: for every key, one of them has probability zero.
+    """
+    rectangle = RectangleBlockCipher(number_of_rounds=3).remove_key_schedule()
+    states = [rectangle_paper_state(row) for row in characteristic["rows"]]
+    weight = characteristic["weight"]
+
+    trails = _trails_by_weight(rectangle, fixed_state_differences(rectangle, states), [weight])[weight]
+
+    # The characteristic and the trail of Table 4: both deterministic, so no trail weighs less.
+    kappa1 = {input_id: rectangle_paper_bits(bits) for input_id, bits in
+              RECTANGLE_3_ROUNDS_QUASIDIFFERENTIAL["kappa1"].items()}
+    assert sorted((trail["sign"], _key_masks(trail)) for trail in trails if not _key_masks(trail)) == [(1, {})]
+    assert [(trail["sign"], _key_masks(trail)) for trail in trails if _key_masks(trail)] == [
+        (characteristic["trail_sign"], kappa1)
+    ]
+
+
+def test_simon32_reproduces_the_strongest_trail_groups_of_beyne_rijmen():
+    """
+    Simon32, Table 25: grouped by their round-key masks, the trails of the characteristic of Table 24 give the four
+    groups of correlation 2^-21, with the masks 0000, 0400, 4000 and 4400 on k5 and the signs +, -, -, +.
+    """
+    published = SIMON32_6_ROUNDS_QUASIDIFFERENTIAL
+    simon = SimonBlockCipher(number_of_rounds=6).remove_key_schedule()
+    states = simon32_states_from_and_differences(published["and_differences"])
+    lightest = published["independent_operands_weight"]
+
+    trails = _trails_by_weight(simon, fixed_state_differences(simon, states), [lightest, lightest + 1])
+
+    groups = {}
+    for found in trails.values():
+        for trail in found:
+            if set(_key_masks(trail)) <= {"key_4_5"}:
+                mask = trail["key_mask_per_input"]["key_4_5"]
+                groups[mask] = groups.get(mask, 0) + trail["sign"] * 2.0 ** -trail["weight"]
+    assert groups == {
+        mask: sign * 2.0 ** -published["strongest_groups_weight"]
+        for mask, sign in zip(published["strongest_groups"][5], published["strongest_groups_signs"])
+    }
 
 
 def test_simon32_average_probability_matches_beyne_rijmen():
