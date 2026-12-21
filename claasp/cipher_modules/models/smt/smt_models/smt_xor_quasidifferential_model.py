@@ -1393,8 +1393,11 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         These are exactly the components with a nontrivial QDT: Sbox, AND, OR, MODADD and MODSUB.
         Every other currently-implemented component (XOR, NOT, LinearLayer, Permutation, Rotate,
-        Shift, MixColumn, CipherOutput, IntermediateOutput, Constant) is deterministic given its
-        inputs on both the difference and the mask side, so blocking it would be redundant.
+        Shift, MixColumn, CipherOutput, IntermediateOutput, Constant) is deterministic, forwards on
+        the difference side and backwards on the mask side, so blocking it would be redundant.
+
+        A nonlinear component is not deterministic backwards on the mask side: its input masks are
+        free given its output mask. ``_blocking_clause_operands`` therefore blocks them as well.
 
         INPUT:
 
@@ -1423,8 +1426,16 @@ class SmtXorQuasidifferentialModel(SmtModel):
         """
         Return the literals of a blocking clause excluding exactly the trail in ``solution``.
 
-        They are the primary input boundary (difference AND mask, via ``_qdt_get_operands``) plus
-        every nonlinear component's own difference and mask.
+        They are the primary input boundary (difference AND mask, via ``_qdt_get_operands``), every
+        nonlinear component's own difference and mask, and the masks on its inputs.
+
+        The differences follow forwards from the inputs and the outputs of the nonlinear components.
+        The masks follow backwards, from the consumers of each wire: a linear component's input mask
+        from its output mask, a forked wire's mask from the masks of its branches, a nonlinear
+        component's input masks from nothing, since they are free. Without them, two trails that
+        differ only in how the masks of a forked wire are split between its consumers would be
+        taken for one: in Simon, where both operands of the bitwise-and are rotations of the same
+        word, every trail whose operand masks cancel on that word would be lost.
 
         INPUT:
 
@@ -1438,12 +1449,13 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: smt.build_xor_quasidifferential_trail_model(weight=0)
             sage: solution = smt.solve('xor_quasidifferential')
             sage: len(smt._blocking_clause_operands(solution))
-            56
+            64
 
         The 48 literals of the primary inputs, plus difference and mask of the one 4-bit modular
-        addition.
+        addition and the masks of its two 4-bit inputs.
         """
         operands = self._qdt_get_operands(solution)
+        assignment = solution["qdt_variable_assignment"]
 
         for component in self._cipher.all_components():
             if self._is_nonlinear_component(component):
@@ -1451,6 +1463,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
                     self._excluding_literals(
                         component.id, solution["components_values"][component.id], component.output_bit_size
                     )
+                )
+                operands.extend(
+                    utils.smt_not(bit_id) if assignment.get(bit_id, False) else bit_id
+                    for bit_id in self._qdt_input_bit_ids(component)
                 )
 
         return operands
@@ -1464,10 +1480,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
         Mirrors SmtXorDifferentialModel.find_all_xor_differential_trails_with_fixed_weight. A
         quasidifferential trail is fully determined by its primary-input boundary (difference AND
         mask -- see ``_qdt_get_operands``) together with the specific transition chosen at each
-        NONLINEAR component (Sbox, AND, OR, MODADD, MODSUB -- see ``_is_nonlinear_component``).
-        Every other component (XOR, LinearLayer, Permutation, Rotate, MixColumn, ...) is fully
-        deterministic given its inputs, on both the difference and the mask side, so it contributes
-        no extra degrees of freedom to block on.
+        NONLINEAR component (Sbox, AND, OR, MODADD, MODSUB -- see ``_is_nonlinear_component``),
+        input masks included. Every other component (XOR, LinearLayer, Permutation, Rotate,
+        MixColumn, ...) is fully deterministic, forwards on the difference side and backwards on the
+        mask side, so it contributes no extra degrees of freedom to block on.
 
         INPUT:
 
