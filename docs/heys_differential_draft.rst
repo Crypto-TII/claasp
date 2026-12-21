@@ -1,4 +1,4 @@
-G) Differential Cryptanalysis on Heys Toy Cipher
+F) Differential Cryptanalysis on Heys Toy Cipher
 ================================================
 
 Objective
@@ -408,7 +408,7 @@ trail and :math:`c` is a small constant.
 
 
 
-H) Finding differential trails with CLAASP on Heys toy cipher
+G) Finding differential trails with CLAASP on Heys toy cipher
 =============================================================
 
 This section demonstrates how to search for XOR differential
@@ -658,10 +658,10 @@ while the key difference is set to zero by
 the default single-key setting.
 
 
-I) Reproducing the Heys differential trail with CLAASP
-======================================================
+6) Reproducing the Heys differential trail with CLAASP
+------------------------------------------------------
 
-In Section G, we manually constructed a three-round
+In Section F, we manually constructed a three-round
 differential characteristic for the Heys toy cipher,
 following the example presented by Howard M. Heys in
 "A Tutorial on Linear and Differential Cryptanalysis".
@@ -723,7 +723,7 @@ CLAASP finds one differential characteristic satisfying
 the specified constraints and weight bound.
 
 The active S-box transitions match those used in
-the manual construction in Section G:
+the manual construction in Section F:
 
 - First round: ``0xb -> 0x2``
 - Second round: ``0x4 -> 0x6``
@@ -740,10 +740,10 @@ corresponding to a probability of:
 
 The result confirms that CLAASP finds the same
 three-round differential characteristic described
-in the paper and constructed manually in Section G.
+in the paper and constructed manually in Section F.
 
 
-J) Summary of Differential Cryptanalysis
+H) Summary of Differential Cryptanalysis
 ========================================
 
 Differential cryptanalysis is a chosen-plaintext attack
