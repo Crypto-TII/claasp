@@ -65,6 +65,22 @@ def group_triples(var_names):
     return triples_dict
 
 
+def _window_probability_counts(variable2value, triples_dict):
+    """Count the modeled carry-window patterns in the solver assignment."""
+    counts = {0: 0, 4: 0, 9: 0, 19: 0, 41: 0, 100: 0}
+    decimal_map = {0: 0, 1: 4, 2: 9, 3: 19, 4: 41, 5: 100}
+    for triple in triples_dict.values():
+        if None in triple:
+            continue
+        p, q, r = (variable2value.get(name) for name in triple)
+        if None in (p, q, r):
+            continue
+        decimal = int(f"{p}{q}{r}", 2)
+        if decimal in decimal_map:
+            counts[decimal_map[decimal]] += 1
+    return counts
+
+
 class SatWindowedProbabilisticTruncatedXorDifferentialModel(SatTruncatedXorDifferentialModel):
     """Search windowed probabilistic truncated XOR differential trails with SAT.
 
@@ -190,7 +206,6 @@ class SatWindowedProbabilisticTruncatedXorDifferentialModel(SatTruncatedXorDiffe
         new_variables_list = []
         new_constraints_list = []
 
-        max_number_of_seq_window_size_0 = unknown_window_size_configuration["max_number_of_sequences_window_size_0"]
         max_number_of_seq_window_size_1 = unknown_window_size_configuration["max_number_of_sequences_window_size_1"]
         max_number_of_seq_window_size_2 = unknown_window_size_configuration["max_number_of_sequences_window_size_2"]
 
@@ -254,73 +269,6 @@ class SatWindowedProbabilisticTruncatedXorDifferentialModel(SatTruncatedXorDiffe
 
     @staticmethod
     def _calculate_component_weight(component, variable2value, variables_list):
-        def map_dicts(dict1, dict2):
-            """
-            Map values from dict1 to keys defined in dict2.
-
-            Args:
-                dict1 (dict): A dictionary containing keys and their corresponding values.
-                dict2 (dict): A dictionary where keys are tuples and values are tuples of keys from dict1.
-
-            Returns:
-                dict: A dictionary where each key from dict2 maps to a sub-dictionary of values from dict1.
-            """
-            result = {}
-
-            for key, triplets in dict2.items():
-                sub_dict = {triplet: dict1.get(triplet, None) for triplet in triplets}
-                result[key] = sub_dict
-
-            return result
-
-        def get_probability_expressions(input_dict):
-            """
-            Process the input dictionary and calculate the number of times
-            each (P, Q, R) combination occurs.
-
-            Args:
-                input_dict (dict): A dictionary where each key is a tuple,
-                                   and values are dictionaries with keys P, Q, R.
-
-            Returns:
-                dict: A dictionary where keys are decimal equivalents of binary
-                      representations (P, Q, R), and values are the counts of occurrences.
-            """
-            # Initialize a dictionary to store counts for each combination
-            counts = {0: 0, 4: 0, 9: 0, 19: 0, 41: 0, 100: 0}
-
-            # Iterate over the input dictionary
-            for key, values in input_dict.items():
-                # Extract the values of P, Q, R
-                if list(values.keys()) == [None] and list(values.values()) == [None]:
-                    continue
-
-                p = next((v for k, v in values.items() if "p_modadd" in k), None)
-                q = next((v for k, v in values.items() if "q_modadd" in k), None)
-                r = next((v for k, v in values.items() if "r_modadd" in k), None)
-
-                # Ensure all three are present
-                if p is not None and q is not None and r is not None:
-                    # Convert P, Q, R to binary and calculate decimal equivalent
-                    binary = f"{p}{q}{r}"
-                    decimal = int(binary, 2)
-
-                    # Map binary decimal equivalent to the desired output format
-                    decimal_map = {
-                        0: 0,  # 000
-                        1: 4,  # 001
-                        2: 9,  # 010
-                        3: 19,  # 011
-                        4: 41,  # 100
-                        5: 100,  # 101
-                    }
-
-                    # Increment the count for the mapped value
-                    if decimal in decimal_map:
-                        counts[decimal_map[decimal]] += 1
-
-            return counts
-
         weight = 0
         if (
             "MODSUB" in component.description
@@ -333,8 +281,7 @@ class SatWindowedProbabilisticTruncatedXorDifferentialModel(SatTruncatedXorDiffe
             hw_variables = [var_id for var_id in hw_variables if component.id in var_id]
             triples_dict = group_triples(hw_variables)
 
-            result_triples = map_dicts(variable2value, triples_dict)
-            probability_counts = get_probability_expressions(result_triples)
+            probability_counts = _window_probability_counts(variable2value, triples_dict)
 
             for key, value in probability_counts.items():
                 weight += value * (key / 100)
