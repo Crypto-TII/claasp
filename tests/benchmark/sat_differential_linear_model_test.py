@@ -7,14 +7,14 @@ from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, Chac
 from claasp.name_mappings import INPUT_PLAINTEXT, SATISFIABLE
 
 
-def test_differential_linear_trail_with_a_semi_deterministic_middle_part_4_rounds_chacha(benchmark):
+def test_differential_linear_trail_with_a_windowed_probabilistic_middle_part_4_rounds_chacha(benchmark):
     """
     Goal: the SAT differential-linear model finds the 4-round ChaCha differential-linear trail of [BGGMP2023]_
     (Bellini, Gerault, Grados, Makarim, Peyrin, *Fully Automated Differential-Linear Attacks against ARX Ciphers*,
-    ePrint 2023/181), with the semi-deterministic truncated model in the middle part.
+    ePrint 2023/181), with the windowed probabilistic truncated model in the middle part.
 
     Method: ChaCha in half rounds (8 half rounds = 4 rounds): half rounds 0-1 are the differential part, half round 2
-    the semi-deterministic middle part, half rounds 3-7 the linear part. The input difference, the truncated
+    the windowed probabilistic truncated middle part, half rounds 3-7 the linear part. The input difference, the truncated
     difference after the middle part and the output mask of the paper are fixed, and the search asks for a trail of
     weight at most 60.
 
@@ -89,7 +89,7 @@ def test_differential_linear_trail_with_a_semi_deterministic_middle_part_4_round
     }
 
     sat_heterogeneous_model = SatDifferentialLinearModel(
-        chacha, component_model_list, middle_part_model="sat_semi_deterministic_truncated_xor_differential_constraints"
+        chacha, component_model_list, middle_part_model="sat_windowed_probabilistic_truncated_xor_differential_constraints"
     )
 
     trail = benchmark.pedantic(

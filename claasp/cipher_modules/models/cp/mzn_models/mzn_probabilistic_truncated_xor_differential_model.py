@@ -25,17 +25,26 @@ from claasp.name_mappings import (
     CONSTANT,
     INTERMEDIATE_OUTPUT,
     PERMUTATION_COMPONENT,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
-    SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+    PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
     WORD_OPERATION,
 )
 
 
-class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
+class MznProbabilisticTruncatedXorDifferentialModel(MznModel):
+    """Search probabilistic truncated XOR differential trails with MiniZinc.
+
+    Modular addition assigns a weight to selected resolutions of uncertain
+    carry differences. This model implements the probabilistic truncated
+    approach described in *Improved Differential-Linear Cryptanalysis for ARX
+    Ciphers using a Probabilistic Truncated Approach* (ePrint 2026/3319),
+    https://eprint.iacr.org/2026/3319.
+    """
+
     def __init__(self, cipher):
         super().__init__(cipher)
 
-    def input_deterministic_truncated_xor_differential_constraints(self):
+    def input_probabilistic_truncated_xor_differential_constraints(self):
         cp_constraints = []
         cp_declarations = [
             f"array[0..{bit_size - 1}] of var 0..2: {input_};"
@@ -70,13 +79,13 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
                 component_and_model_types.append(
                     {
                         "component_object": component,
-                        "model_type": "cp_semi_deterministic_truncated_xor_differential_constraints",
+                        "model_type": "cp_probabilistic_truncated_xor_differential_constraints",
                     }
                 )
                 continue
 
             raise NotImplementedError(
-                f"Component {component.id} does not support CP semi-deterministic truncated XOR differential model"
+                f"Component {component.id} does not support CP probabilistic truncated XOR differential model"
             )
 
         return component_and_model_types
@@ -97,7 +106,7 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
 
         return self.fix_variables_value_constraints(fixed_variables)
 
-    def build_cp_semi_deterministic_truncated_xor_differential_trail(
+    def build_cp_probabilistic_truncated_xor_differential_trail(
         self, fixed_variables=None, number_of_rounds=None, minimize=False
     ):
         if fixed_variables is None:
@@ -108,7 +117,7 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
             raise ValueError("number_of_rounds must match the cipher instance number_of_rounds")
 
         self.initialise_model()
-        input_declarations, input_constraints = self.input_deterministic_truncated_xor_differential_constraints()
+        input_declarations, input_constraints = self.input_probabilistic_truncated_xor_differential_constraints()
 
         component_and_model_types = self._build_component_and_model_types()
         fixed_constraints = self._build_fixed_constraints(fixed_variables, component_and_model_types)
@@ -157,7 +166,7 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
         cp_constraints.extend(self.mzn_output_directives)
         return cp_constraints
 
-    def find_one_semi_deterministic_truncated_xor_differential_trail(
+    def find_one_probabilistic_truncated_xor_differential_trail(
         self,
         fixed_values=None,
         solver_name=SOLVER_DEFAULT,
@@ -170,9 +179,9 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
         if fixed_values is None:
             fixed_values = []
 
-        self.build_cp_semi_deterministic_truncated_xor_differential_trail(fixed_variables=fixed_values, minimize=False)
+        self.build_cp_probabilistic_truncated_xor_differential_trail(fixed_variables=fixed_values, minimize=False)
         return self.solve(
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_ONE_SOLUTION,
             solver_name=solver_name,
             timeout_in_seconds_=timelimit,
             processes_=num_of_processors,
@@ -181,7 +190,7 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
             intermediate_solutions_=intermediate_solutions,
         )
 
-    def find_optimal_cp_semi_deterministic_truncated_xor_differential_trail(
+    def find_optimal_cp_probabilistic_truncated_xor_differential_trail(
         self,
         fixed_values=None,
         solver_name=SOLVER_DEFAULT,
@@ -194,10 +203,10 @@ class MznSemiDeterministicTruncatedXorDifferentialModel(MznModel):
         if fixed_values is None:
             fixed_values = []
 
-        self.build_cp_semi_deterministic_truncated_xor_differential_trail(fixed_variables=fixed_values, minimize=True)
+        self.build_cp_probabilistic_truncated_xor_differential_trail(fixed_variables=fixed_values, minimize=True)
 
         return self.solve(
-            SEMI_DETERMINISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
+            PROBABILISTIC_TRUNCATED_XOR_DIFFERENTIAL_OPTIMAL_SOLUTION,
             solver_name=solver_name,
             timeout_in_seconds_=timelimit,
             processes_=num_of_processors,

@@ -338,7 +338,7 @@ def test_differential_truncated_checker_permutation_input_and_output_truncated_i
     
     This backward distinguisher covers 2.5 rounds of ChaCha (5 half rounds).
     This backward distinguisher starts at the 7.5 round of ChaCha and ends at the 5th round of ChaCha.
-    This distinguisher was found using MiniZinc semi-deterministic model. You can add more distinguishers to increase confidence.
+    This distinguisher was found using the MiniZinc probabilistic truncated XOR differential model. You can add more distinguishers to increase confidence.
     
     Theoretical cost: 1.47
     """
@@ -534,7 +534,7 @@ def test_truncated_differential_linear_checker_permutation():
     00000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
     00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000
 
-    Distinguisher 2: 6 half rounds of ChaCha (3 classical rounds). Theoretical correlation is semi_deterministic cost: 1.01 and linear part cost: 3.
+    Distinguisher 2: 6 half rounds of ChaCha (3 classical rounds). Theoretical correlation uses probabilistic truncated cost 1.01 and linear part cost 3.
     00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000
     00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000
     00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000
@@ -572,7 +572,7 @@ def test_truncated_differential_linear_checker_permutation():
     print(f"Chacha truncated linear differential: correlation = {correlation:.6f}")
 
     chacha = ChachaPermutation(number_of_rounds=6, round_mode=ROUND_MODE_HALF)
-    theoretical_correlation = 2 ** (-1.01 - 2*3)  # semi_deterministic cost + linear part cost
+    theoretical_correlation = 2 ** (-1.01 - 2*3)  # probabilistic truncated cost + linear part cost
     input_truncated_diff = "".join((
         f"00000000000000000000000000000000011111111111111111111111111021100000000000000000000000000000000011201210000000111111110000000000",
         f"00000000000000000000000000000000111111111111111111111111111011100000000000000000000000000000000012111220000000111111210000000000",

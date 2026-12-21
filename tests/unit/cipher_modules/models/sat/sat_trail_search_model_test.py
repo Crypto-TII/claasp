@@ -15,8 +15,8 @@ from claasp.cipher_modules.models.sat.sat_models.sat_differential_linear_model i
 from claasp.cipher_modules.models.sat.sat_models.sat_probabilistic_xor_truncated_differential_model import (
     SatProbabilisticXorTruncatedDifferentialModel,
 )
-from claasp.cipher_modules.models.sat.sat_models.sat_semi_deterministic_truncated_xor_differential_model import (
-    SatSemiDeterministicTruncatedXorDifferentialModel,
+from claasp.cipher_modules.models.sat.sat_models.sat_windowed_probabilistic_truncated_xor_differential_model import (
+    SatWindowedProbabilisticTruncatedXorDifferentialModel,
 )
 from claasp.cipher_modules.models.sat.sat_models.sat_shared_difference_paired_input_differential_linear_model import (
     SharedDifferencePairedInputDifferentialLinearModel,
@@ -67,7 +67,7 @@ def test_trail_search_models_inherit_the_searches(model_class):
         SatTruncatedXorDifferentialModel,
         SatBitwiseDeterministicTruncatedXorDifferentialModel,
         SatBitwiseImpossibleXorDifferentialModel,
-        SatSemiDeterministicTruncatedXorDifferentialModel,
+        SatWindowedProbabilisticTruncatedXorDifferentialModel,
         SharedDifferencePairedInputDifferentialModel,
         SharedDifferencePairedInputDifferentialLinearModel,
     ],
