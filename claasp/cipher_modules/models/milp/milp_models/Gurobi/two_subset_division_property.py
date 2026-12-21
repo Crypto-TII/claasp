@@ -165,7 +165,7 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
     (:meth:`add_modadd_constraints`) and ``NOT`` (:meth:`add_not_constraints`, transparent)
     have their two-subset rules, and constants are transparent
     (:meth:`add_constant_constraints`); the components without a 2SDP rule yet
-    (MODMUL, FSR, and the rotation and shift by a variable amount) raise :class:`NotImplementedError`
+    (MODMUL, IDEA_MODMUL, FSR, and the rotation and shift by a variable amount) raise :class:`NotImplementedError`
     until an override is added.
 
     With ``exact_linear_layers=True``, the linear layers of an SPN (from each substitution layer to the next one or
@@ -461,6 +461,9 @@ class MilpTwoSubsetDivisionPropertyModel(MilpMonomialPredictionModel):
 
     def add_modmul_constraints(self, component):
         self._unsupported("MODMUL")
+
+    def add_idea_modmul_constraints(self, component):
+        self._unsupported("IDEA_MODMUL")
 
     def add_fsr_constraints(self, component):
         self._unsupported("FSR")

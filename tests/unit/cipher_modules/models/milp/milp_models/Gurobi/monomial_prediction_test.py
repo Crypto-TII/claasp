@@ -17,6 +17,7 @@ from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
 from claasp.ciphers.single_component_ciphers.permutation_cipher import PermutationCipher
 from claasp.ciphers.single_component_ciphers.variable_rotate_cipher import VariableRotateCipher
 from claasp.ciphers.single_component_ciphers.variable_shift_cipher import VariableShiftCipher
+from claasp.ciphers.single_component_ciphers.idea_modmul_cipher import IdeaModmulCipher
 from claasp.name_mappings import BLOCK_CIPHER
 from sage.crypto.sboxes import APN_6
 
@@ -290,6 +291,12 @@ def test_variable_shift_modeling_correctness_via_anf_exhaustive():
             _assert_anf_of_every_product_of_output_bits(
                 VariableShiftCipher(bit_size=n, amount_bit_size=m, direction=direction)
             )
+
+@pytest.mark.skip(reason="Requires Gurobi license")
+def test_idea_modmul_modeling_correctness_via_anf_exhaustive():
+    # multiplication modulo 2^n + 1, the word 0 stands for 2^n
+    for n in (1, 2):
+        _assert_anf_of_every_product_of_output_bits(IdeaModmulCipher(word_bit_size=n))
 
 @pytest.mark.skip(reason="Requires Gurobi license")
 def test_msx64_degree_upper_bound():
