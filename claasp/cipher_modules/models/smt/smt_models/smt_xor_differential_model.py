@@ -23,6 +23,7 @@ from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.utils import (
     TrailSearchInterruptionLog,
     get_single_key_scenario_format_for_fixed_values,
+    is_satisfiable,
     save_trail_lower_bounds_and_time_estimates,
     save_trail_search_header,
     set_component_solution,
@@ -177,7 +178,7 @@ class SmtXorDifferentialModel(SmtModel):
         solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name)
         solution["building_time_seconds"] = end_building_time - start_building_time
         solutions_list = []
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             solutions_list.append(solution)
             clause = utils.smt_or(self._get_solution_exclusion_operands(solution))
             self._model_constraints = (
@@ -337,7 +338,7 @@ class SmtXorDifferentialModel(SmtModel):
                     save_trail_lower_bounds_and_time_estimates(
                         log_file_name, solution, searched_weights, search_times, end_solving_time - search_start_time
                     )
-                if solution["total_weight"] is not None:
+                if is_satisfiable(solution):
                     break
                 interruption_log.set_result(f"no trail <={current_weight}")
                 current_weight += 1
