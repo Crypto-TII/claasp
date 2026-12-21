@@ -49,12 +49,14 @@ method for SAT solvers in :py:class:`Sat Model <cipher_modules.models.sat.sat_mo
 import itertools
 import os
 import re
+import signal
 import subprocess
 import time
 
 from claasp.cipher_modules.models.sat import solvers
-from claasp.cipher_modules.models.solver_errors import SolverCrashedError
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+from claasp.name_mappings import SATISFIABLE, UNKNOWN, UNSATISFIABLE
 
 # ----------------- #
 #    - General -    #
@@ -152,7 +154,11 @@ def _cms_satisfiability_checker(model_constraints, fix_function, cipher):
                 raise ValueError(f"value {value} of {component_id!r} does not fit in {len(variable_ids)} bits")
             bits = integer_to_bit_list(value, len(variable_ids), "big")
             assumptions.extend(i if bit else -i for i, bit in zip(variable_ids, bits) if i is not None)
-        return solver.solve(assumptions)[0]
+        satisfiable = solver.solve(assumptions)[0]
+        if satisfiable is None:
+            # CryptoMiniSat stopped before deciding: read as unsatisfiable, the property would be called impossible
+            raise SolverInconclusiveError(f"CryptoMiniSat answered UNKNOWN for {values}")
+        return satisfiable
 
     return is_satisfiable
 
@@ -806,18 +812,180 @@ def incompatibility(incompatibility_var, forward_var, backward_var):
 # ---------------------------- #
 
 
+# the answers of the solvers that stopped before deciding (e.g. at a limit given in their options, or interrupted)
+_UNKNOWN_ANSWERS = ("UNKNOWN", "INDETERMINATE")
+# the status line standing for the answers of the solvers stopped before deciding that print none
+_UNKNOWN_STATUS_LINE = "s UNKNOWN"
+
+
 def _answer_or_raise(solver_name, status, solver_process):
     """
-    Return ``status`` if it is a solver's answer, SATISFIABLE or UNSATISFIABLE; raise a SolverCrashedError otherwise.
+    Return the answer of a solver, SATISFIABLE, UNSATISFIABLE or UNKNOWN, from its ``status``; raise a
+    SolverCrashedError if it is not an answer.
 
-    ``status`` is ``None`` when the solver printed no status: it crashed or was killed. Any other status (e.g. UNKNOWN
-    or INDETERMINATE, when a limit was reached) is no answer either: reading it as unsatisfiable would be wrong.
-    It is checked before anything else is read from the output, which is incomplete when the solver failed.
+    UNKNOWN (``INDETERMINATE`` for MiniSat) means that the solver stopped before deciding, e.g. at a limit: it is an
+    answer, but reading it as unsatisfiable would be wrong. ``status`` is ``None`` when the solver printed no status:
+    it crashed or was killed. It is checked before anything else is read from the output, which is incomplete when the
+    solver failed.
     """
-    if status in ("SATISFIABLE", "UNSATISFIABLE"):
+    if status in (SATISFIABLE, UNSATISFIABLE):
         return status
+    if status in _UNKNOWN_ANSWERS:
+        return UNKNOWN
     reason = "printed no status line" if status is None else f"answered {status}"
     raise SolverCrashedError.from_process(solver_name, reason, solver_process)
+
+
+class SolverCutOff(Exception):
+    """
+    Raised by the functions running a solver when it is cut off: it was still running after the time given in
+    ``timeout``, so it was stopped with all the processes it started.
+
+    ``elapsed_time`` is the wall-clock time (in seconds) the solver ran.
+    """
+
+    def __init__(self, solver_name, timeout, elapsed_time):
+        super().__init__(f"{solver_name} was cut off after {timeout} seconds")
+        self.elapsed_time = elapsed_time
+
+
+# how long a solver may take to end after SIGTERM, before its process group is killed with SIGKILL
+_STOP_GRACE_SECONDS = 1
+
+
+def _process_parents():
+    """
+    Return a dictionary giving the parent process id of every process, read with ``ps`` (POSIX), or an empty one if
+    ``ps`` cannot be run.
+    """
+    try:
+        output = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True).stdout
+    except OSError:
+        return {}
+    parents = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[0].isdigit() and fields[1].isdigit():
+            parents[int(fields[0])] = int(fields[1])
+    return parents
+
+
+def _descendants(pid, parents):
+    """Return the process ids of the descendants of ``pid``, given the parent of every process."""
+    children = {}
+    for child, parent in parents.items():
+        children.setdefault(parent, []).append(child)
+    descendants = []
+    to_visit = [pid]
+    while to_visit:
+        for child in children.get(to_visit.pop(), []):
+            descendants.append(child)
+            to_visit.append(child)
+    return descendants
+
+
+def _signal_process_tree(group_id, pids, signal_number):
+    """Send ``signal_number`` to the process group ``group_id`` and to the processes ``pids``, if they still exist."""
+    # OSError: the group or the process is already gone (ProcessLookupError), or, on macOS, the group holds only
+    # zombies (PermissionError)
+    try:
+        os.killpg(group_id, signal_number)
+    except OSError:
+        pass
+    for pid in pids:
+        try:
+            os.kill(pid, signal_number)
+        except OSError:
+            pass
+
+
+def _stop_process_tree(process):
+    """
+    Stop ``process``, started in a session of its own, and every process it started.
+
+    SIGTERM goes to the process group of the session, holding the solver and the processes it started there (e.g. the
+    ``mallob_sat_process`` of Mallob), and to the descendants of the solver, read with ``ps``, which include those
+    that started a session of their own (e.g. the ``orted`` of the MPI used by Mallob): they can end cleanly (e.g.
+    Mallob stops its MPI daemon and removes its shared memory files). Every solver tried ends within 0.1 s.
+
+    If the solver is still running after ``_STOP_GRACE_SECONDS`` seconds, SIGKILL goes to the process group: its id
+    cannot be reused while the group exists, unlike the id of a single process that has ended. A process in a
+    session of its own that ignores SIGTERM is therefore not killed; none of the solvers starts one.
+    """
+    descendants = _descendants(process.pid, _process_parents())
+    _signal_process_tree(process.pid, descendants, signal.SIGTERM)
+    deadline = time.time() + _STOP_GRACE_SECONDS
+    while process.poll() is None and time.time() < deadline:
+        time.sleep(0.01)
+    _signal_process_tree(process.pid, [], signal.SIGKILL)
+    # the output is not read: a descendant that is not dead yet could keep the pipes open
+    for pipe in (process.stdin, process.stdout, process.stderr):
+        if pipe is not None:
+            pipe.close()
+    process.wait()
+
+
+def _communicate_until(process, input_text, timeout):
+    """
+    Give ``input_text`` to ``process`` and return its output ``(stdout, stderr)``, or ``None`` if it is still running
+    after ``timeout`` seconds.
+
+    A solver that ended just at the deadline is not cut off: the rest of its output is read, within
+    ``_STOP_GRACE_SECONDS`` seconds, since a process it started could keep the pipes open.
+    """
+    try:
+        return process.communicate(input=input_text, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if process.poll() is None:
+            return None
+    try:
+        return process.communicate(timeout=_STOP_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def _stop_process(process, after_stop):
+    """Stop ``process`` and every process it started, then call ``after_stop``, if given, with its process id."""
+    _stop_process_tree(process)
+    if after_stop is not None:
+        after_stop(process.pid)
+
+
+def _run_solver_process(solver_name, command, input_text=None, timeout=None, after_stop=None):
+    """
+    Run ``command``, giving it ``input_text`` on its standard input, and return the ``CompletedProcess``.
+
+    If ``timeout`` is not `None`, the solver is run in a session of its own: if it is still running after ``timeout``
+    seconds (wall-clock time), it is stopped with all the processes it started (see :py:func:`_stop_process_tree`)
+    and :py:class:`SolverCutOff` is raised. A solver that ended just at the deadline is not cut off: its answer is
+    returned. The same stop happens if the wait is interrupted (e.g. by Ctrl+C, which the solver does not receive,
+    being in its own session), and the interruption goes on. After a stop, ``after_stop``, if given, is called with
+    the process id of the solver, e.g. to remove what the solver would have removed if it had ended normally, in case
+    it had to be killed with SIGKILL.
+    """
+    if timeout is None:
+        return subprocess.run(command, input=input_text, capture_output=True, text=True)
+    start_time = time.time()
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+
+    try:
+        output = _communicate_until(process, input_text, timeout)
+    except BaseException:
+        _stop_process(process, after_stop)
+        raise
+    if output is None:
+        _stop_process(process, after_stop)
+        raise SolverCutOff(solver_name, timeout, time.time() - start_time)
+    stdout, stderr = output
+
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def _get_data(data_keywords, lines):
@@ -827,51 +995,94 @@ def _get_data(data_keywords, lines):
     return data
 
 
-def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_string=""):
-    """Call the SAT solver specified in `solver_specs`, using input and output pipes."""
+def _status_line(solver_name, solver_output, returncode):
+    """
+    Return the status line (``s ...``) printed by a solver reading DIMACS, or ``None`` if there is none.
+
+    The solvers stopped at a limit that print no status line get ``s UNKNOWN``:
+
+    * CaDiCaL prints only the comment ``c UNKNOWN``
+    * Kissat before 4.0 ends normally, with exit code 0 (10 and 20 being SAT and UNSAT) and the last line
+      ``c exit 0``, which a Kissat that crashed or was killed does not print
+    """
+    status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    if status_line is not None:
+        return status_line
+    if "c UNKNOWN" in solver_output:
+        return _UNKNOWN_STATUS_LINE
+    if solver_name == solvers.KISSAT_EXT and returncode == 0 and solver_output[-1:] == ["c exit 0"]:
+        return _UNKNOWN_STATUS_LINE
+    return None
+
+
+def _sat_solver_values(solver_output):
+    """Return the values of the variables on the ``v`` lines of ``solver_output``, without the ending 0."""
+    values = []
+    for line in solver_output:
+        if line.startswith("v"):
+            values.extend(line.split()[1:])
+    return values[:-1]
+
+
+def _sat_solver_time(solver_specs, solver_output):
+    """Return the solving time, in seconds, that the SAT solver of ``solver_specs`` printed in ``solver_output``."""
+    if solver_specs["solver_name"] != solvers.KISSAT_EXT:
+        return _get_data(solver_specs["keywords"]["time"], solver_output)
+    data_line = [line for line in solver_output if solver_specs["keywords"]["time"] in line][0]
+    seconds_str_index = data_line.find("seconds") - 2
+    output_str = ""
+    while data_line[seconds_str_index] != " ":
+        output_str += data_line[seconds_str_index]
+        seconds_str_index -= 1
+    return float(output_str[::-1])
+
+
+def _sat_solver_memory(solver_specs, solver_output, status):
+    """Return the memory, in MB, that the SAT solver of ``solver_specs`` printed, or infinity when it printed none."""
+    solver_name = solver_specs["solver_name"]
+    solver_memory = float("inf")
+    memory_keywords = solver_specs["keywords"]["memory"]
+    if memory_keywords and not (solver_name == solvers.GLUCOSE_SYRUP_EXT and status != "SATISFIABLE"):
+        solver_memory = _get_data(memory_keywords, solver_output)
+    if solver_name == solvers.KISSAT_EXT:
+        solver_memory = solver_memory / 10**6
+    if solver_name == solvers.CRYPTOMINISAT_EXT:
+        solver_memory = solver_memory / 10**3
+    return solver_memory
+
+
+def run_sat_solver(solver_specs, options, dimacs_input, host=None, env_vars_string="", timeout=None):
+    """
+    Call the SAT solver specified in `solver_specs`, using input and output pipes.
+
+    If ``timeout`` is not `None`, the solver is cut off after ``timeout`` seconds (see
+    :py:func:`_run_solver_process`).
+    """
     solver_name = solver_specs["solver_name"]
     command = (
         [solver_specs["keywords"]["command"]["executable"]] + solver_specs["keywords"]["command"]["options"] + options
     )
     if host:
+        if timeout is not None:
+            raise ValueError("A solver run on a remote host cannot be cut off.")
         command = ["ssh", f"{host}"] + [env_vars_string] + command
-    solver_process = subprocess.run(command, input=dimacs_input, capture_output=True, text=True)
+    solver_process = _run_solver_process(solver_name, command, dimacs_input, timeout)
     solver_output = solver_process.stdout.splitlines()
-    status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    status_line = _status_line(solver_name, solver_output, solver_process.returncode)
     status = _answer_or_raise(solver_name, status_line.split()[1] if status_line else None, solver_process)
-    values = []
-    if status == "SATISFIABLE":
-        for line in solver_output:
-            if line.startswith("v"):
-                values.extend(line.split()[1:])
-        values = values[:-1]
-    if solver_name == solvers.KISSAT_EXT:
-        data_keywords = solver_specs["keywords"]["time"]
-        lines = solver_output
-        data_line = [line for line in lines if data_keywords in line][0]
-        seconds_str_index = data_line.find("seconds") - 2
-        output_str = ""
-        while data_line[seconds_str_index] != " ":
-            output_str += data_line[seconds_str_index]
-            seconds_str_index -= 1
-        solver_time = float(output_str[::-1])
-    else:
-        solver_time = _get_data(solver_specs["keywords"]["time"], solver_output)
-    solver_memory = float("inf")
-    memory_keywords = solver_specs["keywords"]["memory"]
-    if memory_keywords:
-        if not (solver_name == solvers.GLUCOSE_SYRUP_EXT and status != "SATISFIABLE"):
-            solver_memory = _get_data(memory_keywords, solver_output)
-    if solver_name == solvers.KISSAT_EXT:
-        solver_memory = solver_memory / 10**6
-    if solver_name == solvers.CRYPTOMINISAT_EXT:
-        solver_memory = solver_memory / 10**3
+    values = _sat_solver_values(solver_output) if status == "SATISFIABLE" else []
+    solver_time = _sat_solver_time(solver_specs, solver_output)
+    solver_memory = _sat_solver_memory(solver_specs, solver_output, status)
 
     return status, solver_time, solver_memory, values
 
 
-def run_minisat(solver_specs, options, dimacs_input, input_file_name, output_file_name):
-    """Call the MiniSat solver specified in `solver_specs`, using input and output files."""
+def run_minisat(solver_specs, options, dimacs_input, input_file_name, output_file_name, timeout=None):
+    """Call the MiniSat solver specified in `solver_specs`, using input and output files.
+
+    If ``timeout`` is not `None`, the solver is cut off after ``timeout`` seconds (see
+    :py:func:`_run_solver_process`).
+    """
     with open(input_file_name, "wt") as input_file:
         input_file.write(dimacs_input)
     command = (
@@ -880,7 +1091,7 @@ def run_minisat(solver_specs, options, dimacs_input, input_file_name, output_fil
     command.append(input_file_name)
     command.append(output_file_name)
     try:
-        solver_process = subprocess.run(command, capture_output=True, text=True)
+        solver_process = _run_solver_process(solver_specs["solver_name"], command, timeout=timeout)
         solver_output = solver_process.stdout.splitlines()
         # MiniSat prints its answer on the last line
         status = _answer_or_raise(
@@ -901,8 +1112,12 @@ def run_minisat(solver_specs, options, dimacs_input, input_file_name, output_fil
     return status, solver_time, solver_memory, values
 
 
-def run_parkissat(solver_specs, options, dimacs_input, input_file_name):
-    """Call the Parkissat solver specified in `solver_specs`, using input and output files."""
+def run_parkissat(solver_specs, options, dimacs_input, input_file_name, timeout=None):
+    """Call the Parkissat solver specified in `solver_specs`, using input and output files.
+
+    If ``timeout`` is not `None`, the solver is cut off after ``timeout`` seconds (see
+    :py:func:`_run_solver_process`).
+    """
     with open(input_file_name, "wt") as input_file:
         input_file.write(dimacs_input)
     command = (
@@ -911,7 +1126,7 @@ def run_parkissat(solver_specs, options, dimacs_input, input_file_name):
     command.append(input_file_name)
     try:
         start = time.time()
-        solver_process = subprocess.run(command, capture_output=True, text=True)
+        solver_process = _run_solver_process(solver_specs["solver_name"], command, timeout=timeout)
         end = time.time()
     finally:
         os.remove(input_file_name)
@@ -921,8 +1136,10 @@ def run_parkissat(solver_specs, options, dimacs_input, input_file_name):
     # ParKissat is a parallel solver: comment lines (c ...) may appear before the
     # status line in any order depending on thread scheduling.
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
-    _answer_or_raise(solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process)
-    status, values = parse_parkissat_output(solver_output, status_line)
+    status = _answer_or_raise(
+        solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process
+    )
+    _, values = parse_parkissat_output(solver_output, status_line)
 
     return status, solver_time, solver_memory, values
 
@@ -983,12 +1200,39 @@ def parse_parkissat_output(solver_output, status_line=None):
     return status, values
 
 
-def run_mallob(solver_specs, options, dimacs_input, input_file_name):
+# Mallob itself puts its shared memory there; only its own files, named after its process id, are removed
+_MALLOB_SHARED_MEMORY = "/dev/shm"  # NOSONAR
+
+
+def _remove_mallob_shared_memory(pid):
+    """
+    Remove the shared memory files of the Mallob of process id ``pid``, e.g. ``edu.kit.iti.mallob.<pid>.0.#1~1`` and its
+    two pipes (about 0.5 MB in all): Mallob removes them when it ends, also after SIGTERM, but not when it is killed
+    with SIGKILL, and they would stay in memory until reboot.
+    """
+    prefix = f"edu.kit.iti.mallob.{pid}."
+    try:
+        file_names = os.listdir(_MALLOB_SHARED_MEMORY)
+    except OSError:  # no /dev/shm, e.g. not on Linux
+        return
+    for file_name in file_names:
+        if file_name.startswith(prefix):
+            try:
+                os.remove(os.path.join(_MALLOB_SHARED_MEMORY, file_name))
+            except OSError:
+                pass
+
+
+def run_mallob(solver_specs, options, dimacs_input, input_file_name, timeout=None):
     """
     Call the Mallob solver specified in `solver_specs`, using an input file.
 
     Mallob is run in its single-instance ("mono") mode, which only reads the formula from a regular file: piping the
     formula through ``/dev/stdin`` makes Mallob report a wrong (empty) model. Mallob does not report memory usage.
+
+    If ``timeout`` is not `None`, Mallob is cut off after ``timeout`` seconds, with the processes it started (see
+    :py:func:`_run_solver_process`), and its shared memory files are removed (see
+    :py:func:`_remove_mallob_shared_memory`).
     """
     with open(input_file_name, "wt") as input_file:
         input_file.write(dimacs_input)
@@ -998,12 +1242,18 @@ def run_mallob(solver_specs, options, dimacs_input, input_file_name):
     command.append(f"-mono={input_file_name}")
     try:
         start = time.time()
-        solver_process = subprocess.run(command, capture_output=True, text=True)
+        solver_process = _run_solver_process(
+            solver_specs["solver_name"], command, timeout=timeout, after_stop=_remove_mallob_shared_memory
+        )
         end = time.time()
     finally:
         os.remove(input_file_name)
     solver_output = solver_process.stdout.splitlines()
     status_line = next((line for line in solver_output if line.startswith("s ")), None)
+    if status_line is None and any(" TIMEOUT/UNKNOWN #" in line for line in solver_output):
+        # Mallob prints no status line when a job stops at its limit (e.g. -jwl), only a comment such as
+        # "c 1.020 0 TIMEOUT/UNKNOWN #1 rev. 0 1.013753 <= [0]"
+        status_line = _UNKNOWN_STATUS_LINE
     status = _answer_or_raise(
         solver_specs["solver_name"], status_line.split()[1] if status_line else None, solver_process
     )
@@ -1023,8 +1273,12 @@ def run_mallob(solver_specs, options, dimacs_input, input_file_name):
     return status, solver_time, solver_memory, values
 
 
-def run_yices(solver_specs, options, dimacs_input, input_file_name):
-    """Call the Yices SAT solver specified in `solver_specs`, using input file."""
+def run_yices(solver_specs, options, dimacs_input, input_file_name, timeout=None):
+    """Call the Yices SAT solver specified in `solver_specs`, using input file.
+
+    If ``timeout`` is not `None`, the solver is cut off after ``timeout`` seconds (see
+    :py:func:`_run_solver_process`).
+    """
     with open(input_file_name, "wt") as input_file:
         input_file.write(dimacs_input)
     command = (
@@ -1032,14 +1286,14 @@ def run_yices(solver_specs, options, dimacs_input, input_file_name):
     )
     command.append(input_file_name)
     try:
-        solver_process = subprocess.run(command, capture_output=True, text=True)
+        solver_process = _run_solver_process(solver_specs["solver_name"], command, timeout=timeout)
     finally:
         os.remove(input_file_name)
     solver_stats = solver_process.stderr.splitlines()
     solver_output = solver_process.stdout.splitlines()
     # Yices prints its answer, sat, unsat or unknown, on the first line
     first_line = solver_output[0] if solver_output else None
-    answer = {"sat": "SATISFIABLE", "unsat": "UNSATISFIABLE"}.get(first_line, first_line)
+    answer = {"sat": SATISFIABLE, "unsat": UNSATISFIABLE, "unknown": UNKNOWN}.get(first_line, first_line)
     status = _answer_or_raise(solver_specs["solver_name"], answer, solver_process)
     solver_time = _get_data(solver_specs["keywords"]["time"], solver_stats)
     solver_memory = _get_data(solver_specs["keywords"]["memory"], solver_stats)

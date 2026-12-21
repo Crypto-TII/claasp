@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import pickle
@@ -15,6 +16,7 @@ import pytest
 
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import MilpXorLinearModel
 from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
     TrailSearchInterruptionLog,
     _sample_truncated_difference_from_string,
     _save_trail_search_conclusion,
@@ -1038,16 +1040,42 @@ def test_save_trail_upper_bounds_and_times(tmp_path):
         },
     )
     unsat_solution = dict(sat_solution, status="UNSATISFIABLE", total_weight=None, components_values={})
+    # numbers of Sage or NumPy are written as JSON numbers
+    sat_solution["total_weight"] = np.float64(12.0)
+    sat_solution["components_values"]["xor_0_2"]["weight"] = np.int64(0)
+    best_file_name = best_trail_file_name(file_name)
+
+    def best_trail_weight():
+        with open(best_file_name) as f:
+            return json.load(f)["total_weight"]
+
+    best_weights = []
     try:
         save_trail_upper_bounds_and_times(file_name, sat_solution, None, 2.0, 2.5)
+        best_weights.append(best_trail_weight())
         save_trail_upper_bounds_and_times(file_name, related_key_solution, 11, 4.249, 7.0)
+        best_weights.append(best_trail_weight())
         save_trail_upper_bounds_and_times(file_name, linear_solution, 8, 3.0, 10.0)
+        best_weights.append(best_trail_weight())
         save_trail_upper_bounds_and_times(file_name, unsat_solution, 2, 3601.0, 3611.0)
+        best_weights.append(best_trail_weight())
+        with open(best_file_name) as f:
+            best_trail = json.load(f)
+        temporary_file_left = os.path.exists(f"{best_file_name}.tmp")
         with open(file_name) as f:
             content = f.read()
     finally:
-        if os.path.exists(file_name):
-            os.remove(file_name)
+        for name in (file_name, best_file_name):
+            if os.path.exists(name):
+                os.remove(name)
+
+    # the file holds the last trail found, the best one, also after a step finding none; a value that JSON cannot
+    # hold (the cipher object of the linear solution) is written as text
+    assert best_weights == [12.0, 9.5, 3.0, 3.0]
+    assert isinstance(best_weights[0], float)
+    assert best_trail["components_values"] == linear_solution["components_values"]
+    assert isinstance(best_trail["cipher"], str)
+    assert not temporary_file_left
 
     lines = content.splitlines()
     assert len(lines) == 4
@@ -1131,11 +1159,14 @@ def test_save_trail_search_from_above_conclusion(
         ),
     ],
 )
-def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, error, expected_line):
+def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, monkeypatch, error, expected_line):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
+    # a frozen clock keeps the elapsed times in the line exact, however slow the machine running the test is
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
     try:
-        interruption_log = TrailSearchInterruptionLog(file_name, time.time() - 75)
+        interruption_log = TrailSearchInterruptionLog(file_name, now - 75)
         interruption_log.start_step(13)
         interruption_log.set_result("no trail <=12")
         with pytest.raises(type(error)), interruption_log:
@@ -1159,11 +1190,14 @@ def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, err
 @pytest.mark.skipif(
     threading.current_thread() is not threading.main_thread(), reason="signal handlers need the main thread"
 )
-def test_trail_search_interruption_log_with_sigterm(tmp_path):
+def test_trail_search_interruption_log_with_sigterm(tmp_path, monkeypatch):
     file_name = str(tmp_path / "trail_search.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
+    # a frozen clock keeps the elapsed times in the line exact, however slow the machine running the test is
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
     try:
-        interruption_log = TrailSearchInterruptionLog(file_name, time.time())
+        interruption_log = TrailSearchInterruptionLog(file_name, now)
         interruption_log.start_step(None)
         pid = os.getpid()
         with pytest.raises(SystemExit) as exit_info, interruption_log:

@@ -1,14 +1,14 @@
 name: Run pytest and SonarCloud Scan
 
+# Branch pushes are tested through their pull request, so a push to a pull request
+# branch does not run the suites twice. Stacked pull requests are tested as well.
 on:
   push:
     branches:
-      - '**'
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    branches:
       - develop
       - main
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 concurrency:
   group: run-pytest-tests_${{ github.ref }}
@@ -73,7 +73,8 @@ jobs:
     # Fork pull requests do not receive SONAR_TOKEN.
     if: >-
       ${{
-        (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) ||
+        (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork &&
+          (github.base_ref == 'develop' || github.base_ref == 'main')) ||
         (github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'))
       }}
     runs-on: ubuntu-latest

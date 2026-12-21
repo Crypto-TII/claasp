@@ -640,6 +640,25 @@ def test_find_impossible_property_given_values(technique):
     assert sorted(impossible_differentials) == [(0x01, 0x01), (0x02, 0x01), (0x02, 0x02), (0x02, 0x08)]
 
 
+def test_find_impossible_property_with_a_solver_answering_unknown(monkeypatch):
+    """
+    Goal: a solver answering neither SATISFIABLE nor UNSATISFIABLE raises, instead of a property read as possible.
+
+    Method: the SMT model answers UNKNOWN. Only UNSATISFIABLE proves a property impossible, but UNKNOWN was read as a
+    trail found, so the impossible differential (0x01, 0x01) was missing from the result.
+    """
+    from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
+    from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
+
+    def find_one_answering_unknown(self, *args, **kwargs):
+        return {"status": "UNKNOWN", "components_values": {}, "total_weight": None}
+
+    monkeypatch.setattr(SmtXorDifferentialModel, "find_one_xor_differential_trail", find_one_answering_unknown)
+    speck = _speck_8_16(4)
+    with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
+        speck.impossible_differential_search("smt", solver="Z3_EXT", plaintext_values=[0x01], output_values=[0x01])
+
+
 @pytest.mark.parametrize(
     "arguments, message",
     [
