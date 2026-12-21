@@ -3,9 +3,11 @@ from sage.numerical.mip import MIPSolverException
 
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import MilpXorLinearModel
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
+from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
 from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-from claasp.name_mappings import INPUT_PLAINTEXT
+from claasp.name_mappings import INPUT_PLAINTEXT, SATISFIABLE
 
 
 def test_build_xor_linear_trail_model():
@@ -199,3 +201,53 @@ def test_fix_variables_value_xor_linear_constraints():
     assert str(constraints[1]) == "x_1 == 0"
     assert str(constraints[7]) == "x_10 == x_11"
     assert str(constraints[8]) == "1 <= x_4 + x_6 + x_8 + x_10"
+
+
+# Sun, Wang, Wang, "Accelerating the Search of Differential and Linear Characteristics with the SAT Method",
+# ToSC 2021(1) (https://doi.org/10.46586/tosc.v2021.i1.269-315): the correlation weights of the best linear trails for
+# 1 to 6 rounds of PRESENT (Table 3) and RECTANGLE (Table 6).
+PRESENT_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 4, 6, 8, 10)
+RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 4, 6, 8, 10)
+
+
+# Goal: the search finds the published correlation weight of the best linear trail, for a cipher whose linear
+# layer is a bit permutation (PRESENT, a permutation component) and one whose linear layer is made of rotations
+# (RECTANGLE). The masks entering a permutation component used to vanish, so that the best trail of PRESENT was found
+# with weight 1, after a single active S-box, whatever the number of rounds.
+# Each solver gets the most rounds it searches within about a minute: HiGHS is slower than SCIP on these models.
+# Data source: Sun, Wang, Wang, ToSC 2021(1), Tables 3 and 6.
+@pytest.mark.parametrize(
+    "cipher, best_trail_weights, solver_name",
+    [
+        pytest.param(
+            PresentBlockCipher(number_of_rounds=3),
+            PRESENT_BEST_LINEAR_TRAIL_WEIGHTS,
+            "HIGHS_EXT",
+            id="present-3-rounds",
+        ),
+        pytest.param(
+            PresentBlockCipher(number_of_rounds=4),
+            PRESENT_BEST_LINEAR_TRAIL_WEIGHTS,
+            "SCIP_EXT",
+            id="present-4-rounds",
+        ),
+        pytest.param(
+            RectangleBlockCipher(number_of_rounds=3),
+            RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS,
+            "HIGHS_EXT",
+            id="rectangle-3-rounds",
+        ),
+        pytest.param(
+            RectangleBlockCipher(number_of_rounds=5),
+            RECTANGLE_BEST_LINEAR_TRAIL_WEIGHTS,
+            "SCIP_EXT",
+            id="rectangle-5-rounds",
+        ),
+    ],
+)
+def test_find_lowest_weight_xor_linear_trail_gives_the_published_best_weight(
+    cipher, best_trail_weights, solver_name
+):
+    trail = MilpXorLinearModel(cipher).find_lowest_weight_xor_linear_trail(solver_name=solver_name)
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == best_trail_weights[cipher.number_of_rounds - 1]
