@@ -21,7 +21,7 @@ from claasp.cipher_modules.models.sat import solvers
 from claasp.cipher_modules.models.sat.sat_models.sat_truncated_xor_differential_model import (
     SatTruncatedXorDifferentialModel,
 )
-from claasp.cipher_modules.models.utils import set_component_solution
+from claasp.cipher_modules.models.utils import is_satisfiable, set_component_solution
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
@@ -190,7 +190,7 @@ class SatBitwiseDeterministicTruncatedXorDifferentialModel(SatTruncatedXorDiffer
         solution["building_time_seconds"] = end_building_time - start_building_time
         total_time = solution["solving_time_seconds"]
         max_memory = solution["memory_megabytes"]
-        while solution["status"] != "SATISFIABLE":
+        while not is_satisfiable(solution):
             current_unknowns_count += 1
             start_building_time = time.time()
             self.build_bitwise_deterministic_truncated_xor_differential_trail_model(
