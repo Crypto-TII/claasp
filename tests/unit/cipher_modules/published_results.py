@@ -1,8 +1,8 @@
 """
 Published results against which the tests validate the trail search models of ``claasp/cipher_modules/models``:
 published trails, given round by round, and the weights of the best trails of several ciphers, each with the paper it
-comes from, a published quasidifferential characteristic, and the fixed values that put a published trail, or its
-ends, into a model.
+comes from, the published quasidifferential trails of a few characteristics, and the fixed values that put a published
+trail, or its ends, into a model.
 
 The SAT and MILP models are tested on the same data. The module is imported as ``published_results``: as the tests are
 not packages, pytest puts the folder of ``tests/unit/cipher_modules/conftest.py``, where this module is, on the path.
@@ -163,9 +163,81 @@ SKINNY64_BEST_LINEAR_TRAIL_WEIGHTS = (1, 2, 5, 8, 13, 19)
 # input key_{i-1}_* of a cipher without its key schedule. Key masks are given as the hexadecimal value of the round key
 # mask, which is also the integer CLAASP reports. The weight of a trail is -log2 of its absolute correlation.
 
+# Section 8.1, Table 6 and Fig. 5: the 7-round characteristic of Speck64 of Ankele and Kolbl, given as the (left right)
+# differences before the first round and after each round. It has average probability 2^-21, and its best trail with a
+# non-zero mask has correlation 2^-23 and a positive sign: p ~ 2^-21 + (-1)^(k1 . 18000000) 2^-23. That trail has the
+# mask (18000000 00000000) after the first round and zero masks elsewhere, so it lies in the first two rounds (Fig. 5,
+# correlation 2^-5 x 2^-6 = 2^-11), where the characteristic weighs 9, 21 - 23 + 11. The text names the key bits k1,28
+# and k1,29, one above the bits 27 and 28 of the mask 18000000 printed in Table 6; the table is used here.
+SPECK64_7_ROUNDS_QUASIDIFFERENTIAL = {
+    "states": (
+        0x4000409210420040, 0x8202000000120200, 0x0090000000001000, 0x0000800000000000,
+        0x0000008000000080, 0x8000008080000480, 0x0080048000802084, 0x8080A0808481A4A0,
+    ),
+    "characteristic_weights": {2: 9, 7: 21},  # by number of rounds
+    "trail_excess_weight": 2,
+    "trail_mask_after_round_1": 0x1800000000000000,
+    "trail_sign": 1,
+    "trail_key_masks": {1: 0x18000000},
+}
+
+# Section 8.2, Table 7 row i and Table 18: the 6-round differential 0211 0a04 -> 850a 9520 of Speck32, dominated by a
+# characteristic of average probability 2^-13 (rounds 2 to 8 of SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014). It has two
+# quasidifferential trails of correlation 2^-15 and two of correlation 2^-17, and
+# p ~ (1 + (-1)^(0003 . k5) / 4) (1 + (-1)^(0180 . k5) / 4) 2^-13, keeping one of the two trails of weight 17.
+SPECK32_6_ROUNDS_QUASIDIFFERENTIAL = {
+    "states": SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014[1:8],
+    "characteristic_weight": 13,
+    "trails_per_weight": {13: 1, 14: 0, 15: 2, 16: 0, 17: 2},
+    "key_masks_of_weight_15": ({5: 0x0003}, {5: 0x0180}),
+    "key_mask_of_weight_17": {5: 0x0183},
+    "sign": 1,
+}
+
+# Section 8.2, Table 7 row iii and Table 19: the second dominant characteristic, of average probability 2^-27, of the
+# 8-round differential 1488 1008 -> 850a 9520 of Speck32. Its deterministic trails make its probability zero unless
+# 0600 . k2 = 0, 1800 . k3 = 1 and 0a00 . k2 = 0, that is for 7/8 of the keys, and 2^-24 for the others (8 x 2^-27).
+SPECK32_8_ROUNDS_QUASIDIFFERENTIAL = {
+    "states": (
+        0x14881008, 0x00214001, 0x0E010E04, 0x38000010, 0x00400000, 0x80008000, 0x81008102, 0x8000840A, 0x850A9520,
+    ),
+    "characteristic_weight": 27,
+    "weak_key_conditions": (({2: 0x0600}, 0), ({3: 0x1800}, 1), ({2: 0x0A00}, 0)),  # (round-key masks, value)
+    "weak_key_weight": 24,
+}
+
+# Section 6.2, Table 4 and Table 11 (Appendix B.3): three rounds of the two dominant characteristics of the 14-round
+# differential i of RECTANGLE, the three S-box layers of Table 4 (rows 18 to 24 of Table 11), where the masks of its
+# trails are not zero. The rows give the state before each S-box layer, column-major as printed
+# (see rectangle_paper_state). For the first characteristic the trail has correlation (-1)^(1 + kappa1) 2^-13, equal in
+# absolute value to the probability of the characteristic, with
+# kappa1 = k10,10 + k10,15 + k11,12 + k11,13. For the second one the trail has the same masks and the opposite sign:
+# the factors printed in the paper multiply to (-1)^kappa1 2^-16, while its text reads 2^-19, a typo (the
+# characteristic weighs 66 - 63 = 3 more than the first one, so 13 + 3 = 16). Since the signs are opposite, the two
+# characteristics are incompatible: for every key, one of them has probability zero.
+RECTANGLE_3_ROUNDS_QUASIDIFFERENTIAL = {
+    # The bits of kappa1, numbered as in the paper (see rectangle_paper_state), for each round key: k10 and k11 are
+    # added after the first and the second S-box layers, the inputs key_1_0 and key_2_0 of the 3-round cipher.
+    "kappa1": {"key_1_0": (10, 15), "key_2_0": (12, 13)},
+    "characteristics": (
+        {
+            "rows": (".........2....6.", "............86..", "............3...", "...............8"),
+            "weight": 13,
+            "trail_sign": -1,
+        },
+        {
+            "rows": (".........2....6.", "............86..", "............3..8", "...............9"),
+            "weight": 16,
+            "trail_sign": 1,
+        },
+    ),
+}
+
 # Appendix E, Table 24: a 6-round characteristic of Simon32, given as the input differences a_i = L <<< 1 and
 # b_i = L <<< 8 and the output difference c_i of the bitwise-and of round i. Its average probability is 2^-23 if the
 # operands of the bitwise-and are taken as independent, and 2^-21 exactly, since they are rotations of the same word.
+# Table 25, first group: the trails of absolute correlation 2^-21, grouped by their round-key masks, which are zero
+# except on k5: 0000 (+1), 0400 (-1), 4000 (-1), 4400 (+1).
 SIMON32_6_ROUNDS_QUASIDIFFERENTIAL = {
     "and_differences": (
         (0x0001, 0x0080, 0x0001),
@@ -177,6 +249,9 @@ SIMON32_6_ROUNDS_QUASIDIFFERENTIAL = {
     ),
     "independent_operands_weight": 23,
     "average_weight": 21,
+    "strongest_groups_weight": 21,
+    "strongest_groups": {5: (0x0000, 0x0400, 0x4000, 0x4400)},
+    "strongest_groups_signs": (1, -1, -1, 1),
 }
 
 
@@ -286,6 +361,30 @@ def speck_fixed_masks(block_bit_size, number_of_rounds, masks_by_round):
         )
         for round_number, mask in masks_by_round.items()
     ]
+
+
+def rectangle_paper_bits(positions):
+    """
+    The integer CLAASP gives to the RECTANGLE state, or round key, whose bits ``positions`` are set, numbered as in
+    Beyne and Rijmen (CRYPTO 2022).
+
+    The paper prints the 4 x 16 state column-major as 16 hexadecimal digits: the digit j from the left is the column j,
+    bit i of the printed integer is the bit i % 4 of the digit 15 - i // 4, and its most significant bit is the row 0.
+    CLAASP stores the state row-major, with the bit of row r and column c at position 16 r + c from the left.
+    """
+    value = 0
+    for position in positions:
+        row, column = 3 - position % 4, 15 - position // 4
+        value |= 1 << (63 - (16 * row + column))
+
+    return value
+
+
+def rectangle_paper_state(row):
+    """The integer CLAASP gives to a RECTANGLE state printed as in Beyne and Rijmen, with '.' for a zero digit."""
+    printed = int(row.replace(".", "0"), 16)
+
+    return rectangle_paper_bits(i for i in range(64) if (printed >> i) & 1)
 
 
 def fixed_state_differences(cipher, states):
