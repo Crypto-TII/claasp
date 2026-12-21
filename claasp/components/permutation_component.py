@@ -732,7 +732,47 @@ class Permutation(Component):
         return self.milp_constraints(model)
 
     def milp_xor_linear_mask_propagation_constraints(self, model):
-        return self.milp_constraints(model)
+        """
+        Return a list of variables and a list of MILP constraints for PERMUTATION in the XOR linear model.
+
+        A bit permutation moves the masks as it moves the values, but the linear model names the input and output bits
+        of each component on their own (``<id>_<bit>_i`` and ``<id>_<bit>_o``), and links them to the other components
+        with the branching constraints of the model (``branch_xor_linear_constraints``). The constraints of
+        :py:meth:`milp_constraints`, on the bits of the cipher, would be left unconnected: the masks entering the
+        permutation would vanish.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a model instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.permutation_cipher import PermutationCipher
+            sage: from claasp.cipher_modules.models.milp.milp_model import MilpModel
+            sage: cipher = PermutationCipher(bit_size=4, permutation_description=[1, 3, 2, 0])
+            sage: permutation_component = cipher.component_from_id('permutation_0_0')
+            sage: milp = MilpModel(cipher)
+            sage: milp.init_model_in_sage_milp_class()
+            sage: variables, constraints = permutation_component.milp_xor_linear_mask_propagation_constraints(milp)
+            sage: variables
+            [('x[permutation_0_0_0_i]', x_0),
+            ('x[permutation_0_0_1_i]', x_1),
+            ('x[permutation_0_0_2_i]', x_2),
+            ('x[permutation_0_0_3_i]', x_3),
+            ('x[permutation_0_0_0_o]', x_4),
+            ('x[permutation_0_0_1_o]', x_5),
+            ('x[permutation_0_0_2_o]', x_6),
+            ('x[permutation_0_0_3_o]', x_7)]
+            sage: constraints
+            [x_4 == x_3, x_5 == x_0, x_6 == x_2, x_7 == x_1]
+        """
+        x = model.binary_variable
+        input_vars, output_vars = self._get_independent_input_output_variables()
+        variables = [(f"x[{var}]", x[var]) for var in input_vars + output_vars]
+        bit_perm = self._bit_perm()
+        constraints = [x[output_var] == x[input_vars[bit_perm[i]]] for i, output_var in enumerate(output_vars)]
+
+        return variables, constraints
 
     def milp_wordwise_branch_number_number_of_active_sboxes_constraints(self, model):
         output_ids = self._milp_wordwise_branch_number_active_sboxes_output_ids(model)

@@ -334,7 +334,18 @@ def test_milp_and_vectorized_helpers():
     assert len(variables) == 8
     assert len(constraints) == 4
     assert permutation_component.milp_xor_differential_propagation_constraints(milp) == (variables, constraints)
-    assert permutation_component.milp_xor_linear_mask_propagation_constraints(milp) == (variables, constraints)
+    # the linear model names the input and output bits of each component on their own, as the branching constraints
+    # of the model link them: on the bits of the cipher, the constraints would be left unconnected
+    linear_variables, linear_constraints = permutation_component.milp_xor_linear_mask_propagation_constraints(milp)
+    x = milp.binary_variable
+    assert [name for name, _ in linear_variables] == [f"x[permutation_0_0_{i}_i]" for i in range(4)] + [
+        f"x[permutation_0_0_{i}_o]" for i in range(4)
+    ]
+    # input bit i goes to output bit [1, 3, 2, 0][i], so that output bit i takes the mask of input bit [3, 0, 2, 1][i],
+    # as for the bits of the cipher
+    assert [str(constraint) for constraint in linear_constraints] == [
+        str(x[f"permutation_0_0_{i}_o"] == x[f"permutation_0_0_{j}_i"]) for i, j in enumerate([3, 0, 2, 1])
+    ]
     assert permutation_component.get_bit_based_vectorized_python_code(["component_input"], False) == [
         "  permutation_0_0 = bit_vector_permutation([component_input ], [1, 3, 2, 0], 1)"
     ]

@@ -1,9 +1,9 @@
-"""Errors raised when an external solver gives no usable answer.
+"""Errors raised when a solver gives no usable answer.
 
-An external solver is run as a subprocess, and its answer is read from what it prints. When it crashes, is killed,
-reaches a limit or answers "unknown", what it prints has no satisfiable or unsatisfiable answer: reading it anyway
-used to raise an unrelated error (e.g. an ``IndexError``) or, worse, to report a wrong answer (e.g. "unknown" read
-as unsatisfiable).
+An external solver is run as a subprocess, and its answer is read from what it prints. When it crashes or is killed,
+what it prints has no answer: reading it anyway used to raise an unrelated error (e.g. an ``IndexError``) or, worse,
+to report a wrong answer. A solver can also stop before deciding (e.g. at a limit) and answer "unknown": that is an
+answer, UNKNOWN, but not one that an exact search can use; read as unsatisfiable, it gave wrong results.
 """
 
 import signal
@@ -11,12 +11,27 @@ import signal
 _OUTPUT_CHARACTERS = 500
 
 
-class SolverCrashedError(RuntimeError):
+class SolverError(RuntimeError):
     """
-    An external solver ended without a satisfiable or unsatisfiable answer.
+    A solver gave no answer that can be used: it crashed (``SolverCrashedError``) or did not decide
+    (``SolverInconclusiveError``).
 
-    It is a ``RuntimeError``, the error raised before by the runners of ParKissat and Mallob in this case. The first
-    line of its message says which solver failed and why; the end of what the solver printed follows.
+    It is a ``RuntimeError``, the error raised before by the runners of ParKissat and Mallob when a solver crashed.
+    """
+
+
+class SolverInconclusiveError(SolverError):
+    """
+    A solver stopped before deciding (it answered UNKNOWN) where an exact answer is needed (e.g. in a search for the
+    lowest weight, or for all the trails).
+    """
+
+
+class SolverCrashedError(SolverError):
+    """
+    An external solver ended without an answer: it crashed, was killed, or printed no answer that can be read.
+
+    The first line of its message says which solver failed and why; the end of what the solver printed follows.
     """
 
     @classmethod

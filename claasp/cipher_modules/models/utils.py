@@ -18,6 +18,7 @@
 import datetime
 import json
 import math
+import numbers
 import os
 import re
 import signal
@@ -28,6 +29,7 @@ from copy import deepcopy
 
 import numpy as np
 
+from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
@@ -75,6 +77,44 @@ def check_if_implemented_component(component):
         print(f"{component.id} not yet implemented")
         return False
     return True
+
+
+def is_satisfiable(solution):
+    """
+    Return whether ``solution``, the result of a solver, says that the model is satisfiable; raise
+    ``SolverInconclusiveError`` if it says neither.
+
+    The exact searches (e.g. for the lowest weight, or for all the trails) decide on the status of the solution, not on
+    its weight: a solution without weight is not a proof that there is no solution. Read as UNSATISFIABLE, a status
+    other than SATISFIABLE or UNSATISFIABLE (e.g. the solver stopped before deciding) would make a search from below go
+    on to the next weight and return a trail that is not the lowest, or a search for all the trails stop early.
+
+    INPUT:
+
+    - ``solution`` -- **dict**; the result of a solver, whose ``"status"`` is ``SATISFIABLE`` or ``UNSATISFIABLE``
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.utils import is_satisfiable
+        sage: is_satisfiable({'status': 'SATISFIABLE', 'total_weight': 0.0})
+        True
+        sage: is_satisfiable({'status': 'UNSATISFIABLE', 'total_weight': None})
+        False
+        sage: is_satisfiable({'solver_name': 'KISSAT_EXT', 'status': 'UNKNOWN', 'total_weight': None,
+        ....:                 'unknown_reason': 'solver'})
+        Traceback (most recent call last):
+        ...
+        SolverInconclusiveError: KISSAT_EXT answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE ...
+    """
+    if solution["status"] == SATISFIABLE:
+        return True
+    if solution["status"] == UNSATISFIABLE:
+        return False
+    solver_name = solution.get("solver_name", "The solver")
+    reason = f" (unknown_reason: {solution['unknown_reason']})" if "unknown_reason" in solution else ""
+    raise SolverInconclusiveError(
+        f"{solver_name} answered {solution['status']!r}, neither SATISFIABLE nor UNSATISFIABLE{reason}."
+    )
 
 
 def convert_solver_solution_to_dictionary(
@@ -485,6 +525,34 @@ def forecast_file_name(file_name):
     return f"{os.path.splitext(file_name)[0]}.forecast"
 
 
+def _json_value(value):
+    """
+    Return ``value``, which JSON cannot hold as it is, in a form it can: a number (e.g. a Sage or NumPy number) as a
+    Python number, anything else (e.g. a cipher object) as text.
+    """
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    if isinstance(value, numbers.Real):
+        return float(value)
+    return str(value)
+
+
+def best_trail_file_name(file_name):
+    """
+    Return the name of the file with the best trail found so far by a trail search from above.
+
+    It is ``file_name`` with the extension replaced by ``.best.json`` (see
+    :py:func:`save_trail_upper_bounds_and_times`).
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.utils import best_trail_file_name
+        sage: best_trail_file_name('speck_p32_k64_o32_r5__sat_find_lowest_weight_xor_differential_trail_from_above.log')
+        'speck_p32_k64_o32_r5__sat_find_lowest_weight_xor_differential_trail_from_above.best.json'
+    """
+    return f"{os.path.splitext(file_name)[0]}.best.json"
+
+
 def _replace_file_content(file_name, content):
     """Replace the content of ``file_name`` atomically, so that a killed process never leaves it half written."""
     temporary_file_name = f"{file_name}.tmp"
@@ -703,13 +771,15 @@ def save_trail_search_header(
     fixed_values,
     start_weight=None,
     end_weight=0,
+    timeout_in_seconds=None,
 ):
     r"""
     Append to ``file_name`` a line describing a lowest-weight trail search, before its first step.
 
     The line is ``<timestamp> | 0:00:00 | <cipher> <model> search from <search_from> s <solver> o <options> f <fixed
-    values> [start <start_weight>] [end <end_weight>]``: ``start`` is written only if ``start_weight`` is not `None`,
-    ``end`` only if ``end_weight`` is not `0`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
+    values> [start <start_weight>] [end <end_weight>] [cutoff <timeout_in_seconds>s]``: ``start`` is written only if
+    ``start_weight`` is not `None`, ``end`` only if ``end_weight`` is not `0`, ``cutoff`` only if
+    ``timeout_in_seconds`` is not `None`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
     (``!=`` for ``not_equal``), the bit ranges being half-open, e.g. ``plaintext[0:64]=0
     cipher_output_5_73[64:128]!=0``; ``default`` means the default constraints of the model.
 
@@ -725,6 +795,8 @@ def save_trail_search_header(
     - ``start_weight`` -- **integer** (default: `None`); the weight bound of the first step, if given
     - ``end_weight`` -- **integer** (default: `0`); the search stops when a trail of weight at most ``end_weight``
       is found
+    - ``timeout_in_seconds`` -- **number** (default: `None`); the time after which each run of the solver is cut
+      off, if any
 
     EXAMPLES::
 
@@ -741,15 +813,22 @@ def save_trail_search_header(
         ....:     f.read().split(' | ', 2)[2].split(' f ')
         ['speck_p32_k64_o32_r5 xor_differential search from above s KISSAT_EXT o none',
          'key[0:64]=0 plaintext[16:32]!=0 start 12\n']
+        sage: save_trail_search_header(
+        ....:     file_name, 'speck_p32_k64_o32_r5', 'xor_differential', 'above', 'KISSAT_EXT', None, [key],
+        ....:     timeout_in_seconds=60)
+        sage: with open(file_name) as f:
+        ....:     f.read().splitlines()[-1].split(' f ')[1]
+        'key[0:64]=0 cutoff 60s'
         sage: os.remove(file_name)
     """
     options_text = " ".join(options) if options else "none"
     start_text = "" if start_weight is None else f" start {int(start_weight)}"
     end_text = f" end {end_weight}" if end_weight else ""
+    cutoff_text = "" if timeout_in_seconds is None else f" cutoff {timeout_in_seconds}s"
     with open(file_name, "a") as f:
         f.write(
             f"{_log_line_prefix(0)}{cipher_id} {model_type} search from {search_from} s {solver_name} "
-            f"o {options_text} f {_format_fixed_values(fixed_values)}{start_text}{end_text}\n"
+            f"o {options_text} f {_format_fixed_values(fixed_values)}{start_text}{end_text}{cutoff_text}\n"
         )
 
 
@@ -793,6 +872,11 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
     (with 2 decimals), ``t`` the duration of the step (with 2 decimals for the seconds) and ``elapsed`` the time
     elapsed from the start of the search.
 
+    When a trail is found, the whole solution is also written, as JSON, to the file named by
+    :py:func:`best_trail_file_name`, replacing the previous one: each trail found is lighter than the one before, so
+    the file always holds the best trail found so far, even if the search, or Python, is killed afterwards. The file
+    is replaced atomically, so it is never half written.
+
     INPUT:
 
     - ``file_name`` -- **string**; the path of the log file; the content is appended
@@ -813,6 +897,11 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
         ....:                                   'key': {'value': '0x0000'},
         ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
         sage: save_trail_upper_bounds_and_times(file_name, solution, 12, 1.234, 3.0)
+        sage: import json
+        sage: from claasp.cipher_modules.models.utils import best_trail_file_name
+        sage: with open(best_trail_file_name(file_name)) as f:
+        ....:     json.load(f)['total_weight']
+        9.0
         sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
         ....:             'solver_name': 'CADICAL_EXT', 'status': 'UNSATISFIABLE', 'total_weight': None}
         sage: save_trail_upper_bounds_and_times(file_name, solution, 8, 61.0, 64.0)
@@ -821,9 +910,13 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
         ['| 0:00:03 | SAT wc <=12 wg 9.00 t 0:00:01.23 pt 0x0211 ct 0x8000',
          '| 0:01:04 | UNSAT wc <=8 t 0:01:01.00']
         sage: os.remove(file_name)
+        sage: os.remove(best_trail_file_name(file_name))
     """
     with open(file_name, "a") as f:
         f.write(f"{_step_line(solution, searched_weight, search_time, elapsed_time)}\n")
+    if solution["status"] == SATISFIABLE:
+        trail = json.dumps(solution, indent=2, default=_json_value)
+        _replace_file_content(best_trail_file_name(file_name), f"{trail}\n")
 
 
 def _save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_time):
@@ -892,7 +985,10 @@ def save_trail_search_from_above_conclusion(
     * ``OPTIMAL wg 0.00 (weight 0)`` if a trail of weight `0` was found
     * ``END wg <weight> (<= end <end_weight>)`` if the search stopped at a trail of weight at most ``end_weight``
     * ``OPTIMAL wg <weight> (no trail <=<searched_weight>)`` if the last step proved that no lighter trail exists
-    * ``STOPPED`` if the solver gave neither SAT nor UNSAT (e.g. a timeout), with the best trail found, if any
+    * ``STOPPED`` if the solver gave neither SAT nor UNSAT, with the best trail found, if any: the reason is
+      ``cutoff at <=<searched_weight>`` if the run was cut off (its ``unknown_reason`` is ``timeout``), e.g.
+      ``STOPPED wg 11.00 (cutoff at <=10)``, ``crash at <=<searched_weight>`` if the solver failed (its
+      ``unknown_reason`` is ``crash``), otherwise the answer of the solver, e.g. ``UNKNOWN at <=10``
 
     INPUT:
 
@@ -920,6 +1016,11 @@ def save_trail_search_from_above_conclusion(
         sage: with open(file_name) as f:
         ....:     f.read().split(' | ', 2)[2].strip()
         'OPTIMAL wg 9.00 (no trail <=8) pt 0x0211 ct 0x8000'
+        sage: last_solution = {'status': 'UNKNOWN', 'total_weight': None, 'unknown_reason': 'timeout'}
+        sage: save_trail_search_from_above_conclusion(file_name, best_solution, last_solution, 8, None, 0, 64.0)
+        sage: with open(file_name) as f:
+        ....:     f.read().splitlines()[-1].split(' | ', 2)[2]
+        'STOPPED wg 9.00 (cutoff at <=8) pt 0x0211 ct 0x8000'
         sage: os.remove(file_name)
     """
     if best_solution["total_weight"] is None:
@@ -927,7 +1028,7 @@ def save_trail_search_from_above_conclusion(
             outcome = "UNSAT"
             reason = "no trail" if start_weight is None else f"no trail <={int(start_weight)}"
         else:
-            outcome, reason = "STOPPED", f"{best_solution['status']} at the first step"
+            outcome, reason = "STOPPED", f"{_stop_cause(best_solution)} at the first step"
     elif best_solution["total_weight"] == 0:
         outcome, reason = "OPTIMAL", "weight 0"
     elif last_solution["total_weight"] is not None:
@@ -935,8 +1036,16 @@ def save_trail_search_from_above_conclusion(
     elif last_solution["status"] == UNSATISFIABLE:
         outcome, reason = "OPTIMAL", f"no trail <={int(searched_weight)}"
     else:
-        outcome, reason = "STOPPED", f"{last_solution['status']} at <={int(searched_weight)}"
+        outcome, reason = "STOPPED", f"{_stop_cause(last_solution)} at <={int(searched_weight)}"
     _save_trail_search_conclusion(file_name, outcome, reason, best_solution, elapsed_time)
+
+
+def _stop_cause(solution):
+    """
+    Return why a step of a search gave neither SAT nor UNSAT: ``cutoff`` if it was cut off, ``crash`` if the solver
+    failed, else its status.
+    """
+    return {"timeout": "cutoff", "crash": "crash"}.get(solution.get("unknown_reason"), solution["status"])
 
 
 # a SystemExit rather than an Exception, so that no `except Exception` can stop the exit

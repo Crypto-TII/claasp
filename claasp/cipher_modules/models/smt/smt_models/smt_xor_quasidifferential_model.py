@@ -25,6 +25,7 @@ from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
     integer_to_bit_list,
+    is_satisfiable,
     set_component_solution,
     set_fixed_variables,
 )
@@ -38,6 +39,7 @@ from claasp.name_mappings import (
     LINEAR_LAYER,
     MIX_COLUMN,
     PERMUTATION_COMPONENT,
+    SATISFIABLE,
     SBOX,
     WORD_OPERATION,
     XOR_QUASIDIFFERENTIAL,
@@ -1275,7 +1277,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         total_time = solution["solving_time_seconds"]
         max_memory = solution["memory_megabytes"]
 
-        while solution["total_weight"] is None:
+        while not is_satisfiable(solution):
             current_weight += 1
             start_building_time = time.time()
             self.build_xor_quasidifferential_trail_model(weight=current_weight, fixed_variables=fixed_values)
@@ -1391,8 +1393,11 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         These are exactly the components with a nontrivial QDT: Sbox, AND, OR, MODADD and MODSUB.
         Every other currently-implemented component (XOR, NOT, LinearLayer, Permutation, Rotate,
-        Shift, MixColumn, CipherOutput, IntermediateOutput, Constant) is deterministic given its
-        inputs on both the difference and the mask side, so blocking it would be redundant.
+        Shift, MixColumn, CipherOutput, IntermediateOutput, Constant) is deterministic, forwards on
+        the difference side and backwards on the mask side, so blocking it would be redundant.
+
+        A nonlinear component is not deterministic backwards on the mask side: its input masks are
+        free given its output mask. ``_blocking_clause_operands`` therefore blocks them as well.
 
         INPUT:
 
@@ -1421,8 +1426,16 @@ class SmtXorQuasidifferentialModel(SmtModel):
         """
         Return the literals of a blocking clause excluding exactly the trail in ``solution``.
 
-        They are the primary input boundary (difference AND mask, via ``_qdt_get_operands``) plus
-        every nonlinear component's own difference and mask.
+        They are the primary input boundary (difference AND mask, via ``_qdt_get_operands``), every
+        nonlinear component's own difference and mask, and the masks on its inputs.
+
+        The differences follow forwards from the inputs and the outputs of the nonlinear components.
+        The masks follow backwards, from the consumers of each wire: a linear component's input mask
+        from its output mask, a forked wire's mask from the masks of its branches, a nonlinear
+        component's input masks from nothing, since they are free. Without them, two trails that
+        differ only in how the masks of a forked wire are split between its consumers would be
+        taken for one: in Simon, where both operands of the bitwise-and are rotations of the same
+        word, every trail whose operand masks cancel on that word would be lost.
 
         INPUT:
 
@@ -1436,12 +1449,13 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: smt.build_xor_quasidifferential_trail_model(weight=0)
             sage: solution = smt.solve('xor_quasidifferential')
             sage: len(smt._blocking_clause_operands(solution))
-            56
+            64
 
         The 48 literals of the primary inputs, plus difference and mask of the one 4-bit modular
-        addition.
+        addition and the masks of its two 4-bit inputs.
         """
         operands = self._qdt_get_operands(solution)
+        assignment = solution["qdt_variable_assignment"]
 
         for component in self._cipher.all_components():
             if self._is_nonlinear_component(component):
@@ -1449,6 +1463,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
                     self._excluding_literals(
                         component.id, solution["components_values"][component.id], component.output_bit_size
                     )
+                )
+                operands.extend(
+                    utils.smt_not(bit_id) if assignment.get(bit_id, False) else bit_id
+                    for bit_id in self._qdt_input_bit_ids(component)
                 )
 
         return operands
@@ -1462,10 +1480,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
         Mirrors SmtXorDifferentialModel.find_all_xor_differential_trails_with_fixed_weight. A
         quasidifferential trail is fully determined by its primary-input boundary (difference AND
         mask -- see ``_qdt_get_operands``) together with the specific transition chosen at each
-        NONLINEAR component (Sbox, AND, OR, MODADD, MODSUB -- see ``_is_nonlinear_component``).
-        Every other component (XOR, LinearLayer, Permutation, Rotate, MixColumn, ...) is fully
-        deterministic given its inputs, on both the difference and the mask side, so it contributes
-        no extra degrees of freedom to block on.
+        NONLINEAR component (Sbox, AND, OR, MODADD, MODSUB -- see ``_is_nonlinear_component``),
+        input masks included. Every other component (XOR, LinearLayer, Permutation, Rotate,
+        MixColumn, ...) is fully deterministic, forwards on the difference side and backwards on the
+        mask side, so it contributes no extra degrees of freedom to block on.
 
         INPUT:
 
@@ -1615,7 +1633,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         )
         characteristic = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-        if characteristic["total_weight"] is None:
+        if not is_satisfiable(characteristic):
             raise ValueError(
                 f"No characteristic of weight {fixed_weight} satisfies fixed_values with zero masks: "
                 "the basis exists only at the weight of the characteristic."
@@ -1638,7 +1656,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
             self._model_constraints = model + outside_span + constants.MODEL_SUFFIX
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-            if solution["total_weight"] is None:
+            if not is_satisfiable(solution):
                 break
 
             masks = solution["qdt_variable_assignment"]
@@ -1856,7 +1874,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         self._model_constraints = model + constants.MODEL_SUFFIX
         solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             characteristics.append(solution)
             model.append(utils.smt_assert(utils.smt_or(self._blocking_clause_operands(solution))))
             self._model_constraints = model + constants.MODEL_SUFFIX
@@ -2404,7 +2422,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         started_at = time.time()
         solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             solution["building_time_seconds"] = building_time
             solutions.append(solution)
 
@@ -2649,7 +2667,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         return constraints
 
-    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT):
+    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, allow_unknown=False):
         """
         Solve, and attach the raw variable assignment to the solution.
 
@@ -2664,6 +2682,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         - ``model_type`` -- **string**; the model to solve, ``'xor_quasidifferential'``
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+        - ``allow_unknown`` -- **boolean** (default: `False`); as in :py:meth:`SmtModel.solve`
 
         EXAMPLES::
 
@@ -2681,12 +2700,12 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: 'qdt_variable_assignment' in solution
             True
         """
-        solution = super().solve(model_type, solver_name=solver_name)
+        solution = super().solve(model_type, solver_name=solver_name, allow_unknown=allow_unknown)
 
-        if solution["total_weight"] is None:
-            solution["qdt_variable_assignment"] = {}
-        else:
+        if solution["status"] == SATISFIABLE:
             solution["qdt_variable_assignment"] = dict(getattr(self, "_variable2value", {}))
+        else:
+            solution["qdt_variable_assignment"] = {}
 
         return solution
 

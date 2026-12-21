@@ -8,6 +8,7 @@ import pytest
 from claasp.cipher_modules.models.sat.sat_models.sat_differential_linear_model import SatDifferentialLinearModel
 from claasp.cipher_modules.models.sat.solvers import CADICAL_EXT
 from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
     differential_linear_checker_for_block_cipher_single_key,
     forecast_file_name,
     integer_to_bit_list,
@@ -18,7 +19,7 @@ from claasp.ciphers.block_ciphers.aradi_block_cipher_sbox import AradiBlockCiphe
 from claasp.ciphers.block_ciphers.simeck_block_cipher import SimeckBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, ChachaPermutation
-from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE
+from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, OPTIMAL_SOLUTION, SATISFIABLE, SATISFIED
 
 
 def test_differential_linear_trail_with_fixed_weight_6_rounds_speck():
@@ -157,7 +158,7 @@ def test_lowest_differential_linear_trail_with_log_6_rounds_speck(tmp_path, monk
             log_content = f.read()
         forecast_left = path.exists(forecast_file_name(log_file_name))
     finally:
-        for file_name in (log_file_name, forecast_file_name(log_file_name)):
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
                 remove(file_name)
 
@@ -269,8 +270,9 @@ def test_lowest_differential_linear_trail_from_above_with_log_6_rounds_speck(tmp
         with open(log_file_name) as f:
             log_content = f.read()
     finally:
-        if path.exists(log_file_name):
-            remove(log_file_name)
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
 
     assert trail["total_weight"] == lowest_weight
     log_lines = log_content.splitlines()
@@ -793,3 +795,42 @@ def test_diff_lin_aradi():
     )
     abs_corr = abs(corr)
     assert abs(math.log(abs_corr, 2)) < 8
+
+
+def _cut_off_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) give a run cut off: UNKNOWN, with no trail."""
+    solve = model.solve
+    calls = []
+
+    def solve_cut_off(*args, **kwargs):
+        calls.append(kwargs)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status="UNKNOWN", unknown_reason="timeout", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_cut_off)
+    return calls
+
+
+# Goal: with a cut-off time long enough, the search is the exact search from above and proves the lowest weight; when
+# a run is cut off, it returns the best trail found, not proved to have the lowest weight.
+def test_search_xor_differential_linear_trail_down_to_weight_with_time_cutoff_6_rounds_speck(monkeypatch):
+    _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
+    lowest_weight = 10
+
+    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+        0, 60, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2
+    )
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, OPTIMAL_SOLUTION)
+    assert trail["total_weight"] == lowest_weight
+    assert trail["test_name"] == "search_xor_differential_linear_trail_down_to_weight_with_time_cutoff"
+
+    calls = _cut_off_at_call(monkeypatch, sat_heterogeneous_model, 2)
+    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+        0, 60, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2, start_weight=lowest_weight + 4
+    )
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert lowest_weight <= trail["total_weight"] <= lowest_weight + 4
+    assert len(calls) == 2
+    assert all(kwargs["timeout_in_seconds"] == 60 and kwargs["allow_unknown"] for kwargs in calls)

@@ -27,7 +27,7 @@ from claasp.cipher_modules.models.sat.sat_models.sat_truncated_xor_differential_
 )
 from claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model import SatXorDifferentialModel
 from claasp.cipher_modules.models.sat.utils import utils as sat_utils
-from claasp.cipher_modules.models.utils import set_component_solution
+from claasp.cipher_modules.models.utils import is_satisfiable, set_component_solution
 
 
 class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, SatTruncatedXorDifferentialModel):
@@ -343,7 +343,7 @@ class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, Sat
         total_time = solution["solving_time_seconds"]
         max_memory = solution["memory_megabytes"]
 
-        while solution["total_weight"] is None:
+        while not is_satisfiable(solution):
             current_weight += 1
             start_building_time = time.time()
             self.build_xor_probabilistic_truncated_differential_model(current_weight)

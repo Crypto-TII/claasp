@@ -46,6 +46,11 @@ XOR_QUASIDIFFERENTIAL = "xor_quasidifferential"
 # cipher inverse
 CIPHER_INVERSE_SUFFIX = "_inverse"
 
+# the "solver_status" of a search for the lowest weight trail that may stop before proving it (as in MiniZinc):
+# the trail is proved to have the lowest weight, or it is only a trail (its "status" is SATISFIABLE in both cases)
+OPTIMAL_SOLUTION = "OPTIMAL_SOLUTION"
+SATISFIED = "SATISFIED"
+
 # models
 SATISFIABLE = "SATISFIABLE"
 UNSATISFIABLE = "UNSATISFIABLE"
