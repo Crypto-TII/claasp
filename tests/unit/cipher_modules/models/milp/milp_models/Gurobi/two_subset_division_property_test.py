@@ -66,6 +66,8 @@ def test_unsupported_component_raises():
     with pytest.raises(NotImplementedError):
         milp.add_modmul_constraints(None)
     with pytest.raises(NotImplementedError):
+        milp.add_idea_modmul_constraints(None)
+    with pytest.raises(NotImplementedError):
         milp.add_variable_rotate_constraints(None)
     with pytest.raises(NotImplementedError):
         milp.add_variable_shift_constraints(None)
