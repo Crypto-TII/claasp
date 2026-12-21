@@ -971,6 +971,87 @@ class MilpMonomialPredictionModel:
 
         self._model.update()
 
+    def add_idea_modmul_constraints(self, component):
+        """
+        Monomial prediction of the IDEA multiplication modulo ``2^n + 1``, where the word 0 stands for ``2^n``.
+        It is the exact circuit of ``z = (lo - hi + [lo < hi]) mod 2^n``, where ``lo + 2^n hi`` is the full product of
+        ``x + 2^n [x = 0]`` and ``y + 2^n [y = 0]``: since ``2^n = -1`` modulo ``2^n + 1``, the product is ``lo - hi``,
+        and adding ``2^n + 1`` when it is negative adds 1 modulo ``2^n``.
+        """
+        n = component.output_bit_size
+        if component.description[1:] != [2, 2**n + 1]:
+            raise NotImplementedError("add_idea_modmul_constraints: only two operands modulo 2^n + 1")
+        output_vars = self.get_output_vars(component)
+        input_vars_concat = self.get_input_vars(component)
+        self.set_as_used_variables(input_vars_concat + output_vars)
+        tag = f"ideamodmul_{component.id}"
+        x = list(reversed(input_vars_concat[:n]))  # index 0 is the LSB
+        y = list(reversed(input_vars_concat[n:]))
+        z = list(reversed(output_vars))
+
+        # products x_i y_j of the n + 1 digits: the AND rule makes p[i][j] a copy of x_i and of y_j
+        p = [[self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_p_{i}_{j}") for j in range(n + 1)]
+             for i in range(n + 1)]
+        self._add_idea_operand_copies(x, p, f"{tag}_x")
+        self._add_idea_operand_copies(y, [list(column) for column in zip(*p)], f"{tag}_y")
+
+        # full product on 2n + 1 bits, the sum of the rows p[k - j][j] 2^k
+        product = [p[k][0] if k <= n else None for k in range(2 * n + 1)]
+        for j in range(1, n + 1):
+            row = [p[k - j][j] if 0 <= k - j <= n else None for k in range(2 * n + 1)]
+            product, _ = self._add_ripple_adder_constraints(product, row, None, f"{tag}_row_{j}")
+
+        # lo - hi = lo + NOT hi + 1 on n + 1 bits: a constant 1 is a free variable and NOT is out >= in
+        lo, hi = product[:n] + [None], product[n:]
+        not_hi = [self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_nothi_{k}") for k in range(n + 1)]
+        one = self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_one")
+        borrow = self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_borrow")
+        for h, not_h in zip(hi, not_hi):
+            self._model.addConstr(not_h >= h)
+        difference, no_borrow = self._add_ripple_adder_constraints(lo, not_hi, one, f"{tag}_sub", keep_carry=True)
+        self._model.addConstr(difference[n] == 0)
+        self._model.addConstr(borrow >= no_borrow)
+
+        total, _ = self._add_ripple_adder_constraints(difference[:n], [borrow] + [None] * (n - 1), None, f"{tag}_add")
+        for z_k, total_k in zip(z, total):
+            self._model.addConstr(z_k == total_k)
+        self._model.update()
+
+    def _add_idea_operand_copies(self, bits, uses, tag):
+        # digit n is [x = 0], the AND of the NOT bits: AND makes all its inputs equal to its output, NOT is out >= in
+        zero = self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_zero")
+        for i, bit in enumerate(bits):
+            test = self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_test_{i}")
+            self._add_copy_constraints(bit, uses[i] + [test])
+            self._model.addConstr(zero >= test)
+        self._add_copy_constraints(zero, uses[len(bits)])
+
+    def _add_copy_constraints(self, var, copies):
+        for copy in copies:
+            self._model.addConstr(var >= copy)
+        self._model.addConstr(sum(copies) >= var)
+
+    def _add_ripple_adder_constraints(self, a, b, carry, tag, keep_carry=False):
+        """
+        Exact MP of ``a + b + carry`` (index 0 is the LSB, ``None`` is a zero bit) by the full-adder rule
+        ``a_k + b_k + c_k = s_k + 2 c_{k+1}``. Returns the sum bits and the carry out, which is dropped (set to 0)
+        unless ``keep_carry``.
+        """
+        total = []
+        for k, (a_k, b_k) in enumerate(zip(a, b)):
+            terms = [v for v in (a_k, b_k, carry) if v is not None]
+            if len(terms) < 2:
+                total.append(terms[0] if terms else None)
+                carry = None
+                continue
+            s_k = self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_s_{k}")
+            carry = self._model.addVar(vtype=GRB.BINARY, name=f"{tag}_c_{k + 1}")
+            self._model.addConstr(sum(terms) == s_k + 2 * carry)
+            total.append(s_k)
+        if carry is not None and not keep_carry:
+            self._model.addConstr(carry == 0)
+        return total, carry
+
     def add_and_constraints(self, component):
         output_vars = self.get_output_vars(component)
         input_vars_concat = self.get_input_vars(component)
@@ -1220,6 +1301,8 @@ class MilpMonomialPredictionModel:
             self.add_or_constraints(component)
         elif op == "MODADD":
             self.add_modadd_constraints(component)
+        elif op == "IDEA_MODMUL":
+            self.add_idea_modmul_constraints(component)
         elif "MODMUL" in op:
             self.add_modmul_constraints(component)
         else:
