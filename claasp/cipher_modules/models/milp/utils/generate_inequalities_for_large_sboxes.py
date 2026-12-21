@@ -25,6 +25,7 @@ The logic minimizer espresso is required for this module. It is already installe
 import os
 import pickle
 import subprocess
+import tempfile
 
 from claasp.cipher_modules.models.milp import MILP_AUXILIARY_FILE_PATH
 
@@ -101,10 +102,23 @@ def get_dictionary_that_contains_inequalities_for_large_sboxes(analysis="differe
         else large_sboxes_xor_linear_inequalities_file_path
     )
 
-    read_file = open(file_path, "rb")
-    inequalities = pickle.load(read_file)
-    read_file.close()
-    return inequalities
+    with open(file_path, "rb") as read_file:
+        return pickle.load(read_file)
+
+
+def _write_inequalities_file(file_path, dictio):
+    """
+    Write ``dictio`` to ``file_path`` atomically: other processes (e.g. pytest workers) reading the file at the same
+    time see either the old content or the new one, never a truncated file.
+    """
+    file_descriptor, temporary_path = tempfile.mkstemp(dir=os.path.dirname(file_path), suffix=".tmp")
+    try:
+        with os.fdopen(file_descriptor, "wb") as write_file:
+            pickle.dump(dictio, write_file)
+        os.replace(temporary_path, file_path)
+    except BaseException:
+        os.remove(temporary_path)
+        raise
 
 
 def update_dictionary_that_contains_inequalities_for_large_sboxes(sbox, analysis="differential"):
@@ -115,10 +129,9 @@ def update_dictionary_that_contains_inequalities_for_large_sboxes(sbox, analysis
     )
 
     try:
-        read_file = open(file_path, "rb")
-        dictio = pickle.load(read_file)
-        read_file.close()
-    except OSError:
+        with open(file_path, "rb") as read_file:
+            dictio = pickle.load(read_file)
+    except (OSError, EOFError, pickle.UnpicklingError):
         dictio = {}
 
     if str(sbox) not in dictio.keys():
@@ -126,9 +139,7 @@ def update_dictionary_that_contains_inequalities_for_large_sboxes(sbox, analysis
         dict_product_of_sum = generate_product_of_sum_from_espresso(sbox, analysis)
         dictio[str(sbox)] = dict_product_of_sum
 
-        write_file = open(file_path, "wb")
-        pickle.dump(dictio, write_file)
-        write_file.close()
+        _write_inequalities_file(file_path, dictio)
 
 
 def delete_dictionary_that_contains_inequalities_for_large_sboxes(analysis="differential"):
@@ -137,6 +148,4 @@ def delete_dictionary_that_contains_inequalities_for_large_sboxes(analysis="diff
         if analysis == "differential"
         else large_sboxes_xor_linear_inequalities_file_path
     )
-    write_file = open(file_path, "wb")
-    pickle.dump({}, write_file)
-    write_file.close()
+    _write_inequalities_file(file_path, {})
