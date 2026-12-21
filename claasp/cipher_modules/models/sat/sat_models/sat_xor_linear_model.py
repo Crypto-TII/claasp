@@ -25,6 +25,7 @@ from claasp.cipher_modules.models.sat.utils.constants import INPUT_BIT_ID_SUFFIX
 from claasp.cipher_modules.models.utils import (
     get_bit_bindings,
     get_single_key_scenario_format_for_fixed_values,
+    is_satisfiable,
     join_and_sanitize_strings,
     set_component_solution,
     set_fixed_variables,
@@ -193,7 +194,7 @@ class SatXorLinearModel(SatTrailSearchModel):
         solution = self.solve(XOR_LINEAR, solver_name=solver_name, options=options)
         solution["building_time_seconds"] = end_building_time - start_building_time
         solutions_list = []
-        while solution["total_weight"] is not None:
+        while is_satisfiable(solution):
             solutions_list.append(solution)
             literals = []
             for component in solution["components_values"]:

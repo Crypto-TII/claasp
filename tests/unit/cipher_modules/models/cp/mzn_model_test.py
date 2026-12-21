@@ -523,9 +523,10 @@ def test_solve_external_reaching_the_time_limit_before_a_solution():
     Goal: MiniZinc stopped by its time limit before any solution gives an UNKNOWN result, no longer a SATISFIABLE one.
 
     Method: with a time limit of 1 ms, MiniZinc prints =====UNKNOWN=====, which gave a SATISFIABLE trail of weight 0
-    with no values; the result is now UNKNOWN, with no values and no weight.
+    with no values; the result is now UNKNOWN, with no values and no weight. The model of 22 rounds is large enough
+    that MiniZinc can never reach a solution within the limit, however fast the machine (3 rounds sometimes could).
     """
-    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=22)
     cp = MznXorDifferentialModel(speck)
     trail = cp.find_one_xor_differential_trail(solver_name="chuffed", timelimit=1, solve_external=True)
     assert trail["status"] == UNKNOWN

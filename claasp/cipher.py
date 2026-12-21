@@ -39,7 +39,7 @@ from claasp.cipher_modules.inverse_cipher import (
 from claasp.cipher_modules.models.algebraic.algebraic_model import AlgebraicModel
 from claasp.components.cipher_output_component import CipherOutput
 from claasp.compound_xor_differential_cipher import convert_to_compound_xor_cipher
-from claasp.name_mappings import CIPHER_INVERSE_SUFFIX, UNSATISFIABLE
+from claasp.name_mappings import CIPHER_INVERSE_SUFFIX
 from claasp.rounds import Rounds
 
 tii_path = inspect.getfile(claasp)
@@ -1756,7 +1756,7 @@ class Cipher:
         # The find_one_xor_*_trail methods of the SAT, SMT and CP models bound the trail weight by the smallest
         # input size by default, which would report every property whose trails are heavier as impossible. SAT and
         # SMT drop the bound with -1; CP needs a bound above the largest possible trail weight. MILP has no default.
-        from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+        from claasp.cipher_modules.models.utils import integer_to_bit_list, is_satisfiable, set_fixed_variables
 
         fixed_values = [
             set_fixed_variables(component_id, "equal", list(range(sizes[component_id])),
@@ -1770,8 +1770,8 @@ class Cipher:
         }.get(technique, {})
         solver_option = {} if solver is None else {"solver_name": solver}
         model = self.model(technique, f"xor_{type}")
-        status = getattr(model, f"find_one_xor_{type}_trail")(fixed_values, **bound, **solver_option)["status"]
-        return status != UNSATISFIABLE
+        # only UNSATISFIABLE proves the property impossible; a solver that did not decide raises
+        return is_satisfiable(getattr(model, f"find_one_xor_{type}_trail")(fixed_values, **bound, **solver_option))
 
     def zero_correlation_linear_search(self, technique="sat", solver=None, scenario="single-key", **options):
         """
