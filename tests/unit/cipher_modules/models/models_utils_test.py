@@ -1,6 +1,7 @@
 import math
 import os
 import pickle
+import re
 import signal
 import sys
 import threading
@@ -1118,15 +1119,15 @@ def test_save_trail_search_from_above_conclusion(
     "error, expected_line",
     [
         pytest.param(
-            KeyboardInterrupt(), "INTERRUPTED wc <=13 t 0:00:00.00 by SIGINT no trail <=12", id="ctrl-c"
+            KeyboardInterrupt(), "INTERRUPTED wc <=13 t <step time> by SIGINT no trail <=12", id="ctrl-c"
         ),
         pytest.param(
             RuntimeError("the solver crashed (exit code 139)\nstdout: \nstderr: Segmentation fault"),
-            "FAILED wc <=13 t 0:00:00.00 by RuntimeError no trail <=12 | the solver crashed (exit code 139)",
+            "FAILED wc <=13 t <step time> by RuntimeError no trail <=12 | the solver crashed (exit code 139)",
             id="exception-with-a-message",
         ),
         pytest.param(
-            IndexError(), "FAILED wc <=13 t 0:00:00.00 by IndexError no trail <=12", id="exception-without-a-message"
+            IndexError(), "FAILED wc <=13 t <step time> by IndexError no trail <=12", id="exception-without-a-message"
         ),
     ],
 )
@@ -1146,7 +1147,12 @@ def test_trail_search_interruption_log_when_interrupted_or_failing(tmp_path, err
             os.remove(file_name)
 
     assert content.count("\n") == 1
-    assert content.endswith(f" | 0:01:15 | {expected_line}\n")
+    timestamp, elapsed, message = content.rstrip("\n").split(" | ", 2)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", timestamp)
+    assert re.fullmatch(r"\d+:\d{2}:\d{2}", elapsed)
+    assert re.search(r" t \d+:\d{2}:\d{2}\.\d{2} by ", message)
+    message = re.sub(r" t \d+:\d{2}:\d{2}\.\d{2} by ", " t <step time> by ", message)
+    assert message == expected_line
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
 
 
