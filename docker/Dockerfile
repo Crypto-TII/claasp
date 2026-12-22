@@ -346,15 +346,15 @@ RUN cd espresso-logic-1.1 \
 ENV PATH="/opt/espresso-logic-1.1/bin:${PATH}"
 
 # Installing Cadical
-RUN wget https://github.com/arminbiere/cadical/archive/refs/tags/rel-1.5.3.tar.gz \
-    && tar -xf rel-1.5.3.tar.gz \
-    && rm rel-1.5.3.tar.gz
+RUN wget https://github.com/arminbiere/cadical/archive/refs/tags/rel-3.1.1.tar.gz \
+    && tar -xf rel-3.1.1.tar.gz \
+    && rm rel-3.1.1.tar.gz
 
-RUN cd cadical-rel-1.5.3 \
+RUN cd cadical-rel-3.1.1 \
     && ./configure \
     && make
 
-ENV PATH="/opt/cadical-rel-1.5.3/build:${PATH}"
+ENV PATH="/opt/cadical-rel-3.1.1/build:${PATH}"
 
 # Installing Yices
 # The build output directory name is derived from the host triple (e.g.
