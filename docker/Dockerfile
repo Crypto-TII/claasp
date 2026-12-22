@@ -275,6 +275,10 @@ RUN wget https://github.com/msoos/cryptominisat/archive/refs/tags/release/v5.19.
 
 ENV PATH="/opt/cryptominisat-release-v5.19.0/build/:${PATH}"
 
+# Installing pycryptosat (the CryptoMiniSat Python module, used by claasp and by the Sage SAT interface) with the
+# same version, instead of 5.8.0 of the python3-cryptominisat package
+RUN sage -pip install pycryptosat==5.19.0
+
 # Installing Kissat
 RUN wget https://github.com/arminbiere/kissat/archive/refs/tags/rel-4.0.5.tar.gz \
     && tar -xf rel-4.0.5.tar.gz \
