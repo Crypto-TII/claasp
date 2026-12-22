@@ -1038,8 +1038,7 @@ def test_aradi_weak_key_classes_of_a_differential_match_beyne_neyt_sajjad():
     Beyne, Neyt and Sajjad, ToSC 2026(3), Example 2: the 2-round differential of ARADI has two characteristics, with
     bases of dimension 1 and 3 whose key equations are the paper's conditions on the master key, through the real key
     schedule, and their weak-key classes overlap into 2^-7 + 2^-9 for 1/8 of the keys, 2^-7 for 3/8 and 0 for 1/2.
-    Only the ends of the differential are fixed, so the characteristics are found too. Yices is the fastest of the
-    three SMT solvers here (about 20 s, against about 45 s for Z3 and 40 s for MathSAT).
+    Only the ends of the differential are fixed, so the characteristics are found too.
     """
     published = ARADI_2_ROUNDS_QUASIDIFFERENTIAL
     aradi = AradiBlockCipherSBox(number_of_rounds=2)
