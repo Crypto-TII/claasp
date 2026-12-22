@@ -5,7 +5,8 @@ comes from, the published quasidifferential trails of a few characteristics, and
 trail, or its ends, into a model.
 
 The SAT and MILP models are tested on the same data. The module is imported as ``published_results``: as the tests are
-not packages, pytest puts the folder of ``tests/unit/cipher_modules/conftest.py``, where this module is, on the path.
+not packages, pytest puts the folder of ``tests/unit/cipher_modules/conftest.py``, where this module is, on the path,
+and ``tests/benchmark/conftest.py`` puts it there for the benchmarks.
 """
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
@@ -275,6 +276,19 @@ ARADI_2_ROUNDS_QUASIDIFFERENTIAL = {
         },
     ),
     "distribution": {0.0: (1, 2), 2.0**-7: (3, 8), 2.0**-7 + 2.0**-9: (1, 8)},  # probability: share of keys
+}
+
+# Beyne, Neyt, Sajjad, "Differential Cryptanalysis of ARADI", ToSC 2026(3) ([BNS2026]_), Example 1: a 5-round
+# characteristic of ARADI with key-averaged probability 2^-50, given as the differences a_0 before the first round and
+# a_i after round i. The w word is the most significant one, as in CLAASP. It has 2^8 deterministic quasidifferential
+# trails, spanned by 8 linearly independent ones, and its probability is 2^-42 for 1/256 of the keys and 0 for the
+# others. The benchmarks of the SAT and SMT quasidifferential models check it.
+ARADI_5_ROUNDS_QUASIDIFFERENTIAL = {
+    "states": (0x432800C5, 0x41000080, 0x40000000, 0x40800004, 0xC2C00485, 0x85F7EC63),
+    "weight": 50,
+    "basis_dimension": 8,
+    "weak_key_fraction": (1, 256),
+    "probability_in_class": 2.0**-42,
 }
 
 

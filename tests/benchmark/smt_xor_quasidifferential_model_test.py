@@ -1,50 +1,8 @@
 from fractions import Fraction
 
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
-from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.aradi_block_cipher_sbox import AradiBlockCipherSBox
-from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
-
-# Beyne, Neyt, Sajjad, "Differential Cryptanalysis of ARADI", ToSC 2026(3) ([BNS2026]_), Example 1: a 5-round
-# characteristic of ARADI with key-averaged probability 2^-50, given as the differences a_0 before the first round and
-# a_i after round i. The w word is the most significant one, as in CLAASP.
-ARADI_5_ROUNDS_CHARACTERISTIC = (0x432800C5, 0x41000080, 0x40000000, 0x40800004, 0xC2C00485, 0x85F7EC63)
-ARADI_5_ROUNDS_CHARACTERISTIC_WEIGHT = 50
-# It has 2^8 deterministic quasidifferential trails, spanned by 8 linearly independent ones, and its probability is
-# 2^-42 for 1/256 of the keys and 0 for the others.
-ARADI_5_ROUNDS_BASIS_DIMENSION = 8
-ARADI_5_ROUNDS_WEAK_KEY_FRACTION = Fraction(1, 256)
-ARADI_5_ROUNDS_PROBABILITY_IN_CLASS = 2.0**-42
-
-
-def _aradi_fixed_differences(aradi, states):
-    """
-    Fix the plaintext to ``states[0]``, each state output of round r to ``states[r + 1]`` and the key difference to 0.
-    """
-    block_bit_size = aradi.output_bit_size
-    fixed_values = [
-        set_fixed_variables(
-            INPUT_PLAINTEXT, "equal", range(block_bit_size), integer_to_bit_list(states[0], block_bit_size, "big")
-        ),
-        set_fixed_variables(INPUT_KEY, "equal", range(aradi.key_bit_size), (0,) * aradi.key_bit_size),
-    ]
-    for component in aradi.all_components():
-        # The cipher output adds the whitening key after the last round output, so both carry the last difference.
-        if (
-            component.description[0] in ("round_output", "cipher_output")
-            and component.output_bit_size == block_bit_size
-        ):
-            round_number = int(component.id.split("_")[-2])
-            fixed_values.append(
-                set_fixed_variables(
-                    component.id,
-                    "equal",
-                    range(block_bit_size),
-                    integer_to_bit_list(states[round_number + 1], block_bit_size, "big"),
-                )
-            )
-
-    return fixed_values
+from published_results import ARADI_5_ROUNDS_QUASIDIFFERENTIAL, fixed_state_differences
 
 
 def test_aradi_trail_basis_reproduces_the_weak_key_class_of_beyne_neyt_sajjad(benchmark):
@@ -66,19 +24,19 @@ def test_aradi_trail_basis_reproduces_the_weak_key_class_of_beyne_neyt_sajjad(be
     ``tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py`` tests the basis on
     Example 2 of the same paper, over 2 rounds, in about 20 s.
     """
-    aradi = AradiBlockCipherSBox(number_of_rounds=len(ARADI_5_ROUNDS_CHARACTERISTIC) - 1)
-    fixed_values = _aradi_fixed_differences(aradi, ARADI_5_ROUNDS_CHARACTERISTIC)
+    published = ARADI_5_ROUNDS_QUASIDIFFERENTIAL
+    aradi = AradiBlockCipherSBox(number_of_rounds=len(published["states"]) - 1)
     smt = SmtXorQuasidifferentialModel(aradi)
 
     basis = benchmark.pedantic(
         smt.find_deterministic_xor_quasidifferential_trail_basis,
-        args=(ARADI_5_ROUNDS_CHARACTERISTIC_WEIGHT,),
-        kwargs=dict(fixed_values=fixed_values),
+        args=(published["weight"],),
+        kwargs=dict(fixed_values=fixed_state_differences(aradi, published["states"])),
         rounds=1,
         iterations=1,
     )
 
-    assert basis["dimension"] == ARADI_5_ROUNDS_BASIS_DIMENSION
-    assert basis["key_rank"] == ARADI_5_ROUNDS_BASIS_DIMENSION
-    assert basis["weak_key_fraction"] == ARADI_5_ROUNDS_WEAK_KEY_FRACTION
-    assert basis["probability_in_class"] == ARADI_5_ROUNDS_PROBABILITY_IN_CLASS
+    assert basis["dimension"] == published["basis_dimension"]
+    assert basis["key_rank"] == published["basis_dimension"]
+    assert basis["weak_key_fraction"] == Fraction(*published["weak_key_fraction"])
+    assert basis["probability_in_class"] == published["probability_in_class"]
