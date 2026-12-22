@@ -266,25 +266,25 @@ RUN mkdir -p /usr/local/share/minizinc/solvers \
   '}' > /usr/local/share/minizinc/solvers/cp-sat.msc
 
 # Installing CryptoMiniSat
-RUN wget https://github.com/msoos/cryptominisat/archive/refs/tags/release/v5.14.7.tar.gz \
-    && tar -xf v5.14.7.tar.gz \
-    && rm v5.14.7.tar.gz \
-    && cd cryptominisat-release-v5.14.7 \
+RUN wget https://github.com/msoos/cryptominisat/archive/refs/tags/release/v5.19.0.tar.gz \
+    && tar -xf v5.19.0.tar.gz \
+    && rm v5.19.0.tar.gz \
+    && cd cryptominisat-release-v5.19.0 \
     && cmake -DENABLE_TESTING=OFF -DIPASIR=ON -B build -S . \
     && cmake --build build
 
-ENV PATH="/opt/cryptominisat-release-v5.14.7/build/:${PATH}"
+ENV PATH="/opt/cryptominisat-release-v5.19.0/build/:${PATH}"
 
 # Installing Kissat
-RUN wget https://github.com/arminbiere/kissat/archive/refs/tags/rel-4.0.4.tar.gz \
-    && tar -xf rel-4.0.4.tar.gz \
-    && rm rel-4.0.4.tar.gz \
-    && cd kissat-rel-4.0.4/ \
+RUN wget https://github.com/arminbiere/kissat/archive/refs/tags/rel-4.0.5.tar.gz \
+    && tar -xf rel-4.0.5.tar.gz \
+    && rm rel-4.0.5.tar.gz \
+    && cd kissat-rel-4.0.5/ \
     && ./configure \
     && cd build/ \
     && make
 
-ENV PATH="/opt/kissat-rel-4.0.4/build/:${PATH}"
+ENV PATH="/opt/kissat-rel-4.0.5/build/:${PATH}"
 
 # Installing Parkissat
 RUN wget -O parkissat.tar.gz https://github.com/songfu1983/ParKissat-RS/archive/refs/heads/master.tar.gz \
