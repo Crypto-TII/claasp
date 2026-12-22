@@ -291,6 +291,22 @@ ARADI_5_ROUNDS_QUASIDIFFERENTIAL = {
     "probability_in_class": 2.0**-42,
 }
 
+# Characteristics on which the SAT and SMT quasidifferential models are compared, given as the state differences
+# before the first round and after each round, with zero key differences (see fixed_state_differences).
+#
+# GIFT-64 without key schedule, the first 3 rounds of the characteristic of eprint 2025/1031, of weight 14. The S-box of
+# GIFT holds coefficients 3/8, not powers of two, on two of its differentials, which this characteristic avoids.
+GIFT64_3_ROUNDS_CHARACTERISTIC = {
+    "states": (0x0000000000000202, 0x0000000500000005, 0x0000000002020000, 0x0000005000000050),
+    "weight": 14,
+}
+# Skinny-64/64, 3 rounds: a characteristic of the best weight, 10 (SKINNY64_BEST_DIFFERENTIAL_TRAIL_WEIGHTS), as found
+# by the SAT XOR differential model.
+SKINNY64_3_ROUNDS_CHARACTERISTIC = {
+    "states": (0x0000C000000C00C0, 0x0000000000000800, 0x4000000000000000, 0x2000200000002000),
+    "weight": 10,
+}
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Fixed values putting a published trail, or its ends, into a model
