@@ -26,10 +26,6 @@ from claasp.cipher_modules.models.utils import get_bit_bindings
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
-    INPUT_KEY,
-    INPUT_PLAINTEXT,
-    INPUT_TWEAK,
-    INTERMEDIATE_OUTPUT,
     LINEAR_LAYER,
     MIX_COLUMN,
     SBOX,
@@ -45,29 +41,25 @@ class MznDifferentialLinearModel(MznModel):
     - top: XOR differential
     - middle: deterministic or probabilistic truncated XOR differential
     - bottom: XOR linear
+
+    A truncated top model tracks a truncated differential trail: each state
+    bit records whether the difference is zero, nonzero, or undetermined.
+    These models use the ``0..2`` state domain and constraints connecting the
+    top and middle parts. The top-model name MUST include ``"truncated"`` to identify this
+    behavior; the regular XOR-differential model uses the ``0..1`` domain.
     """
 
     _ALLOWED_TOP_MODELS = {
         "cp_xor_differential_propagation_constraints",
         "cp_probabilistic_truncated_xor_differential_constraints",
-        "cp_deterministic_truncated_xor_differential_constraints",
         "cp_deterministic_truncated_xor_differential_trail_constraints",
     }
 
     _ALLOWED_MIDDLE_MODELS = {
-        "cp_deterministic_truncated_xor_differential_constraints",
         "cp_probabilistic_truncated_xor_differential_constraints",
         "cp_deterministic_truncated_xor_differential_trail_constraints",
         "cp_truncated_xor_differential_linear_constraints",
     }
-
-    _TRUNCATED_TOP_MODELS = {
-        "cp_probabilistic_truncated_xor_differential_constraints",
-        "cp_deterministic_truncated_xor_differential_constraints",
-        "cp_deterministic_truncated_xor_differential_trail_constraints",
-    }
-
-    _DL_MIDDLE_MODEL = "cp_truncated_xor_differential_linear_constraints"
 
     _ALLOWED_WORD_OPERATIONS = {
         "MODADD",
@@ -98,7 +90,7 @@ class MznDifferentialLinearModel(MznModel):
         self.bottom_part_component_ids = set(bottom_part_components)
         self.top_part_component_ids = {
             component.id
-            for component in self._cipher.get_all_components()
+            for component in self._cipher.all_components()
             if component.id not in self.middle_part_component_ids | self.bottom_part_component_ids
         }
 
@@ -114,13 +106,13 @@ class MznDifferentialLinearModel(MznModel):
                 f"top_part_model should be one of {sorted(self._ALLOWED_TOP_MODELS)}"
             )
 
-        self.top_is_truncated = self.top_part_model in self._TRUNCATED_TOP_MODELS
-        self.middle_is_dl = self.middle_part_model == self._DL_MIDDLE_MODEL
+        # Truncated-differential models are identified by this API name marker.
+        self.top_is_truncated = "truncated" in self.top_part_model
+        # Middle-model names containing ``differential_linear`` use the DL part.
+        self.middle_is_dl = "differential_linear" in self.middle_part_model
 
-        # standard_differential_part defaults to True when top is bit-precise
-        # XOR-differential and False when top is truncated. Explicitly passed
-        # values still take precedence (so callers can pin the cipher-input
-        # domain independently if they need to).
+        # standard_differential_part defaults to True when top is a concrete
+        # XOR-differential and False when top is truncated.
         if standard_differential_part is None:
             self.standard_differential_part = not self.top_is_truncated
         else:
@@ -169,7 +161,7 @@ class MznDifferentialLinearModel(MznModel):
             raise ValueError(f"middle and bottom parts overlap: {sorted(overlap)}")
 
     def _validate_arx_only_cipher(self):
-        for component in self._cipher.get_all_components():
+        for component in self._cipher.all_components():
             if component.type in (SBOX, LINEAR_LAYER, MIX_COLUMN):
                 raise NotImplementedError("MznDifferentialLinearModel currently supports ARX ciphers only")
             if component.type == WORD_OPERATION and component.description[0] not in self._ALLOWED_WORD_OPERATIONS:
@@ -192,7 +184,7 @@ class MznDifferentialLinearModel(MznModel):
 
     def _component_model_entries(self):
         entries = []
-        for component in self._cipher.get_all_components():
+        for component in self._cipher.all_components():
             if component.id in self.bottom_part_component_ids:
                 model_type = "cp_xor_linear_mask_propagation_constraints"
             elif component.id in self.middle_part_component_ids:
@@ -208,7 +200,7 @@ class MznDifferentialLinearModel(MznModel):
         for input_name, bit_size in zip(self._cipher.inputs, self._cipher.inputs_bit_size):
             declarations.append(f"array[0..{bit_size - 1}] of var {input_domain}: {input_name};")
 
-        for component in self._cipher.get_all_components():
+        for component in self._cipher.all_components():
             if component.type == CONSTANT:
                 continue
 
@@ -387,7 +379,7 @@ class MznDifferentialLinearModel(MznModel):
 
         A wire in the TOP (truncated-difference) part whose value also branches
         into the BOTTOM (linear) network is a straddling COPY: one branch feeds
-        the middle bridge as a differential operand, the other carries a linear
+        the middle part as a differential operand, the other carries a linear
         mask into the bottom. The copy's (trivial) TDLT forbids a mask bit on an
         unknown difference bit:  top_diff[j] + bottom_input_mask[j] != 3.
 
@@ -525,7 +517,7 @@ class MznDifferentialLinearModel(MznModel):
         for cipher_input in self._cipher.inputs:
             output += f'"{cipher_input} = "++ show({cipher_input}) ++ "\\n" ++'
 
-        for component in self._cipher.get_all_components():
+        for component in self._cipher.all_components():
             probability_expr = self._component_probability_expression(component.id)
             probability_output = self._normalize_probability_expression_for_output(probability_expr)
             output += self._component_output_header(component)
@@ -533,7 +525,7 @@ class MznDifferentialLinearModel(MznModel):
             output = self._append_probability_output(output, output_probability)
 
         output += '"Trail weight = " ++ show(weight)'
-        # Emit each DL-bridge bias residue AFTER "Trail weight". Variable name
+        # Emit each DL-part bias residue AFTER "Trail weight". Variable name
         # is <id>_bias_modp (NOT bias_modp_<id>): keeping the cipher component
         # id as a prefix would let the parser match "<id> " in this line and
         # misread the following stat lines as the component's weight.
@@ -558,7 +550,7 @@ class MznDifferentialLinearModel(MznModel):
         # Probability values are scaled by 100 in CP constraints. Use a model-dependent
         # bound from cipher bit-sizes instead of a fixed constant.
         max_component_bits = 0
-        for component in self._cipher.get_all_components():
+        for component in self._cipher.all_components():
             max_component_bits = max(max_component_bits, int(component.output_bit_size))
 
         max_input_bits = 0
@@ -756,7 +748,7 @@ class MznDifferentialLinearModel(MznModel):
         (``sum(array1d(output_mask)) >= 1``).
         """
         constraints = []
-        for component in self._cipher.get_all_components():
+        for component in self._cipher.all_components():
             if CIPHER_OUTPUT not in component.type:
                 continue
             if component.id in self.bottom_part_component_ids:
@@ -767,22 +759,15 @@ class MznDifferentialLinearModel(MznModel):
                 constraints.append(f"constraint sum({component.id}) >= 1;")
         return constraints
 
-    def _dl_bridge_concrete_diff_constraints(self):
-        """Force at least one concrete '1' bit (not 0, not '?') in the truncated
-        diffs feeding each DL bridge. Rules out the vacuous all-`?`/all-0 case
-        where the DL recursion is trivially satisfied (bias_modp = 4^n mod P).
+    def _dl_middle_part_concrete_diff_constraints(self):
+        """Require one concrete '1' among the truncated differences feeding
+        all DL middle components. This rules out the all-`?`/all-0 case where
+        the DL recursion is trivially satisfied (bias_modp = 4^n mod P).
 
-        The DL-bridge component method declares its truncated inputs as
-        ``pre_<id>_0, ..., pre_<id>_{num_add-1}`` (``var 0..2``); we count the
-        bits equal to 1 across that concatenation per bridge.
+        Each middle modular addition declares truncated inputs as
+        ``pre_<id>_0, ..., pre_<id>_{num_add-1}`` (``var 0..2``). The count
+        combines these arrays across all middle modular additions.
         """
-        # DL_BRIDGE_COMBINED_COUNT_v1: emit ONE combined count over the
-        # concatenation of pre_<id>_X arrays of ALL modadd bridges. The earlier
-        # per-bridge form was too strict (every bridge needed ≥1 must-be-1
-        # bit); the combined form only requires ≥1 must-be-1 across all bridge
-        # input bits, which is enough to rule out the all-`?`/all-0 vacuous
-        # solution while letting the optimiser concentrate active bits on one
-        # bridge.
         constraints = []
         all_arrays = []
         for middle_id in sorted(self.dl_middle_component_ids):
@@ -797,14 +782,12 @@ class MznDifferentialLinearModel(MznModel):
             constraints.append(f"constraint count({' ++ '.join(all_arrays)}, 1) >= 1;")
         return constraints
 
-    def _dl_bridge_output_mask_nonzero_constraint(self):
-        """Force at least one active bit in the combined linear output mask of
-        ALL bridge modadds merged together.
+    def _dl_middle_part_output_mask_nonzero_constraint(self):
+        """Require one active bit in the combined output masks of the middle
+        modular additions.
 
-        Without this, the solver can set every bridge output mask to 0, making
-        the middle part a no-op (the linear trail sees no difference from the
-        bridge) while still satisfying the per-bridge input and cipher-output
-        non-triviality constraints via degenerate solutions.
+        This prevents every middle output mask from being zero while the input
+        and cipher-output constraints are satisfied by a degenerate solution.
         """
         all_outputs = " ++ ".join(
             f"{mid}_o" for mid in sorted(self.dl_middle_component_ids)
@@ -828,8 +811,8 @@ class MznDifferentialLinearModel(MznModel):
         branch_constraints = self._branch_xor_linear_constraints_for_bottom_part()
         copy_leak_constraints = self._top_to_bottom_copy_leak_constraints()
         ciphertext_mask_constraints = self._cipher_output_mask_nonzero_constraints()
-        dl_bridge_diff_constraints = self._dl_bridge_concrete_diff_constraints()
-        dl_bridge_output_mask_constraint = self._dl_bridge_output_mask_nonzero_constraint()
+        dl_middle_part_diff_constraints = self._dl_middle_part_concrete_diff_constraints()
+        dl_middle_part_output_mask_constraint = self._dl_middle_part_output_mask_nonzero_constraint()
 
         weight_declarations, weight_constraints = self._build_weight_constraints(weight)
 
@@ -844,8 +827,8 @@ class MznDifferentialLinearModel(MznModel):
         self._model_constraints.extend(branch_constraints)
         self._model_constraints.extend(copy_leak_constraints)
         self._model_constraints.extend(ciphertext_mask_constraints)
-        self._model_constraints.extend(dl_bridge_diff_constraints)
-        self._model_constraints.extend(dl_bridge_output_mask_constraint)
+        self._model_constraints.extend(dl_middle_part_diff_constraints)
+        self._model_constraints.extend(dl_middle_part_output_mask_constraint)
         self._model_constraints.extend(weight_constraints)
         self._model_constraints.extend(self._build_output_block(weight))
 
