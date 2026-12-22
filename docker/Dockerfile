@@ -73,7 +73,7 @@ ENV SOPLEX_HOME="/opt/soplex-release-716/build"
 # ("write jobserver: Bad file descriptor"), so LTO is turned off there. Native builds are unchanged.
 ARG BUILDPLATFORM
 ARG TARGETPLATFORM
-RUN wget https://github.com/ERGO-Code/HiGHS/releases/download/v1.15.1/source-archive.tar.gz \
+RUN wget https://github.com/ERGO-Code/HiGHS/releases/download/v1.16.1/source-archive.tar.gz \
     && tar -xf source-archive.tar.gz \
     && rm source-archive.tar.gz \
     && cd HiGHS \
