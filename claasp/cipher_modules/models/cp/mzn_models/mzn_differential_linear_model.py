@@ -18,6 +18,7 @@
 import math
 import re
 import time as tm
+from typing import Optional
 
 from claasp.cipher_modules.models.cp.mzn_model import MznModel, SOLVE_SATISFY
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_linear_model import MznXorLinearModel
@@ -47,6 +48,11 @@ class MznDifferentialLinearModel(MznModel):
     These models use the ``0..2`` state domain and constraints connecting the
     top and middle parts. The top-model name MUST include ``"truncated"`` to identify this
     behavior; the regular XOR-differential model uses the ``0..1`` domain.
+
+    ``standard_differential_part`` controls the cipher-input difference domain.
+    ``True`` uses concrete bits (``0..1``), ``False`` allows unknown bits
+    (``0..2``), and ``None`` chooses according to ``top_part_model``: concrete
+    for the regular top model and truncated for a truncated top model.
     """
 
     _ALLOWED_TOP_MODELS = {
@@ -78,7 +84,7 @@ class MznDifferentialLinearModel(MznModel):
         cipher,
         list_of_components,
         middle_part_model="cp_probabilistic_truncated_xor_differential_constraints",
-        standard_differential_part=None,
+        standard_differential_part: Optional[bool] = None,
         top_part_model="cp_xor_differential_propagation_constraints",
     ):
         super().__init__(cipher)
@@ -676,9 +682,6 @@ class MznDifferentialLinearModel(MznModel):
         p_weight, middle_sum, q_weight, _ = (
             self._collect_differential_linear_component_weights(components_values)
         )
-        if self.middle_is_dl:
-            # Middle term dropped — see _build_weight_constraints (DL branch).
-            return round(p_weight + (2 * q_weight), 10)
         return round(p_weight + middle_sum + (2 * q_weight), 10)
 
     def _set_differential_linear_total_weight(self, solution):
