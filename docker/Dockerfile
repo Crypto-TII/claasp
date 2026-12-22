@@ -438,6 +438,14 @@ RUN printf '%s\n' \
 COPY docker/install_gecode.sh /usr/local/bin/install-gecode
 RUN bash /usr/local/bin/install-gecode
 
+# Installing z3 5.5.0 (the default SMT solver) on amd64 in /usr/local/bin, before the z3 4.8.12 package in the PATH.
+# z3 5 needs CMake 3.26 to build, newer than the one of Ubuntu 22.04, so the executable comes from the official
+# z3-solver wheel. arm64 keeps the package: the arm64 wheel needs glibc 2.38, newer than the one of Ubuntu 22.04.
+RUN if [ "$TARGETARCH" != "arm64" ]; then \
+        sage -pip install z3-solver==5.5.0.0 \
+        && z3 --version | grep -q "5.5.0"; \
+    fi
+
 
 FROM claasp-base AS claasp-lib
 
