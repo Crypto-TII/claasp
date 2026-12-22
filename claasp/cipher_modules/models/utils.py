@@ -340,21 +340,6 @@ def set_fixed_variables(component_id, constraint_type, bit_positions, bit_values
     }
 
 
-def set_count_constraint(component_id, target_value, operator, threshold, bit_positions=None):
-    """Return a dict for a count-aggregate constraint on a component's truncated array.
-    Encodes:   count(<component_id>, <target_value>)  <operator>  <threshold>
-    Used inside MznDifferentialLinearModel to cap '?' bits at a boundary."""
-    if operator not in ('=', '!=', '<', '<=', '>', '>='):
-        raise ValueError(f"operator must be in {{'=', '!=', '<', '<=', '>', '>='}}, got {{operator!r}}")
-    return {
-        'component_id':    component_id,
-        'constraint_type': 'count',
-        'target_value':    int(target_value),
-        'operator':        operator,
-        'threshold':       int(threshold),
-        'bit_positions':   bit_positions,
-    }
-
 def join_and_sanitize_strings(l):
     """
     Join a list of strings using ``_`` and sanitize the resulting string so that it only
