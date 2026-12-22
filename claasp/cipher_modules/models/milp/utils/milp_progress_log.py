@@ -224,7 +224,8 @@ PROGRESS_LOG_SOLVERS = tuple(_PROGRESS_PARSERS)
 
 class _HighsImprovingSolutions:
     # HiGHS appends each improving solution to a file, as a block "Objective <value>", "# Columns <-n>" followed by
-    # the n nonzero variables (sparse format); the file is read incrementally, and only complete blocks are returned
+    # the n nonzero variables (sparse format; HiGHS 1.16 writes "# Columns <-n> sparse"); the file is read
+    # incrementally, and only complete blocks are returned
     def __init__(self, base_path):
         self.file_path = f"{base_path}_improving.sol"
         self._options_file_path = f"{base_path}_highs_options.txt"
@@ -258,7 +259,7 @@ class _HighsImprovingSolutions:
             if not (lines[start].startswith("Objective") and lines[start + 1].startswith("# Columns")):
                 start += 1
                 continue
-            end = start + 2 + abs(int(lines[start + 1].split()[-1]))
+            end = start + 2 + abs(int(lines[start + 1].split()[2]))
             if end > len(lines) - 1:
                 break
             solutions.append((float(lines[start].split()[-1]), "\n".join(lines[start + 2 : end])))

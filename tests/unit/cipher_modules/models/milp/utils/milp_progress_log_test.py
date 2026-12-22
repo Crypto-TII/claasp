@@ -136,6 +136,20 @@ def test_highs_improving_solutions_are_read_incrementally():
                 os.remove(file_path)
 
 
+def test_highs_improving_solutions_are_read_in_the_format_of_highs_1_16():
+    # HiGHS 1.16 ends the line with the number of nonzero variables with "sparse"
+    improving_solutions = _HighsImprovingSolutions(f"highs_improving_solutions_1_16_test_{time.time()}")
+    try:
+        improving_solutions.solver_command_arguments()
+        with open(improving_solutions.file_path, "w") as solutions_file:
+            solutions_file.write("Objective 9\n# Columns -3 sparse\nx 1 0\ny 1 1\nz 1 2\n")
+        assert improving_solutions.read_new_solutions() == [(9.0, "x 1 0\ny 1 1\nz 1 2")]
+    finally:
+        for file_path in improving_solutions.file_paths():
+            if os.path.exists(file_path):
+                os.remove(file_path)
+
+
 def test_gurobi_improving_solutions_are_read_when_complete():
     base_path = f"gurobi_improving_solutions_test_{time.time()}"
     improving_solutions = _GurobiImprovingSolutions(base_path)
