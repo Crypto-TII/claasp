@@ -14,14 +14,14 @@ class MznDifferentialTruncatedLinearModel(MznModel):
 
     def build_differential_truncated_linear_trail_model(self, fixed_values=[]):
         component_and_model_types = []
-        self.added_component_ids = set() 
+        self.added_component_ids = set()
         operation_types = ["MODADD", "ROTATE", "XOR"]
         component_types = [CONSTANT, INTERMEDIATE_OUTPUT, CIPHER_OUTPUT, WORD_OPERATION]
 
         fixed_constraints = []
         if fixed_values:
             fixed_constraints = self.fix_variables_value_constraints(fixed_values)
-        
+
         for component in self._cipher.get_all_components():
             operation = component.description[0]
             if component.type not in component_types or (
@@ -36,7 +36,7 @@ class MznDifferentialTruncatedLinearModel(MznModel):
                 self.added_component_ids.add(component.id)
 
         self.build_generic_cp_model_from_dictionary(
-            component_and_model_types, 
+            component_and_model_types,
             fixed_variables=fixed_values
         )
 
