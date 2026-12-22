@@ -254,6 +254,29 @@ SIMON32_6_ROUNDS_QUASIDIFFERENTIAL = {
     "strongest_groups_signs": (1, -1, -1, 1),
 }
 
+# Beyne, Neyt, Sajjad, "Differential Cryptanalysis of ARADI", ToSC 2026(3) ([BNS2026]), Example 2: the 2-round
+# differential a0 -> a2 of ARADI, with the real key schedule. It has two characteristics. The first, of key-averaged
+# probability 2^-8, has two deterministic trails: (1 - (-1)^(K1 + K2)) 2^-8. The second, of key-averaged probability
+# 2^-12, has eight: (1 + (-1)^K1) (1 - (-1)^K2) (1 + (-1)^K3) 2^-12. So the differential has probability 2^-7 + 2^-9
+# for 2^253 keys, 2^-7 for 3 * 2^253 keys and 0 for the other 2^255. The key bits k_j are numbered as in the paper,
+# from 0 to 255 (see aradi_paper_key_mask), and each condition is (key bits, value of their sum).
+ARADI_2_ROUNDS_QUASIDIFFERENTIAL = {
+    "input_difference": 0x00000000800010000000000080001000,
+    "output_difference": 0x82801140000000000080104000000000,
+    "characteristics": (
+        {"weight": 8, "weak_key_conditions": (((163, 182, 239, 252), 1),)},  # K1 + K2 = 1
+        {
+            "weight": 12,
+            "weak_key_conditions": (
+                ((163, 182), 0),  # K1 = 0
+                ((239, 252), 1),  # K2 = 1
+                ((129, 148, 160, 179, 201, 220, 224, 243), 0),  # K3 = 0
+            ),
+        },
+    ),
+    "distribution": {0.0: (1, 2), 2.0**-7: (3, 8), 2.0**-7 + 2.0**-9: (1, 8)},  # probability: share of keys
+}
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Fixed values putting a published trail, or its ends, into a model
@@ -417,6 +440,20 @@ def fixed_state_differences(cipher, states):
             fixed_values.append(set_fixed_variables(input_id, "equal", range(bit_size), (0,) * bit_size))
 
     return fixed_values
+
+
+def aradi_paper_key_mask(bits):
+    """
+    The mask, as an integer of the 256-bit ARADI key input, of the key bits ``bits`` numbered as in [BNS2026]: k_j is
+    the bit j mod 32 of the key word K_(j div 32), counted from the most significant bit of the word, and CLAASP places
+    K_i at the bits 32 (7 - i) to 32 (8 - i) - 1 of the key input (``get_key_word_bit_indexes``).
+    """
+    mask = 0
+    for bit in bits:
+        position = 32 * (7 - bit // 32) + bit % 32  # from the most significant bit of the key input
+        mask |= 1 << (255 - position)
+
+    return mask
 
 
 def simon32_states_from_and_differences(and_differences):

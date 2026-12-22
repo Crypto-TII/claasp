@@ -9,9 +9,10 @@ from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model impo
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import (
     SmtXorQuasidifferentialModel,
 )
-from claasp.cipher_modules.models.smt.solvers import Z3_EXT
+from claasp.cipher_modules.models.smt.solvers import YICES_EXT, Z3_EXT
 from claasp.cipher_modules.models.smt.utils import constants
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+from claasp.ciphers.block_ciphers.aradi_block_cipher_sbox import AradiBlockCipherSBox
 from claasp.ciphers.block_ciphers.des_block_cipher import DESBlockCipher
 from claasp.ciphers.block_ciphers.gift_sbox_block_cipher import GiftSboxBlockCipher
 from claasp.ciphers.block_ciphers.rectangle_block_cipher import RectangleBlockCipher
@@ -21,11 +22,13 @@ from claasp.ciphers.toys.heys_block_cipher import HeysBlockCipher
 from claasp.ciphers.toys.toyspn1 import ToySPN1
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, XOR_QUASIDIFFERENTIAL
 from published_results import (
+    ARADI_2_ROUNDS_QUASIDIFFERENTIAL,
     RECTANGLE_3_ROUNDS_QUASIDIFFERENTIAL,
     SIMON32_6_ROUNDS_QUASIDIFFERENTIAL,
     SPECK32_6_ROUNDS_QUASIDIFFERENTIAL,
     SPECK32_8_ROUNDS_QUASIDIFFERENTIAL,
     SPECK64_7_ROUNDS_QUASIDIFFERENTIAL,
+    aradi_paper_key_mask,
     fixed_state_differences,
     rectangle_paper_bits,
     rectangle_paper_state,
@@ -996,3 +999,51 @@ def test_simon32_average_probability_matches_beyne_rijmen():
 
     assert not result["truncated"]
     assert result["estimated_probability"] == 2.0 ** -published["average_weight"]
+
+
+def _span(equations):
+    """Every sum of the key equations ``(mask, value)``: the equations they imply, the same for any basis of them."""
+    span = {(0, 0)}
+    for mask, value in equations:
+        span |= {(other ^ mask, other_value ^ value) for other, other_value in span}
+
+    return span
+
+
+def test_aradi_weak_key_classes_of_a_differential_match_beyne_neyt_sajjad():
+    """
+    Beyne, Neyt and Sajjad, ToSC 2026(3), Example 2: the 2-round differential of ARADI has two characteristics, with
+    bases of dimension 1 and 3 whose key equations are the paper's conditions on the master key, through the real key
+    schedule, and their weak-key classes overlap into 2^-7 + 2^-9 for 1/8 of the keys, 2^-7 for 3/8 and 0 for 1/2.
+    Only the ends of the differential are fixed, so the characteristics are found too. Yices is the fastest of the
+    three SMT solvers here (about 20 s, against about 45 s for Z3 and 40 s for MathSAT).
+    """
+    published = ARADI_2_ROUNDS_QUASIDIFFERENTIAL
+    aradi = AradiBlockCipherSBox(number_of_rounds=2)
+    fixed_values = [
+        set_fixed_variables(
+            INPUT_PLAINTEXT, "equal", range(128), integer_to_bit_list(published["input_difference"], 128, "big")
+        ),
+        set_fixed_variables(INPUT_KEY, "equal", range(256), (0,) * 256),
+    ] + [
+        set_fixed_variables(
+            component.id, "equal", range(128), integer_to_bit_list(published["output_difference"], 128, "big")
+        )
+        for component in aradi.components_in_round(1)
+        if component.description[0] in ("round_output", "cipher_output") and component.output_bit_size == 128
+    ]
+
+    result = SmtXorQuasidifferentialModel(aradi).estimate_fixed_key_probability_distribution(
+        12, fixed_values=fixed_values, solver_name=YICES_EXT
+    )
+
+    bases = sorted(result["bases"], key=lambda basis: basis["dimension"])
+    assert len(bases) == len(published["characteristics"])
+    for basis, characteristic in zip(bases, published["characteristics"]):
+        conditions = [(aradi_paper_key_mask(bits), value) for bits, value in characteristic["weak_key_conditions"]]
+        assert basis["dimension"] == basis["key_rank"] == len(conditions)
+        assert basis["probability_in_class"] == 2.0 ** (len(conditions) - characteristic["weight"])
+        assert _span(basis["key_equations"]) == _span(conditions)
+    assert result["distribution"] == {
+        probability: Fraction(*share) for probability, share in published["distribution"].items()
+    }
