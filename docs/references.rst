@@ -152,6 +152,12 @@
         Cryptology ePrint Archive, (2023), 181 : 
         https://eprint.iacr.org/2023/181.pdf
 
+.. [BGGGP2026]
+        Bellini E., Gerault D., Grados J., Garai H. K., Peyrin T. :
+        *Improved Differential-Linear Cryptanalysis for ARX Ciphers using a
+        Probabilistic Truncated Approach* : Cryptology ePrint Archive, Paper
+        2026/3319 (2026) : https://eprint.iacr.org/2026/3319.pdf
+
 .. [BJKL+2016]
         Beierle C., Jean J., Kölbl S., Leander G., Moradi A., Peyrin T., Sasaki Y.,
         Sasdrich P., Sim S.M. :

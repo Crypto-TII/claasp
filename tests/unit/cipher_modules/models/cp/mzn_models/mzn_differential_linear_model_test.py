@@ -18,6 +18,7 @@ from claasp.cipher_modules.models.utils import (
 from claasp.ciphers.block_ciphers.ballet_block_cipher import BalletBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.mac.siphash_mac import SiphashMAC
+from claasp.ciphers.permutations.chaskeypi_permutation import ChaskeyPiPermutation
 from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, ChachaPermutation
 from claasp.name_mappings import INPUT_KEY, INPUT_MESSAGE, INPUT_PLAINTEXT, SATISFIABLE, UNKNOWN
 
@@ -849,3 +850,189 @@ def test_optimal_differential_linear_trail_reaching_the_time_limit_before_a_solu
     assert trail["status"] == UNKNOWN
     assert trail["components_values"] == {}
     assert trail["total_weight"] is None
+
+
+def test_speck48_96_12_round_published_differential_linear_trail_cp_sat():
+    """Reproduce the Speck48/96 trail reported in [BGGGP2026]_."""
+
+    number_of_rounds = 12
+    speck = SpeckBlockCipher(
+        block_bit_size=48,
+        key_bit_size=96,
+        number_of_rounds=number_of_rounds,
+    )
+    middle_part_components = ["modadd_9_7"]
+    bottom_part_components = [
+        component.id
+        for round_number in range(9, number_of_rounds)
+        for component in speck.components_in_round(round_number)
+        if component.id not in middle_part_components
+    ]
+    model = MznDifferentialLinearModel(
+        speck,
+        {
+            "middle_part_components": middle_part_components,
+            "bottom_part_components": bottom_part_components,
+        },
+        # The public branch currently exposes the probabilistic truncated
+        # top model.  The private example uses its semi-deterministic variant.
+        top_part_model="cp_probabilistic_truncated_xor_differential_constraints",
+        middle_part_model="cp_truncated_xor_differential_linear_constraints",
+    )
+
+    def fixed_hex(component_id, value, bit_size):
+        return set_fixed_variables(
+            component_id=component_id,
+            constraint_type="equal",
+            bit_positions=range(bit_size),
+            bit_values=integer_to_bit_list(int(value, 16), bit_size, "big"),
+        )
+
+    fixed_values = [
+        fixed_hex("plaintext", "0052c0420050", 48),
+        fixed_hex("key", "000000000000000000000000", 96),
+        fixed_hex("cipher_output_11_12", "000809000808", 48),
+    ]
+    published_values = {
+        "intermediate_output_0_6": "000000100000000010000010000100100000001000000000",
+        "intermediate_output_1_12": "100100000000000000000000000000000001000000000000",
+        "intermediate_output_2_12": "000000001000000000000000000000000000000000000000",
+        "intermediate_output_3_12": "000000000000000010000000000000000000000010000000",
+        "intermediate_output_4_12": "100000000000000010000000100000000000010010000000",
+        "intermediate_output_5_12": "000000001000010010000000000000001010000010000100",
+        "intermediate_output_6_12": "100000001010000000000000100001011010010000100000",
+    }
+    for component_id, value in published_values.items():
+        fixed_values.append(
+            set_fixed_variables(
+                component_id=component_id,
+                constraint_type="equal",
+                bit_positions=range(48),
+                bit_values=[2 if bit == "2" else int(bit) for bit in value],
+            )
+        )
+
+    trail = model.find_one_differential_linear_trail_with_fixed_weight(
+        weight=31,
+        fixed_values=fixed_values,
+        solver_name=CPSAT,
+        num_of_processors=4,
+        solve_external=True,
+    )
+
+    assert trail["status"] == SATISFIABLE
+    def value_as_int(component_id):
+        value = trail["components_values"][component_id]["value"]
+        return int(value, 16) if value.startswith("0x") else int(value, 2)
+
+    assert value_as_int("plaintext") == 0x0052C0420050
+    assert value_as_int("cipher_output_11_12_o") == 0x000809000808
+
+
+@pytest.mark.parametrize(
+    "cipher,middle_round,middle_ids,input_difference,output_mask,weight_bound,state_pins",
+    [
+        (
+            ChaskeyPiPermutation(number_of_rounds=7.5),
+            8,
+            ("modadd_8_0", "modadd_8_4"),
+            0x04200008082000088100800581000084,
+            0x04281000100004180081A00100812100,
+            40,
+            {
+                "intermediate_output_0_7": "00000000000000000000010000000000000000000000000000000001000000010000000000000000100000001000000100000000000000000000010000000000",
+                "intermediate_output_1_7": "00000000000000000000000000000000000000000000000000000000000000001000000010000000000000000000000000000000100000000000000000000000",
+            },
+        ),
+        pytest.param(
+            # The balanced half-round structure also implements SipRound with
+            # these 64-bit SipHash rotation constants.
+            ChaskeyPiPermutation(number_of_rounds=7, word_size=64, rotations=(-13, -16, -21, -17, -32)),
+            8,
+            ("modadd_8_0", "modadd_8_4"),
+            0x2000000280040400200000020004000000004000440000000000000044000000,
+            0x40000000004C00000000800000060004000600070002800000000000004C0000,
+            33,
+            {
+                "intermediate_output_0_7": "".join(
+                    f"{int(word, 16):064b}"
+                    for word in (
+                        "8000040000000000",
+                        "0000400000000000",
+                        "0000400000000000",
+                        "0000040000000000",
+                    )
+                ),
+                "intermediate_output_1_7": "".join(
+                    f"{int(word, 16):064b}"
+                    for word in ("8000000000000000", "8000000000000000", "0000000000000000", "0000000000000000")
+                ),
+                "intermediate_output_2_7": "".join(
+                    f"{int(word, 16):064b}"
+                    for word in ("0000000000000000", "0000000000001000", "0000000000000000", "0000000000000000")
+                ),
+                "intermediate_output_3_7": "".join(
+                    f"{int(word, 16):064b}"
+                    for word in ("0000000000000000", "0000000020001000", "0000100000000000", "0000000000000000")
+                ),
+                "intermediate_output_4_7": "".join(
+                    f"{int(word, 16):064b}"
+                    for word in ("2000100000000000", "0000040022001000", "0000100000000000", "0000100000000000")
+                ),
+            },
+        ),
+    ],
+    ids=["chaskey_7_5_rounds", "siphash_7_rounds"],
+)
+def test_published_permutation_differential_linear_trail_cp_sat(
+    cipher, middle_round, middle_ids, input_difference, output_mask, weight_bound, state_pins
+):
+    """Check the Chaskey and SipHash trails reported in [BGGGP2026]_."""
+    block_size = cipher.output_bit_size
+    output_id = cipher.all_components_ids()[-1]
+    middle_ids = set(middle_ids)
+    assert middle_ids <= set(cipher.all_components_ids())
+    bottom_ids = [
+        component.id
+        for round_number in range(middle_round, cipher.number_of_rounds)
+        for component in cipher.components_in_round(round_number)
+        if component.id not in middle_ids
+    ]
+    model = MznDifferentialLinearModel(
+        cipher,
+        {"middle_part_components": sorted(middle_ids), "bottom_part_components": bottom_ids},
+        top_part_model="cp_probabilistic_truncated_xor_differential_constraints",
+        middle_part_model="cp_truncated_xor_differential_linear_constraints",
+    )
+    fixed_values = [
+        set_fixed_variables(
+            INPUT_PLAINTEXT, "equal", range(block_size),
+            integer_to_bit_list(input_difference, block_size, "big"),
+        ),
+        set_fixed_variables(
+            output_id, "equal", range(block_size),
+            integer_to_bit_list(output_mask, block_size, "big"),
+        ),
+    ]
+    for component_id, bits in state_pins.items():
+        assert len(bits) == block_size
+        fixed_values.append(
+            set_fixed_variables(component_id, "equal", range(block_size), [int(bit) for bit in bits])
+        )
+
+    trail = model.find_one_differential_linear_trail_with_fixed_weight(
+        weight=weight_bound,
+        fixed_values=fixed_values,
+        solver_name=CPSAT,
+        num_of_processors=4,
+        timelimit=600000,
+        solve_external=True,
+    )
+    assert trail["status"] == SATISFIABLE
+    assert float(trail["total_weight"]) <= weight_bound
+    def read_value(component_id):
+        value = trail["components_values"][component_id]["value"]
+        return int(value, 16) if value.startswith("0x") else int(value, 2)
+
+    assert read_value(INPUT_PLAINTEXT) == input_difference
+    assert read_value(f"{output_id}_o") == output_mask
