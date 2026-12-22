@@ -764,3 +764,28 @@ class Not(Component):
         return model._bit_moving_propagation_constraints(
             self, [(position, position) for position in range(self.output_bit_size)]
         )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of NOT for the SAT XOR quasidifferential model.
+
+        A translation leaves differences and masks unchanged (Theorem 3.2 (4) of [BR2022]_); its sign factor is
+        applied by ``compute_trail_sign``.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.not_cipher import NotCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: cipher = NotCipher()
+            sage: sat = SatXorQuasidifferentialModel(cipher)
+            sage: variables, clauses = cipher.component_from_id('not_0_0').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[4]
+            'qdt_not_0_0_0'
+        """
+        return model._bit_moving_propagation_constraints(
+            self, [(position, position) for position in range(self.output_bit_size)]
+        )

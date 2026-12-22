@@ -820,3 +820,36 @@ class CipherOutput(Component):
             variables,
             constraints,
         )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of CIPHER_OUTPUT (and INTERMEDIATE_OUTPUT) for the SAT XOR quasidifferential
+        model: the output copies both the differences and the masks it reads.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: speck = SpeckBlockCipher(number_of_rounds=2)
+            sage: sat = SatXorQuasidifferentialModel(speck)
+            sage: variables, clauses = speck.component_from_id('cipher_output_1_12').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[32]
+            'qdt_cipher_output_1_12_0'
+            sage: clauses[64]
+            'qdt_cipher_output_1_12_0 -qdt_xor_1_8_0_to_cipher_output_1_12'
+        """
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+        constraints = []
+        for output_bit_id, input_bit_id in zip(output_bit_ids, input_bit_ids):
+            constraints.extend(sat_utils.cnf_equivalent([output_bit_id, input_bit_id]))
+        for output_bit_id, input_bit_id in zip(qdt_output_bit_ids, qdt_input_bit_ids):
+            constraints.extend(sat_utils.cnf_equivalent([output_bit_id, input_bit_id]))
+
+        return output_bit_ids + qdt_output_bit_ids, constraints

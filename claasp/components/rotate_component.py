@@ -901,3 +901,33 @@ class Rotate(Component):
         return model._bit_moving_propagation_constraints(
             self, list(zip(range(self.output_bit_size), positions[-rotation:] + positions[:-rotation]))
         )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of ROTATE for the SAT XOR quasidifferential model.
+
+        A bit rotation is a permutation, so mask and difference propagate through the SAME rotation (Theorem 3.2 (5)
+        of [BR2022]_).
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.rotate_cipher import RotateCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: cipher = RotateCipher(bit_size=2, rotation_amount=1)
+            sage: sat = SatXorQuasidifferentialModel(cipher)
+            sage: variables, clauses = cipher.component_from_id('rot_0_0').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables
+            ['rot_0_0_0', 'rot_0_0_1', 'qdt_rot_0_0_0', 'qdt_rot_0_0_1']
+            sage: clauses[-2:]
+            ['qdt_rot_0_0_1 -qdt_plaintext_0', 'qdt_plaintext_0 -qdt_rot_0_0_1']
+        """
+        rotation = self._rotation_amount()
+        positions = list(range(self.input_bit_size))
+
+        return model._bit_moving_propagation_constraints(
+            self, list(zip(range(self.output_bit_size), positions[-rotation:] + positions[:-rotation]))
+        )

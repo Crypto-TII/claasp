@@ -28,6 +28,7 @@ from claasp.cipher_modules.models.milp.utils.generate_inequalities_for_xor_with_
 from claasp.cipher_modules.models.milp.utils.utils import espresso_pos_to_constraints
 from claasp.cipher_modules.models.sat.utils import constants
 from claasp.cipher_modules.models.sat.utils import utils as sat_utils
+from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import cnf_xor_chain
 from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.component import Component
 from claasp.input import Input
@@ -1584,6 +1585,51 @@ class Xor(Component):
             constraints,
         )
 
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of an n-ary XOR for the SAT XOR quasidifferential model.
+
+        XOR is linear (Theorem 3.2 of [BR2022]_): the output difference is the XOR of the input differences, with
+        weight 0, and all the masks meeting at the XOR are equal (the branching rule).
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.xor_cipher import XorCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: cipher = XorCipher(word_bit_size=2, number_of_inputs=2)
+            sage: sat = SatXorQuasidifferentialModel(cipher)
+            sage: variables, clauses = cipher.component_from_id('xor_0_0').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables
+            ['xor_0_0_0', 'xor_0_0_1', 'qdt_xor_0_0_0', 'qdt_xor_0_0_1']
+            sage: clauses[-4:]
+            ['qdt_plaintext_1 -qdt_xor_0_0_1',
+             'qdt_xor_0_0_1 -qdt_plaintext_1',
+             'qdt_key_1 -qdt_xor_0_0_1',
+             'qdt_xor_0_0_1 -qdt_key_1']
+        """
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+        word_size = self.output_bit_size
+        if word_size == 0 or len(input_bit_ids) % word_size != 0:
+            raise ValueError(f"Unexpected XOR input size for {self.id}: {len(input_bit_ids)} bits")
+
+        variables = output_bit_ids + qdt_output_bit_ids
+        constraints = []
+        for i, output_bit_id in enumerate(output_bit_ids):
+            chain_variables, clauses = cnf_xor_chain(output_bit_id, input_bit_ids[i::word_size], f"xorchain_{output_bit_id}")
+            variables.extend(chain_variables)
+            constraints.extend(clauses)
+        for i, qdt_output_bit_id in enumerate(qdt_output_bit_ids):
+            for operand_mask in qdt_input_bit_ids[i::word_size]:
+                constraints.extend(sat_utils.cnf_equivalent([operand_mask, qdt_output_bit_id]))
+
+        return variables, constraints
 
     def cp_transform_xor_components_for_first_step(self, model):
         """

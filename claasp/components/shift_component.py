@@ -985,3 +985,39 @@ class Shift(Component):
             mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
 
         return model._bit_moving_propagation_constraints(self, mask_pairs)
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of SHIFT for the SAT XOR quasidifferential model.
+
+        SHIFT is linear but not invertible: differences go forwards through the shift, masks backwards through its
+        transpose, and the input bits the shift discards carry a zero mask (Theorem 3.2 (5) of [BR2022]_).
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.tea_block_cipher import TeaBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: tea = TeaBlockCipher(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(tea)
+            sage: variables, clauses = tea.component_from_id('shift_0_0').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[-1]
+            'qdt_shift_0_0_31'
+        """
+        shift_amount = self.description[1]
+        inputs = list(range(self.input_bit_size))
+        outputs = list(range(self.output_bit_size))
+
+        if shift_amount < 0:
+            shift_amount = -shift_amount
+            mask_pairs = [(None, position) for position in inputs[:shift_amount]]
+            mask_pairs += list(zip(outputs[:-shift_amount], inputs[shift_amount:]))
+        else:
+            mask_pairs = list(zip(outputs[shift_amount:], inputs[:-shift_amount]))
+            mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
+
+        return model._bit_moving_propagation_constraints(self, mask_pairs)
+

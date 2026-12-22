@@ -32,6 +32,7 @@ from claasp.cipher_modules.models.milp.utils.generate_inequalities_for_xor_with_
 from claasp.cipher_modules.models.milp.utils.utils import espresso_pos_to_constraints
 from claasp.cipher_modules.models.sat.utils import constants
 from claasp.cipher_modules.models.sat.utils import utils as sat_utils
+from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import cnf_xor_chain
 from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.component import Component, free_input
 from claasp.input import Input
@@ -1249,3 +1250,47 @@ class LinearLayer(Component):
             variables,
             constraints,
         )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of LINEAR_LAYER for the SAT XOR quasidifferential model.
+
+        Differences go forwards through the matrix and masks backwards through its transpose (Theorem 3.2 (5) of
+        [BR2022]_): with ``u`` the input mask and ``v`` the output mask, ``u = L^T v``, that is ``v = (L^T)^-1 u``.
+        XORs of many terms are chained through auxiliary variables.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.fancy_block_cipher import FancyBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: fancy = FancyBlockCipher(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(fancy)
+            sage: variables, clauses = fancy.component_from_id('linear_layer_0_6').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[24]
+            'qdt_linear_layer_0_6_0'
+        """
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+        matrix = self.description
+        inverse_matrix = Matrix(FiniteField(2), matrix).inverse()
+        variables = output_bit_ids + qdt_output_bit_ids
+        constraints = []
+        for i, output_bit_id in enumerate(output_bit_ids):
+            operands = [input_bit_id for j, input_bit_id in enumerate(input_bit_ids) if matrix[j][i]]
+            chain_variables, clauses = cnf_xor_chain(output_bit_id, operands, f"lldiff_{output_bit_id}")
+            variables.extend(chain_variables)
+            constraints.extend(clauses)
+        for j, qdt_output_bit_id in enumerate(qdt_output_bit_ids):
+            operands = [qdt_input_bit_id for i, qdt_input_bit_id in enumerate(qdt_input_bit_ids) if inverse_matrix[j][i]]
+            # The auxiliary masks start with "qdt_dummy_", so the model does not count them as masks of the trail.
+            chain_variables, clauses = cnf_xor_chain(qdt_output_bit_id, operands, f"qdt_dummy_{qdt_output_bit_id}")
+            variables.extend(chain_variables)
+            constraints.extend(clauses)
+
+        return variables, constraints
