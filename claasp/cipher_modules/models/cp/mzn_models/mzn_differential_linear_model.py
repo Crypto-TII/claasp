@@ -23,7 +23,7 @@ from typing import Optional
 from claasp.cipher_modules.models.cp.mzn_model import MznModel, SOLVE_SATISFY
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_linear_model import MznXorLinearModel
 from claasp.cipher_modules.models.cp.solvers import SOLVER_DEFAULT
-from claasp.cipher_modules.models.utils import get_bit_bindings
+from claasp.cipher_modules.models.utils import get_bit_bindings as build_bit_bindings
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
@@ -131,34 +131,34 @@ class MznDifferentialLinearModel(MznModel):
         self._validate_component_partitioning()
         self._validate_arx_only_cipher()
 
-        # Bottom components and DL-middle components publish their state as
-        # linear input/output arrays (<id>_i / <id>_o). Other top/middle
-        # components keep a plain state array (<id>).
-        def format_func(record):
-            component_id, bit_index, side = record
-            if component_id in self.bottom_part_component_ids:
-                return f"{component_id}_{side}[{bit_index}]"
-            if component_id in self.dl_middle_component_ids:
-                # FORMAT_FUNC_MIDDLE_MODADD_INPUT_v1: MIDDLE modadds expose only
-                # _o (output linear mask) and pre_<id>_{0,1} (input truncated
-                # diff arrays of size = output_bit_size each).  For input-side
-                # fan-out (side != "o"), redirect bit_index to the correct
-                # pre_<id>_K[bit % osize] reference.  output-side (side == "o")
-                # still uses _o[bit_index].
-                comp = self._cipher.component_from_id(component_id)
-                desc = getattr(comp, "description", None)
-                if side == "o":
-                    return f"{component_id}_o[{bit_index}]"
-                if desc and desc[0] in ("MODADD", "MODSUB"):
-                    osize = comp.output_bit_size
-                    bi = int(bit_index) if isinstance(bit_index, str) else bit_index
-                    slot = bi // osize
-                    bit_in_slot = bi % osize
-                    return f"pre_{component_id}_{slot}[{bit_in_slot}]"
-            return f"{component_id}[{bit_index}]"
+        (
+            self.bit_bindings,
+            self.bit_bindings_for_intermediate_output,
+            self.raw_bit_bindings,
+            self.raw_bit_bindings_for_intermediate_output,
+        ) = self.get_bit_bindings()
 
-        self.bit_bindings, self.bit_bindings_for_intermediate_output = get_bit_bindings(cipher, format_func)
-        self.raw_bit_bindings, self.raw_bit_bindings_for_intermediate_output = get_bit_bindings(cipher)
+    def _format_bit_binding(self, record):
+        """Name a bit using the arrays declared for its model part."""
+        component_id, bit_index, side = record
+        if component_id in self.bottom_part_component_ids:
+            return f"{component_id}_{side}[{bit_index}]"
+        if component_id in self.dl_middle_component_ids:
+            if side == "o":
+                return f"{component_id}_o[{bit_index}]"
+            component = self._cipher.component_from_id(component_id)
+            description = getattr(component, "description", None)
+            if description and description[0] in ("MODADD", "MODSUB"):
+                output_size = component.output_bit_size
+                operand_index, operand_bit = divmod(int(bit_index), output_size)
+                return f"pre_{component_id}_{operand_index}[{operand_bit}]"
+        return f"{component_id}[{bit_index}]"
+
+    def get_bit_bindings(self):
+        """Return formatted and raw cipher bit bindings, including output bindings."""
+        formatted, formatted_outputs = build_bit_bindings(self._cipher, self._format_bit_binding)
+        raw, raw_outputs = build_bit_bindings(self._cipher)
+        return formatted, formatted_outputs, raw, raw_outputs
 
     def _validate_component_partitioning(self):
         allowed_overlapping_ids = set(self._get_truncated_xor_differential_components_in_border())
