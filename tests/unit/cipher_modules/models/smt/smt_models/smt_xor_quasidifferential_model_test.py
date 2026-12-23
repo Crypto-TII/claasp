@@ -1125,19 +1125,25 @@ def test_a_window_without_trails_decides_nothing(monkeypatch):
 
 def test_find_key_independent_xor_differential_skips_ends_no_characteristic_joins():
     # With no key difference a non-zero input difference cannot give a zero output difference, so 0x09 -> 0x00 has
-    # no characteristic at any weight: it is skipped, not counted, and the search goes on to the next candidate.
+    # no characteristic at any weight, and 0x09 -> 0x29 has none of weight 7, only of weight 8. Neither is checked or
+    # counted, both are reported as unjoined, and the search goes on to the next candidate.
     smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
 
     result = smt.find_key_independent_xor_differential(
-        candidates=[(0x09, 0x00), (0x09, 0x29, 8)], scope="characteristic"
+        candidates=[(0x09, 0x00), (0x09, 0x29, 7), (0x09, 0x29, 8)], scope="characteristic"
     )
     assert result["candidates_tried"] == 1
     checked = result["candidates"][0]
-    assert (checked["input_difference"], checked["output_difference"]) == ("0x09", "0x29")
+    assert (checked["input_difference"], checked["output_difference"], checked["weight"]) == ("0x09", "0x29", 8)
+    assert result["unjoined_candidates"] == [
+        {"input_difference": "0x09", "output_difference": "0x00", "weight": None},
+        {"input_difference": "0x09", "output_difference": "0x29", "weight": 7},
+    ]
 
     # A list with nothing to check ends the search empty-handed.
     alone = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x00)])
     assert (alone["found"], alone["candidates_tried"], alone["candidates"]) == (False, 0, [])
+    assert len(alone["unjoined_candidates"]) == 1
 
 
 def test_check_xor_differential_key_dependence_refuses_an_unknown_scope():

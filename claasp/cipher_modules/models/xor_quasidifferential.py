@@ -1134,13 +1134,85 @@ class XorQuasidifferentialMixin:
         Asking for the characteristics of weight at most 8 with those three fixed gives the four the
         differential 0x09 -> 0x29 is made of, while ``_pinned_differences`` leaves exactly one.
         """
+        return [
+            set_fixed_variables(id_, "equal", range(size), integer_to_bit_list(value, size, "big"))
+            for id_, size, value in self._differential_ends(characteristic)
+        ]
+
+    def _differential_ends(self, characteristic):
+        """
+        Return the ``(id, bit size, difference)`` of every end of a characteristic's differential.
+
+        They are every cipher input -- the plaintext, the key or the round keys, a tweak -- and the
+        cipher output: two characteristics with the same ends belong to the same differential, and
+        two that differ in the key difference only do not.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; a trail with all masks zero
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: characteristic = smt.list_xor_differentials(1)[0]['characteristic']
+            sage: [(id_, size) for id_, size, _ in smt._differential_ends(characteristic)]
+            [('plaintext', 6), ('key', 6), ('cipher_output_0_6', 6)]
+        """
         values = characteristic["components_values"]
         ends = list(zip(self._cipher.inputs, self._cipher.inputs_bit_size)) + [self._differential_endpoints()[1]]
-        return [
-            set_fixed_variables(
-                id_, "equal", range(size), integer_to_bit_list(int(values[id_]["value"], 16), size, "big")
-            )
-            for id_, size in ends
+        return [(id_, size, int(values[id_]["value"], 16)) for id_, size in ends]
+
+    def _end_differences(self, ends):
+        """
+        Return the differences of a differential's ends as the hexadecimal strings of its record.
+
+        INPUT:
+
+        - ``ends`` -- **list**; the ends, as ``_differential_ends`` returns them
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: differences = smt._end_differences([('plaintext', 6, 0x09), ('key', 6, 0), ('cipher_output_0_6', 6, 0x29)])
+            sage: differences['input_difference'], differences['output_difference'], differences['other_input_differences']
+            ('0x09', '0x29', {'key': '0x00'})
+        """
+        *inputs, (_, output_size, output_value) = ends
+        hexadecimal = {id_: self._hex_difference(value, size) for id_, size, value in inputs}
+        return {
+            "input_difference": hexadecimal.pop(INPUT_PLAINTEXT),
+            "output_difference": self._hex_difference(output_value, output_size),
+            "other_input_differences": hexadecimal,
+        }
+
+    def _single_key_scenario(self):
+        """
+        Return the default ``fixed_values`` of a differential search: no key difference, some plaintext difference.
+
+        It is ``get_single_key_scenario_format_for_fixed_values`` with the round keys that
+        ``Cipher.remove_key_schedule()`` leaves behind fixed to zero too, because that function only
+        knows the input named ``key`` and a search with free round keys is a related-key one.
+
+        INPUT:
+
+        - None
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2).remove_key_schedule())
+            sage: [(entry['component_id'], entry['constraint_type']) for entry in smt._single_key_scenario()]
+            [('plaintext', 'not_equal'), ('key_0_0', 'equal'), ('key_1_0', 'equal')]
+        """
+        sizes = dict(zip(self._cipher.inputs, self._cipher.inputs_bit_size))
+        round_keys = [id_ for id_ in self._key_inputs() if id_ != INPUT_KEY]
+        return get_single_key_scenario_format_for_fixed_values(self._cipher) + [
+            set_fixed_variables(id_, "equal", range(sizes[id_]), [0] * sizes[id_]) for id_ in round_keys
         ]
 
     def _heavier_trail_searches(self, characteristics, min_weight, max_weight):
@@ -1894,7 +1966,9 @@ class XorQuasidifferentialMixin:
         A differential is a pair (input difference, output difference), and here it comes with the
         characteristic of lowest weight joining them, so a caller can go on to
         ``check_xor_differential_key_dependence`` without solving again. Two characteristics with the
-        same ends are the same differential, and only the first is reported.
+        same ends are the same differential, and only the first is reported. The key difference is one
+        of the ends: where ``fixed_values`` leaves it free, the same pair with another key difference
+        is another differential.
 
         INPUT:
 
@@ -1905,12 +1979,14 @@ class XorQuasidifferentialMixin:
           is the block size times the number of rounds
         - ``fixed_values`` -- **list** (default: `[]`); difference constraints, built with
           ``set_fixed_variables``; the default is the single-key scenario, which fixes the key
-          difference to zero and asks for a non-zero plaintext difference
+          difference (every round key's, on a cipher without key schedule) to zero and asks for a
+          non-zero plaintext difference
         - ``solver_name`` -- **string** (default: `None`); the name of the solver, the default solver of
           the model if ``None``
 
-        Returns a list of dicts with ``"input_difference"``, ``"output_difference"``, ``"weight"``
-        and ``"characteristic"``.
+        Returns a list of dicts with ``"input_difference"``, ``"output_difference"``,
+        ``"other_input_differences"`` (the key difference among them, by input), ``"weight"`` and
+        ``"characteristic"``.
 
         EXAMPLES:
 
@@ -1934,9 +2010,8 @@ class XorQuasidifferentialMixin:
         if solver_name is None:
             solver_name = self.default_solver_name
 
-        base = fixed_values or get_single_key_scenario_format_for_fixed_values(self._cipher)
+        base = fixed_values or self._single_key_scenario()
         max_weight = self._differential_weight_ceiling(max_weight)
-        (_, in_bits), (_, out_bits) = self._differential_endpoints()
         differentials = []
         exclusions = []
         weight = min_weight
@@ -1947,16 +2022,10 @@ class XorQuasidifferentialMixin:
             if candidate is None:
                 break
 
-            characteristic, delta_in, delta_out, weight = candidate
-            exclusions.append(self._endpoint_exclusion(delta_in, delta_out))
-            differentials.append(
-                {
-                    "input_difference": self._hex_difference(delta_in, in_bits),
-                    "output_difference": self._hex_difference(delta_out, out_bits),
-                    "weight": weight,
-                    "characteristic": characteristic,
-                }
-            )
+            characteristic, _, _, weight = candidate
+            ends = self._differential_ends(characteristic)
+            exclusions.append(self._endpoint_exclusion(ends))
+            differentials.append({**self._end_differences(ends), "weight": weight, "characteristic": characteristic})
 
         return differentials
 
@@ -2028,7 +2097,8 @@ class XorQuasidifferentialMixin:
           lowest one with those ends is used. Handy for feeding in ends found by a faster
           enumeration, SAT's for instance
         - ``fixed_values`` -- **list** (default: `[]`); difference constraints, built with
-          ``set_fixed_variables``; the default is the single-key scenario
+          ``set_fixed_variables``; the default is the single-key scenario, with every round key's
+          difference zero on a cipher without key schedule
         - ``fixed_masks`` -- **list** (default: `None`); the boundary masks, which must be zero; with
           ``None`` they come from ``boundary_masks``
         - ``solver_name`` -- **string** (default: `None`); the name of the solver, the default solver of
@@ -2046,9 +2116,12 @@ class XorQuasidifferentialMixin:
         - ``"differential"``: its record, or ``None``;
         - ``"candidates"``: one record per differential checked, in the order they were checked,
           each one as ``check_xor_differential_key_dependence`` returns it with
-          ``"input_difference"`` and ``"output_difference"`` added, and ``"trails"`` kept only for
-          the one that was found and for the impossible ones;
+          ``"input_difference"``, ``"output_difference"`` and ``"other_input_differences"`` added, and
+          ``"trails"`` kept only for the one that was found and for the impossible ones;
         - ``"impossible_differentials"``: the candidates whose probability is 0 for every key;
+        - ``"unjoined_candidates"``: the ``candidates`` given that no characteristic joins, at the
+          weight given with them or, without one, from ``min_weight`` to ``max_weight``; they are
+          neither checked nor counted;
         - ``"candidates_tried"``: how many were checked.
 
         EXAMPLES:
@@ -2088,7 +2161,7 @@ class XorQuasidifferentialMixin:
         if solver_name is None:
             solver_name = self.default_solver_name
 
-        base = fixed_values or get_single_key_scenario_format_for_fixed_values(self._cipher)
+        base = fixed_values or self._single_key_scenario()
         max_weight = self._differential_weight_ceiling(max_weight)
         (_, in_bits), (_, out_bits) = self._differential_endpoints()
         settings = {
@@ -2103,6 +2176,7 @@ class XorQuasidifferentialMixin:
         }
         checked = []
         impossible = []
+        unjoined = []
         exclusions = []
         weight = min_weight
         queue = list(candidates) if candidates is not None else None
@@ -2111,17 +2185,26 @@ class XorQuasidifferentialMixin:
             if queue is None:
                 candidate = self._next_differential(weight, base, exclusions, max_weight, solver_name)
             elif queue:
-                candidate = self._differential_with_ends(*queue.pop(0), base, min_weight, max_weight, solver_name)
+                given = queue.pop(0)
+                candidate = self._differential_with_ends(*given, base, min_weight, max_weight, solver_name)
             else:
                 break
 
             if candidate is None:
-                if queue:
-                    continue
-                break
+                if queue is None:
+                    break
+                unjoined.append(
+                    {
+                        "input_difference": self._hex_difference(given[0], in_bits),
+                        "output_difference": self._hex_difference(given[1], out_bits),
+                        "weight": given[2] if len(given) > 2 else None,
+                    }
+                )
+                continue
 
-            characteristic, delta_in, delta_out, weight = candidate
-            exclusions.append(self._endpoint_exclusion(delta_in, delta_out))
+            characteristic, _, _, weight = candidate
+            ends = self._differential_ends(characteristic)
+            exclusions.append(self._endpoint_exclusion(ends))
             record = self.check_xor_differential_key_dependence(
                 characteristic, scope=CHARACTERISTIC_SCOPE if prefilter else scope, **settings
             )
@@ -2131,8 +2214,7 @@ class XorQuasidifferentialMixin:
             if prefilter and scope != CHARACTERISTIC_SCOPE and record["key_independent"]:
                 record = self.check_xor_differential_key_dependence(characteristic, scope=scope, **settings)
 
-            record["input_difference"] = self._hex_difference(delta_in, in_bits)
-            record["output_difference"] = self._hex_difference(delta_out, out_bits)
+            record.update(self._end_differences(ends))
             checked.append(record)
 
             if record["key_independent"] and not record["impossible"]:
@@ -2141,6 +2223,7 @@ class XorQuasidifferentialMixin:
                     "differential": record,
                     "candidates": checked,
                     "impossible_differentials": impossible,
+                    "unjoined_candidates": unjoined,
                     "candidates_tried": len(checked),
                 }
 
@@ -2158,6 +2241,7 @@ class XorQuasidifferentialMixin:
             "differential": None,
             "candidates": checked,
             "impossible_differentials": impossible,
+            "unjoined_candidates": unjoined,
             "candidates_tried": len(checked),
         }
 

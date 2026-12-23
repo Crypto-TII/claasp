@@ -976,35 +976,37 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
 
         return characteristics
 
-    def _endpoint_exclusion(self, delta_in, delta_out):
+    def _endpoint_exclusion(self, ends):
         """
         Return the assertion ruling out one differential, leaving every other one in the model.
 
-        It is the clause asking for at least one bit of the two ends to differ from this pair, so a
-        search that carries it keeps the weight it is at and returns the next pair of ends.
+        It is the clause asking for at least one bit of the ends to differ from these, so a search
+        that carries it keeps the weight it is at and returns the next differential.
 
         INPUT:
 
-        - ``delta_in`` -- **integer**; the input difference to rule out
-        - ``delta_out`` -- **integer**; the output difference to rule out
+        - ``ends`` -- **list**; the ``(id, bit size, difference)`` of the ends to rule out, every
+          cipher input and the output, as ``_differential_ends`` returns them
 
         EXAMPLES::
 
             sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
             sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
             sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
-            sage: exclusion = smt._endpoint_exclusion(0x3f, 0x00)
+            sage: ends = [('plaintext', 6, 0x3f), ('key', 6, 0x00), ('cipher_output_0_6', 6, 0x00)]
+            sage: exclusion = smt._endpoint_exclusion(ends)
             sage: exclusion.startswith('(assert (or (not plaintext_0) (not plaintext_1)')
             True
-            sage: exclusion.count('(not plaintext_'), exclusion.count('cipher_output_0_6_')
-            (6, 6)
+            sage: exclusion.count('(not plaintext_'), exclusion.count(' key_'), exclusion.count('cipher_output_0_6_')
+            (6, 6, 6)
 
-        Ruling out 0x3f -> 0x00 asks for a zero somewhere in the input difference or a one somewhere
-        in the output difference, which is every other differential.
+        Ruling out 0x3f -> 0x00 under a zero key difference asks for a zero somewhere in the input
+        difference or a one somewhere in the key or the output difference, which is every other
+        differential.
         """
         literals = []
 
-        for (id_, bit_size), value in zip(self._differential_endpoints(), (delta_in, delta_out)):
+        for id_, bit_size, value in ends:
             complement = value ^ ((1 << bit_size) - 1)
             literals.extend(self._value_literals([f"{id_}_{position}" for position in range(bit_size)], complement))
 
@@ -1047,7 +1049,7 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
 
             sage: ends = [characteristic['components_values'][id_]['value']
             ....:     for id_, _ in smt._differential_endpoints()]
-            sage: excluded = [smt._endpoint_exclusion(*(int(value, 16) for value in ends))]
+            sage: excluded = [smt._endpoint_exclusion(smt._differential_ends(characteristic))]
             sage: other, _ = smt._characteristic_at_weight(2, fixed_values, excluded, 'Z3_EXT')
             sage: [other['components_values'][id_]['value'] for id_, _ in smt._differential_endpoints()] == ends
             False

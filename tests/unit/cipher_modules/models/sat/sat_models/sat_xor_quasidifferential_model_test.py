@@ -874,6 +874,36 @@ def test_find_key_independent_xor_differential():
     assert rejected["verdict"] == "the probability DEPENDS on the key"
 
 
+def test_a_key_difference_makes_another_differential():
+    # The plaintext and output differences are pinned and the key difference is left free, so every differential
+    # listed has the same two ends and only the key difference tells them apart: ruling out the ends alone would stop
+    # the list at the first one.
+    toyspn = ToySPN1(number_of_rounds=1)
+    pinned = [
+        set_fixed_variables(id_, "equal", range(6), integer_to_bit_list(value, 6, "big"))
+        for id_, value in ((INPUT_PLAINTEXT, 0x09), ("cipher_output_0_6", 0x29))
+    ]
+    for model, solver_name in _sat_and_smt(toyspn):
+        differentials = model.list_xor_differentials(4, fixed_values=pinned, solver_name=solver_name)
+        assert len(differentials) == 4
+        assert {(d["input_difference"], d["output_difference"]) for d in differentials} == {("0x09", "0x29")}
+        assert len({d["other_input_differences"][INPUT_KEY] for d in differentials}) == 4
+
+
+def test_the_default_search_keeps_every_round_key_difference_zero():
+    # Without key schedule ToySPN1 has one key input per round, and a free round-key difference can cancel the
+    # plaintext difference at weight 0. The default search is the single-key one, as on the cipher with its key
+    # schedule, whose lightest differentials over two rounds weigh 4.
+    cipher = ToySPN1(number_of_rounds=2).remove_key_schedule()
+    for model, solver_name in _sat_and_smt(cipher):
+        differentials = model.list_xor_differentials(2, solver_name=solver_name)
+        assert [d["weight"] for d in differentials] == [4, 4]
+        assert all(set(d["other_input_differences"].values()) == {"0x00"} for d in differentials)
+
+        result = model.find_key_independent_xor_differential(max_candidates=2, solver_name=solver_name)
+        assert all(set(d["other_input_differences"].values()) == {"0x00"} for d in result["candidates"])
+
+
 # Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).
 # Each search fixes every difference of a published characteristic and zero masks at its ends, keeps independent round
 # keys, as the paper does, and lists every trail of the weights asked for.

@@ -657,29 +657,30 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
 
         return characteristics
 
-    def _endpoint_exclusion(self, delta_in, delta_out):
+    def _endpoint_exclusion(self, ends):
         """
-        Return the clause ruling out one differential: at least one bit of its two ends differs from this pair.
+        Return the clause ruling out one differential: at least one bit of its ends differs from these.
 
         INPUT:
 
-        - ``delta_in`` -- **integer**; the input difference to rule out
-        - ``delta_out`` -- **integer**; the output difference to rule out
+        - ``ends`` -- **list**; the ``(id, bit size, difference)`` of the ends to rule out, every cipher input and
+          the output, as ``_differential_ends`` returns them
 
         EXAMPLES::
 
             sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
             sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
             sage: sat = SatXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
-            sage: literals = sat._endpoint_exclusion(0x3f, 0x00).split()
-            sage: len(literals), literals[0], literals[-1]
-            (12, '-plaintext_0', 'cipher_output_0_6_5')
+            sage: ends = [('plaintext', 6, 0x3f), ('key', 6, 0x00), ('cipher_output_0_6', 6, 0x00)]
+            sage: literals = sat._endpoint_exclusion(ends).split()
+            sage: len(literals), literals[0], literals[6], literals[-1]
+            (18, '-plaintext_0', 'key_0', 'cipher_output_0_6_5')
 
-        Ruling out 0x3f -> 0x00 asks for a zero somewhere in the input difference or a one somewhere in the output
-        difference, which is every other differential.
+        Ruling out 0x3f -> 0x00 under a zero key difference asks for a zero somewhere in the input difference or a
+        one somewhere in the key or the output difference, which is every other differential.
         """
         literals = []
-        for (id_, bit_size), value in zip(self._differential_endpoints(), (delta_in, delta_out)):
+        for id_, bit_size, value in ends:
             complement = value ^ ((1 << bit_size) - 1)
             literals.extend(value_literals([f"{id_}_{position}" for position in range(bit_size)], complement))
 
