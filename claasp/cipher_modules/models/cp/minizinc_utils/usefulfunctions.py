@@ -160,7 +160,9 @@ predicate counter_based_modadd_probabilistic_truncated(array[int] of var 0..2: a
   )/\\
   probability = sum(costs)
   );
+"""
 
+MINIZINC_DL_MODADD_PREDICATE = """
 % Modular addition: truncated XOR-difference inputs (0/1/?) -> linear-mask output.
 % Implements the Niu et al. (CRYPTO'22) Theorem 1 recursion taken mod the
 % Mersenne prime P = 2^31 - 1, on a 4x4 carry-pair automaton with the precomputed

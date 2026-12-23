@@ -21,6 +21,7 @@ import time as tm
 from typing import Optional
 
 from claasp.cipher_modules.models.cp.mzn_model import MznModel, SOLVE_SATISFY
+from claasp.cipher_modules.models.cp.minizinc_utils.usefulfunctions import MINIZINC_DL_MODADD_PREDICATE
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_linear_model import MznXorLinearModel
 from claasp.cipher_modules.models.cp.solvers import SOLVER_DEFAULT
 from claasp.cipher_modules.models.utils import get_bit_bindings as build_bit_bindings
@@ -769,6 +770,8 @@ class MznDifferentialLinearModel(MznModel):
             fixed_variables = []
 
         self.initialise_model()
+        if self.middle_is_dl:
+            self._model_prefix.append(MINIZINC_DL_MODADD_PREDICATE)
         model_entries = self._component_model_entries()
         fixed_constraints = self._partition_fixed_value_constraints(fixed_variables)
 
