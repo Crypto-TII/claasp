@@ -666,7 +666,7 @@ class MznDifferentialLinearModel(MznModel):
             return
 
         components_values = solution.get("components_values")
-        if not isinstance(components_values, dict):
+        if not isinstance(components_values, dict) or not components_values:
             return
 
         solution["total_weight"] = str(self._differential_linear_total_weight_from_components(components_values))
