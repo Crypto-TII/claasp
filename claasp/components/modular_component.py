@@ -449,11 +449,6 @@ class Modular(Component):
         dL_t_arr = f"pre_{output_id_link}_{2 * num_add - 3}"
         dR_t_arr = f"pre_{output_id_link}_0"
         lam_arr = f"{output_id_link}_o"
-        # Note: name is suffixed with _bias_modp (not prefixed) so it does not
-        # contain the substring "<id> " / "<id>_i" / "<id>_o" — the
-        # MznDifferentialLinearModel output parser keys on those substrings
-        # and would otherwise misclassify this line as a regular component
-        # output and try to read the wrong line as its weight.
         bias_var = f"{output_id_link}_bias_modp"
 
         cp_declarations.append(f"var 0..2147483646: {bias_var};")

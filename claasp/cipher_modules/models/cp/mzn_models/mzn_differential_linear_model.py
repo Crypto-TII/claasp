@@ -508,21 +508,6 @@ class MznDifferentialLinearModel(MznModel):
             output = self._append_probability_output(output, output_probability)
 
         output += '"Trail weight = " ++ show(weight)'
-        # Emit each DL-part bias residue AFTER "Trail weight". Variable name
-        # is <id>_bias_modp (NOT bias_modp_<id>): keeping the cipher component
-        # id as a prefix would let the parser match "<id> " in this line and
-        # misread the following stat lines as the component's weight.
-        # DL_MIDDLE_BIAS_OUT_MODADD_ONLY_v1: only modadds have bias_modp;
-        # rotates/xors/intermediate_outputs in DL middle only emit <id>_o.
-        for middle_id in sorted(self.dl_middle_component_ids):
-            component = self._cipher.component_from_id(middle_id)
-            desc = getattr(component, "description", None)
-            if not desc or desc[0] not in ("MODADD", "MODSUB"):
-                continue
-            output += (
-                f' ++ "\\n" ++ "{middle_id}_bias_modp = "'
-                f' ++ show({middle_id}_bias_modp)'
-            )
         output += '];'
         constraints.append(output)
 
