@@ -146,6 +146,13 @@
         Neural Training Pipeline with Automated Finding of Good Input
         Differences* : In IACR Transactions on Symmetric Cryptology 2023
 
+.. [BBDG+2026]
+        Bellini E., Bellini G., De Piccoli A., Gallone M., Gerault D.,
+        Huang Y. J., Huynh P., Onger M., Pelizzola S., Visconti A. : *More
+        Brisés in Ballet: Extending Differential and Linear Cryptanalysis* :
+        In Selected Areas in Cryptography (SAC) 2026 : Cryptology ePrint
+        Archive, Paper 2026/501, https://eprint.iacr.org/2026/501
+
 .. [BGGMP2023]
         Bellini E., Gerault D., Grados J., Makarim R. H., Peyrin T. : 
         *Fully Automated Differential-Linear Attacks against ARX Ciphers* : In

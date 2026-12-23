@@ -560,7 +560,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
 
           * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
           * ``above``: a first trail of weight at most ``start_weight`` is found, then trails of lower and lower
-            weight are searched, until none is found (see
+            weight are searched, until none is found ([BBDG+2026]_, Section 3.3; see
             :py:meth:`~SatXorDifferentialModel.find_xor_differential_trail_down_to_weight`).
             Each step gives an upper bound, so stopping the search early still provides a trail
 
@@ -635,6 +635,8 @@ class SatXorDifferentialModel(SatTrailSearchModel):
     ):
         """
         Return the lowest weight trail found by a search from above, stopping at ``end_weight``.
+
+        This is the search from above of [BBDG+2026]_, Section 3.3.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
@@ -720,6 +722,8 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         """
         Return the lowest weight trail found by a search from above in which each solver run is cut off after
         ``timeout_per_run_in_seconds`` seconds, stopping at ``end_weight``.
+
+        This is the time-based cutoff heuristic of [BBDG+2026]_, Section 3.3.1.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
