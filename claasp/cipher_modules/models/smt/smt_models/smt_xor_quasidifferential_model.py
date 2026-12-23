@@ -15,8 +15,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ****************************************************************************
 
+import itertools
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from fractions import Fraction
 
 from claasp.cipher_modules.models.smt import solvers
@@ -24,14 +25,17 @@ from claasp.cipher_modules.models.smt.smt_model import SmtModel
 from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.utils import (
     get_single_key_scenario_format_for_fixed_values,
+    integer_to_bit_list,
     is_satisfiable,
     set_component_solution,
+    set_fixed_variables,
 )
 from claasp.cipher_modules.models.xor_quasidifferential import XorQuasidifferentialMixin
 
 from claasp.name_mappings import (
     CIPHER_OUTPUT,
     CONSTANT,
+    INPUT_PLAINTEXT,
     INTERMEDIATE_OUTPUT,
     LINEAR_LAYER,
     MIX_COLUMN,
@@ -41,6 +45,16 @@ from claasp.name_mappings import (
     WORD_OPERATION,
     XOR_QUASIDIFFERENTIAL,
 )
+
+
+# Turning the key masks of a set of trails into a probability per key class costs one signed sum per
+# class, 2^rank of them, so past this rank the verdict is left undecided instead of being paid for.
+MAX_KEY_MASK_RANK = 20
+
+# Which object a key-dependence verdict is about: the differential, every characteristic with the same
+# two ends summed together, or one characteristic of it. A verdict on one is no verdict on the other.
+DIFFERENTIAL_SCOPE = "differential"
+CHARACTERISTIC_SCOPE = "characteristic"
 
 
 class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
@@ -63,6 +77,14 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
     ``estimate_fixed_key_probability`` with ``use_trail_basis=True`` uses such bases and lists only
     the heavier trails; ``estimate_fixed_key_probability_distribution`` uses only the bases and
     returns ``{probability: share of keys}``.
+
+    Those methods answer about a differential the caller already has.
+    ``find_key_independent_xor_differential`` goes the other way: it searches the cipher for a
+    differential whose probability is the same for every key, checking each candidate of
+    ``list_xor_differentials`` as soon as it is found and stopping at the first independent one. A
+    differential is a pair of differences and its probability is the sum over every characteristic
+    joining them, so ``check_xor_differential_key_dependence`` decides over that whole cluster by
+    default and over one characteristic only when asked to.
 
     INPUT:
 
@@ -916,7 +938,7 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
         ]
         return {"bases": bases, "distribution": self.combine_deterministic_xor_quasidifferential_trail_bases(bases)}
 
-    def _characteristics(self, max_weight, fixed_values, solver_name):
+    def _characteristics(self, max_weight, fixed_values, solver_name, limit=None):
         """
         Return every characteristic of weight at most ``max_weight``, one solver call each.
 
@@ -927,6 +949,10 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
         - ``max_weight`` -- **integer**; the highest weight of a characteristic
         - ``fixed_values`` -- **list**; can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string**; the name of the solver
+        - ``limit`` -- **integer** (default: `None`); stop after this many characteristics. A caller
+          cannot tell a list of exactly ``limit`` characteristics from a list cut short, the same way
+          ``estimate_fixed_key_probability`` reports a weight truncated whenever a bound stopped it:
+          telling the two apart would take the very solver call the bound was there to avoid
 
         EXAMPLES::
 
@@ -941,6 +967,8 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
             sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
             sage: [c['total_weight'] for c in smt._characteristics(8, fixed_values, 'Z3_EXT')]
             [8.0, 8.0, 8.0, 8.0]
+            sage: len(smt._characteristics(8, fixed_values, 'Z3_EXT', limit=2))
+            2
         """
         self.build_xor_quasidifferential_trail_model(weight=max_weight, fixed_variables=fixed_values)
         model = self._model_constraints[: -len(constants.MODEL_SUFFIX)] + [
@@ -952,11 +980,994 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
 
         while is_satisfiable(solution):
             characteristics.append(solution)
+
+            if limit is not None and len(characteristics) >= limit:
+                break
+
             model.append(utils.smt_assert(utils.smt_or(self._blocking_clause_operands(solution))))
             self._model_constraints = model + constants.MODEL_SUFFIX
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
         return characteristics
+
+    def _pinned_endpoints(self, characteristic):
+        """
+        Return the ``fixed_values`` fixing the two ends of a characteristic's differential, and only those.
+
+        The cipher inputs -- the input difference and the key difference among them -- and the output
+        difference are pinned, every difference in between is left free, so what the solver is asked
+        for is the DIFFERENTIAL of the characteristic: every characteristic sharing its two ends, not
+        just this one.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; a trail with all masks zero, as ``_characteristics``
+          or ``list_xor_differentials`` returns it
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
+            sage: [entry['component_id'] for entry in smt._pinned_endpoints(characteristic)]
+            ['plaintext', 'key', 'cipher_output_1_6']
+
+        Asking for the characteristics of weight at most 8 with those three fixed gives the four the
+        differential 0x09 -> 0x29 is made of, while ``_pinned_differences`` leaves exactly one.
+        """
+        values = characteristic["components_values"]
+        ends = list(zip(self._cipher.inputs, self._cipher.inputs_bit_size)) + [self._differential_endpoints()[1]]
+        return [
+            set_fixed_variables(
+                id_, "equal", range(size), integer_to_bit_list(int(values[id_]["value"], 16), size, "big")
+            )
+            for id_, size in ends
+        ]
+
+    @staticmethod
+    def _key_mask_basis(key_masks):
+        """
+        Return a basis of the key masks over GF(2), and the coordinates of each mask in it.
+
+        The basis is in echelon form: one vector per pivot, highest pivot first. The coordinates are
+        a list of bits per distinct mask, in the order of the basis, so the character of a mask on
+        the key class where the basis vectors have parities ``b`` is ``(-1)^<coordinates, b>``.
+
+        INPUT:
+
+        - ``key_masks`` -- **list**; the key masks of some trails, as integers
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: basis, coordinates = SmtXorQuasidifferentialModel._key_mask_basis([0, 0b110, 0b011, 0b101])
+            sage: [bin(vector) for vector in basis]
+            ['0b110', '0b11']
+            sage: coordinates[0b101], coordinates[0]
+            ([1, 1], [0, 0])
+
+        The three masks span a plane, so there are four key classes, and 0b101 = 0b110 + 0b011.
+        """
+        pivots = {}
+
+        for mask in sorted({int(mask) for mask in key_masks} - {0}, reverse=True):
+            row = mask
+
+            while row:
+                leading_bit = row.bit_length() - 1
+
+                if leading_bit not in pivots:
+                    pivots[leading_bit] = row
+                    break
+
+                row ^= pivots[leading_bit]
+
+        basis = [pivots[leading_bit] for leading_bit in sorted(pivots, reverse=True)]
+        coordinates = {}
+
+        for mask in {int(mask) for mask in key_masks}:
+            row, digits = mask, []
+
+            for vector in basis:
+                digit = row >> (vector.bit_length() - 1) & 1
+                digits.append(digit)
+
+                if digit:
+                    row ^= vector
+
+            coordinates[mask] = digits
+
+        return basis, coordinates
+
+    def key_dependence_of_quasidifferential_trails(self, trails, max_key_mask_rank=MAX_KEY_MASK_RANK):
+        """
+        Return how the probability that a set of trails sums to varies with the key.
+
+        The trails are the ones ``estimate_fixed_key_probability`` returns with ``key=0``, which
+        keeps every trail and records its ``"key_mask"``: that mask is what makes a trail's
+        contribution depend on the key, through its character chi_u(k) = (-1)^<u, k>
+        ([BR2022]_, Theorem 4.1). Two keys that give the same parity to every mask of the set give
+        the differential the same probability, so the masks split the keys into 2^r classes, r being
+        the rank of the masks, and one signed sum per class is the whole answer. A key bit outside
+        every mask does not enter any sum, which is why only the rank counts and not the key size.
+
+        The sums are reported as integers times 2^-``max_weight``, exactly as summed, so a
+        probability of 0 for a class means the trails cancel there and not that they were rounded
+        away.
+
+        INPUT:
+
+        - ``trails`` -- **list**; trail records with ``"sign"``, ``"weight"`` and ``"key_mask"``, as
+          ``estimate_fixed_key_probability`` returns them with ``key=0``
+        - ``max_key_mask_rank`` -- **integer** (default: `MAX_KEY_MASK_RANK`); give up on the
+          distribution above this rank, since it costs 2^rank sums
+
+        Returns a dict with:
+
+        - ``"key_mask"``: the OR of every key mask, the key bits the trails read;
+        - ``"key_bits"``: those bits as CLAASP indices (0 is the most significant bit of the key
+          inputs joined in cipher-input order, the order ``_trail_record`` joins them in);
+        - ``"key_mask_rank"``: r, the rank of the key masks, so 2^r key classes;
+        - ``"max_weight"``: the highest trail weight, the one the sums are scaled by;
+        - ``"average_probability"``: the sum over the trails with a zero key mask, which is the
+          probability averaged over all keys;
+        - ``"distribution"``: ``{probability: share of keys}``, or ``None`` above
+          ``max_key_mask_rank``;
+        - ``"key_dependent"``: whether the probability is not the same for every key, or ``None``
+          above ``max_key_mask_rank``.
+
+        EXAMPLES:
+
+        Two trails of weight 7, one of them reading k0 + k1: the differential has probability 2^-6
+        for half the keys and 0 for the other half, while the average is 2^-7::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: trails = [{'sign': 1, 'weight': 7, 'key_mask': 0}, {'sign': 1, 'weight': 7, 'key_mask': 0b11}]
+            sage: dependence = smt.key_dependence_of_quasidifferential_trails(trails)
+            sage: dependence['key_bits'], dependence['key_mask_rank'], dependence['key_dependent']
+            ([4, 5], 1, True)
+            sage: dependence['distribution']
+            {0.0: Fraction(1, 2), 0.015625: Fraction(1, 2)}
+            sage: dependence['average_probability']
+            0.0078125
+
+        With the sign of the masked trail flipped the two classes swap, and with no masked trail at
+        all the probability is the same for every key::
+
+            sage: trails[1]['sign'] = -1
+            sage: smt.key_dependence_of_quasidifferential_trails(trails)['distribution']
+            {0.0: Fraction(1, 2), 0.015625: Fraction(1, 2)}
+            sage: smt.key_dependence_of_quasidifferential_trails(trails[:1])['key_dependent']
+            False
+        """
+        if not trails:
+            raise ValueError("no trails to classify: a differential with no trail has no probability to split")
+
+        for trail in trails:
+            # Every sum here scales a trail by a power of two, so a cipher whose quasidifferential
+            # coefficients are not powers of two would be answered with a wrong number instead of a
+            # refusal. float() first: round() is not defined on a Sage Integer, which is what a
+            # weight written in a doctest or a Sage session is.
+            weight = float(trail["weight"])
+
+            if abs(weight - round(weight)) > 1e-9:
+                raise ValueError(
+                    f"a trail of weight {trail['weight']} does not have an integer weight, "
+                    "which the signed sums over the key classes assume"
+                )
+
+        records = [
+            (int(trail["sign"]), int(round(float(trail["weight"]))), int(trail["key_mask"])) for trail in trails
+        ]
+        max_weight = max(weight for _, weight, _ in records)
+        involved = 0
+
+        for _, _, key_mask in records:
+            involved |= key_mask
+
+        key_bit_size = sum(
+            self._cipher.inputs_bit_size[self._cipher.inputs.index(input_id)] for input_id in self._key_inputs()
+        )
+        basis, coordinates = self._key_mask_basis([key_mask for _, _, key_mask in records])
+        result = {
+            "key_mask": involved,
+            "key_bits": sorted(
+                key_bit_size - 1 - position for position in range(key_bit_size) if involved >> position & 1
+            ),
+            "key_mask_rank": len(basis),
+            "max_weight": max_weight,
+            "average_probability": sum(
+                sign * 2.0 ** (-weight) for sign, weight, key_mask in records if not key_mask
+            ),
+            "distribution": None,
+            "key_dependent": None,
+        }
+
+        if len(basis) > max_key_mask_rank:
+            return result
+
+        # One class per parity vector of the basis, each holding the same share of the keys.
+        counts = Counter()
+
+        for parities in itertools.product((0, 1), repeat=len(basis)):
+            counts[
+                sum(
+                    sign
+                    * 2 ** (max_weight - weight)
+                    * (-1) ** (sum(digit & parity for digit, parity in zip(coordinates[key_mask], parities)) & 1)
+                    for sign, weight, key_mask in records
+                )
+            ] += 1
+
+        classes = 1 << len(basis)
+        result["distribution"] = {
+            scaled * 2.0 ** (-max_weight): Fraction(count, classes) for scaled, count in sorted(counts.items())
+        }
+        result["key_dependent"] = len(counts) > 1
+        return result
+
+    def check_xor_differential_key_dependence(
+        self,
+        characteristic,
+        extra_weight=0,
+        below_weight=0,
+        scope=DIFFERENTIAL_SCOPE,
+        max_characteristics=None,
+        fixed_masks=None,
+        solver_name=solvers.SOLVER_DEFAULT,
+        max_trails_per_weight=None,
+        timeout_per_weight=None,
+        max_key_mask_rank=MAX_KEY_MASK_RANK,
+    ):
+        """
+        Say whether a differential has a key-independent probability.
+
+        A differential is a pair (input difference, output difference) and its probability is the sum
+        over EVERY characteristic joining the two, so one characteristic decides nothing about it:
+        another characteristic with the same ends can carry key-masked trails, and a masked trail of
+        one can cancel a masked trail of another. With the default ``scope="differential"`` the
+        characteristic given is therefore read for its two ends only. Every characteristic of weight
+        at most ``weight + extra_weight`` with those ends is enumerated, each one has its differences
+        pinned and its quasidifferential trails listed by ``estimate_fixed_key_probability(key=0)``,
+        and ``key_dependence_of_quasidifferential_trails`` splits the keys over the trails of the
+        whole cluster at once. The sum of Theorem 4.1 is linear in the trails and no two
+        characteristics share one, so the union is the differential's own sum ([BR2022]_).
+
+        With ``extra_weight=0`` the cluster is complete: no trail of weight at most the
+        characteristic's weight is left out, the lighter characteristics with the same ends included,
+        so the verdict does not rest on the characteristic given being of the lowest weight.
+
+        ``scope="characteristic"`` pins every difference of the characteristic given and decides
+        about that characteristic alone, one trail enumeration instead of one per characteristic.
+        That verdict does not carry over to the differential, in either direction.
+
+        The verdict is one of three, not two: a window with no trail at all, or key masks of a rank
+        too large to resolve, decide nothing, and ``"key_independent"`` is then ``None``. The window
+        is also what the positive verdict is relative to: no trail with a key mask up to
+        ``weight + extra_weight`` is an upper bound on the key dependence, not a proof that none
+        exists, and a wider window can only add masked trails, never remove them.
+
+        A probability of 0 in every key class is constant in the key, but it is an IMPOSSIBLE
+        differential and not a distinguisher, so it is reported apart in ``"impossible"`` and
+        ``find_key_independent_xor_differential`` does not return one as found. Like a positive
+        verdict it holds over the window only -- trails above it can lift the sum off zero -- and
+        both are left partial by ``"truncated"``.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; a trail with all masks zero, as ``_characteristics``
+          or ``list_xor_differentials`` returns it
+        - ``extra_weight`` -- **integer** (default: `0`); how far above the characteristic's weight
+          to enumerate trails
+        - ``below_weight`` -- **integer** (default: `0`); how far below it to enumerate trails. Only
+          useful with ``scope="characteristic"``, where the characteristic may not be of the lowest
+          weight; the cluster of a differential already holds every lighter characteristic
+        - ``scope`` -- **string** (default: `'differential'`); ``'differential'`` to decide about every
+          characteristic with these two ends, ``'characteristic'`` to decide about this one alone
+        - ``max_characteristics`` -- **integer** (default: `None`); stop the cluster after this many
+          characteristics, which leaves a positive verdict partial exactly as a truncated weight does.
+          ``None`` enumerates them all, which on a real cipher is what the cluster of a differential
+          makes expensive
+        - ``fixed_masks`` -- **list** (default: `None`); the boundary masks, which must be zero; with
+          ``None`` they come from ``boundary_masks``
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+        - ``max_trails_per_weight`` -- **integer** (default: `None`); stop a weight after this many
+          trails
+        - ``timeout_per_weight`` -- **integer** (default: `None`); stop a weight after this many
+          seconds
+        - ``max_key_mask_rank`` -- **integer** (default: `MAX_KEY_MASK_RANK`); the rank above which
+          the distribution is not computed. The masks of a cluster span more than those of one
+          characteristic, so the differential scope reaches this bound sooner
+
+        Returns a dict with:
+
+        - ``"key_independent"``: ``True``, ``False``, or ``None`` when nothing was decided;
+        - ``"impossible"``: whether the probability is 0 in every key class, which is
+          key-independent and still no distinguisher;
+        - ``"probability"``: the one probability every key gets, or ``None`` when the verdict is not
+          positive;
+        - ``"verdict"``: the verdict in words;
+        - ``"scope"``: which object was decided, ``'differential'`` or ``'characteristic'``;
+        - ``"characteristics"``: how many characteristics the trails came from;
+        - ``"weight"`` and ``"window"``: the characteristic's weight and the weights enumerated;
+        - ``"trails"``: every trail found, with its key mask;
+        - ``"dependence"``: ``key_dependence_of_quasidifferential_trails``, or ``None`` with no
+          trail;
+        - ``"truncated"``: whether a bound cut a weight or the cluster short, which makes a negative
+          verdict stand but leaves a positive one partial;
+        - ``"truncated_characteristics"``: whether it was ``max_characteristics`` that cut.
+
+        EXAMPLES:
+
+        Over two rounds of ToySPN1 the differential 0x09 -> 0x29 depends on the key. It is made of
+        four characteristics of weight 8 and all four are enumerated, 32 trails in all::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
+            sage: checked = smt.check_xor_differential_key_dependence(characteristic)
+            sage: checked['key_independent'], checked['impossible'], checked['verdict']
+            (False, False, 'the probability DEPENDS on the key')
+            sage: checked['characteristics'], len(checked['trails'])
+            (4, 32)
+            sage: checked['dependence']['distribution']
+            {0.0: Fraction(23, 32), 0.03125: Fraction(1, 8), 0.0625: Fraction(1, 8), 0.125: Fraction(1, 32)}
+
+        That distribution is the one ``estimate_fixed_key_probability_distribution`` reaches by the
+        other route, combining the weak-key classes of the four bases, and counting over all 64
+        plaintexts for each of the 64 keys gives it too.
+
+        One characteristic on its own is a smaller object with a distribution of its own -- eight
+        deterministic trails, key masks of rank 3, 2^-5 to an eighth of the keys and 0 to the rest,
+        2^-8 on average::
+
+            sage: alone = smt.check_xor_differential_key_dependence(characteristic, scope='characteristic')
+            sage: alone['characteristics'], len(alone['trails'])
+            (1, 8)
+            sage: alone['dependence']['key_mask_rank'], alone['dependence']['distribution']
+            (3, {0.0: Fraction(7, 8), 0.03125: Fraction(1, 8)})
+            sage: alone['dependence']['average_probability']
+            0.00390625
+
+        which is what ``find_deterministic_xor_quasidifferential_trail_basis`` reports for it as
+        ``weak_key_fraction`` 1/8 and ``probability_in_class`` 2^-5. Both verdicts are negative here,
+        but neither follows from the other.
+        """
+        if scope not in (DIFFERENTIAL_SCOPE, CHARACTERISTIC_SCOPE):
+            raise ValueError(f"scope must be {DIFFERENTIAL_SCOPE!r} or {CHARACTERISTIC_SCOPE!r}, not {scope!r}")
+
+        weight = int(round(float(characteristic["total_weight"])))
+        window = [max(0, weight - below_weight), weight + extra_weight]
+
+        if scope == CHARACTERISTIC_SCOPE:
+            cluster, truncated_characteristics = [characteristic], False
+        else:
+            # The ends alone: every characteristic of the differential, this one included.
+            cluster = self._characteristics(
+                window[1], self._pinned_endpoints(characteristic), solver_name, limit=max_characteristics
+            )
+            truncated_characteristics = max_characteristics is not None and len(cluster) >= max_characteristics
+
+        trails = []
+        truncated = truncated_characteristics
+
+        for member in cluster:
+            # No trail of a characteristic weighs less than the characteristic, so the weights below
+            # it would cost one unsatisfiable call each and return nothing.
+            enumeration = self.estimate_fixed_key_probability(
+                max_weight=window[1],
+                min_weight=max(window[0], int(round(float(member["total_weight"])))),
+                fixed_values=self._pinned_differences(member),
+                fixed_masks=fixed_masks,
+                solver_name=solver_name,
+                key=0,
+                max_trails_per_weight=max_trails_per_weight,
+                timeout_per_weight=timeout_per_weight,
+            )
+            trails += enumeration["trails"]
+            truncated = truncated or enumeration["truncated"]
+
+        dependence = self.key_dependence_of_quasidifferential_trails(trails, max_key_mask_rank) if trails else None
+        distribution = dependence["distribution"] if dependence else None
+        # The keys of the distribution are integers scaled by 2^-max_weight, so a 0.0 among them is
+        # an exact cancellation and not a rounding.
+        impossible = bool(distribution) and not any(distribution)
+
+        if dependence is None:
+            key_independent, verdict = None, "no quasidifferential trail in the window, nothing decided"
+        elif dependence["key_dependent"] is None:
+            key_independent, verdict = (
+                None,
+                f"key masks of rank {dependence['key_mask_rank']} > {max_key_mask_rank}, "
+                "distribution not computed, nothing decided",
+            )
+        elif dependence["key_dependent"]:
+            key_independent, verdict = False, "the probability DEPENDS on the key"
+        elif impossible:
+            key_independent, verdict = (
+                True,
+                "the probability is 0 for every key: an impossible differential over this window, "
+                "not a distinguisher",
+            )
+        elif not dependence["key_mask"]:
+            key_independent, verdict = True, "no trail reads a key bit"
+        else:
+            key_independent, verdict = True, "key bits are read but the trails cancel out for every key"
+
+        return {
+            "key_independent": key_independent,
+            "impossible": impossible,
+            "probability": next(iter(distribution)) if key_independent and distribution else None,
+            "verdict": verdict,
+            "scope": scope,
+            "characteristics": len(cluster),
+            "weight": weight,
+            "window": window,
+            "trails": trails,
+            "dependence": dependence,
+            "truncated": truncated,
+            "truncated_characteristics": truncated_characteristics,
+        }
+
+    def list_xor_differentials(
+        self, count, min_weight=0, max_weight=None, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT
+    ):
+        """
+        Return ``count`` differentials with distinct ends, by increasing weight.
+
+        A differential is a pair (input difference, output difference), and here it comes with the
+        characteristic of lowest weight joining them, so a caller can go on to
+        ``check_xor_differential_key_dependence`` without solving again. Two characteristics with the
+        same ends are the same differential, and only the first is reported.
+
+        INPUT:
+
+        - ``count`` -- **integer**; how many differentials to return
+        - ``min_weight`` -- **integer** (default: `0`); the weight to start from. Useful where the
+          lowest weight is 0 or 1 and those differentials are of no interest
+        - ``max_weight`` -- **integer** (default: `None`); the weight to stop at; with ``None`` it
+          is the block size times the number of rounds
+        - ``fixed_values`` -- **list** (default: `[]`); difference constraints, built with
+          ``set_fixed_variables``; the default is the single-key scenario, which fixes the key
+          difference to zero and asks for a non-zero plaintext difference
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+
+        Returns a list of dicts with ``"input_difference"``, ``"output_difference"``, ``"weight"``
+        and ``"characteristic"``.
+
+        EXAMPLES:
+
+        One round of ToySPN1 activates a single 3-bit S-box, whose best transition has probability
+        2^-2, so the lightest differentials weigh 2 and there are plenty of them::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: differentials = smt.list_xor_differentials(3)
+            sage: [differential['weight'] for differential in differentials]
+            [2, 2, 2]
+
+        Which three of them the solver picks is its own business, but they are three different
+        differentials, and each one comes with a characteristic of its own weight::
+
+            sage: ends = [(d['input_difference'], d['output_difference']) for d in differentials]
+            sage: len(set(ends)), [d['characteristic']['total_weight'] for d in differentials]
+            (3, [2.0, 2.0, 2.0])
+        """
+        base = fixed_values or get_single_key_scenario_format_for_fixed_values(self._cipher)
+        max_weight = self._differential_weight_ceiling(max_weight)
+        (_, in_bits), (_, out_bits) = self._differential_endpoints()
+        differentials = []
+        exclusions = []
+        weight = min_weight
+
+        while len(differentials) < count:
+            candidate = self._next_differential(weight, base, exclusions, max_weight, solver_name)
+
+            if candidate is None:
+                break
+
+            characteristic, delta_in, delta_out, weight = candidate
+            exclusions.append(self._endpoint_exclusion(delta_in, delta_out))
+            differentials.append(
+                {
+                    "input_difference": self._hex_difference(delta_in, in_bits),
+                    "output_difference": self._hex_difference(delta_out, out_bits),
+                    "weight": weight,
+                    "characteristic": characteristic,
+                }
+            )
+
+        return differentials
+
+    def find_key_independent_xor_differential(
+        self,
+        max_candidates=8,
+        min_weight=0,
+        max_weight=None,
+        extra_weight=0,
+        below_weight=0,
+        scope=DIFFERENTIAL_SCOPE,
+        max_characteristics=None,
+        prefilter=False,
+        candidates=None,
+        fixed_values=[],
+        fixed_masks=None,
+        solver_name=solvers.SOLVER_DEFAULT,
+        max_trails_per_weight=None,
+        timeout_per_weight=None,
+        max_key_mask_rank=MAX_KEY_MASK_RANK,
+    ):
+        """
+        Search for a differential whose probability does not depend on the key, and stop at the first.
+
+        The differentials of ``list_xor_differentials`` are not listed and then checked: each one is
+        checked with ``check_xor_differential_key_dependence`` as soon as it is found, and the search
+        goes on to the next only if that one came out key-dependent or undecided. So the cost is one
+        key-dependence check per candidate up to the first independent differential, instead of one
+        for every differential of a list fixed in advance.
+
+        Each check is about the whole differential, every characteristic with those two ends summed
+        together, which is the object whose probability an attacker relies on. That is one trail
+        enumeration per characteristic of the cluster, so ``max_characteristics`` and ``prefilter``
+        are there to keep it affordable.
+
+        A differential whose probability is 0 for every key is constant in the key and still no
+        distinguisher: those are not returned as found but collected in
+        ``"impossible_differentials"``, with their trails kept, and the search carries on.
+
+        Candidates come in order of increasing weight, which is the order in which they are the most
+        constrained, so the early ones are the most likely to carry key-masked trails and the
+        independent one usually sits a few places down. A run that reports nothing therefore says
+        something about the ``max_candidates`` differentials it sampled, not about the cipher: with
+        ``max_candidates`` small a negative result is not a result. What moves a negative is more
+        candidates, never a wider window, which can only add masked trails.
+
+        INPUT:
+
+        - ``max_candidates`` -- **integer** (default: `8`); how many differentials to check
+        - ``min_weight`` -- **integer** (default: `0`); the weight to start from
+        - ``max_weight`` -- **integer** (default: `None`); the weight to stop at; with ``None`` it
+          is the block size times the number of rounds
+        - ``extra_weight`` -- **integer** (default: `0`); how far above a characteristic's weight to
+          enumerate its trails
+        - ``below_weight`` -- **integer** (default: `0`); how far below it to enumerate them
+        - ``scope`` -- **string** (default: `'differential'`); what each verdict is about, see
+          ``check_xor_differential_key_dependence``
+        - ``max_characteristics`` -- **integer** (default: `None`); stop each candidate's cluster
+          after this many characteristics
+        - ``prefilter`` -- **boolean** (default: `False`); check a candidate on its own characteristic
+          first and drop it at once if that comes out key-dependent, so that the cluster is only paid
+          for where it can still end the search. The filter is one-sided on purpose: nothing is ever
+          REPORTED from a single characteristic, but a candidate it discards might have been
+          independent as a differential, where the masked trails of two characteristics cancel, so the
+          search is no longer exhaustive over the candidates it sampled
+        - ``candidates`` -- **list** (default: `None`); check these differentials instead of
+          searching for them, as ``(input difference, output difference)`` or
+          ``(input difference, output difference, weight)`` tuples of integers. Without a weight the
+          lowest one with those ends is used. Handy for feeding in ends found by a faster
+          enumeration, SAT's for instance
+        - ``fixed_values`` -- **list** (default: `[]`); difference constraints, built with
+          ``set_fixed_variables``; the default is the single-key scenario
+        - ``fixed_masks`` -- **list** (default: `None`); the boundary masks, which must be zero; with
+          ``None`` they come from ``boundary_masks``
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
+        - ``max_trails_per_weight`` -- **integer** (default: `None`); stop a weight after this many
+          trails
+        - ``timeout_per_weight`` -- **integer** (default: `None`); stop a weight after this many
+          seconds
+        - ``max_key_mask_rank`` -- **integer** (default: `MAX_KEY_MASK_RANK`); the rank above which
+          a distribution is not computed
+
+        Returns a dict with:
+
+        - ``"found"``: whether an independent differential came out;
+        - ``"differential"``: its record, or ``None``;
+        - ``"candidates"``: one record per differential checked, in the order they were checked,
+          each one as ``check_xor_differential_key_dependence`` returns it with
+          ``"input_difference"`` and ``"output_difference"`` added, and ``"trails"`` kept only for
+          the one that was found and for the impossible ones;
+        - ``"impossible_differentials"``: the candidates whose probability is 0 for every key;
+        - ``"candidates_tried"``: how many were checked.
+
+        EXAMPLES:
+
+        Over one round of ToySPN1 the key is added before the only S-box layer, so it cannot change
+        the probability of a differential and the very first candidate is independent::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: result = smt.find_key_independent_xor_differential(max_candidates=4)
+            sage: result['found'], result['candidates_tried'], result['impossible_differentials']
+            (True, 1, [])
+            sage: differential = result['differential']
+            sage: differential['weight'], differential['verdict'], differential['probability']
+            (2, 'no trail reads a key bit', 0.25)
+            sage: differential['characteristics'], len(differential['trails'])
+            (1, 1)
+
+        One round joins those two ends by a single characteristic, and with the plaintext mask pinned
+        to zero the XOR with the key can only pass a zero mask on to the S-box, so that characteristic
+        is the only trail and the probability is 2^-2 for every key.
+
+        Ends found elsewhere are checked in the order they are given, which is what ``candidates``
+        is for. Over two rounds, 0x09 -> 0x29 is the key-dependent differential of
+        ``estimate_fixed_key_probability_distribution``, so a search that samples only that one comes
+        back empty-handed::
+
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: result = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x29, 8)])
+            sage: result['found'], result['candidates_tried']
+            (False, 1)
+            sage: rejected = result['candidates'][0]
+            sage: rejected['input_difference'], rejected['verdict'], rejected['characteristics']
+            ('0x09', 'the probability DEPENDS on the key', 4)
+        """
+        base = fixed_values or get_single_key_scenario_format_for_fixed_values(self._cipher)
+        max_weight = self._differential_weight_ceiling(max_weight)
+        (_, in_bits), (_, out_bits) = self._differential_endpoints()
+        settings = {
+            "extra_weight": extra_weight,
+            "below_weight": below_weight,
+            "max_characteristics": max_characteristics,
+            "fixed_masks": fixed_masks,
+            "solver_name": solver_name,
+            "max_trails_per_weight": max_trails_per_weight,
+            "timeout_per_weight": timeout_per_weight,
+            "max_key_mask_rank": max_key_mask_rank,
+        }
+        checked = []
+        impossible = []
+        exclusions = []
+        weight = min_weight
+        queue = list(candidates) if candidates is not None else None
+
+        while len(checked) < max_candidates:
+            if queue is None:
+                candidate = self._next_differential(weight, base, exclusions, max_weight, solver_name)
+            elif queue:
+                candidate = self._differential_with_ends(*queue.pop(0), base, min_weight, max_weight, solver_name)
+            else:
+                break
+
+            if candidate is None:
+                if queue:
+                    continue
+                break
+
+            characteristic, delta_in, delta_out, weight = candidate
+            exclusions.append(self._endpoint_exclusion(delta_in, delta_out))
+            record = self.check_xor_differential_key_dependence(
+                characteristic, scope=CHARACTERISTIC_SCOPE if prefilter else scope, **settings
+            )
+
+            # The one characteristic is a filter and never an answer: a candidate it lets through is
+            # decided again over the whole differential, which is the object the verdict is about.
+            if prefilter and scope != CHARACTERISTIC_SCOPE and record["key_independent"]:
+                record = self.check_xor_differential_key_dependence(characteristic, scope=scope, **settings)
+
+            record["input_difference"] = self._hex_difference(delta_in, in_bits)
+            record["output_difference"] = self._hex_difference(delta_out, out_bits)
+            checked.append(record)
+
+            if record["key_independent"] and not record["impossible"]:
+                return {
+                    "found": True,
+                    "differential": record,
+                    "candidates": checked,
+                    "impossible_differentials": impossible,
+                    "candidates_tried": len(checked),
+                }
+
+            if record["impossible"]:
+                # A probability of 0 for every key is a result of its own, and its trails are what
+                # shows the cancellation, so they are kept.
+                impossible.append(record)
+            else:
+                # The trails of a rejected candidate are of no further use, and there is one list of
+                # them per candidate.
+                record["trails"] = []
+
+        return {
+            "found": False,
+            "differential": None,
+            "candidates": checked,
+            "impossible_differentials": impossible,
+            "candidates_tried": len(checked),
+        }
+
+    @staticmethod
+    def _hex_difference(value, bit_size):
+        """
+        Return a difference as the hexadecimal string the rest of CLAASP writes it in.
+
+        INPUT:
+
+        - ``value`` -- **integer**; the difference
+        - ``bit_size`` -- **integer**; the bit size of the wire it is on
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: SmtXorQuasidifferentialModel._hex_difference(0x9, 6), SmtXorQuasidifferentialModel._hex_difference(5, 32)
+            ('0x09', '0x00000005')
+        """
+        return f"0x{value:0{(bit_size + 3) // 4}x}"
+
+    def _differential_weight_ceiling(self, max_weight):
+        """
+        Return the weight a differential search stops at, from the ``max_weight`` given.
+
+        With ``None`` it is the block size times the number of rounds, a bound well above any weight
+        worth searching: the searches stop at ``max_candidates`` long before it.
+
+        INPUT:
+
+        - ``max_weight`` -- **integer**; the ceiling, or ``None`` for the default
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+            sage: smt._differential_weight_ceiling(None), smt._differential_weight_ceiling(7)
+            (96, 7)
+        """
+        if max_weight is not None:
+            return max_weight
+
+        return self._cipher.output_bit_size * max(1, self._cipher.number_of_rounds)
+
+    def _differential_endpoints(self):
+        """
+        Return the ``(id, bit size)`` of the two ends of a differential.
+
+        They are the plaintext and the cipher output, the wires an input and an output difference
+        live on.
+
+        INPUT:
+
+        - None
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))._differential_endpoints()
+            (('plaintext', 6), ('cipher_output_1_6', 6))
+        """
+        if INPUT_PLAINTEXT not in self._cipher.inputs:
+            raise ValueError(
+                f"{self._cipher.id}: a differential has no input difference to search for, "
+                f"because this cipher has no {INPUT_PLAINTEXT!r} input (its inputs are {self._cipher.inputs})."
+            )
+
+        outputs = [component for component in self._cipher.all_components() if component.type == CIPHER_OUTPUT]
+
+        if not outputs:
+            raise ValueError(f"{self._cipher.id}: a differential has no output difference, this cipher has no output.")
+
+        return (
+            (INPUT_PLAINTEXT, self._cipher.inputs_bit_size[self._cipher.inputs.index(INPUT_PLAINTEXT)]),
+            (outputs[-1].id, outputs[-1].output_bit_size),
+        )
+
+    def _endpoint_exclusion(self, delta_in, delta_out):
+        """
+        Return the assertion ruling out one differential, leaving every other one in the model.
+
+        It is the clause asking for at least one bit of the two ends to differ from this pair, so a
+        search that carries it keeps the weight it is at and returns the next pair of ends.
+
+        INPUT:
+
+        - ``delta_in`` -- **integer**; the input difference to rule out
+        - ``delta_out`` -- **integer**; the output difference to rule out
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: exclusion = smt._endpoint_exclusion(0x3f, 0x00)
+            sage: exclusion.startswith('(assert (or (not plaintext_0) (not plaintext_1)')
+            True
+            sage: exclusion.count('(not plaintext_'), exclusion.count('cipher_output_0_6_')
+            (6, 6)
+
+        Ruling out 0x3f -> 0x00 asks for a zero somewhere in the input difference or a one somewhere
+        in the output difference, which is every other differential.
+        """
+        literals = []
+
+        for (id_, bit_size), value in zip(self._differential_endpoints(), (delta_in, delta_out)):
+            complement = value ^ ((1 << bit_size) - 1)
+            literals.extend(self._value_literals([f"{id_}_{position}" for position in range(bit_size)], complement))
+
+        return utils.smt_assert(utils.smt_or(literals))
+
+    def _characteristic_at_weight(self, weight, fixed_values, exclusions, solver_name):
+        """
+        Return a characteristic of exactly ``weight``, and whether that weight is even reachable.
+
+        A characteristic is a trail with every mask zero, so this is the model's own differential
+        search: no second model is involved, and the solution comes back with the masks already in
+        it, ready for ``check_xor_differential_key_dependence``.
+
+        INPUT:
+
+        - ``weight`` -- **integer**; the exact weight
+        - ``fixed_values`` -- **list**; difference constraints, built with ``set_fixed_variables``
+        - ``exclusions`` -- **list**; assertions ruling out the ends already seen, from
+          ``_endpoint_exclusion``
+        - ``solver_name`` -- **string**; the name of the solver
+
+        Returns ``(characteristic or None, whether the weight is above anything the cipher can
+        reach)``: past that point no higher weight can be reached either, and the search stops
+        instead of rebuilding the model for each of them.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
+            sage: toyspn = ToySPN1(number_of_rounds=1)
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: fixed_values = get_single_key_scenario_format_for_fixed_values(toyspn)
+            sage: characteristic, exhausted = smt._characteristic_at_weight(2, fixed_values, [], 'Z3_EXT')
+            sage: characteristic['total_weight'], exhausted
+            (2.0, False)
+
+        Ruling those ends out leaves the rest of the weight-2 differentials, so the next solution is a
+        different one:
+
+            sage: ends = [characteristic['components_values'][id_]['value']
+            ....:     for id_, _ in smt._differential_endpoints()]
+            sage: excluded = [smt._endpoint_exclusion(*(int(value, 16) for value in ends))]
+            sage: other, _ = smt._characteristic_at_weight(2, fixed_values, excluded, 'Z3_EXT')
+            sage: [other['components_values'][id_]['value'] for id_, _ in smt._differential_endpoints()] == ends
+            False
+
+        The two S-boxes of this round write six ``hw_`` indicators between them, so no weight above
+        six is reachable and the search is told to stop rather than try the next one:
+
+            sage: smt._characteristic_at_weight(7, fixed_values, [], 'Z3_EXT')
+            (None, True)
+        """
+        self.build_xor_quasidifferential_trail_model(weight=weight, fixed_variables=fixed_values)
+
+        if weight > len([variable_id for variable_id in self._variables_list if variable_id.startswith("hw_")]):
+            return None, True
+
+        # The build bounds the total weight by weight; turning that into an equality is what puts the
+        # candidates in order of weight. At weight 0 the bound is already an equality.
+        if weight > 0:
+            self._constrain_weight_exactly(weight)
+
+        self._model_constraints = (
+            self._model_constraints[: -len(constants.MODEL_SUFFIX)]
+            + [utils.smt_assert(utils.smt_not(mask_id)) for mask_id in self._mask_ids()]
+            + list(exclusions)
+            + constants.MODEL_SUFFIX
+        )
+        solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+        return (solution if is_satisfiable(solution) else None), False
+
+    def _next_differential(self, weight, fixed_values, exclusions, max_weight, solver_name):
+        """
+        Return the next differential from ``weight`` up, with its characteristic.
+
+        The weight only ever goes up: at each one the ends already seen are ruled out by
+        ``exclusions`` until the solver runs out of differentials there, and the next weight starts
+        from the same list.
+
+        INPUT:
+
+        - ``weight`` -- **integer**; the weight to resume from
+        - ``fixed_values`` -- **list**; difference constraints, built with ``set_fixed_variables``
+        - ``exclusions`` -- **list**; assertions ruling out the ends already seen
+        - ``max_weight`` -- **integer**; the weight to stop at
+        - ``solver_name`` -- **string**; the name of the solver
+
+        Returns ``(characteristic, input difference, output difference, weight)``, or ``None`` when
+        no differential is left up to ``max_weight``.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
+            sage: toyspn = ToySPN1(number_of_rounds=1)
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: fixed_values = get_single_key_scenario_format_for_fixed_values(toyspn)
+            sage: characteristic, delta_in, _, weight = smt._next_differential(0, fixed_values, [], 12, 'Z3_EXT')
+            sage: weight, characteristic['total_weight'], delta_in != 0
+            (2, 2.0, True)
+
+        Weights 0 and 1 hold no differential, and the search walks past them on its own.
+        """
+        while weight <= max_weight:
+            characteristic, exhausted = self._characteristic_at_weight(weight, fixed_values, exclusions, solver_name)
+
+            if exhausted:
+                return None
+
+            if characteristic is None:
+                weight += 1
+                continue
+
+            values = characteristic["components_values"]
+            (in_id, _), (out_id, _) = self._differential_endpoints()
+            return characteristic, int(values[in_id]["value"], 16), int(values[out_id]["value"], 16), weight
+
+        return None
+
+    def _differential_with_ends(self, delta_in, delta_out, *rest):
+        """
+        Return the characteristic of a differential whose two ends are given.
+
+        The ends are pinned and the weight is searched from below, so what comes back is a
+        characteristic of the lowest weight joining them -- a far more constrained search than asking
+        the solver for some differential at an exact weight. A weight given in ``rest`` is used as it
+        is, which saves that search where the caller already knows it.
+
+        INPUT:
+
+        - ``delta_in`` -- **integer**; the input difference
+        - ``delta_out`` -- **integer**; the output difference
+        - ``rest`` -- the weight, if the caller has it, then ``fixed_values``, ``min_weight``,
+          ``max_weight`` and ``solver_name``, as ``find_key_independent_xor_differential`` passes
+          them on
+
+        Returns the same ``(characteristic, input difference, output difference, weight)`` as
+        ``_next_differential``, or ``None`` when no characteristic joins the two ends.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
+            sage: toyspn = ToySPN1(number_of_rounds=2)
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: fixed_values = get_single_key_scenario_format_for_fixed_values(toyspn)
+            sage: _, _, _, weight = smt._differential_with_ends(0x09, 0x29, fixed_values, 4, 12, 'Z3_EXT')
+            sage: weight
+            8
+
+        Weights 4 to 7 join no characteristic to those two ends, which is why
+        ``estimate_fixed_key_probability_distribution`` finds four characteristics of weight 8 there
+        and none below.
+        """
+        *given_weight, fixed_values, min_weight, max_weight, solver_name = rest
+        endpoints = self._differential_endpoints()
+        pinned = list(fixed_values) + [
+            set_fixed_variables(id_, "equal", range(bit_size), integer_to_bit_list(value, bit_size, "big"))
+            for (id_, bit_size), value in zip(endpoints, (delta_in, delta_out))
+        ]
+
+        if given_weight:
+            characteristic, _ = self._characteristic_at_weight(given_weight[0], pinned, [], solver_name)
+            return (characteristic, delta_in, delta_out, given_weight[0]) if characteristic else None
+
+        found = self._next_differential(min_weight, pinned, [], max_weight, solver_name)
+        return None if found is None else (found[0], delta_in, delta_out, found[3])
 
     def _apply_fixed_masks(self, fixed_masks):
         """
