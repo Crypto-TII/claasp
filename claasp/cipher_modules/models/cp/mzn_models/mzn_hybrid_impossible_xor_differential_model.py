@@ -37,7 +37,14 @@ import subprocess
 from sage.combinat.permutation import Permutation
 from sage.crypto.sbox import SBox
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, MznModel, get_solver_status
+from claasp.cipher_modules.models.cp.mzn_model import (
+    SOLVE_SATISFY,
+    MznModel,
+    get_solver_output_status,
+    get_solver_status,
+    is_optimisation_model,
+    set_solver_status,
+)
 from claasp.cipher_modules.models.cp.mzn_models.mzn_impossible_xor_differential_model import (
     MznImpossibleXorDifferentialModel,
 )
@@ -868,6 +875,7 @@ class MznHybridImpossibleXorDifferentialModel(MznImpossibleXorDifferentialModel)
                     total_weight,
                     solve_external,
                 )
+            set_solver_status(solutions, get_solver_output_status(solver_output, is_optimisation_model(model)))
             if model_type in [
                 "xor_differential_one_solution",
                 "xor_linear_one_solution",

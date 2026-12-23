@@ -6,7 +6,14 @@ import pytest
 from minizinc import Status
 
 import claasp.cipher_modules.models.cp.mzn_model as mzn_model_module
-from claasp.cipher_modules.models.cp.mzn_model import MiniZincModelParts, MznModel, get_solver_result_status
+from claasp.cipher_modules.models.cp.mzn_model import (
+    MiniZincModelParts,
+    MznModel,
+    get_solver_output_status,
+    get_solver_result_status,
+    is_optimisation_model,
+    set_solver_status,
+)
 from claasp.cipher_modules.models.cp.mzn_models.mzn_cipher_model_arx_optimized import MznCipherModelARXOptimized
 from claasp.cipher_modules.models.cp.mzn_models.mzn_deterministic_truncated_xor_differential_model_arx_optimized import (
     MznDeterministicTruncatedXorDifferentialModelARXOptimized,
@@ -512,10 +519,12 @@ def test_solve_reads_the_answer_of_the_solver(solve_external):
     cp = MznXorDifferentialModel(speck)
     trail = cp.find_one_xor_differential_trail(solver_name="chuffed", solve_external=solve_external)
     assert trail["status"] == SATISFIABLE
+    assert trail["solver_status"] == "SATISFIED"
     trail = cp.find_one_xor_differential_trail(
         fixed_values=IMPOSSIBLE_PLAINTEXT_DIFFERENCE, solver_name="chuffed", solve_external=solve_external
     )
     assert trail["status"] == UNSATISFIABLE
+    assert trail["solver_status"] == "UNSATISFIABLE"
 
 
 def test_solve_external_reaching_the_time_limit_before_a_solution(monkeypatch):
@@ -532,6 +541,7 @@ def test_solve_external_reaching_the_time_limit_before_a_solution(monkeypatch):
     )
     trail = cp.find_one_xor_differential_trail(solver_name="chuffed", timelimit=1, solve_external=True)
     assert trail["status"] == UNKNOWN
+    assert trail["solver_status"] == "UNKNOWN"
     assert trail["components_values"] == {}
     assert trail["total_weight"] is None
 
@@ -554,20 +564,24 @@ def _run_ending_after_a_solution(returncode):
 
 def test_solve_external_reaching_the_time_limit_after_a_solution(monkeypatch):
     """
-    Goal: MiniZinc stopped by its time limit after a solution still gives that solution, SATISFIABLE.
+    Goal: MiniZinc stopped by its time limit after a solution still gives that solution, SATISFIABLE, but no longer
+    as if it were proved optimal (issue #774).
 
     Method: a real search for the lowest weight, whose output loses its last line, "==========" (the proof of
-    optimality), as when the time limit stops the search after a solution; the solution is still read.
+    optimality), as when the time limit stops the search after a solution; the solution is still read, and its
+    solver_status is SATISFIED, not OPTIMAL_SOLUTION as for the complete search.
     """
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
     optimal_trail = MznXorDifferentialModel(speck).find_lowest_weight_xor_differential_trail(
         solver_name="chuffed", solve_external=True
     )
+    assert optimal_trail["solver_status"] == "OPTIMAL_SOLUTION"
     monkeypatch.setattr(mzn_model_module.subprocess, "run", _run_ending_after_a_solution(0))
     trail = MznXorDifferentialModel(speck).find_lowest_weight_xor_differential_trail(
         solver_name="chuffed", solve_external=True
     )
     assert trail["status"] == SATISFIABLE
+    assert trail["solver_status"] == "SATISFIED"
     assert trail["total_weight"] == optimal_trail["total_weight"]
     assert trail["components_values"] == optimal_trail["components_values"]
 
@@ -612,8 +626,167 @@ def test_solve_internal_reaching_the_time_limit_before_a_solution(monkeypatch):
     cp = MznXorDifferentialModel(speck)
     trail = cp.find_one_xor_differential_trail(solver_name="chuffed")
     assert trail["status"] == UNKNOWN
+    assert trail["solver_status"] == "UNKNOWN"
     assert trail["components_values"] == {}
     assert trail["total_weight"] is None
+
+
+def test_solve_internal_reaching_the_time_limit_after_a_solution(monkeypatch):
+    """
+    Goal: through MiniZinc's Python interface, a search for the lowest weight stopped by its time limit after a
+    solution gives that solution, SATISFIABLE, but not as if it were proved optimal (issue #774).
+
+    Method: a real search whose result keeps its solution but has the status SATISFIED instead of OPTIMAL_SOLUTION, as
+    when the time limit stops the search after a solution. A real time limit is unreliable: the solver can finish.
+    """
+    instance_class = mzn_model_module.Instance
+
+    class InstanceReachingTheTimeLimit(instance_class):
+        def solve(self, **kwargs):
+            result = super().solve(**kwargs)
+            assert result.status == Status.OPTIMAL_SOLUTION
+            return SimpleNamespace(status=Status.SATISFIED, statistics=result.statistics, solution=result.solution)
+
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+    optimal_trail = MznXorDifferentialModel(speck).find_lowest_weight_xor_differential_trail(solver_name="chuffed")
+    assert optimal_trail["solver_status"] == "OPTIMAL_SOLUTION"
+    monkeypatch.setattr(mzn_model_module, "Instance", InstanceReachingTheTimeLimit)
+    trail = MznXorDifferentialModel(speck).find_lowest_weight_xor_differential_trail(solver_name="chuffed")
+    assert trail["status"] == SATISFIABLE
+    assert trail["solver_status"] == "SATISFIED"
+    assert trail["total_weight"] == optimal_trail["total_weight"]
+
+
+@pytest.mark.parametrize("solve_external", [True, False], ids=["external", "internal"])
+def test_solve_with_intermediate_solutions_proves_only_the_last_one_optimal(solve_external):
+    """
+    Goal: of the intermediate solutions of a complete search for the lowest weight, only the last is OPTIMAL_SOLUTION.
+
+    Method: each solution improves on the previous ones, so the earlier ones are SATISFIED; with MiniZinc run both as
+    a subprocess and through its Python interface.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
+    cp = MznXorDifferentialModel(speck)
+    key = set_fixed_variables("key", "equal", range(64), [0] * 64)
+    plaintext = set_fixed_variables("plaintext", "not_equal", range(32), [0] * 32)
+    cp.build_xor_differential_trail_model(-1, [key, plaintext])
+    trails = cp.solve(
+        "xor_differential", solver_name="chuffed", solve_external=solve_external, intermediate_solutions_=True
+    )
+    trails = trails if isinstance(trails, list) else [trails]
+    assert [trail["solver_status"] for trail in trails] == ["SATISFIED"] * (len(trails) - 1) + ["OPTIMAL_SOLUTION"]
+    assert trails[-1]["total_weight"] == min(trail["total_weight"] for trail in trails)
+
+
+def test_solve_internal_with_a_single_intermediate_solution(monkeypatch):
+    """
+    Goal: a search for intermediate solutions whose first solution is already the last gives that solution, instead
+    of failing with AttributeError on the list of solutions.
+
+    Method: MiniZinc's Python interface gives intermediate solutions as a list, also of one solution; a real result is
+    reduced to its last solution, in a list, as when the solver finds the optimum first.
+    """
+    instance_class = mzn_model_module.Instance
+
+    class InstanceFindingTheOptimumFirst(instance_class):
+        def solve(self, **kwargs):
+            result = super().solve(**kwargs)
+            assert isinstance(result.solution, list)
+            statistics = {**result.statistics, "nSolutions": 1}
+            return SimpleNamespace(status=result.status, statistics=statistics, solution=result.solution[-1:])
+
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+    cp = MznXorDifferentialModel(speck)
+    cp.build_xor_differential_trail_model(-1)
+    optimal_trail = cp.solve("xor_differential_one_solution", solver_name="chuffed")
+    monkeypatch.setattr(mzn_model_module, "Instance", InstanceFindingTheOptimumFirst)
+    trail = cp.solve("xor_differential", solver_name="chuffed", intermediate_solutions_=True)
+    assert trail["status"] == SATISFIABLE
+    assert trail["solver_status"] == "OPTIMAL_SOLUTION"
+    assert trail["total_weight"] == optimal_trail["total_weight"]
+
+
+def test_lowest_weight_search_stopped_by_a_real_time_limit_is_not_reported_optimal():
+    """
+    Goal: the case of issue #774: a search for the lowest weight stopped by a real time limit is OPTIMAL_SOLUTION only
+    with the lowest weight.
+
+    Method: the lowest weight of 6-round Speck32/64 in the single-key setting is 13; in 2 seconds the solver usually
+    stops with a higher weight (SATISFIED) or before a trail (UNKNOWN), depending on the machine. Through the Python
+    interface the time limit needs a number of processors, which chuffed does not take there.
+    """
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=6)
+    key = set_fixed_variables("key", "equal", range(64), [0] * 64)
+    plaintext = set_fixed_variables("plaintext", "not_equal", range(32), [0] * 32)
+    trail = MznXorDifferentialModel(speck).find_lowest_weight_xor_differential_trail(
+        [key, plaintext], solver_name="cp-sat", timelimit=2, num_of_processors=1
+    )
+    if trail["solver_status"] == "OPTIMAL_SOLUTION":
+        assert float(trail["total_weight"]) == 13
+    elif trail["solver_status"] == "SATISFIED":
+        assert trail["status"] == SATISFIABLE
+        assert float(trail["total_weight"]) >= 13
+    else:
+        assert (trail["status"], trail["solver_status"]) == (UNKNOWN, "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    "model, optimisation",
+    [
+        ("var 0..3: weight;\nsolve minimize weight;\n", True),
+        ("solve :: int_search(x, input_order, indomain_min)\n      maximize count(x, 0);", True),
+        ("% solve minimize weight;\nsolve satisfy;\n", False),
+        ("var 0..3: minimize_me;\nsolve satisfy;\n", False),
+    ],
+    ids=["minimize", "annotated maximize", "commented out", "satisfy"],
+)
+def test_is_optimisation_model(model, optimisation):
+    assert is_optimisation_model(model) is optimisation
+
+
+@pytest.mark.parametrize(
+    "lines, optimisation, expected",
+    [
+        (["x = 1", "----------", "=========="], True, Status.OPTIMAL_SOLUTION),
+        (["x = 1", "----------", "=========="], False, Status.ALL_SOLUTIONS),
+        (["x = 3", "----------", "x = 2", "----------"], True, Status.SATISFIED),
+        (["x = 1", "----------"], False, Status.SATISFIED),
+        (["=====UNSATISFIABLE====="], True, Status.UNSATISFIABLE),
+        (["=====UNSATorUNBOUNDED====="], True, Status.UNSATISFIABLE),
+        (["=====UNKNOWN====="], True, Status.UNKNOWN),
+    ],
+    ids=[
+        "optimal",
+        "all solutions",
+        "time limit after solutions",
+        "one solution",
+        "unsat",
+        "unsat or unbounded",
+        "time limit before a solution",
+    ],
+)
+def test_get_solver_output_status(lines, optimisation, expected):
+    """
+    Goal: MiniZinc's output gives the same status as its Python interface would: OPTIMAL_SOLUTION only with
+    "==========" after the solutions of a model that minimizes or maximizes.
+    """
+    assert get_solver_output_status(lines, optimisation) == expected
+
+
+def test_set_solver_status():
+    """
+    Goal: solver_status is MiniZinc's status by name, and only the last solution of a run can be OPTIMAL_SOLUTION.
+    """
+    solutions = [{"status": SATISFIABLE} for _ in range(3)]
+    assert set_solver_status(solutions, Status.OPTIMAL_SOLUTION) is solutions
+    assert [solution["solver_status"] for solution in solutions] == ["SATISFIED", "SATISFIED", "OPTIMAL_SOLUTION"]
+    assert all(solution["status"] == SATISFIABLE for solution in solutions)
+    solutions = [{}, {}]
+    set_solver_status(solutions, Status.ALL_SOLUTIONS)
+    assert [solution["solver_status"] for solution in solutions] == ["ALL_SOLUTIONS", "ALL_SOLUTIONS"]
+    assert set_solver_status({}, Status.SATISFIED) == {"solver_status": "SATISFIED"}
+    assert set_solver_status({}, Status.UNBOUNDED) == {"solver_status": "UNSATISFIABLE"}
+    assert set_solver_status([], Status.UNKNOWN) == []
 
 
 @pytest.mark.parametrize(

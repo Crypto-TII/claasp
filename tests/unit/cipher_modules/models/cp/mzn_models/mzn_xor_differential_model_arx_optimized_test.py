@@ -1,3 +1,5 @@
+from minizinc import Status
+
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model_arx_optimized import (
     MznXorDifferentialModelARXOptimized,
 )
@@ -70,6 +72,7 @@ def test_find_all_xor_differential_trails_with_weight_at_most():
 def test_find_lowest_weight_xor_differential_trail():
     result = MZN5.find_lowest_weight_xor_differential_trail(solver_name=CPSAT, fixed_values=fixed_variables_32_64)
     assert result["total_weight"] == 9
+    assert result["status"] == result["solver_status"] == "OPTIMAL_SOLUTION"
 
     mzn = MznXorDifferentialModelARXOptimized(SPECK5, [0, 0, 0, 0, 0])
     result = mzn.find_lowest_weight_xor_differential_trail(solver_name=CPSAT, fixed_values=fixed_variables_32_64)
@@ -205,3 +208,17 @@ def test_find_min_of_max_xor_differential_between_permutation_and_key_schedule()
         fixed_values=fixed_variables_32_64, solver_name=CPSAT
     )
     assert result["total_weight"] == 5
+
+
+def test_only_the_last_intermediate_solution_is_optimal():
+    """
+    Goal: of the intermediate solutions of a search for the lowest weight, only the last is OPTIMAL_SOLUTION, in both
+    status (MiniZinc's status in this model) and solver_status; before, each solution had the status of the run.
+    """
+    solutions = MznXorDifferentialModelARXOptimized._set_statuses([{}, {}], Status.OPTIMAL_SOLUTION)
+    assert [solution["status"] for solution in solutions] == ["SATISFIED", "OPTIMAL_SOLUTION"]
+    assert [solution["solver_status"] for solution in solutions] == ["SATISFIED", "OPTIMAL_SOLUTION"]
+    assert MznXorDifferentialModelARXOptimized._set_statuses({}, Status.SATISFIED) == {
+        "status": "SATISFIED",
+        "solver_status": "SATISFIED",
+    }

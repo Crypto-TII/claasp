@@ -271,9 +271,7 @@ def test_parser_preserves_fractional_weight():
     raw = SimpleNamespace(
         _output_item="upper_plaintext = [0, 1, 0, 0]\nUpper weight = 1.0\nMiddle weight = 1.25\nLower weight = 2.0\nTrail weight = 7.25\n"
     )
-    result = model._parse_boomerang_solution(
-        raw, Status.OPTIMAL_SOLUTION, "gecode", {"time": timedelta(seconds=2)}
-    )
+    result = model._parse_boomerang_solution(raw, "gecode", {"time": timedelta(seconds=2)})
     assert result["components_values"]["upper_plaintext"]["value"] == "0x4"
     assert result["total_weight"] == "7.25"
     assert result["middle_weight"] == 1.25
@@ -293,9 +291,7 @@ def test_probability_factors_preserve_log2_value_below_float_range():
     raw = SimpleNamespace(
         _output_item="Upper weight = 0.0\nMiddle weight = 1100.0\nLower weight = 0.0\nTrail weight = 1100.0\n"
     )
-    result = model._parse_boomerang_solution(
-        raw, Status.SATISFIED, "gecode", {"time": timedelta()}
-    )
+    result = model._parse_boomerang_solution(raw, "gecode", {"time": timedelta()})
     factors = result["boomerang_probability_factors"]
     assert factors["r"] is None
     assert factors["p_squared_q_squared_r"] is None
@@ -678,7 +674,7 @@ def test_solver_error_is_not_reported_as_unknown(multiple):
     model = MznHadipourBoomerangModel(toy_modadd(), structure(0, 1, 0))
     result = SimpleNamespace(solution=None, status=Status.ERROR, statistics={})
     with pytest.raises(RuntimeError, match="MiniZinc solver gecode reported ERROR"):
-        model._solver_result(result, "gecode", multiple=multiple, intermediate=False)
+        model._solver_result(result, "gecode", multiple=multiple)
 
 
 def test_invalid_weight_range():
@@ -789,7 +785,7 @@ def test_only_final_incumbent_is_marked_optimal():
     result = SimpleNamespace(
         solution=outputs, status=Status.OPTIMAL_SOLUTION, statistics={}
     )
-    solutions = model._solver_result(result, "gecode", multiple=True, intermediate=True)
+    solutions = model._solver_result(result, "gecode", multiple=True)
     assert [solution["solver_status"] for solution in solutions] == [
         "SATISFIED",
         "OPTIMAL_SOLUTION",

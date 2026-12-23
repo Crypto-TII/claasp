@@ -18,7 +18,7 @@ from copy import deepcopy
 
 from minizinc import Status
 
-from claasp.cipher_modules.models.cp.mzn_model import MznModel
+from claasp.cipher_modules.models.cp.mzn_model import MznModel, set_solver_status
 from claasp.name_mappings import CIPHER_OUTPUT, CONSTANT, INTERMEDIATE_OUTPUT, PERMUTATION_COMPONENT, WORD_OPERATION
 
 
@@ -96,6 +96,14 @@ class MznXorDifferentialModelARXOptimized(MznModel):
         return parsed_solution
 
     @staticmethod
+    def _set_statuses(solutions, status):
+        # this model's status has always been MiniZinc's, as solver_status is; only the last solution can be optimal
+        set_solver_status(solutions, status)
+        for solution in solutions if isinstance(solutions, list) else [solutions]:
+            solution["status"] = solution["solver_status"]
+        return solutions
+
+    @staticmethod
     def _parse_result(
         result, solver_name, total_weight, model_type, _variables_declarations, cipher_id, probability_vars
     ):
@@ -124,11 +132,10 @@ class MznXorDifferentialModelARXOptimized(MznModel):
                     parsed_solution_temp = MznXorDifferentialModelARXOptimized._parse_solution(
                         result, solution, list_of_vars, probability_vars, result.status, solution.__dict__
                     )
-                parsed_solution["status"] = str(result.status)
                 parsed_solution = {**parsed_solution, **parsed_solution_temp}
                 solutions.append({**parsed_solution, **common_parsed_data})
 
-            return solutions
+            return MznXorDifferentialModelARXOptimized._set_statuses(solutions, result.status)
         else:
             parsed_solution = {"total_weight": None, "component_values": {}}
             parsed_solution_temp = {}
@@ -142,9 +149,10 @@ class MznXorDifferentialModelARXOptimized(MznModel):
                     result.solution.__dict__,
                     result.statistics,
                 )
-            parsed_solution["status"] = str(result.status)
             parsed_solution = {**parsed_solution, **parsed_solution_temp}
-            return {**parsed_solution, **common_parsed_data}
+            return MznXorDifferentialModelARXOptimized._set_statuses(
+                {**parsed_solution, **common_parsed_data}, result.status
+            )
 
     def build_xor_differential_trail_model(self, weight=-1, fixed_variables=[]):
         """
