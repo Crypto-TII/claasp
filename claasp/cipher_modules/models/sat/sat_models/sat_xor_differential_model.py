@@ -392,10 +392,10 @@ class SatXorDifferentialModel(SatTrailSearchModel):
 
         return fixed_variables
 
-    def compute_xor_differential_weight(
+    def estimate_xor_differential_weight(
         self,
-        plaintext,
-        ciphertext,
+        input_difference,
+        output_difference,
         upper_weight,
         lower_weight=None,
         solver_name=solvers.SOLVER_DEFAULT,
@@ -411,8 +411,8 @@ class SatXorDifferentialModel(SatTrailSearchModel):
 
         INPUT:
 
-        - ``plaintext`` -- **string**; hexadecimal representation of the plaintext for which to look for trails
-        - ``ciphertext`` -- **string**; hexadecimal representation of the ciphertext for which to look for trails
+        - ``input_difference`` -- **string**; hexadecimal representation of the plaintext difference of the trails
+        - ``output_difference`` -- **string**; hexadecimal representation of the ciphertext difference of the trails
         - ``upper_weight`` -- **integer**; the maximum weight of trails that can be found
         - ``lower_weight`` -- **integer**; the minimum weight of trails that can be found
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
@@ -430,9 +430,9 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             sage: from claasp.ciphers.block_ciphers.ublock_block_cipher import UblockBlockCipher
             sage: ublock = UblockBlockCipher(number_of_rounds=3)
             sage: sat = SatXorDifferentialModel(ublock)
-            sage: weight, trails = sat.compute_xor_differential_weight(
-            ....:     plaintext='0x04400000000000000044400000000000',
-            ....:     ciphertext='0x00044004444404004400444044400040',
+            sage: weight, trails = sat.estimate_xor_differential_weight(
+            ....:     input_difference='0x04400000000000000044400000000000',
+            ....:     output_difference='0x00044004444404004400444044400040',
             ....:     upper_weight=31
             ....: )
             sage: weight == 25.7146 and len(trails) == 8
@@ -463,11 +463,11 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         def create_file_names():
             geq = lower_weight if lower_weight is not None else 0
             cipher_info = (
-                f"{self._cipher}_{plaintext}_{ciphertext}__geq{geq}_leq{upper_weight}"
+                f"{self._cipher}_{input_difference}_{output_difference}__geq{geq}_leq{upper_weight}"
                 f"__{solver_name}solver{join_and_sanitize_strings(options)}"
             )
-            file_path_trails = f"compute_sat_xor_differential_weight__trails__{cipher_info}.log"
-            file_path_prob = f"compute_sat_xor_differential_weight__{cipher_info}.log"
+            file_path_trails = f"estimate_sat_xor_differential_weight__trails__{cipher_info}.log"
+            file_path_prob = f"estimate_sat_xor_differential_weight__{cipher_info}.log"
             return file_path_trails, file_path_prob
 
         def save_log(solutions_list):
@@ -489,7 +489,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
 
         if log:
             clear_log()
-        fixed_variables = self._fixed_component_constraints(plaintext, ciphertext)
+        fixed_variables = self._fixed_component_constraints(input_difference, output_difference)
         start_building_time = time.time()
         self.build_xor_differential_trail_model(weight=upper_weight, fixed_variables=fixed_variables)
         if lower_weight is not None and self._counter == self._sequential_counter:
@@ -499,10 +499,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         solutions_list = []
         while is_satisfiable(solution):
             solution["building_time_seconds"] = end_building_time - start_building_time
-            solution["test_name"] = (
-                f"find_xor_differential_trails_with_fix_plaintext_{plaintext}_ciphertext_{ciphertext}"
-                f"_weight_geq_{lower_weight}_leq_{upper_weight}"
-            )
+            solution["test_name"] = "estimate_xor_differential_weight"
             solutions_list.append(solution)
             if log:
                 save_log(solutions_list)
@@ -564,7 +561,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
           * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
           * ``above``: a first trail of weight at most ``start_weight`` is found, then trails of lower and lower
             weight are searched, until none is found (see
-            :py:meth:`~SatXorDifferentialModel.search_xor_differential_trail_down_to_weight`).
+            :py:meth:`~SatXorDifferentialModel.find_xor_differential_trail_down_to_weight`).
             Each step gives an upper bound, so stopping the search early still provides a trail
 
         .. SEEALSO::
@@ -627,7 +624,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
 
         return solution
 
-    def search_xor_differential_trail_down_to_weight(
+    def find_xor_differential_trail_down_to_weight(
         self,
         end_weight,
         fixed_values=[],
@@ -661,7 +658,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         - ``start_weight`` -- **integer** (default: `None`); an upper bound for the weight of the first trail. If
           `None`, the first trail is searched without any weight bound
         - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
-          ``<cipher_id>__sat_search_xor_differential_trail_down_to_weight_<end_weight>__<solver_name>solver[_<options>].log``
+          ``<cipher_id>__sat_find_xor_differential_trail_down_to_weight_<end_weight>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
           and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
@@ -677,22 +674,22 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=5)
             sage: sat = SatXorDifferentialModel(speck)
-            sage: trail = sat.search_xor_differential_trail_down_to_weight(0)
+            sage: trail = sat.find_xor_differential_trail_down_to_weight(0)
             sage: trail['total_weight']
             9.0
 
             # stop as soon as a trail of weight at most 12 is found
-            sage: trail = sat.search_xor_differential_trail_down_to_weight(12)
+            sage: trail = sat.find_xor_differential_trail_down_to_weight(12)
             sage: 9 <= trail['total_weight'] <= 12
             True
 
             # no trail of weight at most 8 exists
-            sage: trail = sat.search_xor_differential_trail_down_to_weight(0, start_weight=8)
+            sage: trail = sat.find_xor_differential_trail_down_to_weight(0, start_weight=8)
             sage: trail['status'], trail['total_weight']
             ('UNSATISFIABLE', None)
         """
         log_file_name = (
-            f"{self._cipher}__sat_search_xor_differential_trail_down_to_weight_{end_weight}"
+            f"{self._cipher}__sat_find_xor_differential_trail_down_to_weight_{end_weight}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
@@ -706,14 +703,14 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             log,
             fixed_values,
         )
-        solution["test_name"] = "search_xor_differential_trail_down_to_weight"
+        solution["test_name"] = "find_xor_differential_trail_down_to_weight"
 
         return solution
 
-    def search_xor_differential_trail_down_to_weight_with_time_cutoff(
+    def search_xor_differential_trail_down_to_weight(
         self,
         end_weight,
-        timeout_in_seconds,
+        timeout_per_run_in_seconds,
         fixed_values=[],
         solver_name=solvers.SOLVER_DEFAULT,
         options=None,
@@ -722,18 +719,17 @@ class SatXorDifferentialModel(SatTrailSearchModel):
     ):
         """
         Return the lowest weight trail found by a search from above in which each solver run is cut off after
-        ``timeout_in_seconds`` seconds, stopping at ``end_weight``.
+        ``timeout_per_run_in_seconds`` seconds, stopping at ``end_weight``.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
         the last trail minus 1 is searched, as in
-        :py:meth:`~SatXorDifferentialModel.search_xor_differential_trail_down_to_weight`.
+        :py:meth:`~SatXorDifferentialModel.find_xor_differential_trail_down_to_weight`.
 
-        Each run of the solver is cut off after ``timeout_in_seconds`` seconds of wall-clock time, the time starting
-        again at each run, i.e. after each trail found: the solver is stopped, with all the processes it started, and
-        the search stops. This turns the exact
-        search into a heuristic: it returns the best trail found in the time given, without proving it to be the
-        lowest weight one.
+        Each run of the solver is cut off after ``timeout_per_run_in_seconds`` seconds of wall-clock time, the time
+        starting again at each run, i.e. after each trail found: the solver is stopped, with all the processes it
+        started, and the search stops. This turns the exact search into a heuristic: it returns the best trail found
+        in the time given, without proving it to be the lowest weight one.
 
         The ``status`` of the returned solution is SATISFIABLE if a trail was found, UNSATISFIABLE if no trail of
         weight at most ``start_weight`` exists, and UNKNOWN (with ``unknown_reason`` ``'timeout'``, and no trail) if
@@ -753,7 +749,8 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         INPUT:
 
         - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
-        - ``timeout_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut off
+        - ``timeout_per_run_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut
+          off; the whole search may take much longer
         - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver, an external one
         - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
@@ -761,7 +758,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
           `None`, the first trail is searched without any weight bound
         - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
           ``<cipher_id>__sat_search_xor_differential_trail_down_to_weight_<end_weight>``
-          ``_with_time_cutoff_<timeout_in_seconds>__<solver_name>solver[_<options>].log``
+          ``_timeout_per_run_<timeout_per_run_in_seconds>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
           and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
@@ -777,20 +774,21 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=5)
             sage: sat = SatXorDifferentialModel(speck)
-            sage: trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
-            ....:     0, timeout_in_seconds=60, solver_name="KISSAT_EXT")
+            sage: trail = sat.search_xor_differential_trail_down_to_weight(
+            ....:     0, timeout_per_run_in_seconds=60, solver_name="KISSAT_EXT")
             sage: trail['status'], trail['solver_status'], trail['total_weight']
             ('SATISFIABLE', 'OPTIMAL_SOLUTION', 9.0)
 
             # stopped at a trail of weight at most 12: not proved to have the lowest weight
-            sage: trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
-            ....:     12, timeout_in_seconds=60, solver_name="KISSAT_EXT")
+            sage: trail = sat.search_xor_differential_trail_down_to_weight(
+            ....:     12, timeout_per_run_in_seconds=60, solver_name="KISSAT_EXT")
             sage: trail['status'], trail['solver_status'], 9 <= trail['total_weight'] <= 12
             ('SATISFIABLE', 'SATISFIED', True)
         """
         log_file_name = (
             f"{self._cipher}__sat_search_xor_differential_trail_down_to_weight_{end_weight}"
-            f"_with_time_cutoff_{timeout_in_seconds}__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+            f"_timeout_per_run_{timeout_per_run_in_seconds}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
             partial(self.build_xor_differential_trail_model, fixed_variables=fixed_values),
@@ -802,9 +800,9 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             options,
             log,
             fixed_values,
-            timeout_in_seconds=timeout_in_seconds,
+            timeout_per_run_in_seconds=timeout_per_run_in_seconds,
         )
-        solution["test_name"] = "search_xor_differential_trail_down_to_weight_with_time_cutoff"
+        solution["test_name"] = "search_xor_differential_trail_down_to_weight"
 
         return solution
 
