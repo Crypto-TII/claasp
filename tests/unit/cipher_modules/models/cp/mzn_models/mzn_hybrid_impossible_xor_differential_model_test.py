@@ -39,6 +39,7 @@ def test_find_all_impossible_xor_differential_trails():
         4, [plaintext, ciphertext, key], CHUFFED, 1, 3, 4, False, solve_external=True
     )
     assert len(trails) == 6
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
     assert trails[0]["status"] == SATISFIABLE
     assert (
         trails[0]["components_values"][INPUT_PLAINTEXT]["value"]
@@ -70,6 +71,7 @@ def test_find_all_improbable_xor_differential_trails():
     )
     assert trails["total_weight"] == 0.0
     assert len(trails["solutions"]) == 6
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails["solutions"])
     assert trails["solutions"][0]["status"] == SATISFIABLE
     assert (
         trails["solutions"][0]["components_values"][INPUT_PLAINTEXT]["value"]

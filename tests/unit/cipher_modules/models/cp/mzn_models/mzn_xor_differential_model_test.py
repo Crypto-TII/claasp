@@ -43,10 +43,12 @@ def test_find_all_xor_differential_trails_with_fixed_weight():
     trails = mzn.find_all_xor_differential_trails_with_fixed_weight(1, solver_name=CHUFFED, solve_external=True)
 
     assert len(trails) == 6
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
     trails = mzn.find_all_xor_differential_trails_with_fixed_weight(1, solver_name=CHUFFED, solve_external=False)
 
     assert len(trails) == 6
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
 
 def test_solving_unsatisfiability():
@@ -69,10 +71,12 @@ def test_find_all_xor_differential_trails_with_weight_at_most():
     trails = mzn.find_all_xor_differential_trails_with_weight_at_most(1, 0, solver_name=CHUFFED, solve_external=True)
 
     assert len(trails) == 7
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
     trails = mzn.find_all_xor_differential_trails_with_weight_at_most(1, 0, solver_name=CHUFFED, solve_external=False)
 
     assert len(trails) == 7
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
 
 def test_find_all_xor_differential_trails_with_weight_at_most_unsat_returns_empty_list():

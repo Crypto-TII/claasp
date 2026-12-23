@@ -730,6 +730,30 @@ def test_lowest_weight_search_stopped_by_a_real_time_limit_is_not_reported_optim
         assert (trail["status"], trail["solver_status"]) == (UNKNOWN, "UNKNOWN")
 
 
+def test_search_for_all_trails_stopped_by_a_real_time_limit_is_not_reported_complete():
+    """
+    Goal: the trails found by a search for all the trails stopped by a real time limit are SATISFIED, not
+    ALL_SOLUTIONS, so that an incomplete list is told from a complete one.
+
+    Method: 3-round Speck8/16 with no key difference has 4274 trails of weight at most 6 (chuffed lists them in about
+    3 seconds, cp-sat with one processor in about 30); in 2 seconds cp-sat lists a few hundred. The empty list, when
+    the solver stops before a trail, is what this method returns for no trail too.
+    """
+    speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=3)
+    key = set_fixed_variables("key", "equal", range(16), [0] * 16)
+    plaintext = set_fixed_variables("plaintext", "not_equal", range(8), [0] * 8)
+    trails = MznXorDifferentialModel(speck).find_all_xor_differential_trails_with_weight_at_most(
+        6, 0, [key, plaintext], solver_name="cp-sat", timelimit=2, num_of_processors=1
+    )
+    solver_statuses = {trail["solver_status"] for trail in trails}
+    if solver_statuses == {"ALL_SOLUTIONS"}:
+        assert len(trails) == 4274
+    elif trails:
+        assert solver_statuses == {"SATISFIED"}
+        assert len(trails) < 4274
+        assert all(trail["status"] == SATISFIABLE for trail in trails)
+
+
 @pytest.mark.parametrize(
     "model, optimisation",
     [

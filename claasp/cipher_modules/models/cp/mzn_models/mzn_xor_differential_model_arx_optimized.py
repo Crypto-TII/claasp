@@ -51,13 +51,13 @@ class MznXorDifferentialModelARXOptimized(MznModel):
     @staticmethod
     def _get_total_weight(result):
         if result.status in [Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION]:
+            # all solutions and intermediate solutions come as a list, also when the search finished
+            if isinstance(result.solution, list):
+                return "list_of_solutions"
             if result.status == Status.OPTIMAL_SOLUTION:
                 return result.objective
             elif result.status in [Status.SATISFIED]:
-                if isinstance(result.solution, list):
-                    return "list_of_solutions"
-                else:
-                    return result.solution.objective
+                return result.solution.objective
             elif result.status in [Status.ALL_SOLUTIONS]:
                 return []
         else:

@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+
+import pytest
 from minizinc import Status
 
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model_arx_optimized import (
@@ -60,6 +63,31 @@ def test_find_all_xor_differential_trails_with_fixed_weight():
     )
 
     assert result["total_weight"] is None
+
+
+def test_find_all_xor_differential_trails_after_a_complete_search():
+    """
+    Goal: a search for all the trails that finishes returns them as ALL_SOLUTIONS; before, it crashed reading the list
+    of solutions as one solution.
+
+    Method: in 4-round Speck32/64 with no key difference, the search finds one trail of weight 5, the lowest weight.
+    """
+    trails = MznXorDifferentialModelARXOptimized(SPECK4).find_all_xor_differential_trails_with_fixed_weight(
+        5, solver_name=CPSAT, fixed_values=fixed_variables_32_64
+    )
+    assert [(trail["total_weight"], trail["status"], trail["solver_status"]) for trail in trails] == [
+        (5, "ALL_SOLUTIONS", "ALL_SOLUTIONS")
+    ]
+
+
+@pytest.mark.parametrize("status", [Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION])
+def test_get_total_weight_reads_a_list_of_solutions_whatever_the_status(status):
+    """
+    Goal: all solutions and intermediate solutions, which MiniZinc gives as a list, are parsed as a list also when the
+    search finished (ALL_SOLUTIONS, OPTIMAL_SOLUTION), not only when it was stopped (SATISFIED).
+    """
+    result = SimpleNamespace(status=status, solution=[SimpleNamespace(objective=5)], objective=5)
+    assert MznXorDifferentialModelARXOptimized._get_total_weight(result) == "list_of_solutions"
 
 
 def test_find_all_xor_differential_trails_with_weight_at_most():
