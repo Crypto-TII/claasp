@@ -1127,6 +1127,57 @@ def test_simon32_average_probability_matches_beyne_rijmen():
     assert result["estimated_probability"] == 2.0 ** -published["average_weight"]
 
 
+# The same published characteristics through check_xor_differential_key_dependence, which splits the keys by the masks
+# of the trails it lists. Its arithmetic is in the shared mixin, so the SAT model is enough to test it.
+
+
+def _key_dependence_of_published_characteristic(cipher, fixed_values, weight, extra_weight):
+    sat = SatXorQuasidifferentialModel(cipher)
+    (characteristic,) = sat._characteristics(weight, fixed_values, SOLVER)
+    return sat.check_xor_differential_key_dependence(
+        characteristic, scope="characteristic", extra_weight=extra_weight, solver_name=SOLVER
+    )
+
+
+def test_speck32_key_classes_of_the_8_round_characteristic_match_beyne_rijmen():
+    """
+    Speck32, Table 7 row iii, second characteristic: 2^-24 for the 1/8 of the keys that meet the three conditions on
+    k2 and k3, and zero for the others.
+    """
+    published, speck, fixed_values, _ = _speck32_8_rounds()
+
+    checked = _key_dependence_of_published_characteristic(speck, fixed_values, published["characteristic_weight"], 0)
+
+    assert (len(checked["trails"]), checked["dependence"]["key_mask_rank"]) == (8, 3)
+    assert checked["dependence"]["distribution"] == {
+        0.0: Fraction(7, 8),
+        2.0 ** -published["weak_key_weight"]: Fraction(1, 8),
+    }
+
+
+def test_simon32_key_classes_of_the_6_round_characteristic_match_beyne_rijmen():
+    """
+    Simon32, Table 25: the four groups of correlation 2^-21, with the masks 0000, 0400, 4000 and 4400 on k5 and the
+    signs +, -, -, +, add up to (1 - (-1)^(0400 . k5)) (1 - (-1)^(4000 . k5)) 2^-21: 2^-19 for a quarter of the keys
+    and zero for the others, 2^-21 on average.
+    """
+    published = SIMON32_6_ROUNDS_QUASIDIFFERENTIAL
+    simon = SimonBlockCipher(number_of_rounds=6).remove_key_schedule()
+    states = simon32_states_from_and_differences(published["and_differences"])
+    lightest = published["independent_operands_weight"]
+
+    checked = _key_dependence_of_published_characteristic(
+        simon, fixed_state_differences(simon, states), lightest, 1
+    )
+
+    assert checked["dependence"]["key_mask_rank"] == 2
+    assert checked["dependence"]["distribution"] == {
+        0.0: Fraction(3, 4),
+        2.0 ** -(published["strongest_groups_weight"] - 2): Fraction(1, 4),
+    }
+    assert checked["dependence"]["average_probability"] == 2.0 ** -published["average_weight"]
+
+
 def _span(equations):
     """Every sum of the key equations ``(mask, value)``: the equations they imply, the same for any basis of them."""
     span = {(0, 0)}
