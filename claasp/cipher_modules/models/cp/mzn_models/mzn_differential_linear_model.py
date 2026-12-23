@@ -38,7 +38,10 @@ from claasp.name_mappings import (
 
 class MznDifferentialLinearModel(MznModel):
     """
+    This model supports differential-linear trail searches described in [BGGGP2026]_.
+
     CP model combining three parts:
+
     - top: XOR differential
     - middle: deterministic or probabilistic truncated XOR differential
     - bottom: XOR linear

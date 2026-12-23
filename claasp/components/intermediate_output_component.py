@@ -231,8 +231,7 @@ class IntermediateOutput(CipherOutput):
         """Truncated-diff pass-through + linear-mask output for intermediate_output
         in DL middle. Reuses cp_constraints for the diff side, declares the truncated
         diff array <id> (var 0..2) AND <id>_o (var 0..1), emits the no-leak
-        constraint. Marker: DL_MIDDLE_IO_v2 (v1 was missing the <id> declaration,
-        breaking mid-QR snapshot IOs inserted via bridge_snapshots).
+        constraint. Marker: DL_MIDDLE_IO_v2.
         """
         output_id_link = self.id
         n = self.output_bit_size
