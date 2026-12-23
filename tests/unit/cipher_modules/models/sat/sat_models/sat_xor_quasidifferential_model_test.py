@@ -26,7 +26,7 @@ from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import (
     sbox_qdt_cnf_template_for_differential,
 )
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
-from claasp.cipher_modules.models.smt.solvers import Z3_EXT
+from claasp.cipher_modules.models.smt.solvers import YICES_EXT, Z3_EXT
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.aradi_block_cipher_sbox import AradiBlockCipherSBox
 from claasp.ciphers.block_ciphers.des_block_cipher import DESBlockCipher
@@ -1378,3 +1378,45 @@ def test_sat_and_smt_agree_on_a_gift64_characteristic():
     results = _compare_fixed_key_probabilities(gift, GIFT64_3_ROUNDS_CHARACTERISTIC, 2)
     assert [result["num_trails_found"] for result in results] == [2] * 3
     assert results[0]["estimated_probability"] == 2.0**-13
+
+
+def _sat_and_smt(cipher):
+    """The SAT model with Kissat and the SMT model with Yices, each paired with its solver."""
+    return (SatXorQuasidifferentialModel(cipher), SOLVER), (SmtXorQuasidifferentialModel(cipher), YICES_EXT)
+
+
+def test_sat_and_smt_list_the_same_speck32_differentials():
+    # Speck32/64 over three rounds has three differentials of weight at most 3, all of weight 3. Asking for more than
+    # that lists them all, so the two models must return the same set whatever order their solvers find them in.
+    speck = SpeckBlockCipher(number_of_rounds=3)
+    listed = [
+        {
+            (d["input_difference"], d["output_difference"], d["weight"])
+            for d in model.list_xor_differentials(10, max_weight=3, solver_name=solver_name)
+        }
+        for model, solver_name in _sat_and_smt(speck)
+    ]
+
+    assert len(listed[0]) == 3
+    assert listed[0] == listed[1]
+
+
+def test_sat_and_smt_agree_on_the_key_dependence_of_a_simeck32_differential():
+    # Simeck32/64 over six rounds: 0x00100028 -> 0x00780020 has one characteristic of weight 12, found from its two
+    # ends alone, and its trails up to weight 16 carry key masks of rank 6, which split the keys over nine
+    # probabilities. Every key class has to come out the same from both models.
+    simeck = SimeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=6)
+    records = [
+        model.find_key_independent_xor_differential(
+            candidates=[(0x00100028, 0x00780020)], extra_weight=4, solver_name=solver_name
+        )["candidates"][0]
+        for model, solver_name in _sat_and_smt(simeck)
+    ]
+
+    for record in records:
+        assert (record["weight"], record["window"], record["characteristics"]) == (12, [12, 16], 1)
+        assert (record["key_independent"], record["truncated"]) == (False, False)
+        assert record["dependence"]["key_mask_rank"] == 6
+        assert len(record["dependence"]["distribution"]) == 9
+    assert records[0]["dependence"]["distribution"] == records[1]["dependence"]["distribution"]
+    assert records[0]["dependence"]["average_probability"] == records[1]["dependence"]["average_probability"]
