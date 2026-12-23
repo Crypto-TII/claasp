@@ -532,8 +532,11 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
 
         OUTPUT:
 
-        - **dictionary**; with keys ``characteristic``, ``trails``, ``dimension``, ``key_equations``, ``key_rank``,
-          ``weak_key_fraction`` and ``probability_in_class``
+        - **dictionary**; with keys ``status``, ``characteristic``, ``trails``, ``dimension``, ``key_equations``,
+          ``key_rank``, ``weak_key_fraction`` and ``probability_in_class``. ``status`` is UNSATISFIABLE if no
+          characteristic of weight ``fixed_weight`` satisfies ``fixed_values`` with zero masks, which gives
+          probability 0 to every key: then ``characteristic`` is ``None``, there are no trails and
+          ``probability_in_class`` is 0
 
         EXAMPLES::
 
@@ -560,10 +563,7 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
         self._model_constraints = model + [f"-{mask_id}" for mask_id in mask_ids]
         characteristic = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
         if not is_satisfiable(characteristic):
-            raise ValueError(
-                f"No characteristic of weight {fixed_weight} satisfies fixed_values with zero masks: "
-                "the basis exists only at the weight of the characteristic."
-            )
+            return self._basis_without_characteristic()
 
         model += [bit if value else f"-{bit}" for bit, value in self._difference_bits(characteristic)]
         key_input_names = self._key_inputs()
@@ -589,6 +589,7 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
         key_rank, solvable = self._gf2_rank(key_equations)
 
         return {
+            "status": SATISFIABLE,
             "characteristic": characteristic,
             "trails": trails,
             "dimension": len(trails),

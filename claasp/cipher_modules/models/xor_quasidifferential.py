@@ -40,6 +40,7 @@ from claasp.name_mappings import (
     INTERMEDIATE_OUTPUT,
     PERMUTATION_COMPONENT,
     SBOX,
+    UNSATISFIABLE,
     WORD_OPERATION,
 )
 
@@ -947,6 +948,33 @@ class XorQuasidifferentialMixin:
                 distribution[probability] += share
 
         return dict(sorted(distribution.items()))
+
+    @staticmethod
+    def _basis_without_characteristic():
+        """
+        Return what ``find_deterministic_xor_quasidifferential_trail_basis`` finds when no characteristic exists.
+
+        No characteristic of the weight satisfies the differences: the solver proved it, so the result is UNSATISFIABLE
+        and not an error. Every key gets probability 0 from it, which adds nothing when it is joined with other bases
+        by ``combine_deterministic_xor_quasidifferential_trail_bases``.
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.xor_quasidifferential import XorQuasidifferentialMixin
+            sage: basis = XorQuasidifferentialMixin._basis_without_characteristic()
+            sage: basis['status'], basis['characteristic'], basis['dimension'], basis['probability_in_class']
+            ('UNSATISFIABLE', None, 0, 0.0)
+        """
+        return {
+            "status": UNSATISFIABLE,
+            "characteristic": None,
+            "trails": [],
+            "dimension": 0,
+            "key_equations": [],
+            "key_rank": 0,
+            "weak_key_fraction": Fraction(0),
+            "probability_in_class": 0.0,
+        }
 
     @staticmethod
     def _gf2_rank(equations):

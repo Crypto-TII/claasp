@@ -685,9 +685,13 @@ def test_trail_basis_average_hint_and_weight_without_characteristic():
     assert "deterministic trails" in output.getvalue()
     assert listed["estimated_probability"] == with_basis["estimated_probability"] == 2.0**-6
 
+    # no characteristic of weight 7: a proved answer, with probability 0 for every key
     smt = SmtXorQuasidifferentialModel(cipher)
-    with pytest.raises(ValueError):
-        smt.find_deterministic_xor_quasidifferential_trail_basis(7, fixed_values=fixed_values)
+    basis = smt.find_deterministic_xor_quasidifferential_trail_basis(7, fixed_values=fixed_values)
+    assert basis["status"] == "UNSATISFIABLE"
+    assert basis["characteristic"] is None
+    assert basis["trails"] == []
+    assert basis["probability_in_class"] == 0.0
 
 
 def test_fixed_key_probability_distribution_of_a_differential_matches_counting():

@@ -767,6 +767,9 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
 
         Returns a dict with:
 
+        - ``"status"``: SATISFIABLE, or UNSATISFIABLE if no characteristic of weight ``fixed_weight``
+          satisfies ``fixed_values`` with zero masks, which gives probability 0 to every key: then
+          ``"characteristic"`` is ``None``, there are no trails and ``"probability_in_class"`` is 0;
         - ``"characteristic"``: the trail with all masks zero;
         - ``"trails"``: the basis, one solution per trail;
         - ``"dimension"``: d, the number of basis trails;
@@ -809,10 +812,7 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
         characteristic = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
         if not is_satisfiable(characteristic):
-            raise ValueError(
-                f"No characteristic of weight {fixed_weight} satisfies fixed_values with zero masks: "
-                "the basis exists only at the weight of the characteristic."
-            )
+            return self._basis_without_characteristic()
 
         model += [
             utils.smt_assert(bit if value else utils.smt_not(bit))
@@ -843,6 +843,7 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
         key_rank, solvable = self._gf2_rank(key_equations)
 
         return {
+            "status": SATISFIABLE,
             "characteristic": characteristic,
             "trails": trails,
             "dimension": len(trails),
