@@ -502,7 +502,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
 
         solution = self.solve("XOR_DIFFERENTIAL_LINEAR_MODEL", solver_name=solver_name, options=options)
         solution["building_time_seconds"] = time.time() - start_time
-        solution["test_name"] = "find_one_differential_linear_trail"
+        solution["test_name"] = "find_one_differential_linear_trail_with_fixed_weight"
 
         return solution
 
@@ -627,7 +627,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
                 log,
                 fixed_values,
             )
-        solution["test_name"] = "find_lowest_weight_differential_linear_trail"
+        solution["test_name"] = "find_lowest_weight_xor_differential_linear_trail"
 
         return solution
 

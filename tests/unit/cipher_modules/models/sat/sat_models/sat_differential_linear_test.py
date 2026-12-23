@@ -234,7 +234,7 @@ def test_lowest_differential_linear_trail_from_above_6_rounds_speck():
     )
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
-    assert trail["test_name"] == "find_lowest_weight_differential_linear_trail"
+    assert trail["test_name"] == "find_lowest_weight_xor_differential_linear_trail"
 
     # start_weight is an upper bound for the lowest weight
     trail = sat_heterogeneous_model.find_lowest_weight_xor_differential_linear_trail(
