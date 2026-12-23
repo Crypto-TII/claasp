@@ -932,6 +932,35 @@ class Shift(Component):
 
         return input_bit_ids + output_bit_ids, constraints
 
+    def _quasidifferential_mask_pairs(self):
+        """
+        Return the ``(output position, input position)`` pairs along which the masks of SHIFT travel.
+
+        The transpose of a shift is the shift the other way, so the mask of an input bit is the mask of the output bit
+        it moves to; the input bits the shift discards have no output position (``None``) and carry a zero mask.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.shift_cipher import ShiftCipher
+            sage: ShiftCipher(bit_size=4, shift_amount=1).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
+            [(1, 0), (2, 1), (3, 2), (None, 3)]
+            sage: ShiftCipher(bit_size=4, shift_amount=-1).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
+            [(None, 0), (0, 1), (1, 2), (2, 3)]
+        """
+        shift_amount = self.description[1]
+        inputs = list(range(self.input_bit_size))
+        outputs = list(range(self.output_bit_size))
+
+        if shift_amount < 0:
+            shift_amount = -shift_amount
+            mask_pairs = [(None, position) for position in inputs[:shift_amount]]
+            mask_pairs += list(zip(outputs[:-shift_amount], inputs[shift_amount:]))
+        else:
+            mask_pairs = list(zip(outputs[shift_amount:], inputs[:-shift_amount]))
+            mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
+
+        return mask_pairs
+
     def smt_xor_quasidifferential_propagation_constraints(
         self,
         model,
@@ -970,21 +999,7 @@ class Shift(Component):
             4
         """
 
-        # The transpose of a shift is the shift the other way, and the
-        # bits the shift discards carry a zero mask.
-        shift_amount = self.description[1]
-        inputs = list(range(self.input_bit_size))
-        outputs = list(range(self.output_bit_size))
-
-        if shift_amount < 0:
-            shift_amount = -shift_amount
-            mask_pairs = [(None, position) for position in inputs[:shift_amount]]
-            mask_pairs += list(zip(outputs[:-shift_amount], inputs[shift_amount:]))
-        else:
-            mask_pairs = list(zip(outputs[shift_amount:], inputs[:-shift_amount]))
-            mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
-
-        return model._bit_moving_propagation_constraints(self, mask_pairs)
+        return model._bit_moving_propagation_constraints(self, self._quasidifferential_mask_pairs())
 
     def sat_xor_quasidifferential_propagation_constraints(self, model):
         """
@@ -1007,17 +1022,5 @@ class Shift(Component):
             sage: variables[-1]
             'qdt_shift_0_0_31'
         """
-        shift_amount = self.description[1]
-        inputs = list(range(self.input_bit_size))
-        outputs = list(range(self.output_bit_size))
-
-        if shift_amount < 0:
-            shift_amount = -shift_amount
-            mask_pairs = [(None, position) for position in inputs[:shift_amount]]
-            mask_pairs += list(zip(outputs[:-shift_amount], inputs[shift_amount:]))
-        else:
-            mask_pairs = list(zip(outputs[shift_amount:], inputs[:-shift_amount]))
-            mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
-
-        return model._bit_moving_propagation_constraints(self, mask_pairs)
+        return model._bit_moving_propagation_constraints(self, self._quasidifferential_mask_pairs())
 
