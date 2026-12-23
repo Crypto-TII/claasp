@@ -1083,6 +1083,80 @@ def test_find_key_independent_xor_differential_prefilters_on_one_characteristic(
     assert found["differential"]["scope"] == "differential"
 
 
+# The verdicts that decide nothing must never be reported as a find, and the candidates that cannot be checked are
+# skipped.
+
+
+def test_a_rank_above_the_bound_decides_nothing():
+    # The eight trails of one characteristic of 0x09 -> 0x29 have key masks of rank 3. With the bound at 0 the
+    # distribution is not computed, so the verdict is None, not False, and the search does not report it as found.
+    _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
+
+    checked = smt.check_xor_differential_key_dependence(characteristic, scope="characteristic", max_key_mask_rank=0)
+
+    assert (checked["key_independent"], checked["impossible"], checked["probability"]) == (None, False, None)
+    assert checked["verdict"].startswith("key masks of rank 3 > 0")
+    assert checked["dependence"]["distribution"] is None
+
+    result = smt.find_key_independent_xor_differential(
+        candidates=[(0x09, 0x29, 8)], scope="characteristic", max_key_mask_rank=0
+    )
+    assert (result["found"], result["candidates_tried"], result["impossible_differentials"]) == (False, 1, [])
+
+
+def test_a_window_without_trails_decides_nothing(monkeypatch):
+    # No trail in the window leaves nothing to split the keys by: the verdict is None, and neither a find nor an
+    # impossible differential. The enumeration is replaced, so no solver runs for it.
+    _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
+    monkeypatch.setattr(
+        SmtXorQuasidifferentialModel,
+        "estimate_fixed_key_probability",
+        lambda *args, **kwargs: {"trails": [], "truncated": False},
+    )
+
+    checked = smt.check_xor_differential_key_dependence(characteristic, scope="characteristic")
+
+    assert (checked["key_independent"], checked["impossible"], checked["dependence"]) == (None, False, None)
+    assert checked["verdict"] == "no quasidifferential trail in the window, nothing decided"
+
+    result = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x29, 8)], scope="characteristic")
+    assert (result["found"], result["candidates_tried"], result["impossible_differentials"]) == (False, 1, [])
+
+
+def test_find_key_independent_xor_differential_skips_ends_no_characteristic_joins():
+    # With no key difference a non-zero input difference cannot give a zero output difference, so 0x09 -> 0x00 has
+    # no characteristic at any weight: it is skipped, not counted, and the search goes on to the next candidate.
+    smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+
+    result = smt.find_key_independent_xor_differential(
+        candidates=[(0x09, 0x00), (0x09, 0x29, 8)], scope="characteristic"
+    )
+    assert result["candidates_tried"] == 1
+    checked = result["candidates"][0]
+    assert (checked["input_difference"], checked["output_difference"]) == ("0x09", "0x29")
+
+    # A list with nothing to check ends the search empty-handed.
+    alone = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x00)])
+    assert (alone["found"], alone["candidates_tried"], alone["candidates"]) == (False, 0, [])
+
+
+def test_check_xor_differential_key_dependence_refuses_an_unknown_scope():
+    smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+
+    with pytest.raises(ValueError, match="scope must be"):
+        smt.check_xor_differential_key_dependence({}, scope="cluster")
+
+
+def test_a_bound_on_the_trails_leaves_the_verdict_partial():
+    # Stopping the weight after two of the eight trails is reported as truncated: a negative verdict stands, but a
+    # positive one would rest on the trails that were left out.
+    _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
+
+    checked = smt.check_xor_differential_key_dependence(characteristic, scope="characteristic", max_trails_per_weight=2)
+
+    assert (len(checked["trails"]), checked["truncated"], checked["truncated_characteristics"]) == (2, True, False)
+
+
 # Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).
 # Each search fixes every difference of a published characteristic and zero masks at its ends, keeps independent round
 # keys, as the paper does, and lists every trail of the weights asked for.
