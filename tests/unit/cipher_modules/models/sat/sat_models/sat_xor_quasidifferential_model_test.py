@@ -6,6 +6,7 @@ SMT models find the same trails.
 """
 import io
 import itertools
+from collections import Counter
 from contextlib import redirect_stdout
 from fractions import Fraction
 
@@ -784,6 +785,93 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
             if all(parity(mask & key) == value for mask, value in basis["key_equations"])
         )
         assert listed_sum == basis_sum == hits_per_key[key] / 64
+
+
+# Search for a differential whose probability is the same for every key. The arithmetic of
+# key_dependence_of_quasidifferential_trails needs no solver and is tested with the SMT model.
+
+
+def _toyspn1_characteristics(number_of_rounds, delta_in, delta_out, max_weight):
+    """The SAT model and every characteristic of weight at most max_weight joining those ends, by weight."""
+    sat = SatXorQuasidifferentialModel(ToySPN1(number_of_rounds=number_of_rounds))
+    fixed_values = [
+        set_fixed_variables(INPUT_KEY, "equal", range(6), (0,) * 6),
+        set_fixed_variables(INPUT_PLAINTEXT, "equal", range(6), integer_to_bit_list(delta_in, 6, "big")),
+        set_fixed_variables(
+            f"cipher_output_{number_of_rounds - 1}_6", "equal", range(6), integer_to_bit_list(delta_out, 6, "big")
+        ),
+    ]
+    characteristics = sat._characteristics(max_weight, fixed_values, SOLVER)
+    return sat, sorted(characteristics, key=lambda characteristic: characteristic["total_weight"])
+
+
+def _counted_distribution(number_of_rounds, delta_in, delta_out):
+    """The distribution {probability: share of keys} of a ToySPN1 differential, counted over every key."""
+    counts = Counter(_hits_per_key(ToySPN1(number_of_rounds=number_of_rounds), delta_in, delta_out))
+    return {hits / 64: Fraction(count, 64) for hits, count in counts.items()}
+
+
+def test_check_xor_differential_key_dependence_over_a_differential_and_one_characteristic():
+    # 0x09 -> 0x29 over two rounds: four characteristics of weight 8 and 32 trails. One of them alone
+    # has eight trails and key masks of rank 3.
+    sat, characteristics = _toyspn1_characteristics(2, 0x09, 0x29, 8)
+
+    checked = sat.check_xor_differential_key_dependence(characteristics[0], solver_name=SOLVER)
+    assert (checked["characteristics"], len(checked["trails"]), checked["key_independent"]) == (4, 32, False)
+    assert checked["dependence"]["distribution"] == _counted_distribution(2, 0x09, 0x29)
+
+    alone = sat.check_xor_differential_key_dependence(characteristics[0], scope="characteristic", solver_name=SOLVER)
+    assert (alone["characteristics"], len(alone["trails"]), alone["dependence"]["key_mask_rank"]) == (1, 8, 3)
+    assert alone["dependence"]["distribution"] == {0.0: Fraction(7, 8), 2.0**-5: Fraction(1, 8)}
+
+
+def test_check_xor_differential_key_dependence_does_not_rest_on_the_lightest_characteristic():
+    # 0x04 -> 0x14 over three rounds: characteristics of weight 6 and 8. Started from either, the weights 6 to 8
+    # must give the same trails.
+    sat, characteristics = _toyspn1_characteristics(3, 0x04, 0x14, 8)
+    assert [characteristic["total_weight"] for characteristic in characteristics] == [6.0, 8.0]
+
+    from_heavier = sat.check_xor_differential_key_dependence(characteristics[1], solver_name=SOLVER)
+    from_lightest = sat.check_xor_differential_key_dependence(characteristics[0], extra_weight=2, solver_name=SOLVER)
+
+    def records(checked):
+        return sorted((trail["weight"], trail["sign"], trail["key_mask"]) for trail in checked["trails"])
+
+    assert {weight for weight, _, _ in records(from_lightest)} == {6.0, 7.0, 8.0}
+    assert records(from_heavier) == records(from_lightest)
+    assert from_heavier["window"] == [6, 8]
+
+
+def test_list_xor_differentials_returns_distinct_ends_by_increasing_weight():
+    sat = SatXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+
+    differentials = sat.list_xor_differentials(3, solver_name=SOLVER)
+    assert [differential["weight"] for differential in differentials] == [2, 2, 2]
+    assert len({(d["input_difference"], d["output_difference"]) for d in differentials}) == 3
+
+    heavier = sat.list_xor_differentials(2, min_weight=3, solver_name=SOLVER)
+    assert [differential["weight"] for differential in heavier] == sorted(d["weight"] for d in heavier)
+    assert min(differential["weight"] for differential in heavier) >= 3
+
+
+def test_find_key_independent_xor_differential():
+    # One round: the key is added before the only S-box layer, so the first candidate is independent.
+    result = SatXorQuasidifferentialModel(ToySPN1(number_of_rounds=1)).find_key_independent_xor_differential(
+        max_candidates=4, prefilter=True, solver_name=SOLVER
+    )
+    assert (result["found"], result["candidates_tried"]) == (True, 1)
+    differential = result["differential"]
+    assert (differential["scope"], differential["verdict"]) == ("differential", "no trail reads a key bit")
+    delta_in, delta_out = int(differential["input_difference"], 16), int(differential["output_difference"], 16)
+    assert _counted_distribution(1, delta_in, delta_out) == {differential["probability"]: Fraction(1, 1)}
+
+    # Two rounds, given ends: 0x09 -> 0x29 depends on the key, over its whole cluster.
+    sat = SatXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+    result = sat.find_key_independent_xor_differential(candidates=[(0x09, 0x29)], solver_name=SOLVER)
+    assert (result["found"], result["candidates_tried"]) == (False, 1)
+    rejected = result["candidates"][0]
+    assert (rejected["input_difference"], rejected["weight"], rejected["characteristics"]) == ("0x09", 8, 4)
+    assert rejected["verdict"] == "the probability DEPENDS on the key"
 
 
 # Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).
