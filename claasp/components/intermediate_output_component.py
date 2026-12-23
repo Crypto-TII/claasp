@@ -193,32 +193,15 @@ class IntermediateOutput(CipherOutput):
             sage: constraints[0]
             'constraint intermediate_output_0_0_o[0] = intermediate_output_0_0_i[0];'
         """
-        import re as _re
         variables, constraints = super().cp_xor_linear_mask_propagation_constraints(model)
         bit_bindings = model.bit_bindings_for_intermediate_output[self.id]
-        # IO_EMITTER_FILTER_v1: skip bare-ref consumers (TOP) with bit index >=
-        # component output size — these are redundant (TOP cp_semi_deterministic
-        # handles their propagation) and cause out-of-bounds for 32-bit ciphers.
-        cipher = getattr(model, "cipher", None) or getattr(model, "_cipher", None)
-        bare_ref = _re.compile(r"^([a-zA-Z][a-zA-Z0-9_]*)\[(\d+)\]$")
-        def _ref_ok(ref):
-            m = bare_ref.match(ref)
-            if not m: return True
-            comp_id, bit = m.group(1), int(m.group(2))
-            if cipher is None: return True
-            try:
-                comp = cipher.component_from_id(comp_id)
-                return bit < comp.output_bit_size
-            except Exception:
-                return True
         for intermediate_var, linked_components in bit_bindings.items():
-            filtered = [c for c in linked_components if _ref_ok(c)]
-            if not filtered:
-                continue
-            if len(filtered) == 1:
-                constraints.append(f"constraint {intermediate_var} = {filtered[0]};")
+            # no fork
+            if len(linked_components) == 1:
+                constraints.append(f"constraint {intermediate_var} = {linked_components[0]};")
+            # fork
             else:
-                operation = " + ".join(filtered)
+                operation = " + ".join(linked_components)
                 constraints.append(f"constraint {intermediate_var} = ({operation}) mod 2;")
 
         return variables, constraints
