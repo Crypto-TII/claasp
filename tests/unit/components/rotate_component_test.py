@@ -31,6 +31,29 @@ def test_cp_inverse_constraints():
     assert constraints[-1] == 'constraint rot_0_0_inverse[15] = plaintext[8];'
 
 
+def test_cp_differential_linear_rotate_constraints():
+    """Both rotation directions preserve bit positions and reject leaked masks."""
+    for amount, source_positions in ((1, (3, 0, 1, 2)), (-1, (1, 2, 3, 0))):
+        component = Rotate(0, 0, ["input"], [list(range(4))], 4, amount)
+        declarations, constraints, probabilities = (
+            component.cp_truncated_xor_differential_linear_constraints()
+        )
+
+        assert declarations == [
+            "array[0..3] of var 0..2: rot_0_0;",
+            "array[0..3] of var 0..1: rot_0_0_o;",
+        ]
+        assert probabilities == {}
+        assert constraints == [
+            constraint
+            for i, source in enumerate(source_positions)
+            for constraint in (
+                f"constraint rot_0_0[{i}] = input[{source}];",
+                f"constraint rot_0_0_o[{i}] + rot_0_0[{i}] != 3;",
+            )
+        ]
+
+
 def test_cp_xor_differential_first_step_constraints():
     rotate_component = Rotate(0, 18, ['input0', 'input1', 'input2', 'input3'],
                               [[0, 1, 2, 3, 4, 5, 6, 7],
