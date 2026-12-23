@@ -717,6 +717,18 @@ def test_trail_basis_average_hint_and_weight_without_characteristic():
     assert basis["probability_in_class"] == 0.0
 
 
+def _hits_per_key(cipher, delta_in, delta_out):
+    """For each of the 64 keys of a 6-bit ToySPN1, how many of the 64 plaintexts follow delta_in -> delta_out."""
+    keys = np.repeat(np.arange(64, dtype=np.uint8), 64).reshape(1, -1)
+    plaintexts = np.tile(np.arange(64, dtype=np.uint8), 64)
+
+    def encrypt(values):
+        return np.asarray(cipher.evaluate_vectorized([values.reshape(1, -1), keys])[0]).reshape(-1)
+
+    hits = (encrypt(plaintexts) ^ encrypt(plaintexts ^ delta_in)) == delta_out
+    return [int(hits_of_key) for hits_of_key in hits.reshape(64, 64).sum(axis=1)]
+
+
 def test_fixed_key_probability_distribution_of_a_differential_matches_counting():
     # 0x02 -> 0x20 over three rounds: two characteristics of weight 6, with weak-key classes of a
     # half and a quarter of the keys. The bound 8 is above their weight, so each basis has to be
@@ -733,8 +745,7 @@ def test_fixed_key_probability_distribution_of_a_differential_matches_counting()
     assert sorted(basis["weak_key_fraction"] for basis in result["bases"]) == [Fraction(1, 4), Fraction(1, 2)]
 
     counted = {}
-    for key in range(64):
-        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x02, key]) == 0x20 for x in range(64))
+    for hits in _hits_per_key(cipher, 0x02, 0x20):
         counted[hits / 64] = counted.get(hits / 64, 0) + Fraction(1, 64)
     assert result["distribution"] == counted == {0.0: Fraction(1, 4), 2.0**-4: Fraction(3, 4)}
 
@@ -760,6 +771,7 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
     def parity(value):
         return bin(value).count("1") % 2
 
+    hits_per_key = _hits_per_key(cipher, 0x04, 0x14)
     for key in range(64):
         listed_sum = sum(
             (-1) ** parity(t["key_mask"] & key) * t["sign"] * 2.0 ** -t["weight"] for t in listed["trails"]
@@ -771,8 +783,7 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
             for basis in with_basis["bases"]
             if all(parity(mask & key) == value for mask, value in basis["key_equations"])
         )
-        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x04, key]) == 0x14 for x in range(64))
-        assert listed_sum == basis_sum == hits / 64
+        assert listed_sum == basis_sum == hits_per_key[key] / 64
 
 
 # Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).
