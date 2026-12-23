@@ -416,26 +416,13 @@ class MznDifferentialLinearModel(MznModel):
         effective_middle_component_ids = self.middle_part_component_ids - self.bottom_part_component_ids
 
         top_probability_sum = _sum_component_probability(self.top_part_component_ids)
+        # DL-middle feasibility residues are not probability costs, so they
+        # have no probability expression and contribute zero to this sum.
+        middle_probability_sum = _sum_component_probability(effective_middle_component_ids)
         bottom_probability_sum = _sum_component_probability(self.bottom_part_component_ids)
-
-        if self.middle_is_dl:
-            # DL middle (modadd_dl_truncated_nonzero): the per-modadd constraint
-            # is bias_modp != 0, a feasibility residue mod P, NOT a log-domain
-            # probability. It cannot be folded into the weight sum, so the middle
-            # contribution is dropped:
-            #     weight = p + 2q.
-            constraints = [
-                f"constraint weight = {top_probability_sum} + 2*{bottom_probability_sum};"
-            ]
-        else:
-            # (Semi-)deterministic truncated middle: r is a log-probability term.
-            #     weight ≈ p + r + 2q
-            # The factor 2 on bottom reflects that the exact term is 2^(2q);
-            # the middle term (2·2^r - 1) is approximated by r.
-            middle_probability_sum = _sum_component_probability(effective_middle_component_ids)
-            constraints = [
-                f"constraint weight = {top_probability_sum} + {middle_probability_sum} + 2*{bottom_probability_sum};"
-            ]
+        constraints = [
+            f"constraint weight = {top_probability_sum} + {middle_probability_sum} + 2*{bottom_probability_sum};"
+        ]
 
         if weight != -1:
             constraints.append(f"constraint weight <= {100 * weight};")
