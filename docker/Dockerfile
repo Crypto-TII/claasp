@@ -150,7 +150,7 @@ RUN cd /opt/sts-2.1.2/sts-2.1.2 \
 
 
 # Installing Minizinc
-# No official Linux arm64 bundle exists for 2.9.4, so on arm64 we build from source
+# No official Linux arm64 bundle exists, so on arm64 we build from source (still 2.9.4)
 # and install under /MiniZinc to keep all downstream path references identical.
 RUN if [ "$TARGETARCH" = "arm64" ]; then \
         wget https://github.com/MiniZinc/libminizinc/archive/refs/tags/2.9.4.tar.gz \
@@ -161,10 +161,10 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
         && cmake --install libminizinc-2.9.4/build \
         && rm -rf libminizinc-2.9.4; \
     else \
-        wget https://github.com/MiniZinc/MiniZincIDE/releases/download/2.9.4/MiniZincIDE-2.9.4-bundle-linux-x86_64.tgz \
-        && tar -xf MiniZincIDE-2.9.4-bundle-linux-x86_64.tgz \
-        && mv MiniZincIDE-2.9.4-bundle-linux-x86_64 /MiniZinc \
-        && rm MiniZincIDE-2.9.4-bundle-linux-x86_64.tgz; \
+        wget https://github.com/MiniZinc/MiniZincIDE/releases/download/2.11.1/MiniZincIDE-2.11.1-x86_64-linux-gnu.tgz \
+        && tar -xf MiniZincIDE-2.11.1-x86_64-linux-gnu.tgz \
+        && mv MiniZincIDE-2.11.1-x86_64-linux-gnu /MiniZinc \
+        && rm MiniZincIDE-2.11.1-x86_64-linux-gnu.tgz; \
     fi
 
 # Copy all MiniZinc components to system locations

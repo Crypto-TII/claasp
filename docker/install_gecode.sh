@@ -4,9 +4,20 @@
 # are preserved. Requires curl, make, a C++ compiler and MPFR/GMP headers.
 set -euo pipefail
 
+smoke_model='include "globals.mzn"; array[1..3] of int: values=[1,3,7]; var 1..3: i; var 0.0..1.0: p; constraint p=int2float(values[i])/7.0; solve satisfy;'
+
 smoke_test() {
-    printf '%s\n' 'include "globals.mzn"; array[1..3] of int: values=[1,3,7]; var 1..3: i; var 0.0..1.0: p; constraint p=int2float(values[i])/7.0; solve satisfy;' \
-        | minizinc --solver gecode --time-limit 5000 --input-from-stdin >/dev/null 2>&1
+    printf '%s\n' "$smoke_model" | minizinc --solver gecode --time-limit 5000 --input-from-stdin >/dev/null 2>&1 || return 1
+    # claasp runs MiniZinc through the minizinc Python package, which can pick another Gecode configuration
+    # than the command line (the first one listed instead of the newest), so that path is checked too.
+    if python3 -c 'import minizinc' >/dev/null 2>&1; then
+        SMOKE_MODEL="$smoke_model" python3 -c 'import os, minizinc; model = minizinc.Model(); model.add_string(os.environ["SMOKE_MODEL"]); assert minizinc.Instance(minizinc.Solver.lookup("gecode"), model).solve().status.has_solution()' >/dev/null 2>&1 || return 1
+    fi
+}
+
+# Check one Gecode solver configuration file
+gecode_config_works() {
+    printf '%s\n' "$smoke_model" | minizinc --solver "$1" --time-limit 5000 --input-from-stdin >/dev/null 2>&1
 }
 
 if smoke_test; then
@@ -40,7 +51,7 @@ ldconfig
 
 minizinc_stdlib_dir=$(minizinc --config-dirs | python3 -c 'import json,sys; print(json.load(sys.stdin)["mznStdlibDir"])')
 mkdir -p "$minizinc_stdlib_dir/solvers"
-cat > "$minizinc_stdlib_dir/solvers/gecode.msc" <<EOF
+gecode_config=$(cat <<EOF
 {
   "id": "org.gecode.gecode",
   "name": "Gecode",
@@ -58,4 +69,15 @@ cat > "$minizinc_stdlib_dir/solvers/gecode.msc" <<EOF
   "isGUIApplication": false
 }
 EOF
+)
+printf '%s\n' "$gecode_config" > "$minizinc_stdlib_dir/solvers/gecode.msc"
+# MiniZinc also reads the solver configurations in /usr/local/share and /usr/share. A gecode.msc there (e.g. a
+# copy of the one in the MiniZinc bundle, whose Gecode cannot run here) is listed before the one above, and the
+# minizinc Python package (minizinc.Solver.lookup) takes the first one listed, so it is replaced as well, but only
+# if its Gecode cannot run: a working configuration is left as it is.
+for solver_dir in /usr/local/share/minizinc/solvers /usr/share/minizinc/solvers; do
+    if [[ -f "$solver_dir/gecode.msc" ]] && ! gecode_config_works "$solver_dir/gecode.msc"; then
+        printf '%s\n' "$gecode_config" > "$solver_dir/gecode.msc"
+    fi
+done
 smoke_test
