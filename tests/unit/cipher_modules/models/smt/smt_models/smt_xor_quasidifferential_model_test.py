@@ -746,8 +746,9 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
 
 
 # Search for a differential whose probability is the same for every key: key_dependence_of_quasidifferential_trails
-# splits the keys by the masks of a set of trails, check_xor_differential_key_dependence does that for the trails of one
-# characteristic, list_xor_differentials enumerates candidates, and find_key_independent_xor_differential searches.
+# splits the keys by the masks of a set of trails, check_xor_differential_key_dependence does that for the trails of a
+# whole differential -- every characteristic joining its two ends -- or of one characteristic alone,
+# list_xor_differentials enumerates candidates, and find_key_independent_xor_differential searches.
 # See docs/key_independent_differential_search.md.
 
 
@@ -840,17 +841,21 @@ def test_key_dependence_refuses_what_it_cannot_sum():
         smt.key_dependence_of_quasidifferential_trails([{"sign": 1, "weight": 7.5, "key_mask": 0}])
 
 
-def test_check_xor_differential_key_dependence_on_a_key_dependent_differential():
-    # 0x09 -> 0x29 over two rounds. The eight trails of this weight-8 characteristic are its
-    # deterministic ones, and their key masks split the keys into eight classes: in one of them they
-    # add up to 2^-5, in the other seven they cancel exactly. The average is 2^-8, which is what the
-    # ordinary differential model reports for the characteristic.
+def test_check_xor_differential_key_dependence_on_one_characteristic():
+    # scope="characteristic" decides about one characteristic and nothing else. 0x09 -> 0x29 over two
+    # rounds has four of weight 8 and this is one of them: its eight trails are its deterministic ones,
+    # and their key masks split the keys into eight classes: in one of them they add up to 2^-5, in the
+    # other seven they cancel exactly. The average is 2^-8, which is what the ordinary differential
+    # model reports for the characteristic.
     _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
 
-    checked = smt.check_xor_differential_key_dependence(characteristic)
+    checked = smt.check_xor_differential_key_dependence(characteristic, scope="characteristic")
 
     assert checked["key_independent"] is False
+    assert checked["impossible"] is False
+    assert checked["probability"] is None
     assert checked["verdict"] == "the probability DEPENDS on the key"
+    assert (checked["scope"], checked["characteristics"]) == ("characteristic", 1)
     assert (checked["weight"], checked["window"], checked["truncated"]) == (8, [8, 8], False)
     assert len(checked["trails"]) == 8
     assert checked["dependence"]["key_mask_rank"] == 3
@@ -858,19 +863,86 @@ def test_check_xor_differential_key_dependence_on_a_key_dependent_differential()
     assert checked["dependence"]["average_probability"] == 2.0**-8
 
 
+def test_check_xor_differential_key_dependence_covers_every_characteristic_of_the_differential():
+    # The default scope decides about the DIFFERENTIAL, whose probability is the sum over all four
+    # characteristics joining 0x09 to 0x29: all four are enumerated and their 32 trails are split over
+    # the key classes together. A verdict read off one of them would be about a smaller object -- over
+    # one characteristic the masks have rank 3 and the distribution takes two values, over the cluster
+    # rank 5 and four values -- and would carry over to the differential in neither direction, since a
+    # masked trail of one characteristic can cancel a masked trail of another.
+    #
+    # The cross-check is estimate_fixed_key_probability_distribution, which reaches the same
+    # distribution by the other route: one basis of deterministic trails per characteristic, weak-key
+    # classes combined. Counting over all 64 keys and plaintexts gives it too.
+    _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
+
+    checked = smt.check_xor_differential_key_dependence(characteristic)
+
+    assert (checked["scope"], checked["characteristics"]) == ("differential", 4)
+    assert len(checked["trails"]) == 32
+    assert checked["dependence"]["key_mask_rank"] == 5
+    assert checked["key_independent"] is False
+    assert (checked["truncated"], checked["truncated_characteristics"]) == (False, False)
+
+    combined = smt.estimate_fixed_key_probability_distribution(8, fixed_values=smt._pinned_endpoints(characteristic))
+    assert len(combined["bases"]) == 4
+    assert checked["dependence"]["distribution"] == combined["distribution"]
+
+    # max_characteristics cuts the cluster the way max_trails_per_weight cuts a weight, and says so:
+    # the trails of the characteristics left out are missing, which leaves a positive verdict partial.
+    cut = smt.check_xor_differential_key_dependence(characteristic, max_characteristics=2)
+
+    assert (cut["characteristics"], cut["truncated_characteristics"], cut["truncated"]) == (2, True, True)
+    assert len(cut["trails"]) == 16
+
+
 def test_check_xor_differential_key_dependence_agrees_with_the_trail_basis():
-    # The same characteristic through the other path: find_deterministic_xor_quasidifferential_trail_basis
+    # One characteristic through the other path: find_deterministic_xor_quasidifferential_trail_basis
     # spans the same eight deterministic trails and reports the weak-key class directly. The two
     # computations are independent -- one sums over the key classes, the other solves for a basis --
     # and have to agree on which share of the keys gets which probability.
     _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
 
-    checked = smt.check_xor_differential_key_dependence(characteristic)
+    checked = smt.check_xor_differential_key_dependence(characteristic, scope="characteristic")
     basis = smt._basis_of(characteristic, smt.boundary_masks(), Z3_EXT)
 
     assert basis["weak_key_fraction"] == Fraction(1, 8)
     assert basis["probability_in_class"] == 2.0**-5
     assert checked["dependence"]["distribution"][basis["probability_in_class"]] == basis["weak_key_fraction"]
+
+
+def test_a_probability_of_zero_for_every_key_is_an_impossible_differential_and_not_a_find(monkeypatch):
+    # Trails that cancel in every key class leave a probability of 0 for every key. That is constant in
+    # the key and still no distinguisher: it is an impossible differential, so it is reported apart in
+    # "impossible" and the search does not return it as found. Two trails of the same weight with
+    # opposite signs are enough to show it, so the enumeration is replaced and no solver runs here.
+    _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
+    cancelling = {
+        "trails": [
+            {"sign": 1, "weight": 8, "key_mask": 0, "key_mask_per_input": {}, "correlation": 2.0**-8},
+            {"sign": -1, "weight": 8, "key_mask": 0, "key_mask_per_input": {}, "correlation": -(2.0**-8)},
+        ],
+        "truncated": False,
+    }
+    monkeypatch.setattr(
+        SmtXorQuasidifferentialModel, "estimate_fixed_key_probability", lambda *args, **kwargs: cancelling
+    )
+
+    checked = smt.check_xor_differential_key_dependence(characteristic, scope="characteristic")
+
+    assert checked["impossible"] is True
+    assert checked["key_independent"] is True
+    assert checked["probability"] == 0.0
+    assert checked["verdict"].startswith("the probability is 0 for every key")
+    assert checked["dependence"]["distribution"] == {0.0: Fraction(1, 1)}
+
+    result = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x29, 8)], scope="characteristic")
+
+    assert (result["found"], result["differential"]) == (False, None)
+    assert len(result["impossible_differentials"]) == 1
+    # The trails of an impossible differential are kept, unlike those of a rejected candidate: they
+    # are what shows the cancellation.
+    assert len(result["impossible_differentials"][0]["trails"]) == 2
 
 
 def test_list_xor_differentials_returns_distinct_ends_by_increasing_weight():
@@ -902,8 +974,13 @@ def test_find_key_independent_xor_differential_stops_at_the_first_independent_on
     result = smt.find_key_independent_xor_differential(max_candidates=4)
 
     assert (result["found"], result["candidates_tried"]) == (True, 1)
+    assert result["impossible_differentials"] == []
     differential = result["differential"]
     assert (differential["weight"], differential["verdict"]) == (2, "no trail reads a key bit")
+    assert (differential["impossible"], differential["probability"]) == (False, 2.0**-2)
+    # One round joins those two ends by a single characteristic, so the differential and the
+    # characteristic are the same object here.
+    assert differential["characteristics"] == 1
     assert len(differential["trails"]) == 1
     assert differential["dependence"]["distribution"] == {2.0**-2: Fraction(1, 1)}
 
@@ -929,10 +1006,34 @@ def test_find_key_independent_xor_differential_reports_the_candidates_it_sampled
     result = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x29, 8)])
 
     assert (result["found"], result["differential"], result["candidates_tried"]) == (False, None, 1)
+    assert result["impossible_differentials"] == []
     rejected = result["candidates"][0]
     assert (rejected["input_difference"], rejected["output_difference"]) == ("0x09", "0x29")
     assert rejected["verdict"] == "the probability DEPENDS on the key"
+    # The whole cluster was checked, not just the characteristic the ends were resolved to.
+    assert rejected["characteristics"] == 4
     assert rejected["trails"] == []
+
+
+def test_find_key_independent_xor_differential_prefilters_on_one_characteristic():
+    # prefilter pays for the cluster only where it can still end the search: a candidate whose own
+    # characteristic comes out key-dependent is dropped after one trail enumeration, which is what the
+    # record says -- scope "characteristic" and one characteristic, 8 trails' worth of work instead of
+    # 32. Nothing is ever reported from a single characteristic, so a positive is still re-checked over
+    # the differential, as the one-round search shows.
+    smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+
+    result = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x29, 8)], prefilter=True)
+
+    assert result["found"] is False
+    assert (result["candidates"][0]["scope"], result["candidates"][0]["characteristics"]) == ("characteristic", 1)
+
+    one_round = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+
+    found = one_round.find_key_independent_xor_differential(max_candidates=2, prefilter=True)
+
+    assert found["found"] is True
+    assert found["differential"]["scope"] == "differential"
 
 
 # Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).

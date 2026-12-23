@@ -54,6 +54,11 @@ BASIS_HINT_TRAILS = 16
 # class, 2^rank of them, so past this rank the verdict is left undecided instead of being paid for.
 MAX_KEY_MASK_RANK = 20
 
+# Which object a key-dependence verdict is about: the differential, every characteristic with the same
+# two ends summed together, or one characteristic of it. A verdict on one is no verdict on the other.
+DIFFERENTIAL_SCOPE = "differential"
+CHARACTERISTIC_SCOPE = "characteristic"
+
 
 class SmtXorQuasidifferentialModel(SmtModel):
     """
@@ -79,7 +84,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
     Those methods answer about a differential the caller already has.
     ``find_key_independent_xor_differential`` goes the other way: it searches the cipher for a
     differential whose probability is the same for every key, checking each candidate of
-    ``list_xor_differentials`` as soon as it is found and stopping at the first independent one.
+    ``list_xor_differentials`` as soon as it is found and stopping at the first independent one. A
+    differential is a pair of differences and its probability is the sum over every characteristic
+    joining them, so ``check_xor_differential_key_dependence`` decides over that whole cluster by
+    default and over one characteristic only when asked to.
 
     INPUT:
 
@@ -1850,7 +1858,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         ]
         return {"bases": bases, "distribution": self.combine_deterministic_xor_quasidifferential_trail_bases(bases)}
 
-    def _characteristics(self, max_weight, fixed_values, solver_name):
+    def _characteristics(self, max_weight, fixed_values, solver_name, limit=None):
         """
         Return every characteristic of weight at most ``max_weight``, one solver call each.
 
@@ -1861,6 +1869,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
         - ``max_weight`` -- **integer**; the highest weight of a characteristic
         - ``fixed_values`` -- **list**; can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string**; the name of the solver
+        - ``limit`` -- **integer** (default: `None`); stop after this many characteristics. A caller
+          cannot tell a list of exactly ``limit`` characteristics from a list cut short, the same way
+          ``estimate_fixed_key_probability`` reports a weight truncated whenever a bound stopped it:
+          telling the two apart would take the very solver call the bound was there to avoid
 
         EXAMPLES::
 
@@ -1875,6 +1887,8 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
             sage: [c['total_weight'] for c in smt._characteristics(8, fixed_values, 'Z3_EXT')]
             [8.0, 8.0, 8.0, 8.0]
+            sage: len(smt._characteristics(8, fixed_values, 'Z3_EXT', limit=2))
+            2
         """
         self.build_xor_quasidifferential_trail_model(weight=max_weight, fixed_variables=fixed_values)
         model = self._model_constraints[: -len(constants.MODEL_SUFFIX)] + [
@@ -1886,6 +1900,10 @@ class SmtXorQuasidifferentialModel(SmtModel):
 
         while is_satisfiable(solution):
             characteristics.append(solution)
+
+            if limit is not None and len(characteristics) >= limit:
+                break
+
             model.append(utils.smt_assert(utils.smt_or(self._blocking_clause_operands(solution))))
             self._model_constraints = model + constants.MODEL_SUFFIX
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
@@ -1962,6 +1980,47 @@ class SmtXorQuasidifferentialModel(SmtModel):
             )
             for id_, size in list(zip(self._cipher.inputs, self._cipher.inputs_bit_size))
             + [(component.id, component.output_bit_size) for component in self._cipher.all_components()]
+        ]
+
+    def _pinned_endpoints(self, characteristic):
+        """
+        Return the ``fixed_values`` fixing the two ends of a characteristic's differential, and only those.
+
+        The cipher inputs -- the input difference and the key difference among them -- and the output
+        difference are pinned, every difference in between is left free, so what the solver is asked
+        for is the DIFFERENTIAL of the characteristic: every characteristic sharing its two ends, not
+        just this one.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; a trail with all masks zero, as ``_characteristics``
+          or ``list_xor_differentials`` returns it
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
+            sage: [entry['component_id'] for entry in smt._pinned_endpoints(characteristic)]
+            ['plaintext', 'key', 'cipher_output_1_6']
+
+        Asking for the characteristics of weight at most 8 with those three fixed gives the four the
+        differential 0x09 -> 0x29 is made of, while ``_pinned_differences`` leaves exactly one.
+        """
+        values = characteristic["components_values"]
+        ends = list(zip(self._cipher.inputs, self._cipher.inputs_bit_size)) + [self._differential_endpoints()[1]]
+        return [
+            set_fixed_variables(
+                id_, "equal", range(size), integer_to_bit_list(int(values[id_]["value"], 16), size, "big")
+            )
+            for id_, size in ends
         ]
 
     def _heavier_trail_searches(self, characteristics, min_weight, max_weight):
@@ -2321,7 +2380,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         """
         pivots = {}
 
-        for mask in sorted(set(int(mask) for mask in key_masks) - {0}, reverse=True):
+        for mask in sorted({int(mask) for mask in key_masks} - {0}, reverse=True):
             row = mask
 
             while row:
@@ -2336,7 +2395,7 @@ class SmtXorQuasidifferentialModel(SmtModel):
         basis = [pivots[leading_bit] for leading_bit in sorted(pivots, reverse=True)]
         coordinates = {}
 
-        for mask in set(int(mask) for mask in key_masks):
+        for mask in {int(mask) for mask in key_masks}:
             row, digits = mask, []
 
             for vector in basis:
@@ -2484,6 +2543,8 @@ class SmtXorQuasidifferentialModel(SmtModel):
         characteristic,
         extra_weight=0,
         below_weight=0,
+        scope=DIFFERENTIAL_SCOPE,
+        max_characteristics=None,
         fixed_masks=None,
         solver_name=solvers.SOLVER_DEFAULT,
         max_trails_per_weight=None,
@@ -2491,12 +2552,26 @@ class SmtXorQuasidifferentialModel(SmtModel):
         max_key_mask_rank=MAX_KEY_MASK_RANK,
     ):
         """
-        Say whether the differential of one characteristic has a key-independent probability.
+        Say whether a differential has a key-independent probability.
 
-        The characteristic's differences are pinned and its quasidifferential trails are enumerated
-        over ``[weight - below_weight, weight + extra_weight]`` with
-        ``estimate_fixed_key_probability(key=0)``, then
-        ``key_dependence_of_quasidifferential_trails`` splits the keys.
+        A differential is a pair (input difference, output difference) and its probability is the sum
+        over EVERY characteristic joining the two, so one characteristic decides nothing about it:
+        another characteristic with the same ends can carry key-masked trails, and a masked trail of
+        one can cancel a masked trail of another. With the default ``scope="differential"`` the
+        characteristic given is therefore read for its two ends only. Every characteristic of weight
+        at most ``weight + extra_weight`` with those ends is enumerated, each one has its differences
+        pinned and its quasidifferential trails listed by ``estimate_fixed_key_probability(key=0)``,
+        and ``key_dependence_of_quasidifferential_trails`` splits the keys over the trails of the
+        whole cluster at once. The sum of Theorem 4.1 is linear in the trails and no two
+        characteristics share one, so the union is the differential's own sum ([BR2022]_).
+
+        With ``extra_weight=0`` the cluster is complete: no trail of weight at most the
+        characteristic's weight is left out, the lighter characteristics with the same ends included,
+        so the verdict does not rest on the characteristic given being of the lowest weight.
+
+        ``scope="characteristic"`` pins every difference of the characteristic given and decides
+        about that characteristic alone, one trail enumeration instead of one per characteristic.
+        That verdict does not carry over to the differential, in either direction.
 
         The verdict is one of three, not two: a window with no trail at all, or key masks of a rank
         too large to resolve, decide nothing, and ``"key_independent"`` is then ``None``. The window
@@ -2504,14 +2579,27 @@ class SmtXorQuasidifferentialModel(SmtModel):
         ``weight + extra_weight`` is an upper bound on the key dependence, not a proof that none
         exists, and a wider window can only add masked trails, never remove them.
 
+        A probability of 0 in every key class is constant in the key, but it is an IMPOSSIBLE
+        differential and not a distinguisher, so it is reported apart in ``"impossible"`` and
+        ``find_key_independent_xor_differential`` does not return one as found. Like a positive
+        verdict it holds over the window only -- trails above it can lift the sum off zero -- and
+        both are left partial by ``"truncated"``.
+
         INPUT:
 
         - ``characteristic`` -- **dictionary**; a trail with all masks zero, as ``_characteristics``
           or ``list_xor_differentials`` returns it
         - ``extra_weight`` -- **integer** (default: `0`); how far above the characteristic's weight
           to enumerate trails
-        - ``below_weight`` -- **integer** (default: `0`); how far below it to enumerate trails,
-          which is only useful where the characteristic is not of the lowest weight
+        - ``below_weight`` -- **integer** (default: `0`); how far below it to enumerate trails. Only
+          useful with ``scope="characteristic"``, where the characteristic may not be of the lowest
+          weight; the cluster of a differential already holds every lighter characteristic
+        - ``scope`` -- **string** (default: `'differential'`); ``'differential'`` to decide about every
+          characteristic with these two ends, ``'characteristic'`` to decide about this one alone
+        - ``max_characteristics`` -- **integer** (default: `None`); stop the cluster after this many
+          characteristics, which leaves a positive verdict partial exactly as a truncated weight does.
+          ``None`` enumerates them all, which on a real cipher is what the cluster of a differential
+          makes expensive
         - ``fixed_masks`` -- **list** (default: `None`); the boundary masks, which must be zero; with
           ``None`` they come from ``boundary_masks``
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
@@ -2520,23 +2608,31 @@ class SmtXorQuasidifferentialModel(SmtModel):
         - ``timeout_per_weight`` -- **integer** (default: `None`); stop a weight after this many
           seconds
         - ``max_key_mask_rank`` -- **integer** (default: `MAX_KEY_MASK_RANK`); the rank above which
-          the distribution is not computed
+          the distribution is not computed. The masks of a cluster span more than those of one
+          characteristic, so the differential scope reaches this bound sooner
 
         Returns a dict with:
 
         - ``"key_independent"``: ``True``, ``False``, or ``None`` when nothing was decided;
-        - ``"verdict"``: the same in words;
+        - ``"impossible"``: whether the probability is 0 in every key class, which is
+          key-independent and still no distinguisher;
+        - ``"probability"``: the one probability every key gets, or ``None`` when the verdict is not
+          positive;
+        - ``"verdict"``: the verdict in words;
+        - ``"scope"``: which object was decided, ``'differential'`` or ``'characteristic'``;
+        - ``"characteristics"``: how many characteristics the trails came from;
         - ``"weight"`` and ``"window"``: the characteristic's weight and the weights enumerated;
         - ``"trails"``: every trail found, with its key mask;
         - ``"dependence"``: ``key_dependence_of_quasidifferential_trails``, or ``None`` with no
           trail;
-        - ``"truncated"``: whether a bound cut a weight short, which makes a negative verdict stand
-          but leaves a positive one partial.
+        - ``"truncated"``: whether a bound cut a weight or the cluster short, which makes a negative
+          verdict stand but leaves a positive one partial;
+        - ``"truncated_characteristics"``: whether it was ``max_characteristics`` that cut.
 
         EXAMPLES:
 
-        Over two rounds of ToySPN1 the differential 0x09 -> 0x29 depends on the key, and the first
-        of its four characteristics already shows it::
+        Over two rounds of ToySPN1 the differential 0x09 -> 0x29 depends on the key. It is made of
+        four characteristics of weight 8 and all four are enumerated, 32 trails in all::
 
             sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
             sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
@@ -2549,40 +2645,75 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
             sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
             sage: checked = smt.check_xor_differential_key_dependence(characteristic)
-            sage: checked['key_independent'], checked['verdict']
-            (False, 'the probability DEPENDS on the key')
-            sage: len(checked['trails']), checked['dependence']['key_mask_rank']
-            (8, 3)
+            sage: checked['key_independent'], checked['impossible'], checked['verdict']
+            (False, False, 'the probability DEPENDS on the key')
+            sage: checked['characteristics'], len(checked['trails'])
+            (4, 32)
             sage: checked['dependence']['distribution']
-            {0.0: Fraction(7, 8), 0.03125: Fraction(1, 8)}
-            sage: checked['dependence']['average_probability']
+            {0.0: Fraction(23, 32), 0.03125: Fraction(1, 8), 0.0625: Fraction(1, 8), 0.125: Fraction(1, 32)}
+
+        That distribution is the one ``estimate_fixed_key_probability_distribution`` reaches by the
+        other route, combining the weak-key classes of the four bases, and counting over all 64
+        plaintexts for each of the 64 keys gives it too.
+
+        One characteristic on its own is a smaller object with a distribution of its own -- eight
+        deterministic trails, key masks of rank 3, 2^-5 to an eighth of the keys and 0 to the rest,
+        2^-8 on average::
+
+            sage: alone = smt.check_xor_differential_key_dependence(characteristic, scope='characteristic')
+            sage: alone['characteristics'], len(alone['trails'])
+            (1, 8)
+            sage: alone['dependence']['key_mask_rank'], alone['dependence']['distribution']
+            (3, {0.0: Fraction(7, 8), 0.03125: Fraction(1, 8)})
+            sage: alone['dependence']['average_probability']
             0.00390625
 
-        The eight trails are the deterministic trails of that characteristic, and their key masks
-        split the keys into eight classes: in one of them the eight add up to 2^-5, in the other seven
-        they cancel. Averaged over the keys the characteristic is worth 2^-8, which is what
-        ``find_deterministic_xor_quasidifferential_trail_basis`` reports for it as
-        ``weak_key_fraction`` 1/8 and ``probability_in_class`` 2^-5.
+        which is what ``find_deterministic_xor_quasidifferential_trail_basis`` reports for it as
+        ``weak_key_fraction`` 1/8 and ``probability_in_class`` 2^-5. Both verdicts are negative here,
+        but neither follows from the other.
         """
+        if scope not in (DIFFERENTIAL_SCOPE, CHARACTERISTIC_SCOPE):
+            raise ValueError(f"scope must be {DIFFERENTIAL_SCOPE!r} or {CHARACTERISTIC_SCOPE!r}, not {scope!r}")
+
         weight = int(round(float(characteristic["total_weight"])))
         window = [max(0, weight - below_weight), weight + extra_weight]
-        enumeration = self.estimate_fixed_key_probability(
-            max_weight=window[1],
-            min_weight=window[0],
-            fixed_values=self._pinned_differences(characteristic),
-            fixed_masks=fixed_masks,
-            solver_name=solver_name,
-            key=0,
-            max_trails_per_weight=max_trails_per_weight,
-            timeout_per_weight=timeout_per_weight,
-        )
-        trails = enumeration["trails"]
+
+        if scope == CHARACTERISTIC_SCOPE:
+            cluster, truncated_characteristics = [characteristic], False
+        else:
+            # The ends alone: every characteristic of the differential, this one included.
+            cluster = self._characteristics(
+                window[1], self._pinned_endpoints(characteristic), solver_name, limit=max_characteristics
+            )
+            truncated_characteristics = max_characteristics is not None and len(cluster) >= max_characteristics
+
+        trails = []
+        truncated = truncated_characteristics
+
+        for member in cluster:
+            # No trail of a characteristic weighs less than the characteristic, so the weights below
+            # it would cost one unsatisfiable call each and return nothing.
+            enumeration = self.estimate_fixed_key_probability(
+                max_weight=window[1],
+                min_weight=max(window[0], int(round(float(member["total_weight"])))),
+                fixed_values=self._pinned_differences(member),
+                fixed_masks=fixed_masks,
+                solver_name=solver_name,
+                key=0,
+                max_trails_per_weight=max_trails_per_weight,
+                timeout_per_weight=timeout_per_weight,
+            )
+            trails += enumeration["trails"]
+            truncated = truncated or enumeration["truncated"]
+
         dependence = self.key_dependence_of_quasidifferential_trails(trails, max_key_mask_rank) if trails else None
+        distribution = dependence["distribution"] if dependence else None
+        # The keys of the distribution are integers scaled by 2^-max_weight, so a 0.0 among them is
+        # an exact cancellation and not a rounding.
+        impossible = bool(distribution) and not any(distribution)
 
         if dependence is None:
             key_independent, verdict = None, "no quasidifferential trail in the window, nothing decided"
-        elif not dependence["key_mask"]:
-            key_independent, verdict = True, "no trail reads a key bit"
         elif dependence["key_dependent"] is None:
             key_independent, verdict = (
                 None,
@@ -2591,17 +2722,30 @@ class SmtXorQuasidifferentialModel(SmtModel):
             )
         elif dependence["key_dependent"]:
             key_independent, verdict = False, "the probability DEPENDS on the key"
+        elif impossible:
+            key_independent, verdict = (
+                True,
+                "the probability is 0 for every key: an impossible differential over this window, "
+                "not a distinguisher",
+            )
+        elif not dependence["key_mask"]:
+            key_independent, verdict = True, "no trail reads a key bit"
         else:
             key_independent, verdict = True, "key bits are read but the trails cancel out for every key"
 
         return {
             "key_independent": key_independent,
+            "impossible": impossible,
+            "probability": next(iter(distribution)) if key_independent and distribution else None,
             "verdict": verdict,
+            "scope": scope,
+            "characteristics": len(cluster),
             "weight": weight,
             "window": window,
             "trails": trails,
             "dependence": dependence,
-            "truncated": enumeration["truncated"],
+            "truncated": truncated,
+            "truncated_characteristics": truncated_characteristics,
         }
 
     def list_xor_differentials(
@@ -2682,6 +2826,9 @@ class SmtXorQuasidifferentialModel(SmtModel):
         max_weight=None,
         extra_weight=0,
         below_weight=0,
+        scope=DIFFERENTIAL_SCOPE,
+        max_characteristics=None,
+        prefilter=False,
         candidates=None,
         fixed_values=[],
         fixed_masks=None,
@@ -2696,8 +2843,17 @@ class SmtXorQuasidifferentialModel(SmtModel):
         The differentials of ``list_xor_differentials`` are not listed and then checked: each one is
         checked with ``check_xor_differential_key_dependence`` as soon as it is found, and the search
         goes on to the next only if that one came out key-dependent or undecided. So the cost is one
-        trail enumeration per candidate up to the first independent differential, instead of one for
-        every differential of a list fixed in advance.
+        key-dependence check per candidate up to the first independent differential, instead of one
+        for every differential of a list fixed in advance.
+
+        Each check is about the whole differential, every characteristic with those two ends summed
+        together, which is the object whose probability an attacker relies on. That is one trail
+        enumeration per characteristic of the cluster, so ``max_characteristics`` and ``prefilter``
+        are there to keep it affordable.
+
+        A differential whose probability is 0 for every key is constant in the key and still no
+        distinguisher: those are not returned as found but collected in
+        ``"impossible_differentials"``, with their trails kept, and the search carries on.
 
         Candidates come in order of increasing weight, which is the order in which they are the most
         constrained, so the early ones are the most likely to carry key-masked trails and the
@@ -2715,6 +2871,16 @@ class SmtXorQuasidifferentialModel(SmtModel):
         - ``extra_weight`` -- **integer** (default: `0`); how far above a characteristic's weight to
           enumerate its trails
         - ``below_weight`` -- **integer** (default: `0`); how far below it to enumerate them
+        - ``scope`` -- **string** (default: `'differential'`); what each verdict is about, see
+          ``check_xor_differential_key_dependence``
+        - ``max_characteristics`` -- **integer** (default: `None`); stop each candidate's cluster
+          after this many characteristics
+        - ``prefilter`` -- **boolean** (default: `False`); check a candidate on its own characteristic
+          first and drop it at once if that comes out key-dependent, so that the cluster is only paid
+          for where it can still end the search. The filter is one-sided on purpose: nothing is ever
+          REPORTED from a single characteristic, but a candidate it discards might have been
+          independent as a differential, where the masked trails of two characteristics cancel, so the
+          search is no longer exhaustive over the candidates it sampled
         - ``candidates`` -- **list** (default: `None`); check these differentials instead of
           searching for them, as ``(input difference, output difference)`` or
           ``(input difference, output difference, weight)`` tuples of integers. Without a weight the
@@ -2739,7 +2905,8 @@ class SmtXorQuasidifferentialModel(SmtModel):
         - ``"candidates"``: one record per differential checked, in the order they were checked,
           each one as ``check_xor_differential_key_dependence`` returns it with
           ``"input_difference"`` and ``"output_difference"`` added, and ``"trails"`` kept only for
-          the one that was found;
+          the one that was found and for the impossible ones;
+        - ``"impossible_differentials"``: the candidates whose probability is 0 for every key;
         - ``"candidates_tried"``: how many were checked.
 
         EXAMPLES:
@@ -2751,16 +2918,17 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
             sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
             sage: result = smt.find_key_independent_xor_differential(max_candidates=4)
-            sage: result['found'], result['candidates_tried']
-            (True, 1)
+            sage: result['found'], result['candidates_tried'], result['impossible_differentials']
+            (True, 1, [])
             sage: differential = result['differential']
-            sage: differential['weight'], differential['verdict']
-            (2, 'no trail reads a key bit')
-            sage: len(differential['trails']), differential['dependence']['distribution']
-            (1, {0.25: Fraction(1, 1)})
+            sage: differential['weight'], differential['verdict'], differential['probability']
+            (2, 'no trail reads a key bit', 0.25)
+            sage: differential['characteristics'], len(differential['trails'])
+            (1, 1)
 
-        With the plaintext mask pinned to zero the XOR with the key can only pass a zero mask on to
-        the S-box, so the characteristic is the only trail and the probability is 2^-2 for every key.
+        One round joins those two ends by a single characteristic, and with the plaintext mask pinned
+        to zero the XOR with the key can only pass a zero mask on to the S-box, so that characteristic
+        is the only trail and the probability is 2^-2 for every key.
 
         Ends found elsewhere are checked in the order they are given, which is what ``candidates``
         is for. Over two rounds, 0x09 -> 0x29 is the key-dependent differential of
@@ -2771,13 +2939,25 @@ class SmtXorQuasidifferentialModel(SmtModel):
             sage: result = smt.find_key_independent_xor_differential(candidates=[(0x09, 0x29, 8)])
             sage: result['found'], result['candidates_tried']
             (False, 1)
-            sage: result['candidates'][0]['input_difference'], result['candidates'][0]['verdict']
-            ('0x09', 'the probability DEPENDS on the key')
+            sage: rejected = result['candidates'][0]
+            sage: rejected['input_difference'], rejected['verdict'], rejected['characteristics']
+            ('0x09', 'the probability DEPENDS on the key', 4)
         """
         base = fixed_values or get_single_key_scenario_format_for_fixed_values(self._cipher)
         max_weight = self._differential_weight_ceiling(max_weight)
         (_, in_bits), (_, out_bits) = self._differential_endpoints()
+        settings = {
+            "extra_weight": extra_weight,
+            "below_weight": below_weight,
+            "max_characteristics": max_characteristics,
+            "fixed_masks": fixed_masks,
+            "solver_name": solver_name,
+            "max_trails_per_weight": max_trails_per_weight,
+            "timeout_per_weight": timeout_per_weight,
+            "max_key_mask_rank": max_key_mask_rank,
+        }
         checked = []
+        impossible = []
         exclusions = []
         weight = min_weight
         queue = list(candidates) if candidates is not None else None
@@ -2798,32 +2978,43 @@ class SmtXorQuasidifferentialModel(SmtModel):
             characteristic, delta_in, delta_out, weight = candidate
             exclusions.append(self._endpoint_exclusion(delta_in, delta_out))
             record = self.check_xor_differential_key_dependence(
-                characteristic,
-                extra_weight=extra_weight,
-                below_weight=below_weight,
-                fixed_masks=fixed_masks,
-                solver_name=solver_name,
-                max_trails_per_weight=max_trails_per_weight,
-                timeout_per_weight=timeout_per_weight,
-                max_key_mask_rank=max_key_mask_rank,
+                characteristic, scope=CHARACTERISTIC_SCOPE if prefilter else scope, **settings
             )
+
+            # The one characteristic is a filter and never an answer: a candidate it lets through is
+            # decided again over the whole differential, which is the object the verdict is about.
+            if prefilter and scope != CHARACTERISTIC_SCOPE and record["key_independent"]:
+                record = self.check_xor_differential_key_dependence(characteristic, scope=scope, **settings)
+
             record["input_difference"] = self._hex_difference(delta_in, in_bits)
             record["output_difference"] = self._hex_difference(delta_out, out_bits)
             checked.append(record)
 
-            if record["key_independent"]:
+            if record["key_independent"] and not record["impossible"]:
                 return {
                     "found": True,
                     "differential": record,
                     "candidates": checked,
+                    "impossible_differentials": impossible,
                     "candidates_tried": len(checked),
                 }
 
-            # The trails of a rejected candidate are of no further use, and there is one list of them
-            # per candidate.
-            record["trails"] = []
+            if record["impossible"]:
+                # A probability of 0 for every key is a result of its own, and its trails are what
+                # shows the cancellation, so they are kept.
+                impossible.append(record)
+            else:
+                # The trails of a rejected candidate are of no further use, and there is one list of
+                # them per candidate.
+                record["trails"] = []
 
-        return {"found": False, "differential": None, "candidates": checked, "candidates_tried": len(checked)}
+        return {
+            "found": False,
+            "differential": None,
+            "candidates": checked,
+            "impossible_differentials": impossible,
+            "candidates_tried": len(checked),
+        }
 
     @staticmethod
     def _hex_difference(value, bit_size):
