@@ -903,7 +903,7 @@ def test_check_xor_differential_key_dependence_covers_every_characteristic_of_th
     # classes combined. Counting over all 64 keys and plaintexts gives it too.
     cipher, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
 
-    checked = smt.check_xor_differential_key_dependence(characteristic)
+    checked = smt.check_xor_differential_key_dependence(characteristic, solver_name=YICES_EXT)
 
     assert (checked["scope"], checked["characteristics"]) == ("differential", 4)
     assert len(checked["trails"]) == 32
@@ -911,14 +911,16 @@ def test_check_xor_differential_key_dependence_covers_every_characteristic_of_th
     assert checked["key_independent"] is False
     assert (checked["truncated"], checked["truncated_characteristics"]) == (False, False)
 
-    combined = smt.estimate_fixed_key_probability_distribution(8, fixed_values=smt._pinned_endpoints(characteristic))
+    combined = smt.estimate_fixed_key_probability_distribution(
+        8, fixed_values=smt._pinned_endpoints(characteristic), solver_name=YICES_EXT
+    )
     assert len(combined["bases"]) == 4
     assert checked["dependence"]["distribution"] == combined["distribution"]
     assert checked["dependence"]["distribution"] == _counted_distribution(cipher, 0x09, 0x29)
 
     # max_characteristics cuts the cluster the way max_trails_per_weight cuts a weight, and says so:
     # the trails of the characteristics left out are missing, which leaves a positive verdict partial.
-    cut = smt.check_xor_differential_key_dependence(characteristic, max_characteristics=2)
+    cut = smt.check_xor_differential_key_dependence(characteristic, max_characteristics=2, solver_name=YICES_EXT)
 
     assert (cut["characteristics"], cut["truncated_characteristics"], cut["truncated"]) == (2, True, True)
     assert len(cut["trails"]) == 16
@@ -1021,7 +1023,7 @@ def test_find_key_independent_xor_differential_stops_at_the_first_independent_on
     # the characteristic is the only trail.
     smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
 
-    result = smt.find_key_independent_xor_differential(max_candidates=4)
+    result = smt.find_key_independent_xor_differential(max_candidates=4, solver_name=YICES_EXT)
 
     assert (result["found"], result["candidates_tried"]) == (True, 1)
     assert result["impossible_differentials"] == []
@@ -1036,14 +1038,9 @@ def test_find_key_independent_xor_differential_stops_at_the_first_independent_on
 
     # The verdict is what counting says: every one of the 64 keys gives that differential the same
     # probability.
-    cipher = ToySPN1(number_of_rounds=1)
     delta_in = int(differential["input_difference"], 16)
     delta_out = int(differential["output_difference"], 16)
-    counted = {
-        sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ delta_in, key]) == delta_out for x in range(64)) / 64
-        for key in range(64)
-    }
-    assert counted == {2.0**-2}
+    assert _counted_distribution(ToySPN1(number_of_rounds=1), delta_in, delta_out) == {2.0**-2: Fraction(1, 1)}
 
 
 def test_find_key_independent_xor_differential_reports_the_candidates_it_sampled():
