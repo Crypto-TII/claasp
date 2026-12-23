@@ -60,6 +60,12 @@ class ChachaPermutation(Cipher):
             half-rounds (two half-rounds per full round). The ``"half_half"`` mode treats the value as a count of
             quarter-stages -- a single modular addition, XOR and rotation per CLAASP round, i.e. one quarter of a
             full round (four quarter-stages per full round, two per half-round).
+        - ``bridge_snapshots`` -- **list of pairs** (default: `None`); selects intermediate output snapshots
+            after modular additions for differential-linear modeling [BGGGP2026]_. Each pair contains a round
+            index and the modular addition's position within that round. In ``half`` mode the position is 1
+            (after ``a += b``) or 2 (after ``c += d``). In ``single`` mode it is 1 through 4 for the four
+            modular additions in a CLAASP single round. Each snapshot records the four current state words
+            before the subsequent XOR and rotation.
 
     EXAMPLES::
 
@@ -71,16 +77,6 @@ class ChachaPermutation(Cipher):
         sage: quarter = ChachaPermutation(number_of_rounds=4, round_mode="half_half")
         sage: quarter.number_of_rounds
         4
-    See the original class docstring for parameter details.
-
-    Additional parameter:
-    - ``bridge_snapshots`` -- list of ``(round_index, qr_inside_round)`` pairs.  In ``half``
-        mode, ``round_index`` is the HR (0..N-1) and ``qr_inside_round`` is 1 (snapshot RIGHT
-        AFTER the a+=b modadd of each QR) or 2 (snapshot RIGHT AFTER the c+=d modadd).  In
-        ``single`` mode, ``round_index`` is the SR (0..N_SR-1) and ``qr_inside_round`` is
-        1..4 (= the 4 modadds of a full QR in sequence).  The inserted snapshot is a per-QR
-        intermediate_output of the 4 current state words (a, b, c, d), placed RIGHT AFTER
-        the chosen modadd (before the subsequent xor + rotate).
     """
 
     def __init__(

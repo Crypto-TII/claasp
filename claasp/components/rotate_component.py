@@ -198,9 +198,11 @@ class Rotate(Component):
         """Truncated-diff propagation + linear-mask output for a rotate in DL middle.
 
         Emits:
-          - <id>            : var 0..2  (truncated diff output, = rotated input)
-          - <id>_o          : var 0..1  (linear mask output)
-          - per-bit no-leak : <id>_o[i] = 0  \\/  <id>[i] != 2
+
+        - ``<id>``: truncated difference output in ``0..2``.
+        - ``<id>_o``: linear mask output in ``0..1``.
+        - Per-bit no-leak constraint: ``<id>_o[i] = 0`` or ``<id>[i] != 2``.
+
         Without the no-leak constraint, the random fillings of '?' input bits
         smear out the bridge's correlation through the rotation (the leakage
         diagnosed empirically on r3lb at 2^39).  Marker: DL_MIDDLE_ROTATE_v1.

@@ -395,10 +395,12 @@ class Xor(Component):
     def cp_truncated_xor_differential_linear_constraints(self):
         """Truncated-diff propagation + linear-mask output for a multi-input XOR
         in DL middle. Emits:
-          - <id>            : var 0..2  (truncated diff output)
-          - <id>_o          : var 0..1  (linear mask output)
-          - per-bit truncated XOR rule: deterministic if all inputs are < 2 else 2
-          - per-bit no-leak : <id>_o[i] = 0  \\/  (all input bits != 2)
+
+        - ``<id>``: truncated difference output in ``0..2``.
+        - ``<id>_o``: linear mask output in ``0..1``.
+        - Per-bit truncated XOR rule: deterministic if all inputs are below 2, otherwise 2.
+        - Per-bit no-leak constraint: ``<id>_o[i] = 0`` or all input bits differ from 2.
+
         Marker: DL_MIDDLE_XOR_v1.
         """
         output_id_link = self.id
