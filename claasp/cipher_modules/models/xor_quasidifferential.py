@@ -1716,8 +1716,9 @@ class XorQuasidifferentialMixin:
         - ``extra_weight`` -- **integer** (default: `0`); how far above the characteristic's weight
           to enumerate trails
         - ``below_weight`` -- **integer** (default: `0`); how far below it to enumerate trails. Only
-          useful with ``scope="characteristic"``, where the characteristic may not be of the lowest
-          weight; the cluster of a differential already holds every lighter characteristic
+          used with ``scope="characteristic"``, where the characteristic may not be of the lowest
+          weight; the cluster of a differential already holds every lighter characteristic, each
+          listed from its own weight
         - ``scope`` -- **string** (default: `'differential'`); ``'differential'`` to decide about every
           characteristic with these two ends, ``'characteristic'`` to decide about this one alone
         - ``max_characteristics`` -- **integer** (default: `None`); stop the cluster after this many
@@ -1818,12 +1819,20 @@ class XorQuasidifferentialMixin:
         trails = []
         truncated = truncated_characteristics
 
+        if scope == DIFFERENTIAL_SCOPE and cluster:
+            # The characteristic given need not be the lightest of its differential, and no trail of
+            # the differential weighs less than the lightest one.
+            window[0] = min(int(round(float(member["total_weight"]))) for member in cluster)
+
         for member in cluster:
             # No trail of a characteristic weighs less than the characteristic, so the weights below
-            # it would cost one unsatisfiable call each and return nothing.
+            # it would cost one unsatisfiable call each and return nothing. Over a differential each
+            # characteristic is listed from its own weight: starting a lighter one at the weight of
+            # the characteristic given would leave its lightest trails out of the sum.
+            member_weight = int(round(float(member["total_weight"])))
             enumeration = self.estimate_fixed_key_probability(
                 max_weight=window[1],
-                min_weight=max(window[0], int(round(float(member["total_weight"])))),
+                min_weight=member_weight if scope == DIFFERENTIAL_SCOPE else max(window[0], member_weight),
                 fixed_values=self._pinned_differences(member),
                 fixed_masks=fixed_masks,
                 solver_name=solver_name,

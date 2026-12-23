@@ -1,5 +1,6 @@
 
 import io
+from collections import Counter
 from contextlib import redirect_stdout
 from fractions import Fraction
 
@@ -770,10 +771,9 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
 # splits the keys by the masks of a set of trails, check_xor_differential_key_dependence does that for the trails of a
 # whole differential -- every characteristic joining its two ends -- or of one characteristic alone,
 # list_xor_differentials enumerates candidates, and find_key_independent_xor_differential searches.
-# See docs/key_independent_differential_search.md.
 
 
-def _toyspn1_characteristic(number_of_rounds, delta_in, delta_out, weight):
+def _toyspn1_characteristic(number_of_rounds, delta_in, delta_out, weight, solver_name=Z3_EXT):
     """The first characteristic of that weight joining those ends, with the key difference zero."""
     cipher = ToySPN1(number_of_rounds=number_of_rounds)
     smt = SmtXorQuasidifferentialModel(cipher)
@@ -784,7 +784,13 @@ def _toyspn1_characteristic(number_of_rounds, delta_in, delta_out, weight):
             f"cipher_output_{number_of_rounds - 1}_6", "equal", range(6), integer_to_bit_list(delta_out, 6, "big")
         ),
     ]
-    return cipher, smt, smt._characteristics(weight, fixed_values, Z3_EXT)[0]
+    return cipher, smt, smt._characteristics(weight, fixed_values, solver_name)[0]
+
+
+def _counted_distribution(cipher, delta_in, delta_out):
+    """The distribution {probability: share of keys} of a 6-bit ToySPN1 differential, counted over every key."""
+    counts = Counter(_hits_per_key(cipher, delta_in, delta_out))
+    return {hits / 64: Fraction(count, 64) for hits, count in counts.items()}
 
 
 def test_key_dependence_splits_the_keys_by_the_rank_of_the_masks():
@@ -895,7 +901,7 @@ def test_check_xor_differential_key_dependence_covers_every_characteristic_of_th
     # The cross-check is estimate_fixed_key_probability_distribution, which reaches the same
     # distribution by the other route: one basis of deterministic trails per characteristic, weak-key
     # classes combined. Counting over all 64 keys and plaintexts gives it too.
-    _, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
+    cipher, smt, characteristic = _toyspn1_characteristic(2, 0x09, 0x29, 8)
 
     checked = smt.check_xor_differential_key_dependence(characteristic)
 
@@ -908,6 +914,7 @@ def test_check_xor_differential_key_dependence_covers_every_characteristic_of_th
     combined = smt.estimate_fixed_key_probability_distribution(8, fixed_values=smt._pinned_endpoints(characteristic))
     assert len(combined["bases"]) == 4
     assert checked["dependence"]["distribution"] == combined["distribution"]
+    assert checked["dependence"]["distribution"] == _counted_distribution(cipher, 0x09, 0x29)
 
     # max_characteristics cuts the cluster the way max_trails_per_weight cuts a weight, and says so:
     # the trails of the characteristics left out are missing, which leaves a positive verdict partial.
@@ -915,6 +922,28 @@ def test_check_xor_differential_key_dependence_covers_every_characteristic_of_th
 
     assert (cut["characteristics"], cut["truncated_characteristics"], cut["truncated"]) == (2, True, True)
     assert len(cut["trails"]) == 16
+
+
+def _trail_records(checked):
+    return sorted((trail["weight"], trail["sign"], trail["key_mask"]) for trail in checked["trails"])
+
+
+def test_check_xor_differential_key_dependence_does_not_rest_on_the_lightest_characteristic():
+    # 0x04 -> 0x14 over three rounds is joined by characteristics of weight 6 and 8. Starting from the
+    # weight-8 one, the weight-6 one must still be listed from its own weight: from 8 on, its trails of
+    # weight 6 and 7 would be missing. Both starts cover the weights 6 to 8, so they must find the same trails.
+    _, smt, characteristic = _toyspn1_characteristic(3, 0x04, 0x14, 8, YICES_EXT)
+    ends = smt._pinned_endpoints(characteristic)
+    by_weight = {c["total_weight"]: c for c in smt._characteristics(8, ends, YICES_EXT)}
+    assert sorted(by_weight) == [6.0, 8.0]
+
+    from_heavier = smt.check_xor_differential_key_dependence(by_weight[8.0], solver_name=YICES_EXT)
+    from_lightest = smt.check_xor_differential_key_dependence(by_weight[6.0], extra_weight=2, solver_name=YICES_EXT)
+
+    assert {weight for weight, _, _ in _trail_records(from_lightest)} == {6.0, 7.0, 8.0}
+    assert _trail_records(from_heavier) == _trail_records(from_lightest)
+    assert from_heavier["dependence"]["distribution"] == from_lightest["dependence"]["distribution"]
+    assert from_heavier["window"] == from_lightest["window"] == [6, 8]
 
 
 def test_check_xor_differential_key_dependence_agrees_with_the_trail_basis():
