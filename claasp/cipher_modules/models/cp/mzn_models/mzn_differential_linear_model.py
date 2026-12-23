@@ -782,6 +782,8 @@ class MznDifferentialLinearModel(MznModel):
         This prevents every middle output mask from being zero while the input
         and cipher-output constraints are satisfied by a degenerate solution.
         """
+        if not self.dl_middle_component_ids:
+            return []
         all_outputs = " ++ ".join(
             f"{mid}_o" for mid in sorted(self.dl_middle_component_ids)
         )
