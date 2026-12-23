@@ -116,8 +116,10 @@ class ChachaPermutation(Cipher):
                 ROUND_MODE_HALF: DEFAULT_HALF_ROUNDS,
                 ROUND_MODE_HALF_HALF: DEFAULT_HALF_HALF_ROUNDS,
             }[round_mode]
+
         if round_mode == ROUND_MODE_SINGLE:
             return requested_rounds * 2
+
         return requested_rounds
 
     def quarter_stage(self, stage, a, b, c, d, state):
