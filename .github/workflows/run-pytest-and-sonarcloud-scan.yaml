@@ -25,6 +25,37 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
 
+    # The runner image has an older MiniZinc than the Docker image. MiniZinc 2.9.x crashes (segmentation
+    # fault) on some claasp models depending on the solver configurations installed, such as the Gecode 6.6.3
+    # one written by install_gecode.sh. Install the MiniZinc of the Docker image, as its Dockerfile does,
+    # so that the tests run with it. This step can go once the runner image has MiniZinc 2.11.1.
+    - name: Install MiniZinc 2.11.1
+      run: |
+        set -euo pipefail
+        bundle=MiniZincIDE-2.11.1-x86_64-linux-gnu
+        prefix=/opt/minizinc-2.11.1
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/$bundle.tgz" \
+            "https://github.com/MiniZinc/MiniZincIDE/releases/download/2.11.1/$bundle.tgz"
+        echo "3d4076627e67f5fb7f5953f4d594c431c30b69878d538ffafa524c6b4d349209  $RUNNER_TEMP/$bundle.tgz" | sha256sum -c -
+        tar -xzf "$RUNNER_TEMP/$bundle.tgz" -C "$RUNNER_TEMP"
+        sudo mv "$RUNNER_TEMP/$bundle" "$prefix"
+        sudo rm -f /usr/local/bin/minizinc
+        sudo cp "$prefix"/bin/* /usr/local/bin/
+        sudo mkdir -p /usr/local/share/minizinc
+        sudo cp -r "$prefix"/share/minizinc/* /usr/local/share/minizinc/
+        printf '%s\n' \
+            '#!/bin/sh' \
+            "export LD_LIBRARY_PATH=$prefix/lib:\"\$LD_LIBRARY_PATH\"" \
+            'export SCIPOPTDIR=/opt/scip-924/build' \
+            'export PATH="$SCIPOPTDIR/bin:$PATH"' \
+            'export LD_LIBRARY_PATH="$SCIPOPTDIR/lib:$LD_LIBRARY_PATH"' \
+            "exec $prefix/bin/minizinc \"\$@\"" \
+            | sudo tee /usr/local/bin/minizinc-wrapper > /dev/null
+        sudo chmod +x /usr/local/bin/minizinc-wrapper
+        sudo ln -sf /usr/local/bin/minizinc-wrapper /usr/local/bin/minizinc
+        minizinc --version
+        minizinc --version | grep -q "version 2.11.1"
+
     - name: Install Gecode
       run: sudo bash docker/install_gecode.sh
 
