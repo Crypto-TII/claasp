@@ -553,7 +553,8 @@ class XorQuasidifferentialMixin:
         """
         return [f"hw_qdt_{component.id}_{i}" for i in range(int(max_weight))]
 
-    def calculate_component_weight(self, component, out_suffix, output_values_dict):
+    # out_suffix is unused, but the method overrides the one of SmtModel and SatModel, whose callers pass it
+    def calculate_component_weight(self, component, out_suffix, output_values_dict):  # NOSONAR
         """
         Calculate the local quasidifferential weight.
 

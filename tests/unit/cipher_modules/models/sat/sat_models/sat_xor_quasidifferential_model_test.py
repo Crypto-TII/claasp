@@ -1253,7 +1253,8 @@ def _compare_fixed_key_probabilities(cipher, characteristic, extra_weight):
         smt = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
             weight + extra_weight, min_weight=weight, fixed_values=fixed_values, key=key, solver_name=Z3_EXT
         )
-        assert not sat["truncated"] and not smt["truncated"]
+        assert not sat["truncated"]
+        assert not smt["truncated"]
         assert sat["estimated_probability"] == smt["estimated_probability"]
         assert sorted((t["weight"], t["sign"], t["key_mask"]) for t in sat["trails"]) == sorted(
             (t["weight"], t["sign"], t["key_mask"]) for t in smt["trails"]
