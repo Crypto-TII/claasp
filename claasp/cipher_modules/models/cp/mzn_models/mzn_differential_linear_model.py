@@ -273,6 +273,22 @@ class MznDifferentialLinearModel(MznModel):
 
         return list(set(border_components))
 
+    def _top_to_middle_successor_constraint(self, successor_bit, source_bit_expr):
+        successor_component_id, successor_bit_index, successor_side = successor_bit
+        if successor_side != "i" or successor_component_id not in self.middle_part_component_ids:
+            return None
+
+        # DL-middle components bind their truncated inputs inside the component method.
+        if successor_component_id in self.dl_middle_component_ids:
+            return None
+
+        successor_bit_expr = f"{successor_component_id}[{int(successor_bit_index)}]"
+        source_value = (
+            source_bit_expr if self.top_is_truncated
+            else f"if {source_bit_expr} = 1 then 1 else 0 endif"
+        )
+        return f"constraint {successor_bit_expr} = {source_value};"
+
     def _top_to_middle_connecting_constraints(self):
         constraints = []
         border_components = set(self._get_regular_xor_differential_components_in_border())
@@ -285,29 +301,9 @@ class MznDifferentialLinearModel(MznModel):
 
             source_bit_expr = f"{source_component_id}[{int(source_bit_index)}]"
             for successor_bit in successor_bits:
-                successor_component_id, successor_bit_index, successor_side = successor_bit
-                if (
-                    successor_side != "i"
-                    or successor_component_id not in self.middle_part_component_ids
-                ):
-                    continue
-
-                # DL-middle components wire their truncated inputs to upstream
-                # state arrays inside the component method itself
-                # (pre_<id>_<i>[j] = <upstream>[k]). Don't emit a duplicate.
-                if successor_component_id in self.dl_middle_component_ids:
-                    continue
-
-                successor_bit_expr = f"{successor_component_id}[{int(successor_bit_index)}]"
-                if self.top_is_truncated:
-                    # Top is already in 0..2; pass the truncated value through.
-                    constraints.append(
-                        f"constraint {successor_bit_expr} = {source_bit_expr};"
-                    )
-                else:
-                    constraints.append(
-                        f"constraint {successor_bit_expr} = if {source_bit_expr} = 1 then 1 else 0 endif;"
-                    )
+                constraint = self._top_to_middle_successor_constraint(successor_bit, source_bit_expr)
+                if constraint:
+                    constraints.append(constraint)
 
         return constraints
 
@@ -483,7 +479,7 @@ class MznDifferentialLinearModel(MznModel):
             return f'"{component.id}_o = "++ show({component.id}_o)++ "\\n" ++ '
         return f'"{component.id} = "++ show({component.id})++ "\\n" ++'
 
-    def _component_probability_output(self, component, probability_output):
+    def _component_probability_output(self, probability_output):
         if not probability_output:
             return None
         # All per-component probability variables in the CP model are integers in
@@ -508,7 +504,7 @@ class MznDifferentialLinearModel(MznModel):
             probability_expr = self._component_probability_expression(component.id)
             probability_output = self._normalize_probability_expression_for_output(probability_expr)
             output += self._component_output_header(component)
-            output_probability = self._component_probability_output(component, probability_output)
+            output_probability = self._component_probability_output(probability_output)
             output = self._append_probability_output(output, output_probability)
 
         output += '"Trail weight = " ++ show(weight)'
@@ -602,7 +598,7 @@ class MznDifferentialLinearModel(MznModel):
 
     @staticmethod
     def _base_component_id(component_id):
-        if component_id.endswith("_i") or component_id.endswith("_o"):
+        if component_id.endswith(("_i", "_o")):
             return component_id[:-2]
         return component_id
 
