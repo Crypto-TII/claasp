@@ -946,10 +946,18 @@ class Shift(Component):
             [(1, 0), (2, 1), (3, 2), (None, 3)]
             sage: ShiftCipher(bit_size=4, shift_amount=-1).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
             [(None, 0), (0, 1), (1, 2), (2, 3)]
+
+        A shift by 0 is the identity::
+
+            sage: ShiftCipher(bit_size=4, shift_amount=0).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
+            [(0, 0), (1, 1), (2, 2), (3, 3)]
         """
         shift_amount = self.description[1]
         inputs = list(range(self.input_bit_size))
         outputs = list(range(self.output_bit_size))
+
+        if shift_amount == 0:
+            return list(zip(outputs, inputs))
 
         if shift_amount < 0:
             shift_amount = -shift_amount
