@@ -17,6 +17,30 @@ def test_cp_build_truncated_table():
                                           'array2d(0..4, 1..3, [0,0,0,0,1,1,1,0,1,1,1,0,1,1,1]);'
 
 
+def test_cp_differential_linear_xor_constraints():
+    """An unknown input forces an unknown difference and forbids an output mask."""
+    component = Xor(0, 0, ["left", "right"], [[0, 1], [0, 1]], 2)
+    declarations, constraints, probabilities = (
+        component.cp_truncated_xor_differential_linear_constraints()
+    )
+
+    assert declarations == [
+        "array[0..1] of var 0..2: xor_0_0;",
+        "array[0..1] of var 0..1: xor_0_0_o;",
+    ]
+    assert probabilities == {}
+    assert len(constraints) == 4
+    for i in range(2):
+        propagation, no_leak = constraints[2 * i:2 * i + 2]
+        assert f"left[{i}] < 2" in propagation
+        assert f"right[{i}] < 2" in propagation
+        assert f"xor_0_0[{i}] = (left[{i}] + right[{i}]) mod 2" in propagation
+        assert f"else xor_0_0[{i}] = 2 endif;" in propagation
+        assert f"xor_0_0_o[{i}] = 0" in no_leak
+        assert f"left[{i}] != 2" in no_leak
+        assert f"right[{i}] != 2" in no_leak
+
+
 def test_generic_with_constant_sign_linear_constraints():
     constant = [0, 1, 1, 0, 0, 1, 1, 0]
     const_mask = [0, 1, 0, 1, 1, 0, 0, 0]

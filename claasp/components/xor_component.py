@@ -35,6 +35,9 @@ from claasp.input import Input
 from claasp.name_mappings import WORD_OPERATION
 
 
+_TRUNCATED_XOR_INPUT_JOIN = " < 2) /\\ ("
+
+
 def cp_build_truncated_table(numadd):
     """
     Return a model that generates the list of possible input/output couples for the given XOR component.
@@ -338,7 +341,7 @@ class Xor(Component):
             all_inputs.extend([f"{id_link}[{position}]" for position in bit_positions])
         cp_constraints = []
         for i in range(self.output_bit_size):
-            operation = " < 2) /\\ (".join(all_inputs[i::self.output_bit_size])
+            operation = _TRUNCATED_XOR_INPUT_JOIN.join(all_inputs[i::self.output_bit_size])
             new_constraint = "constraint if (("
             new_constraint += operation + "< 2)) then "
             operation2 = " + ".join(all_inputs[i::self.output_bit_size])
@@ -374,7 +377,7 @@ class Xor(Component):
         cp_constraints = []
         for i in range(self.output_bit_size):
             inputs = all_inputs[i::self.output_bit_size]
-            condition = " < 2) /\\ (".join(inputs) + " < 2"
+            condition = _TRUNCATED_XOR_INPUT_JOIN.join(inputs) + " < 2"
             operation_sum = " + ".join(inputs)
             new_constraint = (
                 f"constraint if ({condition}) then {self.id}[{i}] = ({operation_sum}) mod 2 "
@@ -391,6 +394,44 @@ class Xor(Component):
 
     def cp_probabilistic_truncated_xor_differential_constraints(self):
         return self.cp_deterministic_truncated_xor_differential_constraints()
+
+
+    def cp_truncated_xor_differential_linear_constraints(self):
+        """Truncated-diff propagation + linear-mask output for a multi-input XOR
+        in DL middle. Emits:
+
+        - ``<id>``: truncated difference output in ``0..2``.
+        - ``<id>_o``: linear mask output in ``0..1``.
+        - Per-bit truncated XOR rule: deterministic if all inputs are below 2, otherwise 2.
+        - Per-bit no-leak constraint: ``<id>_o[i] = 0`` or all input bits differ from 2.
+
+        Marker: DL_MIDDLE_XOR_v1.
+        """
+        output_id_link = self.id
+        n = self.output_bit_size
+        all_inputs = []
+        for id_link, bit_positions in zip(self.input_id_links, self.input_bit_positions):
+            all_inputs.extend([f"{id_link}[{position}]" for position in bit_positions])
+        cp_declarations = [
+            f"array[0..{n - 1}] of var 0..2: {output_id_link};",
+            f"array[0..{n - 1}] of var 0..1: {output_id_link}_o;",
+        ]
+        cp_constraints = []
+        for i in range(n):
+            inputs_at_i = all_inputs[i::n]
+            det_check = _TRUNCATED_XOR_INPUT_JOIN.join(inputs_at_i) + " < 2"
+            sum_at_i = " + ".join(inputs_at_i)
+            cp_constraints.append(
+                f"constraint if (({det_check})) then "
+                f"{output_id_link}[{i}] = ({sum_at_i}) mod 2 "
+                f"else {output_id_link}[{i}] = 2 endif;"
+            )
+            # No-leak: each input's diff at this bit must be deterministic when mask=1
+            no_leak = "  /\\  ".join([f"{x} != 2" for x in inputs_at_i])
+            cp_constraints.append(
+                f"constraint {output_id_link}_o[{i}] = 0  \\/  ({no_leak});"
+            )
+        return cp_declarations, cp_constraints, {}
 
     def cp_wordwise_deterministic_truncated_xor_differential_constraints(self, model):
         r"""

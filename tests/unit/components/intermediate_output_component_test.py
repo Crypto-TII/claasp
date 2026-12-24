@@ -66,6 +66,24 @@ def test_cp_constraints():
     ]
 
 
+def test_cp_differential_linear_intermediate_output_constraints():
+    """Copy the difference and prevent a mask on an unknown difference."""
+    component = make_component()
+    declarations, constraints, probabilities = (
+        component.cp_truncated_xor_differential_linear_constraints()
+    )
+
+    assert declarations == [
+        "array[0..3] of var 0..2: intermediate_output_0_0;",
+        "array[0..3] of var 0..1: intermediate_output_0_0_o;",
+    ]
+    assert probabilities == {}
+    assert constraints == [
+        *(f"constraint intermediate_output_0_0[{i}] = input[{i}];" for i in range(4)),
+        *(f"constraint intermediate_output_0_0_o[{i}] + intermediate_output_0_0[{i}] != 3;" for i in range(4)),
+    ]
+
+
 def test_cp_xor_linear_mask_propagation_constraints():
     component = make_component()
     declarations, constraints = component.cp_xor_linear_mask_propagation_constraints(DummyCpModel())

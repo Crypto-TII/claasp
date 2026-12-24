@@ -209,6 +209,28 @@ class IntermediateOutput(CipherOutput):
     def cp_probabilistic_truncated_xor_differential_constraints(self):
         return self.cp_constraints()
 
+
+    def cp_truncated_xor_differential_linear_constraints(self):
+        """Truncated-diff pass-through + linear-mask output for intermediate_output
+        in DL middle. Reuses cp_constraints for the diff side, declares the truncated
+        diff array <id> (var 0..2) AND <id>_o (var 0..1), emits the no-leak
+        constraint. Marker: DL_MIDDLE_IO_v2.
+        """
+        output_id_link = self.id
+        n = self.output_bit_size
+        cp_declarations, cp_constraints = self.cp_constraints()
+        cp_declarations.append(
+            f"array[0..{n - 1}] of var 0..2: {output_id_link};"
+        )
+        cp_declarations.append(
+            f"array[0..{n - 1}] of var 0..1: {output_id_link}_o;"
+        )
+        for i in range(n):
+            cp_constraints.append(
+                f"constraint {output_id_link}_o[{i}] + {output_id_link}[{i}] != 3;"
+            )
+        return cp_declarations, cp_constraints, {}
+
     def get_bit_based_vectorized_python_code(self, params, convert_output_to_bytes):
         code = []
         intermediate_output_params = [

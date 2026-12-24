@@ -383,6 +383,83 @@ class Modular(Component):
 
         return cp_declarations, cp_constraints, metadata
 
+    def cp_truncated_xor_differential_linear_constraints(self):
+        """
+        Return declarations, constraints, and metadata for a modular addition
+        in the truncated-XOR-difference / linear-mask hybrid model implemented
+        by ``mzn_dl_modadd/modadd_dl_nonzero.mzn`` (Niu et al. CRYPTO'22
+        Theorem 1, recursion taken modulo a Mersenne prime).
+
+        Inputs are truncated XOR differences in ``{0, 1, 2}`` (with ``2 = ?``)
+        and the output is a linear mask in ``{0, 1}``. The per-bit recursion
+        and the ``bias_modp != 0`` feasibility constraint are encapsulated in
+        the ``modadd_dl_truncated_nonzero`` predicate (declared in
+        ``minizinc_utils/usefulfunctions.py``), so each modadd emits a single
+        predicate call.
+
+        For ``num_add > 2`` the prefix sums are propagated as truncated
+        differences via ``modular_addition_word`` and only the final two-term
+        addition feeds ``modadd_dl_truncated_nonzero``.
+
+        EXAMPLES::
+
+            sage: from claasp.components.modular_component import Modular
+            sage: component = Modular(0, 0, ['a', 'b'], [[0, 1, 2, 3], [0, 1, 2, 3]], 4, 'modular', 16)
+            sage: declarations, constraints, metadata = component.cp_truncated_xor_differential_linear_constraints()
+            sage: declarations[:3]
+            ['array[0..3] of var 0..2: pre_modular_0_0_0;',
+             'array[0..3] of var 0..2: pre_modular_0_0_1;',
+             'array[0..3] of var 0..1: modular_0_0_o;']
+            sage: any('modadd_dl_truncated_nonzero' in c for c in constraints)
+            True
+            sage: metadata['bias_modp_var']
+            'modular_0_0_bias_modp'
+        """
+        output_id_link = self.id
+        num_add = self.description[1]
+
+        all_inputs = []
+        for id_link, bit_positions in zip(self.input_id_links, self.input_bit_positions):
+            all_inputs.extend([f"{id_link}[{position}]" for position in bit_positions])
+
+        input_len = len(all_inputs) // num_add
+        cp_declarations = []
+        cp_constraints = []
+
+        for i in range(num_add):
+            cp_declarations.append(f"array[0..{input_len - 1}] of var 0..2: pre_{output_id_link}_{i};")
+            cp_constraints.extend(
+                [
+                    f"constraint pre_{output_id_link}_{i}[{j}] = {all_inputs[i * input_len + j]};"
+                    for j in range(input_len)
+                ]
+            )
+
+        for i in range(num_add, 2 * num_add - 2):
+            cp_declarations.append(f"array[0..{input_len - 1}] of var 0..2: pre_{output_id_link}_{i};")
+
+        for i in range(num_add - 2):
+            cp_constraints.append(
+                f"constraint modular_addition_word(pre_{output_id_link}_{num_add - 1}, "
+                f"pre_{output_id_link}_{i + 1}, pre_{output_id_link}_{num_add + i});"
+            )
+
+        cp_declarations.append(f"array[0..{input_len - 1}] of var 0..1: {output_id_link}_o;")
+
+        dl_t_arr = f"pre_{output_id_link}_{2 * num_add - 3}"
+        dr_t_arr = f"pre_{output_id_link}_0"
+        lam_arr = f"{output_id_link}_o"
+        bias_var = f"{output_id_link}_bias_modp"
+
+        cp_declarations.append(f"var 0..2147483646: {bias_var};")
+        cp_constraints.append(
+            f"constraint modadd_dl_truncated_nonzero({dl_t_arr}, {dr_t_arr}, {lam_arr}, {bias_var});"
+        )
+
+        metadata = {"bias_modp_var": bias_var}
+
+        return cp_declarations, cp_constraints, metadata
+
     def cp_twoterms_xor_differential_probability(
         self, input_1, input_2, out, input_length, cp_constraints, cp_declarations, c, model
     ):
