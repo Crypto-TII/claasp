@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+  "develop_prs": [785],
+  "records": [
+    {
+      "path": "claasp/cipher_modules/statistical_tests/nist_sts.py",
+      "develop_pr": 785,
+      "disposition": "ported",
+      "replacement_contract": "NISTTests carries the shared template-count and integer GF(2) rank computations with AST bodies equal to develop, giving bit-identical p-values; run_all_tests and assess run independent test families in worker processes through keyword-only max_workers (default 1, serial), merged in request order.",
+      "evidence": [
+        "tests/unit/analysis/test_nist_sts.py",
+        "tests/unit/analysis/test_nist_sts__kat.py",
+        "tests/unit/repository/test_legacy_native_nist.py",
+        "tools/data/legacy_native_nist_contract.json"
+      ],
+      "v5_destination": "src/claasp/analysis/nist_sts.py"
+    },
+    {
+      "path": "claasp/cipher_modules/statistical_tests/nist_statistical_tests.py",
+      "develop_pr": 785,
+      "disposition": "ported",
+      "replacement_contract": "The legacy cipher-level wrapper only forwards workers to NISTTests.run_all_tests; v5 exposes the same knob as max_workers on NISTTests.run_all_tests and NISTTests.assess, which consume the v5 statistical datasets directly.",
+      "evidence": [
+        "tests/unit/analysis/test_nist_sts.py",
+        "docs/statistical_testing.rst"
+      ],
+      "v5_destination": "src/claasp/analysis/nist_sts.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/statistical_tests/nist_statistical_tests_test.py",
+      "develop_pr": 785,
+      "disposition": "ported",
+      "replacement_contract": "The added workers=2 equals serial check is covered by the v5 parallel-equals-serial test on run_all_tests.",
+      "evidence": [
+        "tests/unit/analysis/test_nist_sts.py"
+      ],
+      "v5_destination": "tests/unit/analysis/test_nist_sts.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/statistical_tests/nist_sts_test.py",
+      "develop_pr": 785,
+      "disposition": "ported",
+      "replacement_contract": "Known-rank matrices, template-set versus single-template equality (exact, not tolerance), the periodic-template fallback, parallel equals serial and invalid worker counts are tested against the v5 max_workers spelling.",
+      "evidence": [
+        "tests/unit/analysis/test_nist_sts.py"
+      ],
+      "v5_destination": "tests/unit/analysis/test_nist_sts.py"
+    }
+  ]
+}
