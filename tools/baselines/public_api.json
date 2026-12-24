@@ -709,6 +709,12 @@
       "qualified_name": "claasp.analysis.DieharderReport"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.DivisionHubInterval"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch",
       "defined_in": "claasp.analysis.division_property",
       "kind": "class",
@@ -4639,6 +4645,58 @@
       "qualified_name": "claasp.analysis.division_property"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.__init__",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.bit_size",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.bit_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.contains",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.contains"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.greatest_hub",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.greatest_hub"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.hub_count",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.hub_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.least_hub",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.least_hub"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.to_terminal",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.to_terminal"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch",
       "defined_in": "claasp.analysis.division_property",
       "kind": "class",
@@ -4676,6 +4734,12 @@
       "qualified_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.find_number_of_balanced_rounds"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.find_relaxed_division_hub_interval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.find_relaxed_division_hub_interval"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.optimal_input",
       "defined_in": "claasp.analysis.division_property",
       "kind": "method",
@@ -4706,10 +4770,22 @@
       "qualified_name": "claasp.analysis.division_property.feistel_division_property_trail"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.find_relaxed_division_hub_interval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.division_property.find_relaxed_division_hub_interval"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.spn_division_property_trail",
       "defined_in": "claasp.analysis.division_property",
       "kind": "function",
       "qualified_name": "claasp.analysis.division_property.spn_division_property_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.verify_relaxed_division_hub_junctions",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.division_property.verify_relaxed_division_hub_junctions"
     },
     {
       "canonical_name": "claasp.analysis.monomial.enumerate_optimal_monomial_parity",
@@ -5405,6 +5481,12 @@
       "defined_in": "claasp.analysis.advanced_trails",
       "kind": "function",
       "qualified_name": "claasp.analysis.find_probabilistic_truncated_xor_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.find_relaxed_division_hub_interval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_relaxed_division_hub_interval"
     },
     {
       "canonical_name": "claasp.analysis.advanced_trails.find_sbox_boomerang_transition",
@@ -8843,6 +8925,12 @@
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "function",
       "qualified_name": "claasp.analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.verify_relaxed_division_hub_junctions",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.verify_relaxed_division_hub_junctions"
     },
     {
       "canonical_name": "claasp.analysis.impossible_zero.verify_zero_correlation_linear_hull",

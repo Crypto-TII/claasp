@@ -108,7 +108,12 @@ from claasp.analysis.datasets import (
     generate_avalanche_dataset,
     generate_random_dataset,
 )
-from claasp.analysis.division_property import DivisionPropertyPathSearch
+from claasp.analysis.division_property import (
+    DivisionHubInterval,
+    DivisionPropertyPathSearch,
+    find_relaxed_division_hub_interval,
+    verify_relaxed_division_hub_junctions,
+)
 from claasp.analysis.facade import Analysis, AnalysisResult, TrailSearchBackend
 from claasp.analysis.impossible_zero import (
     ClusterSearchResult,
@@ -293,7 +298,10 @@ __all__ = [
     "QuasidifferentialTrail",
     "QuasidifferentialEnumeration",
     "FixedKeyProbabilityResult",
+    "DivisionHubInterval",
     "DivisionPropertyPathSearch",
+    "find_relaxed_division_hub_interval",
+    "verify_relaxed_division_hub_junctions",
     "TwoSubsetDivisionProperty",
     "two_subset_transition_table",
     "ContinuousDiffusionResult",
