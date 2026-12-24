@@ -4,17 +4,12 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from fractions import Fraction
 from subprocess import TimeoutExpired
-from typing import TYPE_CHECKING
+from typing import Any
 
 from claasp._result_presentation import ImpossiblePlotMixin as _ImpossiblePlotMixin
 from claasp._result_presentation import ImpossibleTerminalMixin as _ImpossibleTerminalMixin
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp.drivers.solvers import KissatSolver, SatStatus
-
-if TYPE_CHECKING:
-    from claasp.representations.constraints.cp.truncated_differential_linear import (
-        TruncatedXorDifferentialLinearTrail,
-    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -393,7 +388,7 @@ class TruncatedXorDifferentialLinearSearchResult:
         True
     """
 
-    trail: "TruncatedXorDifferentialLinearTrail | None"
+    trail: Any
     prefix_rounds: int | None
     weight: Fraction | None
     attempted_prefix_rounds: tuple[int, ...]

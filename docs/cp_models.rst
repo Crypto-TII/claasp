@@ -453,8 +453,8 @@ ARX Word graphs: a probabilistic-truncated prefix, one layer of modular
 additions checked with their truncated differential-linear table, and an
 XOR-linear suffix with the exact modular-addition correlation constraints.
 ``decode_trail`` rechecks every part in Python and returns a
-``TruncatedXorDifferentialLinearTrail``. See
-:doc:`advanced_differential_linear`.
+``TruncatedXorDifferentialLinearTrail``. The user guide's advanced
+differential-linear page describes the search formulation.
 
 Published SPECK32/64 differential–linear formulation
 ----------------------------------------------------
