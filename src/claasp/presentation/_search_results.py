@@ -98,12 +98,12 @@ def _view(result: Any) -> _View:
         AutomaticWordImpossibleSATResult,
         SharedDifferencePairedSATTrail,
         SharedDifferencePairedXorDifferentialLinearSATTrail,
-        SpeckSemiDeterministicTruncatedTrail,
+        SpeckWindowedProbabilisticTruncatedTrail,
         WordDeterministicTruncatedCharacteristic,
         WordDeterministicTruncatedEnumeration,
         WordDeterministicXorDifferentialLinearSATTrail,
         WordImpossibleSATTrail,
-        WordSemiDeterministicXorDifferentialLinearSATTrail,
+        WordWindowedProbabilisticXorDifferentialLinearSATTrail,
         WordwiseDeterministicTruncatedCharacteristic,
         WordwiseImpossibleSATTrail,
     )
@@ -266,7 +266,7 @@ def _view(result: Any) -> _View:
             ),
             view.panels,
         )
-    if isinstance(result, (ProbabilisticTruncatedTrail, SpeckSemiDeterministicTruncatedTrail)):
+    if isinstance(result, (ProbabilisticTruncatedTrail, SpeckWindowedProbabilisticTruncatedTrail)):
         return _View(
             "Truncated model characteristic",
             (
@@ -299,7 +299,7 @@ def _view(result: Any) -> _View:
         result,
         (
             WordDeterministicXorDifferentialLinearSATTrail,
-            WordSemiDeterministicXorDifferentialLinearSATTrail,
+            WordWindowedProbabilisticXorDifferentialLinearSATTrail,
         ),
     ):
         panels = (
@@ -310,7 +310,7 @@ def _view(result: Any) -> _View:
                 "Objective weight (bits)",
             ),
         )
-        if isinstance(result, WordSemiDeterministicXorDifferentialLinearSATTrail):
+        if isinstance(result, WordWindowedProbabilisticXorDifferentialLinearSATTrail):
             panels += (
                 _bars(
                     "Separate middle estimate",

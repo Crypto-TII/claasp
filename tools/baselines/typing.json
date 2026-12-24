@@ -15,15 +15,15 @@
     "return-value": 1,
     "type-var": 2,
     "union-attr": 61,
-    "var-annotated": 113
+    "var-annotated": 112
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 613,
+    "src/claasp": 612,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 771,
+  "diagnostic_count": 770,
   "diagnostics": [
     {
       "code": "operator",
@@ -101,13 +101,6 @@
       "line": 86,
       "message": "Unsupported operand types for >> (\"tuple[int, ...]\" and \"int\")",
       "path": "src/claasp/analysis/cube.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 9,
-      "line": 394,
-      "message": "Need type annotation for \"results\" (hint: \"results: list[<type>] = ...\")",
-      "path": "src/claasp/analysis/facade.py"
     },
     {
       "code": "union-attr",

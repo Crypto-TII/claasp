@@ -48,7 +48,7 @@ from claasp.representations.constraints.sat.components import (
     ImpossibleBoundarySATModel,
     ModularAddDeterministicTruncatedSATModel,
     ModularAddNWindowSATModel,
-    ModularAddSemiDeterministicTruncatedSATModel,
+    ModularAddWindowedProbabilisticTruncatedSATModel,
     ModularAddXorDifferentialSATModel,
     ModularAddXorLinearSATModel,
     ModularSubtractDeterministicTruncatedSATModel,
@@ -2567,12 +2567,12 @@ class SpeckImpossibleSATModel(WordImpossibleSATModel):
 
 
 @dataclass(frozen=True, slots=True)
-class SemiDeterministicModularAddTransition:
+class WindowedProbabilisticTruncatedModularAddTransition:
     """Decoded transition produced by the recovered window formulation.
 
     EXAMPLES::
 
-        >>> transition = SemiDeterministicModularAddTransition(
+        >>> transition = WindowedProbabilisticTruncatedModularAddTransition(
         ...     TruncatedXorDifference.parse("01"),
         ...     TruncatedXorDifference.parse("00"),
         ...     TruncatedXorDifference.parse("01"),
@@ -2595,12 +2595,12 @@ class SemiDeterministicModularAddTransition:
 
 
 @dataclass(frozen=True, slots=True)
-class SpeckSemiDeterministicTruncatedTrail(_TerminalMixin, _PlotMixin):
+class SpeckWindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
     """A decoded Speck trail using recovered look-ahead-window additions.
 
     EXAMPLES::
 
-        >>> empty = SpeckSemiDeterministicTruncatedTrail(
+        >>> empty = SpeckWindowedProbabilisticTruncatedTrail(
         ...     TruncatedXorDifference.parse("00"),
         ...     TruncatedXorDifference.parse("00"),
         ...     (),
@@ -2617,7 +2617,7 @@ class SpeckSemiDeterministicTruncatedTrail(_TerminalMixin, _PlotMixin):
 
         >>> from claasp.semantics.cryptanalysis import TruncatedXorDifference
         >>> p = TruncatedXorDifference.parse('01?')
-        >>> result = SpeckSemiDeterministicTruncatedTrail(p, p, ())
+        >>> result = SpeckWindowedProbabilisticTruncatedTrail(p, p, ())
         >>> from io import StringIO
         >>> output = StringIO()
         >>> result.to_terminal(file=output)
@@ -2633,7 +2633,7 @@ class SpeckSemiDeterministicTruncatedTrail(_TerminalMixin, _PlotMixin):
 
         >>> from claasp.semantics.cryptanalysis import TruncatedXorDifference
         >>> p = TruncatedXorDifference.parse('01?')
-        >>> result = SpeckSemiDeterministicTruncatedTrail(p, p, ())
+        >>> result = SpeckWindowedProbabilisticTruncatedTrail(p, p, ())
         >>> artifact = result.plot(show=False)
         >>> artifact.kind
         'search_evidence'
@@ -2643,7 +2643,7 @@ class SpeckSemiDeterministicTruncatedTrail(_TerminalMixin, _PlotMixin):
 
     input_pattern: TruncatedXorDifference
     output_pattern: TruncatedXorDifference
-    transitions: tuple[SemiDeterministicModularAddTransition, ...]
+    transitions: tuple[WindowedProbabilisticTruncatedModularAddTransition, ...]
 
     @property
     def scaled_weight(self) -> int:
@@ -2877,7 +2877,7 @@ class SpeckProbabilisticTruncatedSATModel:
 
     def decode_trail(
         self, assignment
-    ) -> ProbabilisticTruncatedTrail | SpeckSemiDeterministicTruncatedTrail:
+    ) -> ProbabilisticTruncatedTrail | SpeckWindowedProbabilisticTruncatedTrail:
         """Decode and independently validate every round and state boundary."""
 
         if self._formula is None:
@@ -2919,7 +2919,7 @@ class SpeckProbabilisticTruncatedSATModel:
         return trail
 
 
-class SpeckSemiDeterministicTruncatedSATModel(SpeckProbabilisticTruncatedSATModel):
+class SpeckWindowedProbabilisticTruncatedSATModel(SpeckProbabilisticTruncatedSATModel):
     """Compose recovered look-ahead-window additions over Speck32/64.
 
     This formulation keeps the same graph wiring, boundaries, and scaled-weight
@@ -2929,7 +2929,7 @@ class SpeckSemiDeterministicTruncatedSATModel(SpeckProbabilisticTruncatedSATMode
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckSemiDeterministicTruncatedSATModel(
+        >>> model = SpeckWindowedProbabilisticTruncatedSATModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -2942,12 +2942,12 @@ class SpeckSemiDeterministicTruncatedSATModel(SpeckProbabilisticTruncatedSATMode
 
     model_provenance = _direct_model(
         ConstraintBackend.SAT,
-        "SpeckSemiDeterministicTruncatedSATModel",
-        "semi_deterministic_truncated_xor",
+        "SpeckWindowedProbabilisticTruncatedSATModel",
+        "windowed_probabilistic_truncated_xor",
         "recovered look-ahead-window Speck round composition in ordinary CNF",
         "Direct Speck wiring; nested modular-add applications retain the unresolved source status.",
     )
-    _addition_model_type = ModularAddSemiDeterministicTruncatedSATModel
+    _addition_model_type = ModularAddWindowedProbabilisticTruncatedSATModel
 
     def _weighted_cost_names(self, mapping, round_number, allocate, indices, add):
         weighted: list[str] = []
@@ -2962,25 +2962,28 @@ class SpeckSemiDeterministicTruncatedSATModel(SpeckProbabilisticTruncatedSATMode
                     for field, mask in (("p", 4), ("q", 2), ("r", 1))
                 )
                 for literal in desired:
-                    add((-indices[selector], literal), "semi_deterministic_weight_selector")
+                    add(
+                        (-indices[selector], literal),
+                        "windowed_probabilistic_truncated_weight_selector",
+                    )
                 add(
                     (indices[selector], *(-literal for literal in desired)),
-                    "semi_deterministic_weight_selector",
+                    "windowed_probabilistic_truncated_weight_selector",
                 )
                 weighted.extend(selector for _ in range(weight))
             add(
                 (indices[selector] for selector in selectors),
-                "semi_deterministic_weight_code",
+                "windowed_probabilistic_truncated_weight_code",
             )
         return weighted
 
-    def decode_trail(self, assignment) -> SpeckSemiDeterministicTruncatedTrail:
+    def decode_trail(self, assignment) -> SpeckWindowedProbabilisticTruncatedTrail:
         """Decode and independently validate recovered round transitions."""
 
         if self._formula is None:
             raise ValueError("build the formula before decoding")
         if not self._formula.is_satisfied(assignment):
-            raise ValueError("invalid semi-deterministic truncated SAT witness")
+            raise ValueError("invalid windowed probabilistic truncated SAT witness")
         input_pattern = TruncatedXorDifference(
             _truncated_pattern(self._states[0][0], assignment).bits
             + _truncated_pattern(self._states[0][1], assignment).bits
@@ -2990,7 +2993,9 @@ class SpeckSemiDeterministicTruncatedSATModel(SpeckProbabilisticTruncatedSATMode
             local_assignment = {name: assignment[mapped] for name, mapped in mapping.items()}
             left, right, output, scaled_weight = local_model.decode_transition(local_assignment)
             transitions.append(
-                SemiDeterministicModularAddTransition(left, right, output, scaled_weight)
+                WindowedProbabilisticTruncatedModularAddTransition(
+                    left, right, output, scaled_weight
+                )
             )
         for round_number, transition in enumerate(transitions):
             operations = self.primitive.graph._intermediate_components[round_number]
@@ -3002,20 +3007,28 @@ class SpeckSemiDeterministicTruncatedSATModel(SpeckProbabilisticTruncatedSATMode
             if transition.left != TruncatedXorDifference(expected_left).rotate_right(
                 operations["rotate_right"].amount
             ):
-                raise ValueError("semi-deterministic trail violates the Speck left rotation")
+                raise ValueError(
+                    "windowed probabilistic truncated trail violates the Speck left rotation"
+                )
             right = _truncated_pattern(self._states[round_number][1], assignment)
             next_right = right.rotate_left(operations["rotate_left"].amount).xor(transition.output)
             if next_right != _truncated_pattern(self._states[round_number + 1][1], assignment):
-                raise ValueError("semi-deterministic trail violates the Speck XOR wiring")
+                raise ValueError(
+                    "windowed probabilistic truncated trail violates the Speck XOR wiring"
+                )
         output = TruncatedXorDifference(
             _truncated_pattern(self._states[-1][0], assignment).bits
             + _truncated_pattern(self._states[-1][1], assignment).bits
         )
-        trail = SpeckSemiDeterministicTruncatedTrail(input_pattern, output, tuple(transitions))
+        trail = SpeckWindowedProbabilisticTruncatedTrail(input_pattern, output, tuple(transitions))
         if self.input_pattern is not None and trail.input_pattern != self.input_pattern:
-            raise ValueError("decoded semi-deterministic trail changed its input boundary")
+            raise ValueError(
+                "decoded windowed probabilistic truncated trail changed its input boundary"
+            )
         if self.output_pattern is not None and trail.output_pattern != self.output_pattern:
-            raise ValueError("decoded semi-deterministic trail changed its output boundary")
+            raise ValueError(
+                "decoded windowed probabilistic truncated trail changed its output boundary"
+            )
         return trail
 
 
@@ -3807,13 +3820,13 @@ class SharedDifferencePairedWordXorDifferentialLinearSATModel:
 
 
 @dataclass(frozen=True, slots=True)
-class WordSemiDeterministicXorDifferentialLinearSATTrail(_TerminalMixin, _PlotMixin):
-    """An exact differential, semi-deterministic middle, and linear suffix.
+class WordWindowedProbabilisticXorDifferentialLinearSATTrail(_TerminalMixin, _PlotMixin):
+    """An exact differential, windowed probabilistic truncated middle, and linear suffix.
 
     EXAMPLES::
 
         >>> from types import SimpleNamespace
-        >>> trail = WordSemiDeterministicXorDifferentialLinearSATTrail(
+        >>> trail = WordWindowedProbabilisticXorDifferentialLinearSATTrail(
         ...     SimpleNamespace(total_weight=2),
         ...     SimpleNamespace(weight=0.41),
         ...     SimpleNamespace(total_weight=3),
@@ -3833,7 +3846,7 @@ class WordSemiDeterministicXorDifferentialLinearSATTrail(_TerminalMixin, _PlotMi
         >>> from claasp.semantics.cryptanalysis import ProbabilisticTruncatedTrail, TruncatedXorDifference
         >>> p = TruncatedXorDifference.parse("0")
         >>> middle = ProbabilisticTruncatedTrail(p, p, ())
-        >>> result = WordSemiDeterministicXorDifferentialLinearSATTrail(t, middle, t)
+        >>> result = WordWindowedProbabilisticXorDifferentialLinearSATTrail(t, middle, t)
         >>> from io import StringIO
         >>> output = StringIO()
         >>> result.to_terminal(file=output)
@@ -3852,7 +3865,7 @@ class WordSemiDeterministicXorDifferentialLinearSATTrail(_TerminalMixin, _PlotMi
         >>> from claasp.semantics.cryptanalysis import ProbabilisticTruncatedTrail, TruncatedXorDifference
         >>> p = TruncatedXorDifference.parse("0")
         >>> middle = ProbabilisticTruncatedTrail(p, p, ())
-        >>> result = WordSemiDeterministicXorDifferentialLinearSATTrail(t, middle, t)
+        >>> result = WordWindowedProbabilisticXorDifferentialLinearSATTrail(t, middle, t)
         >>> artifact = result.plot(show=False)
         >>> artifact.kind
         'search_evidence'
@@ -3861,7 +3874,7 @@ class WordSemiDeterministicXorDifferentialLinearSATTrail(_TerminalMixin, _PlotMi
     """
 
     differential: Any
-    middle: SpeckSemiDeterministicTruncatedTrail
+    middle: SpeckWindowedProbabilisticTruncatedTrail
     linear: Any
 
     @property
@@ -3872,13 +3885,13 @@ class WordSemiDeterministicXorDifferentialLinearSATTrail(_TerminalMixin, _PlotMi
 
     @property
     def middle_weight(self):
-        """Return the recovered semi-deterministic middle estimate separately."""
+        """Return the recovered windowed probabilistic truncated middle estimate separately."""
 
         return self.middle.weight
 
 
-class WordSemiDeterministicXorDifferentialLinearSATModel:
-    """Compose exact, semi-deterministic, and linear Speck SAT searches.
+class WordWindowedProbabilisticXorDifferentialLinearSATModel:
+    """Compose exact, windowed probabilistic truncated, and linear Speck SAT searches.
 
     The middle uses the recovered look-ahead-window modular-add encoding. Its
     estimated weight is reported separately because the legacy objective did
@@ -3886,7 +3899,7 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
 
     EXAMPLES::
 
-        >>> model = WordSemiDeterministicXorDifferentialLinearSATModel(
+        >>> model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
         ...     Speck(number_of_rounds=3), prefix_rounds=1, middle_rounds=1,
         ...     differential_maximum_weight=16,
         ...     middle_maximum_scaled_weight=100,
@@ -3899,9 +3912,9 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.SAT,
-        "WordSemiDeterministicXorDifferentialLinearSATModel",
+        "WordWindowedProbabilisticXorDifferentialLinearSATModel",
         "differential_linear",
-        "round-sliced differential, semi-deterministic-truncated, and linear composition",
+        "round-sliced differential, windowed-probabilistic-truncated, and linear composition",
         "Direct namespacing and wiring; the nested middle relation retains the unresolved source status.",
     )
 
@@ -3918,7 +3931,9 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
         output_mask: int | None = None,
     ) -> None:
         if primitive.family_name != "speck":
-            raise NotImplementedError("the reviewed semi-deterministic composition supports Speck")
+            raise NotImplementedError(
+                "the reviewed windowed probabilistic truncated composition supports Speck"
+            )
         counts = (prefix_rounds, middle_rounds)
         if any(
             not isinstance(value, int) or isinstance(value, bool) or value <= 0 for value in counts
@@ -3958,7 +3973,7 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
         self._maps: dict[str, dict[str, str]] = {}
 
     def cnf_formula(self) -> CNFFormula:
-        """Return the complete semi-deterministic differential-linear formula."""
+        """Return the complete windowed probabilistic differential-linear formula."""
 
         prefix_end = self.prefix_rounds - 1
         middle_end = prefix_end + self.middle_rounds
@@ -3975,7 +3990,7 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
             nonzero_input="plaintext" if self.input_difference is None else None,
             fixed_input_differences=fixed_differences,
         )
-        self._middle = SpeckSemiDeterministicTruncatedSATModel(
+        self._middle = SpeckWindowedProbabilisticTruncatedSATModel(
             Speck(number_of_rounds=self.middle_rounds),
             None,
             None,
@@ -4026,7 +4041,7 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
         middle_input = self._middle._states[0][0] + self._middle._states[0][1]
         prefix_output = self._prefix._shared._output
         if len(prefix_output) != len(middle_input):
-            raise ValueError("upper semi-deterministic boundary widths disagree")
+            raise ValueError("upper windowed probabilistic truncated boundary widths disagree")
         upper = XorDifferentialToTruncatedSATModel(len(prefix_output)).cnf_formula()
         upper_mapping = {
             **{
@@ -4044,7 +4059,7 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
         middle_output = self._middle._states[-1][0] + self._middle._states[-1][1]
         linear_input = self._linear._shared._unit_arrays["state"]
         if len(middle_output) != len(linear_input):
-            raise ValueError("lower semi-deterministic boundary widths disagree")
+            raise ValueError("lower windowed probabilistic truncated boundary widths disagree")
         lower = TruncatedToXorLinearSATModel(len(linear_input)).cnf_formula()
         lower_mapping = {
             **{
@@ -4089,13 +4104,13 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
             )
         applications.extend(formula.constraint_models)
 
-    def decode_trail(self, assignment) -> WordSemiDeterministicXorDifferentialLinearSATTrail:
+    def decode_trail(self, assignment) -> WordWindowedProbabilisticXorDifferentialLinearSATTrail:
         """Decode all sections and independently check both connectors."""
 
         if self._formula is None:
             raise ValueError("build the formula before decoding")
         if not self._formula.is_satisfied(assignment):
-            raise ValueError("invalid semi-deterministic differential-linear SAT witness")
+            raise ValueError("invalid windowed probabilistic differential-linear SAT witness")
 
         def project(namespace):
             return {
@@ -4107,9 +4122,9 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
         middle = self._middle.decode_trail(project("middle"))
         linear = self._linear.decode_characteristic(project("linear"))
         if any(bit is TruncatedBit.UNKNOWN for bit in middle.input_pattern.bits):
-            raise ValueError("upper semi-deterministic boundary is not exact")
+            raise ValueError("upper windowed probabilistic truncated boundary is not exact")
         if differential.output_difference != int(str(middle.input_pattern), 2):
-            raise ValueError("upper semi-deterministic boundary values disagree")
+            raise ValueError("upper windowed probabilistic truncated boundary values disagree")
         state_mask = dict(linear.input_masks)["state"]
         mask_bits = tuple(
             (state_mask >> (len(middle.output_pattern.bits) - bit - 1)) & 1
@@ -4119,8 +4134,8 @@ class WordSemiDeterministicXorDifferentialLinearSATModel:
             bit is TruncatedBit.UNKNOWN and mask
             for bit, mask in zip(middle.output_pattern.bits, mask_bits)
         ):
-            raise ValueError("lower semi-deterministic boundary is incompatible")
-        return WordSemiDeterministicXorDifferentialLinearSATTrail(differential, middle, linear)
+            raise ValueError("lower windowed probabilistic truncated boundary is incompatible")
+        return WordWindowedProbabilisticXorDifferentialLinearSATTrail(differential, middle, linear)
 
 
 @dataclass(frozen=True, slots=True)
@@ -4528,13 +4543,13 @@ __all__ = [
     "SpeckImpossibleSATModel",
     "SpeckImpossibleSATTrail",
     "SpeckProbabilisticTruncatedSATModel",
-    "SemiDeterministicModularAddTransition",
+    "WindowedProbabilisticTruncatedModularAddTransition",
     "SharedDifferencePairedSATTrail",
     "SharedDifferencePairedXorDifferentialLinearSATTrail",
     "SharedDifferencePairedWordXorDifferentialLinearSATModel",
     "SharedDifferencePairedWordXorDifferentialSATModel",
-    "SpeckSemiDeterministicTruncatedSATModel",
-    "SpeckSemiDeterministicTruncatedTrail",
+    "SpeckWindowedProbabilisticTruncatedSATModel",
+    "SpeckWindowedProbabilisticTruncatedTrail",
     "WordDeterministicTruncatedCharacteristic",
     "WordDeterministicTruncatedEnumeration",
     "WordDeterministicTruncatedNativeXorSATModel",
@@ -4543,6 +4558,6 @@ __all__ = [
     "WordXorDifferentialSATModel",
     "WordXorLinearNativeXorSATModel",
     "WordXorLinearSATModel",
-    "WordSemiDeterministicXorDifferentialLinearSATModel",
-    "WordSemiDeterministicXorDifferentialLinearSATTrail",
+    "WordWindowedProbabilisticXorDifferentialLinearSATModel",
+    "WordWindowedProbabilisticXorDifferentialLinearSATTrail",
 ]

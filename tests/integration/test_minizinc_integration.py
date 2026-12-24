@@ -35,13 +35,13 @@ from claasp.representations.constraints.cp import (
     SpeckContinuousMaskOptimizationCPModel,
     SpeckImpossibleCPModel,
     SpeckProbabilisticTruncatedCPModel,
-    SpeckSemiDeterministicTruncatedCPModel,
     SpeckTruncatedCPModel,
+    SpeckWindowedProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
     WordImpossibleCPModel,
-    WordSemiDeterministicXorDifferentialLinearCPModel,
+    WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
     WordwiseDifferenceCPModel,
     WordwiseImpossibleCPModel,
@@ -362,8 +362,8 @@ def test_minizinc_preserves_deterministic_differential_linear_composition():
     assert trail.linear.output_mask != 0
 
 
-def test_minizinc_preserves_semi_deterministic_differential_linear_composition():
-    model = WordSemiDeterministicXorDifferentialLinearCPModel(
+def test_minizinc_preserves_windowed_probabilistic_differential_linear_composition():
+    model = WordWindowedProbabilisticXorDifferentialLinearCPModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,
@@ -378,9 +378,9 @@ def test_minizinc_preserves_semi_deterministic_differential_linear_composition()
     assert trail.middle_weight >= 0
 
 
-def test_minizinc_preserves_semi_deterministic_truncated_speck_trail():
+def test_minizinc_preserves_windowed_probabilistic_truncated_speck_trail():
     output_pattern = "???????????????1???????????????1"
-    model = SpeckSemiDeterministicTruncatedCPModel(
+    model = SpeckWindowedProbabilisticTruncatedCPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         output_pattern,
@@ -822,7 +822,7 @@ def test_minizinc_preserves_legacy_speck_probabilistic_truncated_trails(
         PropagationProblem(
             primitive,
             PROBABILISTIC_TRUNCATED_XOR,
-            provenance=("legacy semi-deterministic Speck fixture",),
+            provenance=("legacy probabilistic truncated Speck fixture",),
         ),
         TruncatedXorDifference.parse(input_pattern),
         TruncatedXorDifference.parse(output_pattern),
@@ -996,7 +996,7 @@ def test_public_api_preserves_simon_impossible_search_fixture():
 
 def test_public_api_preserves_probabilistic_truncated_speck_fixture():
     primitive = Speck(number_of_rounds=2)
-    result = primitive.analysis.find_probabilistic_truncated_xor_differential(
+    result = primitive.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
         solver=MiniZincSolver(solver=_test_solver(), timeout_seconds=60),
