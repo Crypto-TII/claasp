@@ -65,10 +65,8 @@ class CryptoMiniSatSolver:
         wall-clock limit: when it expires the process is stopped and
         ``subprocess.TimeoutExpired`` is raised.
 
-        Raises
-        ------
-        SolverCrashedError
-            CryptoMiniSat crashed, was killed, or printed no readable answer.
+        Raises ``SolverCrashedError`` when CryptoMiniSat crashed, was
+        killed, or printed no readable answer.
         """
 
         if not isinstance(formula, CNFFormula):

@@ -53,6 +53,7 @@ class CPResult:
         >>> from dataclasses import fields
         >>> (CPResult.__dataclass_params__.frozen, tuple(field.name for field in fields(CPResult)))
         (True, ('status', 'values', 'runtime_seconds', 'solver', 'stdout', 'stderr', 'complete'))
+        >>> from claasp.drivers.solvers import CPResult, CPStatus
         >>> best_so_far = CPResult(CPStatus.SATISFIED, {"weight": 5}, 1.0, "gecode", "", "")
         >>> best_so_far.is_optimal
         False
@@ -82,6 +83,7 @@ class CPResult:
 
         EXAMPLES::
 
+            >>> from claasp.drivers.solvers import CPResult, CPStatus
             >>> CPResult(CPStatus.SATISFIED, {"weight": 3}, 0.1, "gecode", "", "", True).is_optimal
             True
         """

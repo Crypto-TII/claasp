@@ -31,6 +31,7 @@ class SolverError(RuntimeError):
 
     EXAMPLES::
 
+        >>> from claasp.drivers.solvers import SolverCrashedError, SolverError
         >>> issubclass(SolverCrashedError, SolverError), issubclass(SolverError, RuntimeError)
         (True, True)
     """
@@ -46,6 +47,7 @@ class SolverInconclusiveError(SolverError):
 
     EXAMPLES::
 
+        >>> from claasp.drivers.solvers import SolverInconclusiveError
         >>> error = SolverInconclusiveError("SAT solver did not complete exact trail optimization")
         >>> isinstance(error, RuntimeError), str(error)
         (True, 'SAT solver did not complete exact trail optimization')
@@ -75,6 +77,7 @@ class SolverCrashedError(SolverError):
 
     EXAMPLES::
 
+        >>> from claasp.drivers.solvers import SolverCrashedError
         >>> error = SolverCrashedError("Kissat", "printed no status line", returncode=-9)
         >>> str(error).splitlines()[0]
         'Kissat printed no status line (killed by SIGKILL)'
@@ -119,6 +122,7 @@ class SolverCrashedError(SolverError):
         EXAMPLES::
 
             >>> import subprocess
+            >>> from claasp.drivers.solvers import SolverCrashedError
             >>> completed = subprocess.CompletedProcess(["z3"], 139, "", "segfault")
             >>> error = SolverCrashedError.from_process("Z3", "printed no answer", completed)
             >>> str(error).splitlines()[0], error.stderr

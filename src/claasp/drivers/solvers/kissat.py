@@ -56,10 +56,8 @@ class KissatSolver:
         is a wall-clock limit: when it expires the process is stopped and
         ``subprocess.TimeoutExpired`` is raised.
 
-        Raises
-        ------
-        SolverCrashedError
-            Kissat crashed, was killed, or printed no readable answer.
+        Raises ``SolverCrashedError`` when Kissat crashed, was killed,
+        or printed no readable answer.
         """
 
         _require_plain_cnf(formula)
@@ -133,14 +131,13 @@ class KissatSolver:
         ``s UNKNOWN`` with exit code 0, which Kissat prints when it stops at
         a limit, returns ``SatStatus.UNKNOWN`` and no literals.
 
-        Raises
-        ------
-        SolverCrashedError
-            The exit code is not 0, 10 or 20, no status line was printed, or
-            the status disagrees with the exit code.
+        Raises ``SolverCrashedError`` when the exit code is not 0, 10 or
+        20, no status line was printed, or the status disagrees with the
+        exit code.
 
         EXAMPLES::
 
+            >>> from claasp.drivers.solvers import KissatSolver
             >>> status, literals = KissatSolver.parse_dimacs_result(
             ...     "s SATISFIABLE\\nv 1 -2 0\\n", returncode=10
             ... )

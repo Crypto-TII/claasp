@@ -46,10 +46,8 @@ class MinisatSolver:
         ``timeout_seconds`` is a wall-clock limit: when it expires the
         process is stopped and ``subprocess.TimeoutExpired`` is raised.
 
-        Raises
-        ------
-        SolverCrashedError
-            MiniSat crashed, was killed, or wrote no readable answer.
+        Raises ``SolverCrashedError`` when MiniSat crashed, was killed,
+        or wrote no readable answer.
         """
 
         _require_plain_cnf(formula)
