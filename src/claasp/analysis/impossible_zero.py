@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Iterable
-from dataclasses import dataclass
+from contextlib import ExitStack
+from dataclasses import dataclass, replace
 from itertools import product
 from typing import TYPE_CHECKING, TextIO
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 
 
 _IMPOSSIBLE_DIFFERENTIAL = "impossible differential"
+_ZERO_CORRELATION_HULL = "zero-correlation linear hull"
 _LIMIT_POSITIVE = "limit must be positive"
 
 
@@ -216,58 +218,101 @@ def _validate_pair(primitive, active_input, source, target):
             raise ValueError(f"{label} pattern must fit {width} bits")
 
 
+class _EndpointOracle:
+    """One exact support model whose two endpoints are fixed per query.
+
+    The model is built once with the active input and the output left free;
+    each query fixes their bits, so a sweep does not rebuild the model.
+    """
+
+    def __init__(self, primitive, active_input, *, rounds, linear):
+        from claasp.representations.constraints.sat import (
+            WordXorDifferentialSATModel,
+            WordXorLinearSATModel,
+        )
+
+        self.rounds = rounds
+        self.active_input = active_input
+        self.kind = _ZERO_CORRELATION_HULL if linear else _IMPOSSIBLE_DIFFERENTIAL
+        self.model: WordXorLinearSATModel | WordXorDifferentialSATModel
+        if linear:
+            # Every other input mask stays free, so UNSAT covers every fixed key.
+            self.model = WordXorLinearSATModel(primitive, maximum_weight=None)
+        else:
+            # All other external differences are zero. This includes the key in
+            # the usual single-key differential setting.
+            self.model = WordXorDifferentialSATModel(
+                primitive,
+                fixed_input_differences={
+                    name: 0 for name in primitive.graph.input_arrays if name != active_input
+                },
+            )
+        self.formula = self.model.cnf_formula()
+        shared = self.model._shared
+        self._endpoints = (shared._unit_arrays[active_input], shared._output)
+
+    def assumptions(self, source, target):
+        """Return the endpoint bit values, or None when they contradict each other."""
+        values: dict[str, int] = {}
+        for names, value in zip(self._endpoints, (source, target)):
+            width = len(names)
+            for position, name in enumerate(names):
+                bit = (value >> (width - 1 - position)) & 1
+                if values.setdefault(name, bit) != bit:
+                    return None
+        return values
+
+    def proof(self, source, target, solver):
+        """Solve one pair and independently validate a SAT witness."""
+        assumptions = self.assumptions(source, target)
+        if assumptions is None:
+            return self.record(source, target, True)
+        indices = {name: index for index, name in enumerate(self.formula.variables, 1)}
+        units = tuple(
+            (indices[name] if bit else -indices[name],) for name, bit in assumptions.items()
+        )
+        formula = replace(
+            self.formula,
+            clauses=self.formula.clauses + units,
+            provenance=self.formula.provenance + ("fixed_endpoint",) * len(units),
+        )
+        run = (KissatSolver() if solver is None else solver).solve(formula)
+        if run.status is SatStatus.UNSATISFIABLE:
+            return self.record(source, target, True)
+        if run.status is not SatStatus.SATISFIABLE:
+            raise SolverInconclusiveError("endpoint proof requires a completed SAT or UNSAT result")
+        if run.assignment is None or not formula.is_satisfied(run.assignment):
+            raise RuntimeError("solver returned an invalid endpoint witness")
+        counterexample = self.model.decode_characteristic(run.assignment)
+        if not self.model.check_characteristic(counterexample):
+            raise RuntimeError("endpoint witness failed independent validation")
+        return self.record(source, target, False, counterexample)
+
+    def is_impossible(self, source, target, check_sat_assuming):
+        """Decide one pair in an incremental session without a witness."""
+        assumptions = self.assumptions(source, target)
+        if assumptions is None:
+            return True
+        status = check_sat_assuming(assumptions)
+        if status is SatStatus.UNSATISFIABLE:
+            return True
+        if status is not SatStatus.SATISFIABLE:
+            raise SolverInconclusiveError("endpoint proof requires a completed SAT or UNSAT result")
+        return False
+
+    def record(self, source, target, verified, counterexample=None):
+        """Return the endpoint proof record of one decided pair."""
+        return EndpointProof(
+            self.kind, source, target, self.rounds, verified, self.active_input, counterexample
+        )
+
+
 def _verify(primitive, source, target, *, rounds, active_input, solver, linear):
     primitive, rounds = _selected_primitive(primitive, rounds)
     active_input = _active_input(primitive, active_input)
     _validate_pair(primitive, active_input, source, target)
-    from claasp.representations.constraints.sat import (
-        WordXorDifferentialSATModel,
-        WordXorLinearSATModel,
-    )
-
-    model: WordXorLinearSATModel | WordXorDifferentialSATModel
-    if linear:
-        model = WordXorLinearSATModel(
-            primitive,
-            maximum_weight=None,
-            fixed_input_masks={active_input: source},
-            output_mask=target,
-        )
-    else:
-        # All other external differences are zero. This includes the key in
-        # the usual single-key differential setting.
-        fixed = {name: 0 for name in primitive.graph.input_arrays if name != active_input}
-        fixed[active_input] = source
-        model = WordXorDifferentialSATModel(
-            primitive, fixed_input_differences=fixed, output_difference=target
-        )
-    formula = model.cnf_formula()
-    run = (KissatSolver() if solver is None else solver).solve(formula)
-    if run.status is SatStatus.UNSATISFIABLE:
-        return EndpointProof(
-            "zero-correlation linear hull" if linear else _IMPOSSIBLE_DIFFERENTIAL,
-            source,
-            target,
-            rounds,
-            True,
-            active_input,
-        )
-    if run.status is not SatStatus.SATISFIABLE:
-        raise SolverInconclusiveError("endpoint proof requires a completed SAT or UNSAT result")
-    if run.assignment is None or not formula.is_satisfied(run.assignment):
-        raise RuntimeError("solver returned an invalid endpoint witness")
-    counterexample = model.decode_characteristic(run.assignment)
-    if not model.check_characteristic(counterexample):
-        raise RuntimeError("endpoint witness failed independent validation")
-    return EndpointProof(
-        "zero-correlation linear hull" if linear else _IMPOSSIBLE_DIFFERENTIAL,
-        source,
-        target,
-        rounds,
-        False,
-        active_input,
-        counterexample,
-    )
+    oracle = _EndpointOracle(primitive, active_input, rounds=rounds, linear=linear)
+    return oracle.proof(source, target, solver)
 
 
 def verify_impossible_differential(
@@ -369,27 +414,33 @@ def _find_pairs(
         pairs = iter(
             sorted(pairs, key=lambda pair: (pair[0].bit_count() + pair[1].bit_count(), pair))
         )
-    proofs = []
-    examined = 0
-    for source, target in pairs:
-        examined += 1
-        proof = _verify(
-            selected,
-            source,
-            target,
-            rounds=None,
-            active_input=active_input,
-            solver=solver,
-            linear=linear,
-        )
-        if proof.verified:
-            proofs.append(proof)
-            if limit is not None and len(proofs) >= limit:
-                complete = examined == count
-                return EndpointSearchResult(
-                    tuple(proofs), examined, complete, "exhausted" if complete else "result limit"
-                )
+    if not count:
+        return EndpointSearchResult((), 0, True, "exhausted")
+    oracle = _EndpointOracle(selected, active_input, rounds=rounds, linear=linear)
+    with ExitStack() as stack:
+        decide = _pair_decider(oracle, solver, stack)
+        proofs = []
+        examined = 0
+        for source, target in pairs:
+            examined += 1
+            if decide(source, target):
+                proofs.append(oracle.record(source, target, True))
+                if limit is not None and len(proofs) >= limit:
+                    complete = examined == count
+                    reason = "exhausted" if complete else "result limit"
+                    return EndpointSearchResult(tuple(proofs), examined, complete, reason)
     return EndpointSearchResult(tuple(proofs), examined, True, "exhausted")
+
+
+def _pair_decider(oracle, solver, stack):
+    # A driver with an incremental session keeps one solver process for the
+    # whole sweep and passes each pair's endpoint bits as assumptions.
+    if callable(getattr(solver, "incremental", None)):
+        session = stack.enter_context(solver.incremental(oracle.formula))
+        check_sat_assuming = getattr(session, "check_sat_assuming", None)
+        if callable(check_sat_assuming):
+            return lambda source, target: oracle.is_impossible(source, target, check_sat_assuming)
+    return lambda source, target: oracle.proof(source, target, solver).verified
 
 
 def find_impossible_differentials(
@@ -409,6 +460,22 @@ def find_impossible_differentials(
     ``representation`` accepts ``bitwise`` and ``wordwise`` input notation;
     every proof uses the same exact bit-level support model. The candidate
     domain must be explicit or small enough to fit ``maximum_pairs``.
+
+    The exact support model is built once for the sweep and every pair fixes
+    its endpoint bits, with no bound on the trail weight. A pair is reported
+    when no characteristic connects it.
+
+    ``solver`` is the SAT driver deciding each pair; ``None`` uses
+    ``KissatSolver()``. A driver with an incremental session, such as
+    ``Z3Solver()``, keeps one solver process for the whole sweep and passes
+    each pair's endpoint bits as assumptions, which hold for that pair only.
+    Other drivers solve one formula per pair and validate every SAT witness.
+
+    Applicability: every other external difference is zero, so with
+    ``plaintext`` active this is the single-key setting.
+
+    Side effects: runs the solver executable once per pair, or once per sweep
+    for an incremental session.
 
     EXAMPLES::
 
@@ -445,6 +512,22 @@ def find_zero_correlation_linear_hulls(
     representation="bitwise",
 ):
     """Enumerate fixed-mask hulls certified zero by absent trail support.
+
+    The exact support model is built once for the sweep and every pair fixes
+    its endpoint bits, with no bound on the trail weight. A pair is reported
+    when no characteristic connects it.
+
+    ``solver`` is the SAT driver deciding each pair; ``None`` uses
+    ``KissatSolver()``. A driver with an incremental session, such as
+    ``Z3Solver()``, keeps one solver process for the whole sweep and passes
+    each pair's endpoint bits as assumptions, which hold for that pair only.
+    Other drivers solve one formula per pair and validate every SAT witness.
+
+    Applicability: every other input mask stays free, so an UNSAT pair has
+    zero correlation for every fixed key.
+
+    Side effects: runs the solver executable once per pair, or once per sweep
+    for an incremental session.
 
     EXAMPLES::
 
@@ -1415,6 +1498,7 @@ def find_multidimensional_zero_correlation_basis(
         raise ValueError("maximum_dimension must be positive")
     generators: list[tuple[int, int]] = []
     span = {(0, 0)}
+    oracle: _EndpointOracle | None = None
     for pair in candidates:
         if not isinstance(pair, tuple) or len(pair) != 2:
             raise TypeError("candidates must contain (input_mask, output_mask) pairs")
@@ -1423,12 +1507,9 @@ def find_multidimensional_zero_correlation_basis(
         if pair in span or len(generators) == maximum_dimension:
             continue
         additions = {(a ^ source, b ^ target) for a, b in span}
-        if all(
-            _verify(
-                selected, a, b, rounds=None, active_input=active_input, solver=solver, linear=True
-            ).verified
-            for a, b in sorted(additions - {(0, 0)})
-        ):
+        if oracle is None:
+            oracle = _EndpointOracle(selected, active_input, rounds=rounds, linear=True)
+        if all(oracle.proof(a, b, solver).verified for a, b in sorted(additions - {(0, 0)})):
             generators.append(pair)
             span.update(additions)
     return ZeroCorrelationBasis(tuple(generators), tuple(sorted(span - {(0, 0)})), rounds)

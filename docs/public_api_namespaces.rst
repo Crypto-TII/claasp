@@ -409,6 +409,12 @@ claasp.primitives.block_ciphers.pride
 .. automodule:: claasp.primitives.block_ciphers.pride
    :no-index:
 
+claasp.primitives.block_ciphers.sand
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.primitives.block_ciphers.sand
+   :no-index:
+
 claasp.primitives.block_ciphers.simeck
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -509,6 +515,12 @@ claasp.primitives.permutations.poseidon
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: claasp.primitives.permutations.poseidon
+   :no-index:
+
+claasp.primitives.permutations.siphash
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.primitives.permutations.siphash
    :no-index:
 
 claasp.primitives.permutations.spongent_pi

@@ -36,6 +36,27 @@ def test_z3_incremental_rejects_native_parity_before_starting_a_process():
             raise AssertionError("session must not start")
 
 
+def test_z3_session_checks_assumptions_for_one_query_only(monkeypatch):
+    from claasp.drivers.solvers import SatStatus, SolverCrashedError
+    from claasp.representations.constraints.sat import CNFFormula
+
+    # x == y
+    formula = CNFFormula(("x", "y"), ((1, -2), (-1, 2)), ("equal", "equal"))
+    with Z3Solver(timeout_seconds=10).incremental(formula) as session:
+        assert session.check_sat_assuming({"x": 1, "y": 0}) is SatStatus.UNSATISFIABLE
+        assert session.check_sat_assuming({"x": True, "y": True}) is SatStatus.SATISFIABLE
+        assert session.solve(formula).status is SatStatus.SATISFIABLE
+        with pytest.raises(ValueError, match="unknown variable"):
+            session.check_sat_assuming({"z": 1})
+        with pytest.raises(ValueError, match="Boolean"):
+            session.check_sat_assuming({"x": 2})
+        monkeypatch.setattr(session, "_exchange", lambda text, start: "unknown\n")
+        assert session.check_sat_assuming({"x": 1}) is SatStatus.UNKNOWN
+        monkeypatch.setattr(session, "_exchange", lambda text, start: "garbled\n")
+        with pytest.raises(SolverCrashedError, match="answered 'garbled'"):
+            session.check_sat_assuming({"x": 1})
+
+
 def _fake_z3(monkeypatch, returncode, stdout):
     import subprocess
 
