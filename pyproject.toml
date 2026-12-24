@@ -30,6 +30,11 @@ markers = [
   "emulation_sensitive: invokes an external tool with a native-runtime timeout that is not valid under emulation",
 ]
 
+[tool.coverage.run]
+# Relative paths let SonarCloud map the CI coverage report to sources.
+relative_files = true
+source = ["src/claasp"]
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100
