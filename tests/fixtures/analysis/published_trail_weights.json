@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "description": "Published weights of the best single-key XOR differential and XOR linear characteristics. weights[i] is the weight of the best characteristic over i + 1 rounds: -log2 of the probability for xor_differential and -log2 of the absolute correlation for xor_linear. Shared by the SAT, SMT, MILP and CP regression tests.",
+  "references": {
+    "BVLC16": {
+      "citation": "Biryukov, Velichkov, Le Corre, \"Automatic Search for the Best Trails in ARX: Application to Block Cipher Speck\", FSE 2016",
+      "url": "https://github.com/vesselinux/yaarx"
+    },
+    "Beierle16": {
+      "citation": "Beierle et al., \"The SKINNY Family of Block Ciphers and its Low-Latency Variant MANTIS\", CRYPTO 2016, full version",
+      "url": "https://eprint.iacr.org/2016/660"
+    },
+    "DDHMMP20": {
+      "citation": "Delaune, Derbez, Huynh, Minier, Mollimard, Prud'homme, \"SKINNY with Scalpel: Comparing Tools for Differential Analysis\"",
+      "url": "https://eprint.iacr.org/2020/1402"
+    },
+    "KLT15": {
+      "citation": "Koelbl, Leander, Tiessen, \"Observations on the SIMON Block Cipher Family\", CRYPTO 2015"
+    },
+    "LWR16": {
+      "citation": "Liu, Wang, Rijmen, \"Automatic Search of Linear Trails in ARX with Applications to SPECK and Chaskey\", ACNS 2016",
+      "url": "https://www.esat.kuleuven.be/cosic/publications/article-2657.pdf"
+    },
+    "SWW21": {
+      "citation": "Sun, Wang, Wang, \"Accelerating the Search of Differential and Linear Characteristics with the SAT Method\", ToSC 2021(1)",
+      "url": "https://doi.org/10.46586/tosc.v2021.i1.269-315"
+    }
+  },
+  "bounds": [
+    {
+      "primitive": "Speck",
+      "parameters": {"block_bit_size": 32, "key_bit_size": 64},
+      "kind": "xor_differential",
+      "weights": [0, 1, 3, 5, 9, 13, 18, 24],
+      "sources": [
+        {"reference": "BVLC16", "location": "best-trail weights of the authors' YAARX tool, tests/speck-best-diff-search-tests.cc"},
+        {"reference": "SWW21", "location": "Table 10, rows PrOpt"}
+      ]
+    },
+    {
+      "primitive": "Speck",
+      "parameters": {"block_bit_size": 48, "key_bit_size": 72},
+      "kind": "xor_differential",
+      "weights": [0, 1, 3, 6, 10, 14, 19, 26, 33],
+      "sources": [
+        {"reference": "BVLC16", "location": "best-trail weights of the authors' YAARX tool, tests/speck-best-diff-search-tests.cc"},
+        {"reference": "SWW21", "location": "Table 10, rows PrOpt"}
+      ]
+    },
+    {
+      "primitive": "Simon",
+      "parameters": {"block_bit_size": 32, "key_bit_size": 64},
+      "kind": "xor_differential",
+      "weights": [0, 2, 4, 6, 8, 12, 14, 18],
+      "sources": [
+        {"reference": "KLT15", "location": "Table 1"},
+        {"reference": "SWW21", "location": "Table 9"}
+      ]
+    },
+    {
+      "primitive": "Present",
+      "parameters": {"key_bit_size": 80},
+      "kind": "xor_differential",
+      "weights": [2, 4, 8, 12, 20, 24],
+      "sources": [{"reference": "SWW21", "location": "Table 3"}]
+    },
+    {
+      "primitive": "Rectangle",
+      "parameters": {"key_bit_size": 80},
+      "kind": "xor_differential",
+      "weights": [2, 4, 7, 10, 14, 18],
+      "sources": [{"reference": "SWW21", "location": "Table 6"}]
+    },
+    {
+      "primitive": "Skinny",
+      "parameters": {"block_bit_size": 64, "key_bit_size": 64},
+      "kind": "xor_differential",
+      "weights": [2, 4, 10, 16, 24, 32, 52],
+      "sources": [
+        {"reference": "Beierle16", "location": "Table 7, row SK (lowest numbers of active S-boxes)"},
+        {"reference": "DDHMMP20", "location": "Tables 2 and 3"}
+      ],
+      "note": "The papers give the lowest numbers of active S-boxes; the best S-box probability is 2^-2 and the best characteristics reach twice that number (2^-52 over 7 rounds, DDHMMP20 Table 3)."
+    },
+    {
+      "primitive": "Speck",
+      "parameters": {"block_bit_size": 32, "key_bit_size": 64},
+      "kind": "xor_linear",
+      "weights": [0, 0, 1, 3, 5, 7, 9, 12],
+      "sources": [
+        {"reference": "LWR16", "location": "Table 2"},
+        {"reference": "SWW21", "location": "Table 10, rows CorOpt"}
+      ]
+    },
+    {
+      "primitive": "Speck",
+      "parameters": {"block_bit_size": 48, "key_bit_size": 72},
+      "kind": "xor_linear",
+      "weights": [0, 0, 1, 3, 6, 8, 12, 15],
+      "sources": [
+        {"reference": "LWR16", "location": "Table 2"},
+        {"reference": "SWW21", "location": "Table 10, rows CorOpt"}
+      ]
+    },
+    {
+      "primitive": "Simon",
+      "parameters": {"block_bit_size": 32, "key_bit_size": 64},
+      "kind": "xor_linear",
+      "weights": [0, 1, 2, 3, 4, 6, 7, 9],
+      "sources": [
+        {"reference": "KLT15", "location": "Table 1 (squared correlations)"},
+        {"reference": "SWW21", "location": "Table 9"}
+      ]
+    },
+    {
+      "primitive": "Present",
+      "parameters": {"key_bit_size": 80},
+      "kind": "xor_linear",
+      "weights": [1, 2, 4, 6, 8, 10],
+      "sources": [{"reference": "SWW21", "location": "Table 3"}]
+    },
+    {
+      "primitive": "Rectangle",
+      "parameters": {"key_bit_size": 80},
+      "kind": "xor_linear",
+      "weights": [1, 2, 4, 6, 8, 10],
+      "sources": [{"reference": "SWW21", "location": "Table 6"}]
+    },
+    {
+      "primitive": "Skinny",
+      "parameters": {"block_bit_size": 64, "key_bit_size": 64},
+      "kind": "xor_linear",
+      "weights": [1, 2, 5, 8, 13, 19],
+      "sources": [
+        {"reference": "Beierle16", "location": "Table 7, row SK Lin (lowest numbers of linear active S-boxes)"}
+      ],
+      "note": "The paper gives the lowest numbers of linear active S-boxes; the best S-box correlation is 2^-1 and the best characteristics reach that bound."
+    }
+  ]
+}
