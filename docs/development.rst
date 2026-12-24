@@ -115,17 +115,20 @@ Static analysis on pull requests
 --------------------------------
 
 Pull requests into ``claasp-v5`` are analysed by SonarCloud. The Python 3.11
-dependency-free test job records line coverage of ``src/claasp`` and the
+dependency-free test job records line coverage of ``src/claasp``, and the
 ``SonarCloud analysis`` job uploads it with the sources configured in
-``sonar-project.properties``. The quality gate reports new issues, coverage on
-new code and duplicated lines as a pull-request comment and check. Pull
-requests from forks receive no SonarCloud token and are not analysed.
+``sonar-project.properties``. Tests marked ``performance`` are left out of that
+instrumented run, because tracing distorts their wall-clock budgets; the
+Python 3.12 and 3.13 jobs still run them. The quality gate reports new issues,
+coverage on new code and duplicated lines as a pull-request comment and check.
+Pull requests from forks receive no SonarCloud token and are not analysed.
 Reproduce the coverage report locally with:
 
 .. code-block:: console
 
    python -m pip install pytest-cov==7.1.0
-   PYTHONPATH=src python -m pytest --cov --cov-report=xml:coverage.xml
+   PYTHONPATH=src python -m pytest -m "not external and not extended and not performance" \
+       --cov --cov-report=xml:coverage.xml
 
 Change checklist
 ----------------

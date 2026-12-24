@@ -115,7 +115,9 @@ def test_sonarcloud_scans_pull_requests_with_ci_coverage():
     assert len(scan_steps) == 3
     assert set(scan_steps) == {"github.event_name == 'pull_request' && env.SONAR_TOKEN != ''"}
     tests = _job_blocks(QUALITY)["sage-free-tests"]
-    assert "--cov --cov-report=xml:coverage.xml" in tests
+    assert (
+        '-m "not external and not extended and not performance" --cov --cov-report=xml:coverage.xml'
+    ) in tests
     assert "name: sonarcloud-coverage" in tests and "name: sonarcloud-coverage" in job
 
 
