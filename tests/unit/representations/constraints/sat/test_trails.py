@@ -15,15 +15,16 @@ from claasp.representations.constraints.sat import (
     SharedDifferencePairedWordXorDifferentialSATModel,
     SpeckImpossibleSATModel,
     SpeckProbabilisticTruncatedSATModel,
-    SpeckSemiDeterministicTruncatedSATModel,
+    SpeckWindowedProbabilisticTruncatedSATModel,
     WordDeterministicTruncatedSATModel,
     WordDeterministicXorDifferentialLinearSATModel,
     WordImpossibleSATModel,
-    WordSemiDeterministicXorDifferentialLinearSATModel,
+    WordWindowedProbabilisticXorDifferentialLinearSATModel,
     WordXorDifferentialSATModel,
     WordXorLinearSATModel,
     find_word_impossible_sat,
 )
+from claasp.representations.constraints.sat.model import CNFFormula
 from claasp.representations.constraints.smt import (
     WordXorDifferentialSMTModel,
     WordXorLinearSMTModel,
@@ -296,14 +297,14 @@ def test_speck_probabilistic_sat_validates_boundaries_and_weight_bound():
         )
 
 
-def test_speck_semi_deterministic_sat_reuses_graph_assembly_compactly():
+def test_speck_windowed_probabilistic_truncated_sat_reuses_graph_assembly_compactly():
     portable = SpeckProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
         maximum_scaled_weight=100,
     ).cnf_formula()
-    model = SpeckSemiDeterministicTruncatedSATModel(
+    model = SpeckWindowedProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -315,7 +316,7 @@ def test_speck_semi_deterministic_sat_reuses_graph_assembly_compactly():
     assert len(model._round_models) == 2
     assert any(item.model == model.model_provenance for item in formula.constraint_models)
     assert any(
-        item.model.component_model == "ModularAddSemiDeterministicTruncatedSATModel"
+        item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
         and item.model.reference_status.value == "TBD"
         for item in formula.constraint_models
     )
@@ -368,8 +369,8 @@ def test_deterministic_differential_linear_sat_validates_partition_and_bounds():
         )
 
 
-def test_semi_deterministic_differential_linear_sat_assembles_recovered_middle():
-    model = WordSemiDeterministicXorDifferentialLinearSATModel(
+def test_windowed_probabilistic_differential_linear_sat_assembles_recovered_middle():
+    model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,
@@ -383,19 +384,19 @@ def test_semi_deterministic_differential_linear_sat_assembles_recovered_middle()
         6599,
         22737,
     )
-    assert "semi_deterministic_weight_code" in formula.provenance
+    assert "windowed_probabilistic_truncated_weight_code" in formula.provenance
     assert formula.provenance.count("differential_to_truncated_exact") == 96
     assert formula.provenance.count("truncated_to_linear_compatibility") == 32
     assert any(
-        item.model.component_model == "ModularAddSemiDeterministicTruncatedSATModel"
+        item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
         and item.model.reference_status.value == "TBD"
         for item in formula.constraint_models
     )
 
 
-def test_semi_deterministic_differential_linear_sat_validates_configuration():
+def test_windowed_probabilistic_differential_linear_sat_validates_configuration():
     with pytest.raises(NotImplementedError, match="supports Speck"):
-        WordSemiDeterministicXorDifferentialLinearSATModel(
+        WordWindowedProbabilisticXorDifferentialLinearSATModel(
             ToySpeck(3),
             prefix_rounds=1,
             middle_rounds=1,
@@ -403,6 +404,57 @@ def test_semi_deterministic_differential_linear_sat_validates_configuration():
             middle_maximum_scaled_weight=None,
             linear_maximum_weight=1,
         )
+
+
+class _AcceptAllFormula(CNFFormula):
+    def is_satisfied(self, assignment):
+        return True
+
+
+class _RejectAllFormula(CNFFormula):
+    def is_satisfied(self, assignment):
+        return False
+
+
+def test_windowed_probabilistic_truncated_speck_decoder_checks_witness_and_boundaries():
+    unconstrained = SpeckWindowedProbabilisticTruncatedSATModel(
+        Speck(number_of_rounds=1), "0" * 32, None
+    )
+    zero = dict.fromkeys(unconstrained.cnf_formula().variables, False)
+    unconstrained._formula = _RejectAllFormula((), (), (), ())
+    with pytest.raises(ValueError, match="invalid windowed probabilistic truncated SAT witness"):
+        unconstrained.decode_trail(zero)
+    unconstrained._formula = _AcceptAllFormula((), (), (), ())
+    trail = unconstrained.decode_trail(zero)
+    assert (str(trail.input_pattern), trail.scaled_weight) == ("0" * 32, 0)
+
+    for input_pattern, output_pattern, boundary in (
+        ("1" + "0" * 31, None, "input"),
+        ("0" * 32, "1" + "0" * 31, "output"),
+    ):
+        model = SpeckWindowedProbabilisticTruncatedSATModel(
+            Speck(number_of_rounds=1), input_pattern, output_pattern
+        )
+        model.cnf_formula()
+        model._formula = _AcceptAllFormula((), (), (), ())
+        with pytest.raises(ValueError, match=f"changed its {boundary} boundary"):
+            model.decode_trail(zero)
+
+
+def test_windowed_probabilistic_differential_linear_sat_rejects_invalid_witness():
+    model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
+        Speck(number_of_rounds=3),
+        prefix_rounds=1,
+        middle_rounds=1,
+        differential_maximum_weight=16,
+        middle_maximum_scaled_weight=None,
+        linear_maximum_weight=16,
+    )
+    with pytest.raises(ValueError, match="build the formula"):
+        model.decode_trail({})
+    model._formula = _RejectAllFormula((), (), (), ())
+    with pytest.raises(ValueError, match="invalid windowed probabilistic differential-linear"):
+        model.decode_trail({})
 
 
 def _sparse_binary_field_primitive(matrix=((1, 0), (1, 1))):

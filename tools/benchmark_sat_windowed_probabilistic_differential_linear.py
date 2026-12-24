@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark the recovered semi-deterministic-middle SAT composition."""
+"""Benchmark the recovered windowed-probabilistic-middle SAT composition."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from time import monotonic
 from claasp.drivers.solvers import KissatSolver, MinisatSolver, SatStatus
 from claasp.primitives import Speck
 from claasp.representations.constraints.sat import (
-    WordSemiDeterministicXorDifferentialLinearSATModel,
+    WordWindowedProbabilisticXorDifferentialLinearSATModel,
 )
 
 
@@ -23,7 +23,7 @@ def _benchmark(solver_type, repeats):
     model = formula = None
     for _ in range(repeats):
         started = monotonic()
-        model = WordSemiDeterministicXorDifferentialLinearSATModel(
+        model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
             Speck(number_of_rounds=3),
             prefix_rounds=1,
             middle_rounds=1,
@@ -65,7 +65,7 @@ def main():
     payload = {
         "schema_version": 1,
         "workload": {
-            "description": "Speck32/64-3 differential-linear trail with one semi-deterministic middle round",
+            "description": "Speck32/64-3 differential-linear trail with one windowed probabilistic truncated middle round",
             "comparison": "identical formula, restrictions, settings, and host",
             "timeout_seconds": 30,
             "middle_weight_bound": None,
