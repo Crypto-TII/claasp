@@ -252,9 +252,6 @@ class FixedKeyProbabilityResult(_PlotMixin):
         )
 
 
-_DEFAULT_INPUT_NAME = "plaintext"
-
-
 def _print_field_table(rows, file):
     from claasp.presentation import Table, TableColumn, TableRow, render_terminal_table
 
@@ -1103,7 +1100,7 @@ class QuasidifferentialAnalysis:
         output_difference,
         *,
         maximum_weight,
-        input_name=_DEFAULT_INPUT_NAME,
+        input_name="plaintext",
         fixed_differences=None,
         maximum_characteristics=None,
         backend=TrailSearchBackend.AUTO,
@@ -1199,7 +1196,7 @@ class QuasidifferentialAnalysis:
         maximum_weight=None,
         maximum_trails=10000,
         maximum_key_mask_rank=20,
-        input_name=_DEFAULT_INPUT_NAME,
+        input_name="plaintext",
         fixed_differences=None,
         backend=TrailSearchBackend.AUTO,
         solver=None,
@@ -1265,7 +1262,7 @@ class QuasidifferentialAnalysis:
         extra_weight=0,
         maximum_trails=10000,
         maximum_key_mask_rank=20,
-        input_name=_DEFAULT_INPUT_NAME,
+        input_name="plaintext",
         backend=TrailSearchBackend.AUTO,
         solver=None,
         maximum_table_entries=1 << 20,
