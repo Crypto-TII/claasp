@@ -149,14 +149,17 @@ def test_zhang_rijmen_cuts_agree_with_the_submatrix_rank(matrix):
 def test_exact_linear_layers_require_a_boolean_option_and_an_spn():
     from claasp.primitives import Simon
 
+    present = Present(number_of_rounds=1)
     with pytest.raises(TypeError, match="bool"):
-        TwoSubsetDivisionProperty(Present(number_of_rounds=1), exact_linear_layers=1)
+        TwoSubsetDivisionProperty(present, exact_linear_layers=1)
+    simon = Simon(number_of_rounds=2)
     with pytest.raises(ValueError):
-        TwoSubsetDivisionProperty(Simon(number_of_rounds=2), exact_linear_layers=True)
+        TwoSubsetDivisionProperty(simon, exact_linear_layers=True)
     analysis = Present(number_of_rounds=1).analysis.two_subset_division_property(
         exact_linear_layers=True
     )
-    assert analysis.exact_linear_layers and analysis.milp_model([0]).constraints
+    assert analysis.exact_linear_layers
+    assert analysis.milp_model([0]).constraints
 
 
 def test_exact_linear_layers_cut_a_singular_step_and_solve_again():
@@ -185,7 +188,8 @@ def test_exact_linear_layers_cut_a_singular_step_and_solve_again():
         1: True,
     }
     cut_names = [c.name for c in models[1].constraints if c.name.startswith("zhang_rijmen")]
-    assert cut_names and not models[1].is_feasible(singular)
+    assert cut_names
+    assert not models[1].is_feasible(singular)
     assert len(models[2].constraints) == len(models[1].constraints)
 
 
@@ -195,8 +199,9 @@ def test_exact_linear_layers_need_a_witness_to_check():
             return SimpleNamespace(status=MILPStatus.FEASIBLE, assignment=None)
 
     analysis = TwoSubsetDivisionProperty(Present(number_of_rounds=1), exact_linear_layers=True)
+    solver = Witnessless()
     with pytest.raises(RuntimeError, match="no witness"):
-        analysis.is_balanced_over_cube_scan([0], [0], solver=Witnessless())
+        analysis.is_balanced_over_cube_scan([0], [0], solver=solver)
 
 
 @pytest.mark.parametrize("name", ["VariableRotate", "VariableShift", "IDEAMultiply"])
@@ -204,5 +209,6 @@ def test_components_without_a_two_subset_rule_are_rejected(name):
     import claasp.primitives as primitives
 
     analysis = TwoSubsetDivisionProperty(getattr(primitives, name)())
+    variable_input = next(iter(analysis.primitive.graph.input_arrays))
     with pytest.raises(NotImplementedError, match="no two-subset division rule"):
-        analysis.milp_model([0], variable_input=next(iter(analysis.primitive.graph.input_arrays)))
+        analysis.milp_model([0], variable_input=variable_input)

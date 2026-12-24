@@ -145,7 +145,8 @@ def test_full_adder_lookup_transitions_are_the_weight_rule():
     transitions = _lookup_monomial_transitions((0, 1, 1, 2, 1, 2, 2, 3), 2)
     # a + b + c = s + 2 c', with the output mask ordered (carry, sum)
     expected = {(u, (u.bit_count() >= 2) << 1 | u.bit_count() % 2) for u in range(8)}
-    assert len(transitions) == 8 and set(transitions) == expected
+    assert len(transitions) == 8
+    assert set(transitions) == expected
 
 
 def test_square_lookup_transitions_match_the_monomial_transition_table():

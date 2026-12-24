@@ -182,5 +182,6 @@ def test_full_adder_lookup_paths_have_the_exact_carry_parity():
     adder = BitVectorSBox(3, (0, 1, 1, 2, 1, 2, 2, 3), output_bit_size=2)
     compilation = BooleanMonomialGraphMILPModel(adder, 0, "input")
     result = enumerate_optimal_monomial_parity(compilation, GLPKSolver(timeout_seconds=10))
-    assert result.complete and result.degree == 2
+    assert result.complete
+    assert result.degree == 2
     assert result.odd_input_monomials == (0b011, 0b101, 0b110)
