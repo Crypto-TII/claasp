@@ -530,33 +530,33 @@ def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path,
 
 # Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
 # from above of find_lowest_weight_xor_differential_trail, tested with it.
-def test_search_xor_differential_trail_down_to_weight():
+def test_find_xor_differential_trail_down_to_weight():
     speck = SpeckBlockCipher(number_of_rounds=5)
     sat = SatXorDifferentialModel(speck)
 
-    trail = sat.search_xor_differential_trail_down_to_weight(12)
+    trail = sat.find_xor_differential_trail_down_to_weight(12)
     assert trail["status"] == SATISFIABLE
     assert 9 <= trail["total_weight"] <= 12
-    assert trail["test_name"] == "search_xor_differential_trail_down_to_weight"
+    assert trail["test_name"] == "find_xor_differential_trail_down_to_weight"
 
     # the first trail, of weight at most start_weight, is enough
-    trail = sat.search_xor_differential_trail_down_to_weight(9, start_weight=9)
+    trail = sat.find_xor_differential_trail_down_to_weight(9, start_weight=9)
     assert trail["total_weight"] == 9.0
 
 
-def test_search_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeypatch):
+def test_find_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(number_of_rounds=5)
     sat = SatXorDifferentialModel(speck)
     log_file_names = [
-        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_{end_weight}__{CRYPTOMINISAT_EXT}solver.log"
+        f"{speck.id}__sat_find_xor_differential_trail_down_to_weight_{end_weight}__{CRYPTOMINISAT_EXT}solver.log"
         for end_weight in (12, 5)
     ]
     try:
         # the search stops at a trail of weight at most the end weight
-        trail = sat.search_xor_differential_trail_down_to_weight(12, start_weight=20, log=True)
+        trail = sat.find_xor_differential_trail_down_to_weight(12, start_weight=20, log=True)
         # no trail of weight at most start_weight
-        unsat_trail = sat.search_xor_differential_trail_down_to_weight(5, start_weight=8, log=True)
+        unsat_trail = sat.find_xor_differential_trail_down_to_weight(5, start_weight=8, log=True)
         log_contents = []
         for log_file_name in log_file_names:
             with open(log_file_name) as f:
@@ -636,15 +636,15 @@ def test_find_lowest_weight_xor_differential_trail_interrupted_or_failing(
         assert last_line.endswith(f" by {cause} best wg {best_weight:.2f} pt {best_trail}{message_end}")
 
 
-def test_search_xor_differential_trail_down_to_weight_with_wrong_weights():
+def test_find_xor_differential_trail_down_to_weight_with_wrong_weights():
     sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
     with pytest.raises(ValueError, match="end_weight"):
-        sat.search_xor_differential_trail_down_to_weight(-1)
+        sat.find_xor_differential_trail_down_to_weight(-1)
     with pytest.raises(ValueError, match="start_weight"):
-        sat.search_xor_differential_trail_down_to_weight(5, start_weight=4)
+        sat.find_xor_differential_trail_down_to_weight(5, start_weight=4)
 
 
-def test_search_xor_differential_trail_down_to_weight_related_key():
+def test_find_xor_differential_trail_down_to_weight_related_key():
     speck = SpeckBlockCipher(number_of_rounds=5)
     sat = SatXorDifferentialModel(speck)
     key = set_fixed_variables(
@@ -653,7 +653,7 @@ def test_search_xor_differential_trail_down_to_weight_related_key():
     plaintext = set_fixed_variables(
         component_id=INPUT_PLAINTEXT, constraint_type="equal", bit_positions=range(32), bit_values=[0] * 32
     )
-    trail = sat.search_xor_differential_trail_down_to_weight(0, fixed_values=[key, plaintext])
+    trail = sat.find_xor_differential_trail_down_to_weight(0, fixed_values=[key, plaintext])
     from_below = sat.find_lowest_weight_xor_differential_trail(fixed_values=[key, plaintext])
 
     assert trail["total_weight"] == from_below["total_weight"]
@@ -825,7 +825,7 @@ def repeat_input_difference(input_difference_, number_of_samples_, number_of_byt
 
     return np.tile(column_array, (1, number_of_samples_))
 
-def test_compute_xor_differential_weight():
+def test_estimate_xor_differential_weight():
     from claasp.ciphers.block_ciphers.ublock_block_cipher import UblockBlockCipher
     p = '0x04400000000000000044400000000000'
     c = '0x00044004444404004400444044400040'
@@ -834,23 +834,23 @@ def test_compute_xor_differential_weight():
 
     ublock = UblockBlockCipher(number_of_rounds=3)
     sat = SatXorDifferentialModel(ublock)
-    weight, trails= sat.compute_xor_differential_weight(
-        plaintext= p,
-        ciphertext= c,
+    weight, trails= sat.estimate_xor_differential_weight(
+        input_difference= p,
+        output_difference= c,
         upper_weight= w,
         solver_name= s,
         log= True
     )
     assert round(weight,4) == 25.7146 and len(trails) == 8
 
-    file_name = f"compute_sat_xor_differential_weight__trails__{ublock}_{p}_{c}__geq{0}_leq{w}__{s}solver.log"
+    file_name = f"estimate_sat_xor_differential_weight__trails__{ublock}_{p}_{c}__geq{0}_leq{w}__{s}solver.log"
     with open(file_name, "r") as file:
         file_content = file.read()
     for trail in trails:
         assert str(trail) in file_content
     remove(file_name)
     
-    file_name = f"compute_sat_xor_differential_weight__{ublock}_{p}_{c}__geq{0}_leq{w}__{s}solver.log"
+    file_name = f"estimate_sat_xor_differential_weight__{ublock}_{p}_{c}__geq{0}_leq{w}__{s}solver.log"
     with open(file_name, "r") as file:
         file_content = file.read()
     assert str(weight) in file_content
@@ -865,9 +865,9 @@ def test_compute_xor_differential_weight():
 
     speck = SpeckBlockCipher(block_bit_size= 32, key_bit_size= 64, number_of_rounds= r)
     sat = SatXorDifferentialModel(speck)
-    weight, trails= sat.compute_xor_differential_weight(
-    plaintext= p,
-    ciphertext= c,
+    weight, trails= sat.estimate_xor_differential_weight(
+    input_difference= p,
+    output_difference= c,
     lower_weight= 30,
     upper_weight= w,
     solver_name= s
@@ -1014,7 +1014,7 @@ def _answer_unknown_at_call(monkeypatch, model, call):
     "search, call",
     [
         (lambda sat, solver_name: sat.find_lowest_weight_xor_differential_trail(solver_name=solver_name), 1),
-        (lambda sat, solver_name: sat.search_xor_differential_trail_down_to_weight(0, solver_name=solver_name), 2),
+        (lambda sat, solver_name: sat.find_xor_differential_trail_down_to_weight(0, solver_name=solver_name), 2),
         (lambda sat, solver: sat.find_all_xor_differential_trails_with_fixed_weight(3, solver_name=solver), 2),
     ],
     ids=["lowest weight from below", "from above", "all with fixed weight"],
@@ -1054,20 +1054,20 @@ def _cut_off_at_call(monkeypatch, model, call):
 
 # Goal: with a cut-off time long enough, the search is the exact search from above, and it says whether its trail is
 # proved to have the lowest weight.
-def test_search_xor_differential_trail_down_to_weight_with_time_cutoff():
+def test_search_xor_differential_trail_down_to_weight():
     sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=5))
 
-    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)
+    trail = sat.search_xor_differential_trail_down_to_weight(0, 60, solver_name=KISSAT_EXT)
     assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (SATISFIABLE, OPTIMAL_SOLUTION, 9.0)
-    assert trail["test_name"] == "search_xor_differential_trail_down_to_weight_with_time_cutoff"
+    assert trail["test_name"] == "search_xor_differential_trail_down_to_weight"
 
     # stopped at end_weight: a trail of weight at most 12, not proved to have the lowest weight
-    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(12, 60, solver_name=KISSAT_EXT)
+    trail = sat.search_xor_differential_trail_down_to_weight(12, 60, solver_name=KISSAT_EXT)
     assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
     assert 9 <= trail["total_weight"] <= 12
 
     # no trail of weight at most start_weight
-    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+    trail = sat.search_xor_differential_trail_down_to_weight(
         0, 60, solver_name=KISSAT_EXT, start_weight=8
     )
     assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (UNSATISFIABLE, UNSATISFIABLE, None)
@@ -1078,7 +1078,7 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff():
     [(1, UNKNOWN, UNKNOWN), (2, SATISFIABLE, SATISFIED)],
     ids=["first run cut off", "second run cut off"],
 )
-def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_cut_off(monkeypatch, call, status,
+def test_search_xor_differential_trail_down_to_weight_cut_off(monkeypatch, call, status,
                                                                                solver_status):
     """
     Goal: the search stops at the first run cut off. It returns the best trail found, not proved to have the lowest
@@ -1089,7 +1089,7 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_cut_off(m
     sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=5))
     calls = _cut_off_at_call(monkeypatch, sat, call)
 
-    trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+    trail = sat.search_xor_differential_trail_down_to_weight(
         0, 60, solver_name=KISSAT_EXT, start_weight=20
     )
     assert (trail["status"], trail["solver_status"]) == (status, solver_status)
@@ -1103,7 +1103,7 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_cut_off(m
     assert all(kwargs["timeout_in_seconds"] == 60 and kwargs["allow_unknown"] for kwargs in calls)
 
 
-def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_on_a_hard_search(tmp_path, monkeypatch):
+def test_search_xor_differential_trail_down_to_weight_on_a_hard_search(tmp_path, monkeypatch):
     """
     Goal: on a search too long for the cut-off time, the solver is cut off and the search returns the best trail
     found, logging the cut-off.
@@ -1114,10 +1114,10 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_on_a_hard
     speck = SpeckBlockCipher(number_of_rounds=9)
     sat = SatXorDifferentialModel(speck)
     log_file_name = (
-        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_with_time_cutoff_3__{KISSAT_EXT}solver.log"
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_timeout_per_run_3__{KISSAT_EXT}solver.log"
     )
     try:
-        trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+        trail = sat.search_xor_differential_trail_down_to_weight(
             0, 3, solver_name=KISSAT_EXT, log=True
         )
         with open(log_file_name) as f:
@@ -1136,10 +1136,10 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_on_a_hard
     assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (cutoff at <={last_bound}) pt ")
 
 
-def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_solver_of_sage():
+def test_search_xor_differential_trail_down_to_weight_and_a_solver_of_sage():
     sat = SatXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
     with pytest.raises(ValueError, match="SageMath solvers run inside Python and cannot be cut off"):
-        sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=CRYPTOMINISAT)
+        sat.search_xor_differential_trail_down_to_weight(0, 60, solver_name=CRYPTOMINISAT)
 
 
 def _crash_at_call(monkeypatch, model, call):
@@ -1156,7 +1156,7 @@ def _crash_at_call(monkeypatch, model, call):
     monkeypatch.setattr(model, "solve", crashing_solve)
 
 
-def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_solver_crashing(
+def test_search_xor_differential_trail_down_to_weight_and_a_solver_crashing(
     tmp_path, monkeypatch
 ):
     """
@@ -1167,11 +1167,11 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_sol
     speck = SpeckBlockCipher(number_of_rounds=5)
     sat = SatXorDifferentialModel(speck)
     log_file_name = (
-        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_with_time_cutoff_60__{KISSAT_EXT}solver.log"
+        f"{speck.id}__sat_search_xor_differential_trail_down_to_weight_0_timeout_per_run_60__{KISSAT_EXT}solver.log"
     )
     _crash_at_call(monkeypatch, sat, 2)
     try:
-        trail = sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(
+        trail = sat.search_xor_differential_trail_down_to_weight(
             0, 60, solver_name=KISSAT_EXT, start_weight=20, log=True
         )
         with open(log_file_name) as f:
@@ -1194,9 +1194,9 @@ def test_search_xor_differential_trail_down_to_weight_with_time_cutoff_and_a_sol
     # the exact search raises
     _crash_at_call(monkeypatch, sat, 2)
     with pytest.raises(SolverCrashedError):
-        sat.search_xor_differential_trail_down_to_weight(0, solver_name=KISSAT_EXT, start_weight=20)
+        sat.find_xor_differential_trail_down_to_weight(0, solver_name=KISSAT_EXT, start_weight=20)
 
     # no trail to return if the first run fails
     _crash_at_call(monkeypatch, sat, 1)
     with pytest.raises(SolverCrashedError):
-        sat.search_xor_differential_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)
+        sat.search_xor_differential_trail_down_to_weight(0, 60, solver_name=KISSAT_EXT)

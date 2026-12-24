@@ -212,17 +212,17 @@ def test_build_xor_differential_linear_model_with_fixed_variables():
 
 # Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
 # from above of find_lowest_weight_xor_differential_linear_trail, tested with it.
-def test_search_xor_differential_linear_trail_down_to_weight_6_rounds_speck():
+def test_find_xor_differential_linear_trail_down_to_weight_6_rounds_speck():
     _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
     lowest_weight = 10
     end_weight = lowest_weight + 2
 
-    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight(
+    trail = sat_heterogeneous_model.find_xor_differential_linear_trail_down_to_weight(
         end_weight, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2
     )
     assert trail["status"] == SATISFIABLE
     assert lowest_weight <= trail["total_weight"] <= end_weight
-    assert trail["test_name"] == "search_xor_differential_linear_trail_down_to_weight"
+    assert trail["test_name"] == "find_xor_differential_linear_trail_down_to_weight"
 
 
 def test_lowest_differential_linear_trail_from_above_6_rounds_speck():
@@ -234,7 +234,7 @@ def test_lowest_differential_linear_trail_from_above_6_rounds_speck():
     )
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
-    assert trail["test_name"] == "find_lowest_weight_differential_linear_trail"
+    assert trail["test_name"] == "find_lowest_weight_xor_differential_linear_trail"
 
     # start_weight is an upper bound for the lowest weight
     trail = sat_heterogeneous_model.find_lowest_weight_xor_differential_linear_trail(
@@ -815,19 +815,19 @@ def _cut_off_at_call(monkeypatch, model, call):
 
 # Goal: with a cut-off time long enough, the search is the exact search from above and proves the lowest weight; when
 # a run is cut off, it returns the best trail found, not proved to have the lowest weight.
-def test_search_xor_differential_linear_trail_down_to_weight_with_time_cutoff_6_rounds_speck(monkeypatch):
+def test_search_xor_differential_linear_trail_down_to_weight_6_rounds_speck(monkeypatch):
     _, sat_heterogeneous_model, fixed_values = _speck_6_rounds_differential_linear_model()
     lowest_weight = 10
 
-    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight(
         0, 60, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2
     )
     assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, OPTIMAL_SOLUTION)
     assert trail["total_weight"] == lowest_weight
-    assert trail["test_name"] == "search_xor_differential_linear_trail_down_to_weight_with_time_cutoff"
+    assert trail["test_name"] == "search_xor_differential_linear_trail_down_to_weight"
 
     calls = _cut_off_at_call(monkeypatch, sat_heterogeneous_model, 2)
-    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+    trail = sat_heterogeneous_model.search_xor_differential_linear_trail_down_to_weight(
         0, 60, fixed_values=fixed_values, solver_name=CADICAL_EXT, num_unknown_vars=2, start_weight=lowest_weight + 4
     )
     assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)

@@ -313,7 +313,7 @@ class SatProbabilisticXorTruncatedDifferentialModel(SatXorDifferentialModel, Sat
 
         solution = self.solve("XOR_REGULAR_DETERMINISTIC_DIFFERENTIAL", solver_name=solver_name, options=options)
         solution["building_time_seconds"] = time.time() - start_time
-        solution["test_name"] = "find_one_regular_truncated_xor_differential_trail"
+        solution["test_name"] = "find_one_xor_probabilistic_truncated_differential_trail_with_fixed_weight"
 
         return solution
 

@@ -26,7 +26,7 @@ SPECK32_9_ROUNDS_TRAIL_CT_RSA_2014 = (
 # Biryukov, Velichkov, Le Corre, "Automatic Search for the Best Trails in ARX: Application to Block Cipher Speck",
 # FSE 2016: the best 9-round trail, weight 30, as stored by the authors' tool (https://github.com/vesselinux/yaarx,
 # include/speck-trails.hh, g_trail_n16_best). Its input and output are the differential checked in
-# test_compute_xor_differential_weight.
+# test_estimate_xor_differential_weight.
 SPECK32_9_ROUNDS_BEST_TRAIL = (
     0x8054A900, 0x0000A402, 0xA4023408, 0x50C080E0, 0x01810203,
     0x000C0800, 0x20000000, 0x00400040, 0x80408140, 0x00400542,

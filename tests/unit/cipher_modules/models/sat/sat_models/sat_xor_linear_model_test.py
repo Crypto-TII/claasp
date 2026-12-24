@@ -288,14 +288,14 @@ def test_find_lowest_weight_xor_linear_trail_from_above_with_log(tmp_path, monke
 
 # Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
 # from above of find_lowest_weight_xor_linear_trail, tested with it.
-def test_search_xor_linear_trail_down_to_weight():
+def test_find_xor_linear_trail_down_to_weight():
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
     sat = SatXorLinearModel(speck)
 
-    trail = sat.search_xor_linear_trail_down_to_weight(6)
+    trail = sat.find_xor_linear_trail_down_to_weight(6)
     assert trail["status"] == SATISFIABLE
     assert 3 <= trail["total_weight"] <= 6
-    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight"
+    assert trail["test_name"] == "find_xor_linear_trail_down_to_weight"
 
 
 def test_find_one_xor_linear_trail():
@@ -450,14 +450,14 @@ def _cut_off_at_call(monkeypatch, model, call):
 
 # Goal: with a cut-off time long enough, the search is the exact search from above and proves the lowest weight; when
 # a run is cut off, it returns the best trail found, not proved to have the lowest weight.
-def test_search_xor_linear_trail_down_to_weight_with_time_cutoff(monkeypatch):
+def test_search_xor_linear_trail_down_to_weight(monkeypatch):
     sat = SatXorLinearModel(SpeckBlockCipher(number_of_rounds=4))
-    trail = sat.search_xor_linear_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT)
+    trail = sat.search_xor_linear_trail_down_to_weight(0, 60, solver_name=KISSAT_EXT)
     assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (SATISFIABLE, OPTIMAL_SOLUTION, 3.0)
-    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight_with_time_cutoff"
+    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight"
 
     calls = _cut_off_at_call(monkeypatch, sat, 2)
-    trail = sat.search_xor_linear_trail_down_to_weight_with_time_cutoff(0, 60, solver_name=KISSAT_EXT, start_weight=10)
+    trail = sat.search_xor_linear_trail_down_to_weight(0, 60, solver_name=KISSAT_EXT, start_weight=10)
     assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
     assert 3 <= trail["total_weight"] <= 10
     assert len(calls) == 2

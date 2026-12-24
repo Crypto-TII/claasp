@@ -320,8 +320,8 @@ class SatXorLinearModel(SatTrailSearchModel):
 
           * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
           * ``above``: a first trail of weight at most ``start_weight`` is found, then trails of lower and lower
-            weight are searched, until none is found (see
-            :py:meth:`~SatXorLinearModel.search_xor_linear_trail_down_to_weight`).
+            weight are searched, until none is found ([BBDG+2026]_, Section 3.3; see
+            :py:meth:`~SatXorLinearModel.find_xor_linear_trail_down_to_weight`).
             Each step gives an upper bound, so stopping the search early still provides a trail
 
         .. SEEALSO::
@@ -378,7 +378,7 @@ class SatXorLinearModel(SatTrailSearchModel):
 
         return solution
 
-    def search_xor_linear_trail_down_to_weight(
+    def find_xor_linear_trail_down_to_weight(
         self,
         end_weight,
         fixed_values=[],
@@ -389,6 +389,8 @@ class SatXorLinearModel(SatTrailSearchModel):
     ):
         """
         Return the lowest weight XOR linear trail found by a search from above, stopping at ``end_weight``.
+
+        This is the search from above of [BBDG+2026]_, Section 3.3.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
@@ -412,7 +414,7 @@ class SatXorLinearModel(SatTrailSearchModel):
         - ``start_weight`` -- **integer** (default: `None`); an upper bound for the weight of the first trail. If
           `None`, the first trail is searched without any weight bound
         - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
-          ``<cipher_id>__sat_search_xor_linear_trail_down_to_weight_<end_weight>__<solver_name>solver[_<options>].log``
+          ``<cipher_id>__sat_find_xor_linear_trail_down_to_weight_<end_weight>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
           and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
@@ -428,17 +430,17 @@ class SatXorLinearModel(SatTrailSearchModel):
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=4)
             sage: sat = SatXorLinearModel(speck)
-            sage: trail = sat.search_xor_linear_trail_down_to_weight(0)
+            sage: trail = sat.find_xor_linear_trail_down_to_weight(0)
             sage: trail['total_weight']
             3.0
 
             # no trail of weight at most 2 exists
-            sage: trail = sat.search_xor_linear_trail_down_to_weight(0, start_weight=2)
+            sage: trail = sat.find_xor_linear_trail_down_to_weight(0, start_weight=2)
             sage: trail['status'], trail['total_weight']
             ('UNSATISFIABLE', None)
         """
         log_file_name = (
-            f"{self._cipher}__sat_search_xor_linear_trail_down_to_weight_{end_weight}"
+            f"{self._cipher}__sat_find_xor_linear_trail_down_to_weight_{end_weight}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
@@ -452,14 +454,14 @@ class SatXorLinearModel(SatTrailSearchModel):
             log,
             fixed_values,
         )
-        solution["test_name"] = "search_xor_linear_trail_down_to_weight"
+        solution["test_name"] = "find_xor_linear_trail_down_to_weight"
 
         return solution
 
-    def search_xor_linear_trail_down_to_weight_with_time_cutoff(
+    def search_xor_linear_trail_down_to_weight(
         self,
         end_weight,
-        timeout_in_seconds,
+        timeout_per_run_in_seconds,
         fixed_values=[],
         solver_name=solvers.SOLVER_DEFAULT,
         options=None,
@@ -468,18 +470,19 @@ class SatXorLinearModel(SatTrailSearchModel):
     ):
         """
         Return the lowest weight XOR linear trail found by a search from above in which each solver run is cut off after
-        ``timeout_in_seconds`` seconds, stopping at ``end_weight``.
+        ``timeout_per_run_in_seconds`` seconds, stopping at ``end_weight``.
+
+        This is the time-based cutoff heuristic of [BBDG+2026]_, Section 3.3.1.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
         the last trail minus 1 is searched, as in
-        :py:meth:`~SatXorLinearModel.search_xor_linear_trail_down_to_weight`.
+        :py:meth:`~SatXorLinearModel.find_xor_linear_trail_down_to_weight`.
 
-        Each run of the solver is cut off after ``timeout_in_seconds`` seconds of wall-clock time, the time starting
-        again at each run, i.e. after each trail found: the solver is stopped, with all the processes it started, and
-        the search stops. This turns the exact
-        search into a heuristic: it returns the best trail found in the time given, without proving it to be the
-        lowest weight one.
+        Each run of the solver is cut off after ``timeout_per_run_in_seconds`` seconds of wall-clock time, the time
+        starting again at each run, i.e. after each trail found: the solver is stopped, with all the processes it
+        started, and the search stops. This turns the exact search into a heuristic: it returns the best trail found
+        in the time given, without proving it to be the lowest weight one.
 
         The ``status`` of the returned solution is SATISFIABLE if a trail was found, UNSATISFIABLE if no trail of
         weight at most ``start_weight`` exists, and UNKNOWN (with ``unknown_reason`` ``'timeout'``, and no trail) if
@@ -499,7 +502,8 @@ class SatXorLinearModel(SatTrailSearchModel):
         INPUT:
 
         - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
-        - ``timeout_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut off
+        - ``timeout_per_run_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut
+          off; the whole search may take much longer
         - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver, an external one
         - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
@@ -507,7 +511,7 @@ class SatXorLinearModel(SatTrailSearchModel):
           `None`, the first trail is searched without any weight bound
         - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
           ``<cipher_id>__sat_search_xor_linear_trail_down_to_weight_<end_weight>``
-          ``_with_time_cutoff_<timeout_in_seconds>__<solver_name>solver[_<options>].log``
+          ``_timeout_per_run_<timeout_per_run_in_seconds>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
           and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
@@ -523,14 +527,15 @@ class SatXorLinearModel(SatTrailSearchModel):
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=4)
             sage: sat = SatXorLinearModel(speck)
-            sage: trail = sat.search_xor_linear_trail_down_to_weight_with_time_cutoff(
-            ....:     0, timeout_in_seconds=60, solver_name="KISSAT_EXT")
+            sage: trail = sat.search_xor_linear_trail_down_to_weight(
+            ....:     0, timeout_per_run_in_seconds=60, solver_name="KISSAT_EXT")
             sage: trail['status'], trail['solver_status'], trail['total_weight']
             ('SATISFIABLE', 'OPTIMAL_SOLUTION', 3.0)
         """
         log_file_name = (
             f"{self._cipher}__sat_search_xor_linear_trail_down_to_weight_{end_weight}"
-            f"_with_time_cutoff_{timeout_in_seconds}__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+            f"_timeout_per_run_{timeout_per_run_in_seconds}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
             partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values),
@@ -542,9 +547,9 @@ class SatXorLinearModel(SatTrailSearchModel):
             options,
             log,
             fixed_values,
-            timeout_in_seconds=timeout_in_seconds,
+            timeout_per_run_in_seconds=timeout_per_run_in_seconds,
         )
-        solution["test_name"] = "search_xor_linear_trail_down_to_weight_with_time_cutoff"
+        solution["test_name"] = "search_xor_linear_trail_down_to_weight"
 
         return solution
 

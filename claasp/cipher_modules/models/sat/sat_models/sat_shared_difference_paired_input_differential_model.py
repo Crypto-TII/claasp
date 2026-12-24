@@ -184,7 +184,7 @@ class SharedDifferencePairedInputDifferentialModel(SatModel):
             "SHARED_DIFFERENCE_PAIRED_INPUT_DIFFERENTIAL_MODEL", solver_name=solver_name, options=options
         )
         solution["building_time_seconds"] = time.time() - start_time
-        solution["test_name"] = "find_one_shared_difference_paired_input_differential_model_trail"
+        solution["test_name"] = "find_one_shared_difference_paired_input_differential_trail_with_fixed_weight"
 
         return solution
 

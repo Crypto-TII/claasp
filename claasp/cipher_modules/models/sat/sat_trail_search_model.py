@@ -24,7 +24,8 @@ XOR linear and differential-linear): it contains the searches shared by these mo
 
 * the search from below, trying the weights in increasing order
   (:py:meth:`~SatTrailSearchModel._search_trail_up_from_weight`)
-* the search from above, lowering the weight bound from a first trail
+* the search from above, lowering the weight bound from a first trail ([BBDG+2026]_, Section 3.3), also with the
+  time-based cutoff heuristic of [BBDG+2026]_, Section 3.3.1
   (:py:meth:`~SatTrailSearchModel._search_trail_down_to_weight`)
 * the search from below with Matsui's bounding conditions
   (:py:meth:`~SatTrailSearchModel._find_lowest_weight_trail_with_matsui_bounds`)
@@ -267,13 +268,13 @@ class SatTrailSearchModel(SatModel):
         options,
         log,
         fixed_values,
-        timeout_in_seconds=None,
+        timeout_per_run_in_seconds=None,
     ):
         """
         Return the lowest weight trail found by a search from above, stopping at ``end_weight``.
 
-        It is the common part of the searches from above of the models (see e.g.
-        :py:meth:`~claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model.SatXorDifferentialModel.search_xor_differential_trail_down_to_weight`):
+        It is the common part of the searches from above ([BBDG+2026]_, Section 3.3) of the models (see e.g.
+        :py:meth:`~claasp.cipher_modules.models.sat.sat_models.sat_xor_differential_model.SatXorDifferentialModel.find_xor_differential_trail_down_to_weight`):
         ``build_model`` is a function building the model for a given weight bound (`-1` meaning no bound). First, a
         trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`). Then, as long
         as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of the last trail
@@ -282,9 +283,10 @@ class SatTrailSearchModel(SatModel):
 
         If no trail of weight at most ``start_weight`` exists, the UNSATISFIABLE solution is returned.
 
-        If ``timeout_in_seconds`` is not `None`, each run of the solver is cut off after ``timeout_in_seconds`` seconds
-        (the time starts again at each run, i.e. after each trail found), and the search stops at the first run cut
-        off. The returned solution then has a ``solver_status``:
+        If ``timeout_per_run_in_seconds`` is not `None`, each run of the solver is cut off after
+        ``timeout_per_run_in_seconds`` seconds (the time starts again at each run, i.e. after each trail found), and
+        the search stops at the first run cut off: this is the time-based cutoff heuristic of [BBDG+2026]_,
+        Section 3.3.1. The returned solution then has a ``solver_status``:
 
         * ``OPTIMAL_SOLUTION`` if the trail is proved to have the lowest weight: the solver found no lighter trail, or
           the trail has weight `0`
@@ -313,8 +315,8 @@ class SatTrailSearchModel(SatModel):
             raise ValueError("end_weight must be non-negative")
         if start_weight is not None and start_weight < end_weight:
             raise ValueError("start_weight must be greater than or equal to end_weight")
-        cut_off = timeout_in_seconds is not None
-        solve_arguments = {"allow_unknown": True, "timeout_in_seconds": timeout_in_seconds} if cut_off else {}
+        cut_off = timeout_per_run_in_seconds is not None
+        solve_arguments = {"allow_unknown": True, "timeout_in_seconds": timeout_per_run_in_seconds} if cut_off else {}
 
         total_time = 0
         max_memory = 0
@@ -330,7 +332,7 @@ class SatTrailSearchModel(SatModel):
                 fixed_values,
                 start_weight=start_weight,
                 end_weight=end_weight,
-                timeout_in_seconds=timeout_in_seconds,
+                timeout_in_seconds=timeout_per_run_in_seconds,
             )
 
         def search_weight_at_most(weight):

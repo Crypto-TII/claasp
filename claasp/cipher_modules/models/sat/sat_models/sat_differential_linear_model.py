@@ -502,7 +502,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
 
         solution = self.solve("XOR_DIFFERENTIAL_LINEAR_MODEL", solver_name=solver_name, options=options)
         solution["building_time_seconds"] = time.time() - start_time
-        solution["test_name"] = "find_one_differential_linear_trail"
+        solution["test_name"] = "find_one_differential_linear_trail_with_fixed_weight"
 
         return solution
 
@@ -550,8 +550,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
 
           * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
           * ``above``: a first trail of weight at most ``start_weight`` is found, then trails of lower and lower
-            weight are searched, until none is found (see
-            :py:meth:`~SatDifferentialLinearModel.search_xor_differential_linear_trail_down_to_weight`).
+            weight are searched, until none is found ([BBDG+2026]_, Section 3.3; see
+            :py:meth:`~SatDifferentialLinearModel.find_xor_differential_linear_trail_down_to_weight`).
             Each step gives an upper bound, so stopping the search early still provides a trail
 
         RETURN:
@@ -627,11 +627,11 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
                 log,
                 fixed_values,
             )
-        solution["test_name"] = "find_lowest_weight_differential_linear_trail"
+        solution["test_name"] = "find_lowest_weight_xor_differential_linear_trail"
 
         return solution
 
-    def search_xor_differential_linear_trail_down_to_weight(
+    def find_xor_differential_linear_trail_down_to_weight(
         self,
         end_weight,
         fixed_values=[],
@@ -643,6 +643,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
     ):
         """
         Return the lowest weight differential-linear trail found by a search from above, stopping at ``end_weight``.
+
+        This is the search from above of [BBDG+2026]_, Section 3.3.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
@@ -669,7 +671,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         - ``start_weight`` -- **int** (default: `None`); an upper bound for the weight of the first trail. If `None`,
           the first trail is searched without any weight bound
         - ``log`` -- **bool** (default: False); if ``True``, append to the file
-          ``<cipher_id>__sat_search_xor_differential_linear_trail_down_to_weight_<end_weight>__<solver_name>solver``
+          ``<cipher_id>__sat_find_xor_differential_linear_trail_down_to_weight_<end_weight>__<solver_name>solver``
           ``[_<options>].log`` a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
           and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
@@ -698,21 +700,21 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             sage: ciphertext_difference = set_fixed_variables('cipher_output_5_12', 'not_equal', range(32), (0,) * 32)
             sage: sat = SatDifferentialLinearModel(speck, component_model_list)
             sage: fixed_values = [key, plaintext, ciphertext_difference]
-            sage: trail = sat.search_xor_differential_linear_trail_down_to_weight(
+            sage: trail = sat.find_xor_differential_linear_trail_down_to_weight(
             ....:     0, fixed_values=fixed_values, solver_name="CADICAL_EXT", num_unknown_vars=2
             ....: )
             sage: trail['total_weight']
             10.0
 
             # no trail of weight at most 9 exists
-            sage: trail = sat.search_xor_differential_linear_trail_down_to_weight(
+            sage: trail = sat.find_xor_differential_linear_trail_down_to_weight(
             ....:     0, fixed_values=fixed_values, solver_name="CADICAL_EXT", num_unknown_vars=2, start_weight=9
             ....: )
             sage: trail['status'], trail['total_weight']
             ('UNSATISFIABLE', None)
         """
         log_file_name = (
-            f"{self._cipher}__sat_search_xor_differential_linear_trail_down_to_weight_{end_weight}"
+            f"{self._cipher}__sat_find_xor_differential_linear_trail_down_to_weight_{end_weight}"
             f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
@@ -730,14 +732,14 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             log,
             fixed_values,
         )
-        solution["test_name"] = "search_xor_differential_linear_trail_down_to_weight"
+        solution["test_name"] = "find_xor_differential_linear_trail_down_to_weight"
 
         return solution
 
-    def search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
+    def search_xor_differential_linear_trail_down_to_weight(
         self,
         end_weight,
-        timeout_in_seconds,
+        timeout_per_run_in_seconds,
         fixed_values=[],
         solver_name=solvers.SOLVER_DEFAULT,
         num_unknown_vars=1,
@@ -747,18 +749,19 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
     ):
         """
         Return the lowest weight differential-linear trail found by a search from above in which each solver run is
-        cut off after ``timeout_in_seconds`` seconds, stopping at ``end_weight``.
+        cut off after ``timeout_per_run_in_seconds`` seconds, stopping at ``end_weight``.
+
+        This is the time-based cutoff heuristic of [BBDG+2026]_, Section 3.3.1.
 
         First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
         Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
         the last trail minus 1 is searched, as in
-        :py:meth:`~SatDifferentialLinearModel.search_xor_differential_linear_trail_down_to_weight`.
+        :py:meth:`~SatDifferentialLinearModel.find_xor_differential_linear_trail_down_to_weight`.
 
-        Each run of the solver is cut off after ``timeout_in_seconds`` seconds of wall-clock time, the time starting
-        again at each run, i.e. after each trail found: the solver is stopped, with all the processes it started, and
-        the search stops. This turns the exact
-        search into a heuristic: it returns the best trail found in the time given, without proving it to be the
-        lowest weight one.
+        Each run of the solver is cut off after ``timeout_per_run_in_seconds`` seconds of wall-clock time, the time
+        starting again at each run, i.e. after each trail found: the solver is stopped, with all the processes it
+        started, and the search stops. This turns the exact search into a heuristic: it returns the best trail found
+        in the time given, without proving it to be the lowest weight one.
 
         The ``status`` of the returned solution is SATISFIABLE if a trail was found, UNSATISFIABLE if no trail of
         weight at most ``start_weight`` exists, and UNKNOWN (with ``unknown_reason`` ``'timeout'``, and no trail) if
@@ -778,7 +781,8 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
         INPUT:
 
         - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
-        - ``timeout_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut off
+        - ``timeout_per_run_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut
+          off; the whole search may take much longer
         - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver, an external one
         - ``num_unknown_vars`` -- **integer** (default: `1`); number of unknown variables in the output of the middle
@@ -788,7 +792,7 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
           `None`, the first trail is searched without any weight bound
         - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
           ``<cipher_id>__sat_search_xor_differential_linear_trail_down_to_weight_<end_weight>``
-          ``_with_time_cutoff_<timeout_in_seconds>__<solver_name>solver[_<options>].log``
+          ``_timeout_per_run_<timeout_per_run_in_seconds>__<solver_name>solver[_<options>].log``
           a line describing the search, then one line per searched weight bound (see
           :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
           and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
@@ -816,15 +820,16 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             sage: key = set_fixed_variables('key', 'equal', range(64), (0,) * 64)
             sage: ciphertext_difference = set_fixed_variables('cipher_output_5_12', 'not_equal', range(32), (0,) * 32)
             sage: sat = SatDifferentialLinearModel(speck, component_model_list)
-            sage: trail = sat.search_xor_differential_linear_trail_down_to_weight_with_time_cutoff(
-            ....:     0, timeout_in_seconds=60, fixed_values=[key, plaintext, ciphertext_difference],
+            sage: trail = sat.search_xor_differential_linear_trail_down_to_weight(
+            ....:     0, timeout_per_run_in_seconds=60, fixed_values=[key, plaintext, ciphertext_difference],
             ....:     solver_name="CADICAL_EXT", num_unknown_vars=2)
             sage: trail['status'], trail['solver_status'], trail['total_weight']
             ('SATISFIABLE', 'OPTIMAL_SOLUTION', 10.0)
         """
         log_file_name = (
             f"{self._cipher}__sat_search_xor_differential_linear_trail_down_to_weight_{end_weight}"
-            f"_with_time_cutoff_{timeout_in_seconds}__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+            f"_timeout_per_run_{timeout_per_run_in_seconds}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
         )
         solution = self._search_trail_down_to_weight(
             partial(
@@ -840,9 +845,9 @@ class SatDifferentialLinearModel(SatTrailSearchModel):
             options,
             log,
             fixed_values,
-            timeout_in_seconds=timeout_in_seconds,
+            timeout_per_run_in_seconds=timeout_per_run_in_seconds,
         )
-        solution["test_name"] = "search_xor_differential_linear_trail_down_to_weight_with_time_cutoff"
+        solution["test_name"] = "search_xor_differential_linear_trail_down_to_weight"
 
         return solution
 
