@@ -252,6 +252,9 @@ class FixedKeyProbabilityResult(_PlotMixin):
         )
 
 
+_DEFAULT_INPUT_NAME = "plaintext"
+
+
 def _print_field_table(rows, file):
     from claasp.presentation import Table, TableColumn, TableRow, render_terminal_table
 
@@ -415,23 +418,29 @@ def combine_deterministic_trail_bases(bases):
         ]
         rank, solvable = _gf2_rank(equations)
         shares.append(Fraction(1, 1 << rank) if solvable else Fraction(0))
-    for index in range(len(bases)):
-        for subset in range(subsets):
-            if not subset >> index & 1:
-                shares[subset] -= shares[subset | 1 << index]
+    _exclusive_shares(shares, len(bases))
     distribution: dict[Fraction, Fraction] = {}
     for subset, share in enumerate(shares):
         if share:
-            probability = sum(
-                (
-                    basis.probability_in_class
-                    for index, basis in enumerate(bases)
-                    if subset >> index & 1
-                ),
-                Fraction(0),
-            )
+            probability = _subset_probability(bases, subset)
             distribution[probability] = distribution.get(probability, Fraction(0)) + share
     return dict(sorted(distribution.items()))
+
+
+def _exclusive_shares(shares, count):
+    """Turn, in place, the share of keys in at least the classes of each subset into exactly them."""
+    for index in range(count):
+        for subset in range(1 << count):
+            if not subset >> index & 1:
+                shares[subset] -= shares[subset | 1 << index]
+
+
+def _subset_probability(bases, subset):
+    """Return the summed ``probability_in_class`` of the bases selected by ``subset``."""
+    return sum(
+        (basis.probability_in_class for index, basis in enumerate(bases) if subset >> index & 1),
+        Fraction(0),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -903,20 +912,23 @@ def _key_dependence(trails, key_mask, maximum_rank, *, complete, diagnostic):
             complete,
             f"key masks of rank {len(basis)} exceed maximum_key_mask_rank={maximum_rank}",
         )
+    distribution = _key_class_distribution(records, coordinates, len(basis))
+    return QuasidifferentialKeyDependence(
+        trails, involved, len(basis), average, distribution, complete, diagnostic
+    )
+
+
+def _key_class_distribution(records, coordinates, rank):
+    """Sum the signed ``records`` for each of the ``2^rank`` key classes."""
     counts: dict[Fraction, int] = {}
-    for parities in product((0, 1), repeat=len(basis)):
+    for parities in product((0, 1), repeat=rank):
         total = Fraction(0)
         for mask, coefficient in records:
             parity = sum(d & p for d, p in zip(coordinates[mask], parities)) & 1
             total += -coefficient if parity else coefficient
         counts[total] = counts.get(total, 0) + 1
-    classes = 1 << len(basis)
-    distribution = {
-        probability: Fraction(count, classes) for probability, count in sorted(counts.items())
-    }
-    return QuasidifferentialKeyDependence(
-        trails, involved, len(basis), average, distribution, complete, diagnostic
-    )
+    classes = 1 << rank
+    return {probability: Fraction(count, classes) for probability, count in sorted(counts.items())}
 
 
 class QuasidifferentialAnalysis:
@@ -1091,7 +1103,7 @@ class QuasidifferentialAnalysis:
         output_difference,
         *,
         maximum_weight,
-        input_name="plaintext",
+        input_name=_DEFAULT_INPUT_NAME,
         fixed_differences=None,
         maximum_characteristics=None,
         backend=TrailSearchBackend.AUTO,
@@ -1187,7 +1199,7 @@ class QuasidifferentialAnalysis:
         maximum_weight=None,
         maximum_trails=10000,
         maximum_key_mask_rank=20,
-        input_name="plaintext",
+        input_name=_DEFAULT_INPUT_NAME,
         fixed_differences=None,
         backend=TrailSearchBackend.AUTO,
         solver=None,
@@ -1253,7 +1265,7 @@ class QuasidifferentialAnalysis:
         extra_weight=0,
         maximum_trails=10000,
         maximum_key_mask_rank=20,
-        input_name="plaintext",
+        input_name=_DEFAULT_INPUT_NAME,
         backend=TrailSearchBackend.AUTO,
         solver=None,
         maximum_table_entries=1 << 20,
@@ -1323,7 +1335,9 @@ class QuasidifferentialAnalysis:
             input_name in self.primitive.graph.secret_inputs
         ):
             raise ValueError("input_name must select a public input")
-        return {name: 0 for name in self.primitive.graph.input_arrays if name != input_name}
+        return dict.fromkeys(
+            (name for name in self.primitive.graph.input_arrays if name != input_name), 0
+        )
 
     def _differentials_by_weight(self, input_name, selected, maximum_table_entries):
         model = self.model(

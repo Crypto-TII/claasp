@@ -204,7 +204,8 @@ def test_combined_bases_reproduce_example_2_of_beyne_neyt_sajjad():
 
 def test_unsolvable_basis_gives_probability_zero_to_every_key():
     basis = QuasidifferentialTrailBasis(4, _PLACEHOLDER, (_PLACEHOLDER,), ((0, 1),), 0, False)
-    assert basis.weak_key_fraction == 0 and basis.probability_in_class == 0
+    assert basis.weak_key_fraction == 0
+    assert basis.probability_in_class == 0
     assert combine_deterministic_trail_bases([basis]) == {Fraction(0): Fraction(1)}
 
 
@@ -214,7 +215,9 @@ def test_key_dependence_of_trails_sums_each_key_class_exactly():
     result = analysis.key_dependence_of_trails(trails)
     assert result.key_mask_rank == 1
     assert result.distribution == {Fraction(0): Fraction(1, 2), Fraction(1, 64): Fraction(1, 2)}
-    assert result.key_dependent and not result.key_independent and not result.impossible
+    assert result.key_dependent
+    assert not result.key_independent
+    assert not result.impossible
     assert not analysis.key_dependence_of_trails(trails[:1]).key_dependent
     cancelling = (_trail(0b1, Fraction(1, 4)), _trail(0b1, Fraction(-1, 4)))
     assert analysis.key_dependence_of_trails(cancelling).impossible
@@ -224,7 +227,8 @@ def test_key_dependence_above_rank_bound_decides_nothing():
     analysis = QuasidifferentialAnalysis(Speck(number_of_rounds=1))
     trails = tuple(_trail(1 << bit, Fraction(1, 16)) for bit in range(3))
     result = analysis.key_dependence_of_trails(trails, maximum_key_mask_rank=2)
-    assert result.distribution is None and result.key_independent is None
+    assert result.distribution is None
+    assert result.key_independent is None
     assert "rank 3" in result.diagnostic
 
 
@@ -238,24 +242,31 @@ def test_result_tables_print_their_fields():
         replace(dependence, input_difference=1, output_difference=2), ()
     ).to_terminal(file=output)
     QuasidifferentialTrailBasis(2, _PLACEHOLDER, (), (), 0, True).to_terminal(file=output)
-    assert "0x1 -> 0x2" in output.getvalue() and "dimension" in output.getvalue()
+    assert "0x1 -> 0x2" in output.getvalue()
+    assert "dimension" in output.getvalue()
 
 
 def test_infeasible_queries_give_empty_bases_and_impossible_differentials():
     analysis = QuasidifferentialAnalysis(Speck(number_of_rounds=1))
     solver = _Infeasible()
     basis = analysis.find_deterministic_trail_basis(3, solver=solver)
-    assert basis.characteristic is None and basis.probability_in_class == 0
+    assert basis.characteristic is None
+    assert basis.probability_in_class == 0
     distribution = analysis.estimate_fixed_key_probability_distribution(
         1, 1, maximum_weight=4, solver=solver
     )
-    assert distribution.bases == () and distribution.distribution == {Fraction(0): Fraction(1)}
+    assert distribution.bases == ()
+    assert distribution.distribution == {Fraction(0): Fraction(1)}
     checked = analysis.check_differential_key_dependence(1, 1, solver=solver)
-    assert checked.complete and checked.impossible and checked.input_difference == 1
+    assert checked.complete
+    assert checked.impossible
+    assert checked.input_difference == 1
     limited = analysis.check_differential_key_dependence(1, 1, maximum_weight=3, solver=solver)
-    assert limited.distribution is None and limited.key_independent is None
+    assert limited.distribution is None
+    assert limited.key_independent is None
     search = analysis.find_key_independent_differential(candidates=[(1, 1)], solver=solver)
-    assert search.found is None and search.impossible_differentials == search.checked
+    assert search.found is None
+    assert search.impossible_differentials == search.checked
     assert analysis.find_key_independent_differential(solver=solver).checked == ()
 
 
@@ -276,8 +287,7 @@ def test_infeasible_queries_give_empty_bases_and_impossible_differentials():
 def test_invalid_options_are_rejected(call, message):
     analysis = QuasidifferentialAnalysis(Speck(number_of_rounds=1))
     with pytest.raises(ValueError, match=message):
-        result = call(analysis)
-        list(result.checked)
+        call(analysis)
 
 
 def test_keyed_and_basis_distribution_and_dependence_agree_with_counting():
@@ -288,23 +298,28 @@ def test_keyed_and_basis_distribution_and_dependence_agree_with_counting():
         1, solver=_Dpll(), fixed_differences={"plaintext": 1}, output_difference=1
     )
     assert (basis.dimension, basis.key_equations) == (1, ((1, 1),))
-    assert basis.probability_in_class == 1 and basis.weak_key_fraction == Fraction(1, 2)
+    assert basis.probability_in_class == 1
+    assert basis.weak_key_fraction == Fraction(1, 2)
     distribution = analysis.estimate_fixed_key_probability_distribution(
         1, 1, maximum_weight=1, solver=_Dpll()
     )
-    assert distribution.distribution == expected and distribution.complete
+    assert distribution.distribution == expected
+    assert distribution.complete
     truncated = analysis.estimate_fixed_key_probability_distribution(
         1, 1, maximum_weight=1, maximum_characteristics=1, solver=_Dpll()
     )
     assert len(truncated.bases) == 1
     checked = analysis.check_differential_key_dependence(1, 1, solver=_Dpll())
-    assert checked.complete and checked.key_dependent and checked.distribution == expected
+    assert checked.complete
+    assert checked.key_dependent
+    assert checked.distribution == expected
 
 
 def test_key_independent_search_stops_at_first_independent_differential():
     dependent = QuasidifferentialAnalysis(_keyed(BitwiseAnd, width=2))
     search = dependent.find_key_independent_differential(maximum_candidates=3, solver=_Dpll())
-    assert search.found is None and len(search.checked) == 3
+    assert search.found is None
+    assert len(search.checked) == 3
     independent = QuasidifferentialAnalysis(_keyed(Xor, width=2))
     search = independent.find_key_independent_differential(
         candidates=[(1, 1), (2, 2)], solver=_Dpll()

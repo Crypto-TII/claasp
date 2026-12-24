@@ -162,4 +162,5 @@ def test_toy_spn_key_classes_match_exhaustive_counting():
     assert [basis.dimension for basis in distribution.bases] == [3, 3, 3, 3]
     assert distribution.distribution == exhaustive
     dependence = analysis.check_differential_key_dependence(0x09, 0x29, backend="sat")
-    assert dependence.complete and dependence.distribution == exhaustive
+    assert dependence.complete
+    assert dependence.distribution == exhaustive
