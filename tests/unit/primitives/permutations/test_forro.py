@@ -45,6 +45,7 @@ def test_round_boundaries_keep_the_positions_of_untouched_input_words():
     )
     add_intermediate_output_component_latin_dances_permutations(primitive, 0, 2)
     ((ids, positions, size),) = calls
-    assert ids == ["state"] * 16 and size == 128
+    assert ids == ["state"] * 16
+    assert size == 128
     assert positions == [list(range(8 * index, 8 * index + 8)) for index in range(16)]
     assert get_input_bit_positions_latin_dances(words[3][3], 8) == [list(range(120, 128))]
