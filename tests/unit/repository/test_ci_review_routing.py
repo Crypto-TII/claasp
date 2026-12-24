@@ -118,7 +118,8 @@ def test_sonarcloud_scans_pull_requests_with_ci_coverage():
     assert (
         '-m "not external and not extended and not performance" --cov --cov-report=xml:coverage.xml'
     ) in tests
-    assert "name: sonarcloud-coverage" in tests and "name: sonarcloud-coverage" in job
+    assert "name: sonarcloud-coverage" in tests
+    assert "name: sonarcloud-coverage" in job
 
 
 def test_sonarcloud_configuration_targets_v5_sources():
