@@ -1,11 +1,11 @@
-"""Recovered semi-deterministic truncated SAT component encodings."""
+"""Recovered windowed probabilistic truncated SAT component encodings."""
 
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
     _unaudited_model,
 )
-from claasp.representations.constraints.sat.components._semi_deterministic_templates import (
+from claasp.representations.constraints.sat.components._windowed_probabilistic_truncated_templates import (
     WINDOW_TEMPLATES,
 )
 from claasp.representations.constraints.sat.model import CNFFormula
@@ -14,7 +14,7 @@ from claasp.semantics.cryptanalysis import TruncatedBit, TruncatedXorDifference
 _WEIGHTS = {0: 0, 1: 4, 2: 9, 3: 19, 4: 41, 5: 100}
 
 
-class ModularAddSemiDeterministicTruncatedSATModel:
+class ModularAddWindowedProbabilisticTruncatedSATModel:
     """Recover the legacy look-ahead-window modular-add CNF.
 
     The clauses inspect up to five adjacent truncated positions and expose a
@@ -24,7 +24,7 @@ class ModularAddSemiDeterministicTruncatedSATModel:
 
     EXAMPLES::
 
-        >>> model = ModularAddSemiDeterministicTruncatedSATModel(
+        >>> model = ModularAddWindowedProbabilisticTruncatedSATModel(
         ...     4, left_pattern="0001", right_pattern="0000"
         ... )
         >>> formula = model.cnf_formula()
@@ -36,8 +36,8 @@ class ModularAddSemiDeterministicTruncatedSATModel:
 
     model_provenance = _unaudited_model(
         ConstraintBackend.SAT,
-        "ModularAddSemiDeterministicTruncatedSATModel",
-        "semi_deterministic_truncated_xor",
+        "ModularAddWindowedProbabilisticTruncatedSATModel",
+        "windowed_probabilistic_truncated_xor",
         "legacy look-ahead windows 0 through 3",
         "Legacy source, documentation, bibliography, tests, and commits introducing the pinned "
         "templates contain no primary-source attribution or derivation.",
@@ -80,16 +80,34 @@ class ModularAddSemiDeterministicTruncatedSATModel:
             for field in ("unknown", "value")
         ) + tuple(f"weight_{field}_{bit}" for field in ("p", "q", "r") for bit in range(self.width))
         indices = {name: index for index, name in enumerate(variables, 1)}
-        clauses = []
-        provenance = []
+        clauses: list[tuple[int, ...]] = []
+        provenance: list[str] = []
 
         def add(literals, label):
             clauses.append(tuple(literals))
             provenance.append(label)
 
+        self._add_lsb_clauses(indices, add)
+        self._add_window_clauses(indices, add)
+        last = self.width - 1
+        for field in ("p", "q", "r"):
+            add(
+                (-indices[f"weight_{field}_{last}"],), "windowed_probabilistic_truncated_lsb_weight"
+            )
+        self._add_boundary_clauses(indices, add)
+
+        self._formula = CNFFormula(
+            variables,
+            tuple(clauses),
+            tuple(provenance),
+            (ConstraintModelApplication(self.model_provenance),),
+        )
+        return self._formula
+
+    def _add_lsb_clauses(self, indices, add) -> None:
         last = self.width - 1
         for prefix in ("left", "right", "output"):
-            add((-indices[f"{prefix}_{last}_unknown"],), "semi_deterministic_lsb")
+            add((-indices[f"{prefix}_{last}_unknown"],), "windowed_probabilistic_truncated_lsb")
         left = indices[f"left_{last}_value"]
         right = indices[f"right_{last}_value"]
         output = indices[f"output_{last}_value"]
@@ -99,9 +117,10 @@ class ModularAddSemiDeterministicTruncatedSATModel:
             (-left, right, output),
             (-left, -right, -output),
         ):
-            add(clause, "semi_deterministic_lsb")
+            add(clause, "windowed_probabilistic_truncated_lsb")
 
-        for bit in range(last):
+    def _add_window_clauses(self, indices, add) -> None:
+        for bit in range(self.width - 1):
             length = min(5, self.width - bit)
             window = length - 2
             mapping = {
@@ -118,12 +137,10 @@ class ModularAddSemiDeterministicTruncatedSATModel:
                         * (-1 if token.startswith("-") else 1)
                         for token in template
                     ),
-                    f"semi_deterministic_window_{window}",
+                    f"windowed_probabilistic_truncated_window_{window}",
                 )
 
-        for field in ("p", "q", "r"):
-            add((-indices[f"weight_{field}_{last}"],), "semi_deterministic_lsb_weight")
-
+    def _add_boundary_clauses(self, indices, add) -> None:
         for prefix, pattern in (
             ("left", self.left_pattern),
             ("right", self.right_pattern),
@@ -132,24 +149,13 @@ class ModularAddSemiDeterministicTruncatedSATModel:
             if pattern is None:
                 continue
             for bit, value in enumerate(pattern.bits):
-                unknown = f"{prefix}_{bit}_unknown"
-                known = f"{prefix}_{bit}_value"
+                unknown = indices[f"{prefix}_{bit}_unknown"]
+                known = indices[f"{prefix}_{bit}_value"]
                 if value is TruncatedBit.UNKNOWN:
-                    add((indices[unknown],), f"fixed_{prefix}")
-                else:
-                    add((-indices[unknown],), f"fixed_{prefix}")
-                    add(
-                        ((indices[known] if value is TruncatedBit.ONE else -indices[known]),),
-                        f"fixed_{prefix}",
-                    )
-
-        self._formula = CNFFormula(
-            variables,
-            tuple(clauses),
-            tuple(provenance),
-            (ConstraintModelApplication(self.model_provenance),),
-        )
-        return self._formula
+                    add((unknown,), f"fixed_{prefix}")
+                    continue
+                add((-unknown,), f"fixed_{prefix}")
+                add(((known if value is TruncatedBit.ONE else -known),), f"fixed_{prefix}")
 
     def decode_transition(self, assignment):
         """Decode truncated operands, output, and the legacy scaled weight."""
@@ -157,7 +163,7 @@ class ModularAddSemiDeterministicTruncatedSATModel:
         if self._formula is None:
             raise ValueError("build the formula before decoding")
         if not self._formula.is_satisfied(assignment):
-            raise ValueError("invalid semi-deterministic modular-add SAT witness")
+            raise ValueError("invalid windowed probabilistic truncated modular-add SAT witness")
 
         def pattern(prefix):
             return TruncatedXorDifference(
@@ -178,7 +184,9 @@ class ModularAddSemiDeterministicTruncatedSATModel:
             for bit in range(self.width)
         )
         if any(code not in _WEIGHTS for code in codes):
-            raise ValueError("legacy semi-deterministic witness has an invalid weight code")
+            raise ValueError(
+                "legacy windowed probabilistic truncated witness has an invalid weight code"
+            )
         return (
             pattern("left"),
             pattern("right"),
@@ -187,4 +195,4 @@ class ModularAddSemiDeterministicTruncatedSATModel:
         )
 
 
-__all__ = ["ModularAddSemiDeterministicTruncatedSATModel"]
+__all__ = ["ModularAddWindowedProbabilisticTruncatedSATModel"]

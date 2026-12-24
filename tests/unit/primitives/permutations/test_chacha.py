@@ -64,3 +64,17 @@ def test_graph_exposes_standard_round_boundaries():
 
     assert len(permutation.graph.rounds) == 2
     assert len(permutation.graph.components) == 2 * 4 * 12
+
+
+def test_first_quarter_stage_leaves_unmodified_words_in_place():
+    words = [0x1020304 * (index + 1) for index in range(16)]
+    expected = list(words)
+    for index in range(4):
+        expected[index] = (words[index] + words[index + 4]) & 0xFFFFFFFF
+        mixed = words[index + 12] ^ expected[index]
+        expected[index + 12] = ((mixed << 16) | (mixed >> 16)) & 0xFFFFFFFF
+    permutation = ChaChaPermutation(number_of_rounds=1, round_mode="half_half")
+
+    assert permutation.evaluate(state=tuple(words)) == int(
+        "".join(f"{word:08x}" for word in expected), 16
+    )

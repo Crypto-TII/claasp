@@ -45,7 +45,7 @@ __all__ = [
     "ContinuousMaskOptimizationResult",
     "SpeckImpossibleCPModel",
     "SpeckProbabilisticTruncatedCPModel",
-    "SpeckSemiDeterministicTruncatedCPModel",
+    "SpeckWindowedProbabilisticTruncatedCPModel",
     "SpeckTruncatedCPModel",
     "TruncatedDifferentialLinearModularAddTransition",
     "TruncatedXorDifferentialLinearTrail",
@@ -58,7 +58,7 @@ __all__ = [
     "WordXorDifferentialCPModel",
     "WordXorLinearCPModel",
     "WordImpossibleCPModel",
-    "WordSemiDeterministicXorDifferentialLinearCPModel",
+    "WordWindowedProbabilisticXorDifferentialLinearCPModel",
 ]
 
 
@@ -116,7 +116,7 @@ def __getattr__(name: str):
         "SpeckContinuousMaskOptimizationCPModel",
         "ContinuousMaskOptimizationResult",
         "SpeckProbabilisticTruncatedCPModel",
-        "SpeckSemiDeterministicTruncatedCPModel",
+        "SpeckWindowedProbabilisticTruncatedCPModel",
         "SpeckTruncatedCPModel",
         "WordwiseDifferenceCPModel",
         "WordwiseDeterministicTruncatedCPModel",
@@ -126,7 +126,7 @@ def __getattr__(name: str):
         "WordXorDifferentialCPModel",
         "WordXorLinearCPModel",
         "WordImpossibleCPModel",
-        "WordSemiDeterministicXorDifferentialLinearCPModel",
+        "WordWindowedProbabilisticXorDifferentialLinearCPModel",
     }:
         from claasp.representations.constraints.cp import trails
 

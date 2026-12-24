@@ -326,6 +326,22 @@ the exact legacy two-round output
 each addition and graph boundary independently. Wordwise propagation remains
 the next separate checkpoint.
 
+The analysis facade runs this model as
+``primitive.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
+input_pattern, output_pattern, solver=...)``, which minimizes the scaled weight
+and returns the checked ``ProbabilisticTruncatedTrail``. CLAASP develop calls
+the same counter-based model the probabilistic truncated model. The
+look-ahead-window model is the separate windowed probabilistic truncated model,
+``SpeckWindowedProbabilisticTruncatedCPModel``.
+
+.. doctest::
+
+   >>> from claasp.primitives import Speck
+   >>> callable(
+   ...     Speck(number_of_rounds=2).analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail
+   ... )
+   True
+
 Wordwise truncated values
 -------------------------
 

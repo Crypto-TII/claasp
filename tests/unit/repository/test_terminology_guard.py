@@ -101,3 +101,16 @@ def test_guard_detects_obsolete_imports_attributes_and_parameters(tmp_path):
     )
     module.NEXT_ROOT = tmp_path
     assert [item.line_number for item in module.find_violations()] == [1, 2, 3]
+
+
+def test_guard_detects_retired_semi_deterministic_identifiers(tmp_path):
+    module = _module()
+    source = tmp_path / "src" / "claasp"
+    source.mkdir(parents=True)
+    (source / "regressed.py").write_text(
+        "class SpeckSemiDeterministicTruncatedSATModel: pass\n"
+        "semi_deterministic_window = 3\n"
+        'label = "semi_deterministic prose stays allowed"\n'
+    )
+    module.NEXT_ROOT = tmp_path
+    assert [item.line_number for item in module.find_violations()] == [1, 2]
