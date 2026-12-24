@@ -88,22 +88,25 @@ def test_infeasible_constraints_have_no_optimum(monkeypatch):
 def test_fractional_model_needs_a_probability_denominator(monkeypatch):
     _script(monkeypatch, _best_score_four)
     model = _Model(factors=("f",), probability_denominator=None)
+    solver = object()
     with pytest.raises(RuntimeError, match="no probability denominator"):
-        _lowest_weight(model, object())
+        _lowest_weight(model, solver)
 
 
 def test_cost_search_rejects_an_unproved_optimum(monkeypatch):
     answers = iter([(_trail("1/8"), _assignment(2)), None, (_trail("1/2"), _assignment(1))])
     _script(monkeypatch, lambda bounds: next(answers))
+    model, solver = _Model(), object()
     with pytest.raises(RuntimeError, match="strict improvement was not proved infeasible"):
-        _lowest_weight(_Model(), object())
+        _lowest_weight(model, solver)
 
 
 def test_probability_search_rejects_an_unproved_optimum(monkeypatch):
     answers = iter([(_trail("7/8"), _assignment(0)), None, (_trail("1"), _assignment(0))])
     _script(monkeypatch, lambda bounds: next(answers))
+    model, solver = _Model(factors=("f",)), object()
     with pytest.raises(RuntimeError, match="strict improvement was not proved infeasible"):
-        _lowest_weight(_Model(factors=("f",)), object())
+        _lowest_weight(model, solver)
 
 
 def test_extra_clauses_are_appended_with_their_label():
