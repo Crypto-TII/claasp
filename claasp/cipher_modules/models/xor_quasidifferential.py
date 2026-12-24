@@ -1904,7 +1904,7 @@ class XorQuasidifferentialMixin:
             member_weight = int(round(float(member["total_weight"])))
             enumeration = self.estimate_fixed_key_probability(
                 max_weight=window[1],
-                min_weight=member_weight if scope == DIFFERENTIAL_SCOPE else max(window[0], member_weight),
+                min_weight=max(window[0], member_weight),
                 fixed_values=self._pinned_differences(member),
                 fixed_masks=fixed_masks,
                 solver_name=solver_name,
@@ -1920,27 +1920,7 @@ class XorQuasidifferentialMixin:
         # The keys of the distribution are integers scaled by 2^-max_weight, so a 0.0 among them is
         # an exact cancellation and not a rounding.
         impossible = bool(distribution) and not any(distribution)
-
-        if dependence is None:
-            key_independent, verdict = None, "no quasidifferential trail in the window, nothing decided"
-        elif dependence["key_dependent"] is None:
-            key_independent, verdict = (
-                None,
-                f"key masks of rank {dependence['key_mask_rank']} > {max_key_mask_rank}, "
-                "distribution not computed, nothing decided",
-            )
-        elif dependence["key_dependent"]:
-            key_independent, verdict = False, "the probability DEPENDS on the key"
-        elif impossible:
-            key_independent, verdict = (
-                True,
-                "the probability is 0 for every key: an impossible differential over this window, "
-                "not a distinguisher",
-            )
-        elif not dependence["key_mask"]:
-            key_independent, verdict = True, "no trail reads a key bit"
-        else:
-            key_independent, verdict = True, "key bits are read but the trails cancel out for every key"
+        key_independent, verdict = self._key_dependence_verdict(dependence, impossible, max_key_mask_rank)
 
         return {
             "key_independent": key_independent,
@@ -1956,6 +1936,64 @@ class XorQuasidifferentialMixin:
             "truncated": truncated,
             "truncated_characteristics": truncated_characteristics,
         }
+
+    @staticmethod
+    def _key_dependence_verdict(dependence, impossible, max_key_mask_rank):
+        """
+        Return the verdict of a key-dependence check, as ``(key_independent, verdict in words)``.
+
+        ``key_independent`` is ``None`` when nothing was decided: no trail at all, or key masks of a
+        rank above ``max_key_mask_rank``.
+
+        INPUT:
+
+        - ``dependence`` -- **dictionary**; what ``key_dependence_of_quasidifferential_trails``
+          returns, or ``None`` when there was no trail
+        - ``impossible`` -- **boolean**; whether the probability is 0 for every key
+        - ``max_key_mask_rank`` -- **integer**; the rank above which the distribution was not computed
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: verdict_of = SmtXorQuasidifferentialModel._key_dependence_verdict
+            sage: verdict_of(None, False, 10)
+            (None, 'no quasidifferential trail in the window, nothing decided')
+            sage: verdict_of({'key_dependent': None, 'key_mask_rank': 12}, False, 10)
+            (None, 'key masks of rank 12 > 10, distribution not computed, nothing decided')
+            sage: verdict_of({'key_dependent': True, 'key_mask': 3}, False, 10)
+            (False, 'the probability DEPENDS on the key')
+            sage: key_independent, verdict = verdict_of({'key_dependent': False, 'key_mask': 3}, True, 10)
+            sage: key_independent, verdict
+            (True, 'the probability is 0 for every key: an impossible differential over this window, not a ...')
+            sage: verdict_of({'key_dependent': False, 'key_mask': 0}, False, 10)
+            (True, 'no trail reads a key bit')
+            sage: verdict_of({'key_dependent': False, 'key_mask': 3}, False, 10)
+            (True, 'key bits are read but the trails cancel out for every key')
+        """
+        if dependence is None:
+            return None, "no quasidifferential trail in the window, nothing decided"
+
+        if dependence["key_dependent"] is None:
+            return (
+                None,
+                f"key masks of rank {dependence['key_mask_rank']} > {max_key_mask_rank}, "
+                "distribution not computed, nothing decided",
+            )
+
+        if dependence["key_dependent"]:
+            return False, "the probability DEPENDS on the key"
+
+        if impossible:
+            return (
+                True,
+                "the probability is 0 for every key: an impossible differential over this window, "
+                "not a distinguisher",
+            )
+
+        if not dependence["key_mask"]:
+            return True, "no trail reads a key bit"
+
+        return True, "key bits are read but the trails cancel out for every key"
 
     def list_xor_differentials(
         self, count, min_weight=0, max_weight=None, fixed_values=[], solver_name=None
@@ -2029,7 +2067,7 @@ class XorQuasidifferentialMixin:
 
         return differentials
 
-    def find_key_independent_xor_differential(
+    def find_key_independent_xor_differential(  # NOSONAR
         self,
         max_candidates=8,
         min_weight=0,
@@ -2163,7 +2201,7 @@ class XorQuasidifferentialMixin:
 
         base = fixed_values or self._single_key_scenario()
         max_weight = self._differential_weight_ceiling(max_weight)
-        (_, in_bits), (_, out_bits) = self._differential_endpoints()
+        endpoints = self._differential_endpoints()
         settings = {
             "extra_weight": extra_weight,
             "below_weight": below_weight,
@@ -2178,54 +2216,31 @@ class XorQuasidifferentialMixin:
         impossible = []
         unjoined = []
         exclusions = []
+        found = None
         weight = min_weight
         queue = list(candidates) if candidates is not None else None
 
         while len(checked) < max_candidates:
             if queue is None:
                 candidate = self._next_differential(weight, base, exclusions, max_weight, solver_name)
-            elif queue:
-                given = queue.pop(0)
-                candidate = self._differential_with_ends(*given, base, min_weight, max_weight, solver_name)
             else:
-                break
+                candidate = self._next_given_differential(
+                    queue, unjoined, base, min_weight, max_weight, solver_name, endpoints
+                )
 
             if candidate is None:
-                if queue is None:
-                    break
-                unjoined.append(
-                    {
-                        "input_difference": self._hex_difference(given[0], in_bits),
-                        "output_difference": self._hex_difference(given[1], out_bits),
-                        "weight": given[2] if len(given) > 2 else None,
-                    }
-                )
-                continue
+                break
 
             characteristic, _, _, weight = candidate
             ends = self._differential_ends(characteristic)
             exclusions.append(self._endpoint_exclusion(ends))
-            record = self.check_xor_differential_key_dependence(
-                characteristic, scope=CHARACTERISTIC_SCOPE if prefilter else scope, **settings
-            )
-
-            # The one characteristic is a filter and never an answer: a candidate it lets through is
-            # decided again over the whole differential, which is the object the verdict is about.
-            if prefilter and scope != CHARACTERISTIC_SCOPE and record["key_independent"]:
-                record = self.check_xor_differential_key_dependence(characteristic, scope=scope, **settings)
-
+            record = self._checked_candidate(characteristic, scope, prefilter, settings)
             record.update(self._end_differences(ends))
             checked.append(record)
 
             if record["key_independent"] and not record["impossible"]:
-                return {
-                    "found": True,
-                    "differential": record,
-                    "candidates": checked,
-                    "impossible_differentials": impossible,
-                    "unjoined_candidates": unjoined,
-                    "candidates_tried": len(checked),
-                }
+                found = record
+                break
 
             if record["impossible"]:
                 # A probability of 0 for every key is a result of its own, and its trails are what
@@ -2237,13 +2252,124 @@ class XorQuasidifferentialMixin:
                 record["trails"] = []
 
         return {
-            "found": False,
-            "differential": None,
+            "found": found is not None,
+            "differential": found,
             "candidates": checked,
             "impossible_differentials": impossible,
             "unjoined_candidates": unjoined,
             "candidates_tried": len(checked),
         }
+
+    def _next_given_differential(self, queue, unjoined, fixed_values, min_weight, max_weight, solver_name, endpoints):
+        """
+        Pop the given candidates off ``queue`` until one is joined by a characteristic, and return it.
+
+        A candidate no characteristic joins is recorded in ``unjoined``, with its ends as hexadecimal
+        strings, and the next one is tried.
+
+        INPUT:
+
+        - ``queue`` -- **list**; the candidates still to try, as ``(input difference, output
+          difference)`` or ``(input difference, output difference, weight)`` tuples of integers; the
+          ones tried are removed from it
+        - ``unjoined`` -- **list**; the records of the candidates no characteristic joins, appended to
+        - ``fixed_values`` -- **list**; difference constraints, built with ``set_fixed_variables``
+        - ``min_weight`` -- **integer**; the weight to start from for a candidate without one
+        - ``max_weight`` -- **integer**; the weight to stop at for a candidate without one
+        - ``solver_name`` -- **string**; the name of the solver
+        - ``endpoints`` -- **tuple**; the ``(id, bit size)`` of the two ends, as
+          ``_differential_endpoints`` returns them
+
+        Returns the same ``(characteristic, input difference, output difference, weight)`` as
+        ``_differential_with_ends``, or ``None`` when ``queue`` runs out.
+
+        EXAMPLES:
+
+        Over two rounds of ToySPN1 no characteristic of weight 7 joins 0x09 to 0x29, and four of
+        weight 8 do::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
+            sage: toyspn = ToySPN1(number_of_rounds=2)
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: fixed_values = get_single_key_scenario_format_for_fixed_values(toyspn)
+            sage: search = (fixed_values, 0, 12, 'Z3_EXT', smt._differential_endpoints())
+            sage: queue, unjoined = [(0x09, 0x29, 7), (0x09, 0x29, 8)], []
+            sage: _, _, _, weight = smt._next_given_differential(queue, unjoined, *search)
+            sage: weight, queue, unjoined
+            (8, [], [{'input_difference': '0x09', 'output_difference': '0x29', 'weight': 7}])
+            sage: smt._next_given_differential(queue, unjoined, *search) is None
+            True
+        """
+        (_, in_bits), (_, out_bits) = endpoints
+
+        while queue:
+            given = queue.pop(0)
+            candidate = self._differential_with_ends(*given, fixed_values, min_weight, max_weight, solver_name)
+
+            if candidate is not None:
+                return candidate
+
+            unjoined.append(
+                {
+                    "input_difference": self._hex_difference(given[0], in_bits),
+                    "output_difference": self._hex_difference(given[1], out_bits),
+                    "weight": given[2] if len(given) > 2 else None,
+                }
+            )
+
+        return None
+
+    def _checked_candidate(self, characteristic, scope, prefilter, settings):
+        """
+        Return the key-dependence record of a candidate of ``find_key_independent_xor_differential``.
+
+        Without ``prefilter`` it is ``check_xor_differential_key_dependence`` with ``scope``. With it
+        the characteristic alone is checked first, and only a candidate that comes out independent
+        there is checked again with ``scope``.
+
+        INPUT:
+
+        - ``characteristic`` -- **dictionary**; the candidate's characteristic, a trail with all masks
+          zero
+        - ``scope`` -- **string**; what the verdict is about, ``'differential'`` or ``'characteristic'``
+        - ``prefilter`` -- **boolean**; whether to check the characteristic alone first
+        - ``settings`` -- **dictionary**; the other keyword arguments of
+          ``check_xor_differential_key_dependence``
+
+        EXAMPLES:
+
+        The characteristic of 0x09 -> 0x29 over two rounds of ToySPN1 is key-dependent on its own,
+        so the prefilter drops the candidate without enumerating the other three of its cluster::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+            sage: from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
+            sage: fixed_values = [
+            ....:     set_fixed_variables(INPUT_KEY, 'equal', range(6), (0,) * 6),
+            ....:     set_fixed_variables(INPUT_PLAINTEXT, 'equal', range(6), integer_to_bit_list(0x09, 6, 'big')),
+            ....:     set_fixed_variables('cipher_output_1_6', 'equal', range(6), integer_to_bit_list(0x29, 6, 'big'))]
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
+            sage: characteristic = smt._characteristics(8, fixed_values, 'Z3_EXT')[0]
+            sage: record = smt._checked_candidate(characteristic, 'differential', True, {})
+            sage: record['scope'], record['characteristics'], record['key_independent']
+            ('characteristic', 1, False)
+            sage: record = smt._checked_candidate(characteristic, 'differential', False, {})
+            sage: record['scope'], record['characteristics'], record['key_independent']
+            ('differential', 4, False)
+        """
+        record = self.check_xor_differential_key_dependence(
+            characteristic, scope=CHARACTERISTIC_SCOPE if prefilter else scope, **settings
+        )
+
+        # The one characteristic is a filter and never an answer: a candidate it lets through is
+        # decided again over the whole differential, which is the object the verdict is about.
+        if prefilter and scope != CHARACTERISTIC_SCOPE and record["key_independent"]:
+            record = self.check_xor_differential_key_dependence(characteristic, scope=scope, **settings)
+
+        return record
 
     @staticmethod
     def _hex_difference(value, bit_size):
