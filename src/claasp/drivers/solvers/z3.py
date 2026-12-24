@@ -48,7 +48,10 @@ class Z3Solver:
 
         Initial and appended queries accept ordinary CNF or Boolean SMT,
         matching ``solve``. Per-query timeouts and complete named assignments
-        use the same contract. The process is always terminated on context exit.
+        use the same contract. The session's ``check_sat_assuming(assumptions)``
+        decides the initial formula under named Boolean values that hold for
+        that query only, without restating clauses, and returns a ``SatStatus``
+        without an assignment. The process is always terminated on context exit.
         """
         formula = _as_smt(formula)
         executable = shutil.which(self.executable)
@@ -116,8 +119,8 @@ class _IncrementalZ3:
         self.formula = formula
         self.timeout_seconds = timeout_seconds
         self.prepared = False
-        self.lines = Queue()
-        self.errors = []
+        self.lines: Queue[str | None] = Queue()
+        self.errors: list[str] = []
         self.process = subprocess.Popen(
             [executable, "-in", "-smt2"],
             text=True,
@@ -126,18 +129,23 @@ class _IncrementalZ3:
             stderr=subprocess.PIPE,
             bufsize=1,
         )
+        stdin, stdout, stderr = self.process.stdin, self.process.stdout, self.process.stderr
+        if stdin is None or stdout is None or stderr is None:
+            self.process.kill()
+            raise RuntimeError("Z3 incremental process has no pipes")
+        self.stdin, self.stdout, self.stderr = stdin, stdout, stderr
         self.reader = Thread(target=self._read_output, daemon=True)
         self.error_reader = Thread(target=self._read_errors, daemon=True)
         self.reader.start()
         self.error_reader.start()
 
     def _read_output(self):
-        for line in self.process.stdout:
+        for line in self.stdout:
             self.lines.put(line)
         self.lines.put(None)
 
     def _read_errors(self):
-        for line in self.process.stderr:
+        for line in self.stderr:
             self.errors.append(line)
 
     def solve(self, formula):
@@ -151,13 +159,7 @@ class _IncrementalZ3:
                 "incremental formulas must append assertions without changing declarations"
             )
         start = monotonic()
-        if not self.prepared:
-            text = (
-                SMTLibExporter().export(previous, include_values=False).rsplit("(check-sat)", 1)[0]
-            )
-            self.prepared = True
-        else:
-            text = ""
+        text = self._prepare()
         delta = SMTFormula(
             formula.variables,
             formula.assertions[len(previous.assertions) :],
@@ -168,11 +170,43 @@ class _IncrementalZ3:
             for line in SMTLibExporter().export(delta).splitlines()
             if line.startswith("(assert ")
         )
-        text += (
-            f'\n(check-sat)\n(get-value ({" ".join(formula.variables)}))\n(echo "__claasp_end__")\n'
+        text += f"\n(check-sat)\n(get-value ({' '.join(formula.variables)}))\n"
+        raw = self._exchange(text, start)
+        status, assignment = Z3Solver._parse_output(raw, formula.variables)
+        self.formula = formula
+        return SatResult(status, assignment, monotonic() - start, raw, "".join(self.errors))
+
+    def check_sat_assuming(self, assumptions):
+        """Decide the current formula with named values held for this query only."""
+        known = set(self.formula.variables)
+        literals = []
+        for name, value in assumptions.items():
+            if name not in known:
+                raise ValueError(f"assumption refers to unknown variable {name!r}")
+            if not isinstance(value, (int, bool)) or value not in (0, 1):
+                raise ValueError(f"assumption for {name!r} must be Boolean")
+            literals.append(name if value else f"(not {name})")
+        start = monotonic()
+        text = self._prepare()
+        text += f"(check-sat-assuming ({' '.join(literals)}))\n"
+        status = self._exchange(text, start).strip()
+        if status == "unsat":
+            return SatStatus.UNSATISFIABLE
+        if status == "sat":
+            return SatStatus.SATISFIABLE
+        raise RuntimeError(f"unrecognized Z3 status {status!r}")
+
+    def _prepare(self):
+        if self.prepared:
+            return ""
+        self.prepared = True
+        return (
+            SMTLibExporter().export(self.formula, include_values=False).rsplit("(check-sat)", 1)[0]
         )
-        self.process.stdin.write(text)
-        self.process.stdin.flush()
+
+    def _exchange(self, text, start):
+        self.stdin.write(text + '(echo "__claasp_end__")\n')
+        self.stdin.flush()
         output = []
         while True:
             timeout = (
@@ -192,10 +226,7 @@ class _IncrementalZ3:
             if line.strip().strip('"') == "__claasp_end__":
                 break
             output.append(line)
-        raw = "".join(output)
-        status, assignment = Z3Solver._parse_output(raw, formula.variables)
-        self.formula = formula
-        return SatResult(status, assignment, monotonic() - start, raw, "".join(self.errors))
+        return "".join(output)
 
     def close(self):
         if self.process.poll() is None:
@@ -207,7 +238,7 @@ class _IncrementalZ3:
                 self.process.wait()
         self.reader.join(timeout=1)
         self.error_reader.join(timeout=1)
-        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+        for stream in (self.stdin, self.stdout, self.stderr):
             stream.close()
 
 

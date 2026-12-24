@@ -18,6 +18,25 @@ been checked. A limit can stop enumeration early.
    >>> len(pairs.proofs), pairs.complete
    (2, False)
 
+The search builds the exact support model once and fixes each pair's
+endpoint bits, with no bound on the trail weight, so a pair whose only trails
+are heavy is not reported. By default every pair is a separate Kissat run. Pass
+``solver=Z3Solver()`` to keep one Z3 process for the whole search. It loads
+the model once and decides each pair under assumptions, which is much faster
+on large candidate domains:
+
+.. doctest::
+
+   >>> from claasp.drivers.solvers import Z3Solver
+   >>> from claasp.primitives import ToySpeck
+   >>> result = ToySpeck(4).analysis.find_impossible_differentials(
+   ...     input_candidates=(1,), output_candidates=(1, 16), solver=Z3Solver()
+   ... )
+   >>> [(proof.input_pattern, proof.output_pattern) for proof in result.proofs]
+   [(1, 1)]
+
+On four rounds, ``1 -> 16`` has trails, but none of weight 8 or less.
+
 For single-pair searches, ``minimize_weight=True`` orders the candidates by
 the sum of the input and output Hamming weights. The two longest-round
 methods search the available prefixes of the configured primitive from
