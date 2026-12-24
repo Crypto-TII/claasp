@@ -450,11 +450,11 @@ def _layer_coset_check(basis, n, sboxes, options):
     )
 
 
-def _coset_check(basis, columns, n, layers, options):
-    """Run the coset check on each distinct S-box layer until one succeeds."""
-    zero_structures = _reduced_echelon(
-        vector ^ _apply(columns, vector) for vector in basis.values()
-    )
+def _layer_checks(zero_structures, n, layers, options):
+    """Check each distinct S-box layer; return ``(checks, early)``.
+
+    ``early`` is the result to report at once when ``Z`` alone decides the check.
+    """
     checks: list[tuple[int, _LayerCheck]] = []
     tried = set()
     for layer in layers:
@@ -464,22 +464,36 @@ def _coset_check(basis, columns, n, layers, options):
         tried.add(sboxes)
         check = _layer_coset_check(zero_structures, n, sboxes, options)
         if check.status is CosetCheckStatus.SKIPPED or check.method == _TRIVIAL:  # decided by Z
-            return CosetCheckResult(check.status, check.codimension, None, 0, None)
+            return checks, CosetCheckResult(check.status, check.codimension, None, 0, None)
         checks.append((layer.round_number, check))
         if check.status is CosetCheckStatus.PROVEN:
             break
+    return checks, None
+
+
+def _combined_status(reported, checks):
+    """Return the overall coset-check status from the per-layer checks."""
+    if reported is not None and reported.status is CosetCheckStatus.PROVEN:
+        return CosetCheckStatus.PROVEN
+    if all(check.method == _EXHAUSTIVE for _, check in checks):
+        return CosetCheckStatus.NOT_PROVEN
+    return CosetCheckStatus.INCOMPLETE
+
+
+def _coset_check(basis, columns, n, layers, options):
+    """Run the coset check on each distinct S-box layer until one succeeds."""
+    zero_structures = _reduced_echelon(
+        vector ^ _apply(columns, vector) for vector in basis.values()
+    )
+    checks, early = _layer_checks(zero_structures, n, layers, options)
+    if early is not None:
+        return early
     evaluated = [(number, check) for number, check in checks if check.cosets_hit is not None]
     round_number, reported = max(
         evaluated, key=lambda item: item[1].cosets_hit or 0, default=(None, None)
     )
-    if reported is not None and reported.status is CosetCheckStatus.PROVEN:
-        status = CosetCheckStatus.PROVEN
-    elif all(check.method == _EXHAUSTIVE for _, check in checks):
-        status = CosetCheckStatus.NOT_PROVEN
-    else:
-        status = CosetCheckStatus.INCOMPLETE
     return CosetCheckResult(
-        status,
+        _combined_status(reported, checks),
         checks[0][1].codimension,
         reported.cosets_hit if reported is not None else None,
         sum(check.samples for _, check in checks),

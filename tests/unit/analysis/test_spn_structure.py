@@ -201,10 +201,12 @@ def test_affine_parts_compose_round_keys_constants_and_complements():
 
 
 def test_affine_parts_need_an_affine_key_schedule():
+    keyed = SpnStructure(_keyed_fixture(key_sbox=True))
     with pytest.raises(ValueError, match="not affine over GF"):
-        _ = SpnStructure(_keyed_fixture(key_sbox=True)).affine_parts
+        _ = keyed.affine_parts
+    present = SpnStructure(Present(number_of_rounds=2))
     with pytest.raises(ValueError, match="key_sbox_1: BitVectorSBox is not affine"):
-        _ = SpnStructure(Present(number_of_rounds=2)).affine_parts
+        _ = present.affine_parts
     keccak = SpnStructure(Keccak(number_of_rounds=2, word_size=4))
     assert [part.linear for part in keccak.affine_parts] == list(keccak.linear_layers)
     assert all(not part.key[0] for part in keccak.affine_parts)  # a permutation has no key

@@ -57,7 +57,8 @@ def test_rotation_equivariant_map_always_agrees_with_both_engines():
         "scalar_paired_evaluation",
     )
     assert numpy_result.round_numbers == (1, 2)
-    assert numpy_result.rotations == (1, 2, 3) and numpy_result.word_size == 4
+    assert numpy_result.rotations == (1, 2, 3)
+    assert numpy_result.word_size == 4
     for item in numpy_result.rounds:
         assert item.tested_pairs == 3 * 8
         assert item.distinguisher_found is True
@@ -80,8 +81,10 @@ def test_constant_gives_a_disagreement_bias_and_validation_keeps_its_direction()
         _toy(constant=True, rounds=1), number_of_samples=32, rotations=(1,), top=1
     )
     (candidate,) = result.rounds[0].candidates
-    assert candidate.discovery.bias == 0.5 and candidate.validation is not None
-    assert candidate.validation.bias == 0.5 and candidate.qualifies(0.01)
+    assert candidate.discovery.bias == 0.5
+    assert candidate.validation is not None
+    assert candidate.validation.bias == 0.5
+    assert candidate.qualifies(0.01)
     assert candidate.validation.hypotheses == 1
 
 
@@ -113,7 +116,8 @@ def test_partner_bits_follow_the_word_rotation():
 
 def test_bit_statistics():
     statistic = RotationalBitStatistic(12, 16, 2)
-    assert statistic.frequency == 0.75 and statistic.bias == 0.25
+    assert statistic.frequency == 0.75
+    assert statistic.bias == 0.25
     assert statistic.z_score == 2.0
     assert statistic.corrected_p_value == pytest.approx(2 * statistic.p_value)
     low, high = statistic.confidence_interval
@@ -151,10 +155,10 @@ def test_candidate_direction_must_be_preserved():
     ],
 )
 def test_invalid_arguments_are_rejected(options, match):
+    primitive = _toy(rounds=1)
+    number_of_samples = options.pop("number_of_samples", 2)
     with pytest.raises(ValueError, match=match):
-        rotational_diffusion(
-            _toy(rounds=1), number_of_samples=options.pop("number_of_samples", 2), **options
-        )
+        rotational_diffusion(primitive, number_of_samples=number_of_samples, **options)
 
 
 def test_bit_inputs_need_a_word_size():
@@ -173,10 +177,12 @@ def test_terminal_report_and_facade():
     output = StringIO()
     result.to_terminal(details=True, file=output)
     text = output.getvalue()
-    assert "Rotational diffusion" in text and "Rotational candidates — round 1" in text
+    assert "Rotational diffusion" in text
+    assert "Rotational candidates — round 1" in text
     empty = RotationalDiffusionResult(
         "toy", "state", 4, 4, (1,), 8, 0, 0, 0.01, (RotationalRoundResult(1, 4, (), None),)
     )
     output = StringIO()
     empty.to_terminal(details=True, file=output)
-    assert empty.max_absolute_biases == (0.0,) and "—" in output.getvalue()
+    assert empty.max_absolute_biases == (0.0,)
+    assert "—" in output.getvalue()

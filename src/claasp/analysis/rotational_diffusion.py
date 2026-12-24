@@ -49,7 +49,7 @@ class RotationalBitStatistic:
     def __post_init__(self) -> None:
         if self.sample_count < 1 or self.hypotheses < 1:
             raise ValueError("sample_count and hypotheses must be positive")
-        if not 0 <= self.disagreement_count <= self.sample_count:
+        if self.disagreement_count < 0 or self.disagreement_count > self.sample_count:
             raise ValueError("disagreement_count must be between zero and sample_count")
 
     @property
@@ -396,7 +396,7 @@ def _resolve_word_size(primitive, input_name, word_size, width):
 def _resolve_rotations(rotations, word_size):
     values = tuple(range(1, word_size)) if rotations is None else tuple(dict.fromkeys(rotations))
     if not values or any(
-        not isinstance(value, int) or isinstance(value, bool) or not 0 < value < word_size
+        not isinstance(value, int) or isinstance(value, bool) or value <= 0 or value >= word_size
         for value in values
     ):
         raise ValueError("rotations must be nonempty integers in 1..word_size-1")
@@ -412,7 +412,8 @@ def _check_settings(number_of_samples, validation_samples, top, seed, significan
     if (
         isinstance(significance_level, bool)
         or not isfinite(significance_level)
-        or not 0 < significance_level < 1
+        or significance_level <= 0
+        or significance_level >= 1
     ):
         raise ValueError("significance_level must be finite and strictly between zero and one")
 

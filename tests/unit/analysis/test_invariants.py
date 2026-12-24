@@ -51,7 +51,8 @@ def test_skinny_64_64_matches_bclr17():
     # 31 transitions, 16 distinct key contributions
     assert len(result.closure_dimension_per_transition) == 15
     assert result.closure_dimension_per_transition[4] == ((20, 21), 64)
-    assert result.coset_check is None and result.is_proven
+    assert result.coset_check is None
+    assert result.is_proven
 
 
 def test_midori_64_matches_bclr17():
@@ -101,7 +102,8 @@ def test_coset_check_tries_every_distinct_layer_until_one_succeeds():
     result = verify_round_constant_invariant_resistance(
         _spn([IDENTITY_SBOX, COSET_SBOX, COSET_SBOX], (0, 1, 0))
     )
-    assert result.closure_dimension == 4 and result.linear_invariant_in_every_layer
+    assert result.closure_dimension == 4
+    assert result.linear_invariant_in_every_layer
     check = result.coset_check
     assert check is not None
     assert (check.status, check.codimension, check.cosets_hit, check.round_number) == (
@@ -130,7 +132,8 @@ def test_coset_check_status_tells_whether_a_larger_budget_can_help(options, expe
         _spn([IDENTITY_SBOX] * 3, (0, 3, 0)), **options
     )
     check = result.coset_check
-    assert check is not None and check.codimension == 2
+    assert check is not None
+    assert check.codimension == 2
     assert (check.status, check.cosets_hit, check.round_number) == expected
     assert result.verdict is InvariantResistanceVerdict.NOT_PROVEN
 
@@ -138,7 +141,8 @@ def test_coset_check_status_tells_whether_a_larger_budget_can_help(options, expe
 def test_zero_constant_differences_give_no_proof():
     result = verify_round_constant_invariant_resistance(_spn([PRESENT_SBOX] * 3, (5, 5, 0)))
     assert result.closure_dimension_per_transition == (((1, 2), 0),)
-    assert result.closure_dimension == 0 and result.coset_check is None
+    assert result.closure_dimension == 0
+    assert result.coset_check is None
     assert result.verdict is InvariantResistanceVerdict.NOT_PROVEN
 
 
@@ -168,10 +172,10 @@ def test_unsupported_primitives_are_rejected(primitive, match):
     "name,value", [("seed", -1), ("max_codimension", 1.5), ("exhaustive_limit", True)]
 )
 def test_invalid_budgets_are_rejected(name, value):
+    primitive = _spn([PRESENT_SBOX] * 3, (0, 3, 0))
+    options = {name: value}
     with pytest.raises(ValueError, match=name):
-        verify_round_constant_invariant_resistance(
-            _spn([PRESENT_SBOX] * 3, (0, 3, 0)), **{name: value}
-        )
+        verify_round_constant_invariant_resistance(primitive, **options)
 
 
 @pytest.mark.parametrize(
@@ -221,7 +225,8 @@ def test_layer_checks_without_and_with_sampling():
     assert first == _layer_coset_check(
         basis, 4, sboxes, {**OPTIONS, "exhaustive_limit": 0, "seed": 7}
     )
-    assert first.method == "sampling" and first.samples <= 40 * 4
+    assert first.method == "sampling"
+    assert first.samples <= 40 * 4
 
 
 def test_terminal_report_and_facade():
@@ -231,7 +236,9 @@ def test_terminal_report_and_facade():
     output = StringIO()
     result.to_terminal(file=output)
     text = output.getvalue()
-    assert "proven_coset_check" in text and "cosets hit" in text and "1 -> 2" in text
+    assert "proven_coset_check" in text
+    assert "cosets hit" in text
+    assert "1 -> 2" in text
 
 
 def _apply_sbox_layer(point, sboxes):

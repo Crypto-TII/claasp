@@ -300,33 +300,35 @@ def _bit_size(array_type):
     return size
 
 
+def _component_dependency(component, operands, size):
+    """Return which output bits of ``component`` depend on the state."""
+    if isinstance(component, SBox):
+        width = component.output_type.unit_type.encoded_bit_size
+        assert width is not None
+        flags = tuple(
+            int(any(operands[0][start : start + width])) for start in range(0, size, width)
+        )
+        return tuple(flag for flag in flags for _ in range(width))
+    is_field_linear = isinstance(component, LinearMap) and not isinstance(
+        component.output_type.unit_type, (Bit, BinaryExtensionField)
+    )
+    if isinstance(component, _AFFINE_TYPES) and not is_field_linear:
+        return _affine(component, operands, combine=or_)
+    return (int(any(bit for operand in operands for bit in operand)),) * size
+
+
 def _data_path(graph, state):
     dependencies = {
         name: (int(name == state),) * _bit_size(array.array_type)
         for name, array in graph.input_arrays.items()
     }
     selected = set()
-    affine = _AFFINE_TYPES
     for component in graph.components:
         operands = tuple(
             tuple(dependencies[name][bit] for name, bit in operand)
             for operand in _operands(graph, component)
         )
-        size = _bit_size(component.output_type)
-        if isinstance(component, SBox):
-            width = component.output_type.unit_type.encoded_bit_size
-            assert width is not None
-            flags = tuple(
-                int(any(operands[0][start : start + width])) for start in range(0, size, width)
-            )
-            output = tuple(flag for flag in flags for _ in range(width))
-        elif isinstance(component, affine) and not (
-            isinstance(component, LinearMap)
-            and not isinstance(component.output_type.unit_type, (Bit, BinaryExtensionField))
-        ):
-            output = _affine(component, operands, combine=or_)
-        else:
-            output = (int(any(bit for operand in operands for bit in operand)),) * size
+        output = _component_dependency(component, operands, _bit_size(component.output_type))
         dependencies[component.component_id] = output
         if any(output):
             selected.add(component.component_id)
