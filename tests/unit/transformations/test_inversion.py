@@ -12,9 +12,20 @@ from claasp import (
     partial_inverse,
 )
 from claasp.catalogue import catalogue
-from claasp.components import Identity, Permutation, Shift, Xor
-from claasp.primitives import Present, Simon, Speck
+from claasp.components import (
+    BitwiseAnd,
+    Identity,
+    ModularAdd,
+    Permutation,
+    Rotate,
+    Shift,
+    VariableRotate,
+    Xor,
+)
+from claasp.graph import Selection, UnitArray
+from claasp.primitives import RC5, Present, Simon, Speck
 from claasp.primitives._catalogue_exports import load_export
+from claasp.representations.execution import TransposedBatchExecutionDriver
 from claasp.unit_types import Bit, Word
 
 PLAINTEXT = 0x6574694C
@@ -272,3 +283,88 @@ def test_inverse_retains_original_round_state_wires_without_extra_operations():
             for value in resolve_selection(part, backward.values, backward_bindings)
         )
         assert observed == expected
+
+
+def _mini_speck(number_of_rounds):
+    """Keyless Speck-shaped ARX permutation on two 4-bit words."""
+
+    graph = Primitive(
+        "mini_speck", {"state": UnitArrayType(Word(4), (2,))}, kind=PrimitiveKind.PERMUTATION
+    )
+    state = graph.graph.input("state")
+    x: UnitArray | Selection = state[0]
+    y: UnitArray | Selection = state[1]
+    for _ in range(number_of_rounds):
+        graph._builder.add_round()
+        x = graph._builder.add_component(
+            ModularAdd((graph._builder.add_component(Rotate(x, 1, "right")), y))
+        )
+        y = graph._builder.add_component(
+            Xor((graph._builder.add_component(Rotate(y, 2, "left")), x))
+        )
+        graph._builder.set_round_output(x, y)
+    graph._builder.set_output((x, y))
+    return graph
+
+
+@pytest.mark.parametrize("number_of_rounds", (1, 2))
+def test_speck_shaped_arx_rounds_invert_in_scalar_and_batch_evaluation(number_of_rounds):
+    graph = _mini_speck(number_of_rounds)
+    inverse = invert_primitive(graph).primitive
+    outputs = [graph.evaluate(value) for value in range(256)]
+
+    assert [inverse.evaluate(output) for output in outputs] == list(range(256))
+    batch = TransposedBatchExecutionDriver().evaluate(
+        inverse, {"output": tuple((output >> 4, output & 15) for output in outputs)}
+    )
+    assert batch.outputs == tuple((value >> 4, value & 15) for value in range(256))
+
+
+def _bit_permutation_graph(name):
+    graph = Primitive(name, {"state": UnitArrayType(Bit(), (8,))}, kind=PrimitiveKind.PERMUTATION)
+    graph._builder.add_round()
+    return graph, graph.graph.input("state")
+
+
+@pytest.mark.parametrize("wiring", ((2, 0, 3, 1), (2, 0, 2, 1)))
+def test_known_xor_operand_keeps_reordered_and_repeated_bit_order(wiring):
+    graph, state = _bit_permutation_graph("reordered_known_xor")
+    pack = graph._builder.pack_bits
+    nonlinear = graph._builder.add_component(
+        BitwiseAnd((pack(state[(0, 1, 2, 3)], 4), pack(state[(1, 2, 3, 0)], 4)))
+    )
+    operand = pack(graph._builder.unpack_bits(nonlinear)[wiring], 4)
+    mixed = graph._builder.add_component(Xor((operand, pack(state[(4, 5, 6, 7)], 4))))
+    graph._builder.set_output(
+        graph._builder.join(state[(0, 1, 2, 3)], graph._builder.unpack_bits(mixed))
+    )
+    inverse = invert_primitive(graph).primitive
+
+    assert all(inverse.evaluate(graph.evaluate(value)) == value for value in range(256))
+
+
+@pytest.mark.parametrize("direction", ("left", "right"))
+def test_variable_rotation_inverts_with_a_recovered_data_dependent_amount(direction):
+    graph, state = _bit_permutation_graph("triangular_variable_rotation")
+    pack = graph._builder.pack_bits
+    rotated = graph._builder.add_component(
+        VariableRotate(pack(state[(4, 5, 6, 7)], 4), pack(state[(2, 0, 3, 1)], 4), direction)
+    )
+    graph._builder.set_output(
+        graph._builder.join(state[(0, 1, 2, 3)], graph._builder.unpack_bits(rotated))
+    )
+    inverse = invert_primitive(graph).primitive
+
+    assert all(inverse.evaluate(graph.evaluate(value)) == value for value in range(256))
+
+
+def test_rc5_inverse_uses_the_known_rotation_amounts():
+    primitive = RC5(number_of_rounds=4)
+    inverse = invert_primitive(primitive, "plaintext").primitive
+    random_source = random.Random(20261122)
+
+    assert tuple(inverse.graph.input_arrays) == ("output", "key")
+    for _ in range(8):
+        key, plaintext = random_source.getrandbits(64), random_source.getrandbits(32)
+        ciphertext = primitive.evaluate(key=key, plaintext=plaintext)
+        assert inverse.evaluate(output=ciphertext, key=key) == plaintext

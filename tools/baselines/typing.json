@@ -280,126 +280,126 @@
     {
       "code": "list-item",
       "column": 23,
-      "line": 287,
+      "line": 291,
       "message": "List item 0 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "list-item",
       "column": 27,
-      "line": 287,
+      "line": 291,
       "message": "List item 1 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "list-item",
       "column": 31,
-      "line": 287,
+      "line": 291,
       "message": "List item 2 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "list-item",
       "column": 35,
-      "line": 287,
+      "line": 291,
       "message": "List item 3 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "union-attr",
       "column": 16,
-      "line": 380,
+      "line": 384,
       "message": "Item \"Selection\" of \"UnitArray | Selection\" has no attribute \"select_all\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 24,
-      "line": 419,
+      "line": 423,
       "message": "Incompatible types in assignment (expression has type \"tuple[Selection, ...]\", variable has type \"tuple[Selection, Selection]\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 21,
-      "line": 423,
+      "line": 427,
       "message": "Incompatible types in assignment (expression has type \"tuple[UnitArray, ...]\", variable has type \"tuple[UnitArray]\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 61,
-      "line": 429,
+      "line": 433,
       "message": "Argument 1 to \"BitwiseAnd\" has incompatible type \"tuple[UnitArray]\"; expected \"Iterable[Selection]\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 19,
-      "line": 451,
+      "line": 455,
       "message": "Incompatible types in assignment (expression has type \"type[VariableRotate] | type[VariableShift]\", variable has type \"type[Rotate] | type[Shift]\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 31,
-      "line": 455,
+      "line": 459,
       "message": "Argument 2 to \"Rotate\" has incompatible type \"UnitArray\"; expected \"int\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 31,
-      "line": 455,
+      "line": 459,
       "message": "Argument 2 to \"Shift\" has incompatible type \"UnitArray\"; expected \"int\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 22,
-      "line": 661,
+      "line": 665,
       "message": "Incompatible types in assignment (expression has type \"UnitArray\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "var-annotated",
       "column": 13,
-      "line": 686,
+      "line": 690,
       "message": "Need type annotation for \"outputs\" (hint: \"outputs: list[<type>] = ...\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 32,
-      "line": 696,
+      "line": 700,
       "message": "Incompatible types in assignment (expression has type \"UnitArray\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 37,
-      "line": 699,
+      "line": 703,
       "message": "Argument 1 to \"BitwiseAnd\" has incompatible type \"tuple[UnitArray, ...]\"; expected \"Iterable[Selection]\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 36,
-      "line": 709,
+      "line": 713,
       "message": "Incompatible types in assignment (expression has type \"UnitArray\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 21,
-      "line": 720,
+      "line": 724,
       "message": "Incompatible types in assignment (expression has type \"UnitArray | Selection\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 18,
-      "line": 721,
+      "line": 725,
       "message": "Incompatible types in assignment (expression has type \"Selection\", variable has type \"UnitArray\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
@@ -5026,21 +5026,21 @@
     {
       "code": "dict-item",
       "column": 16,
-      "line": 138,
+      "line": 149,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection | Sequence[UnitArray | Selection]\"",
       "path": "tests/unit/transformations/test_inversion.py"
     },
     {
       "code": "dict-item",
       "column": 16,
-      "line": 159,
+      "line": 170,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection | Sequence[UnitArray | Selection]\"",
       "path": "tests/unit/transformations/test_inversion.py"
     },
     {
       "code": "dict-item",
       "column": 20,
-      "line": 231,
+      "line": 242,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection | Sequence[UnitArray | Selection]\"",
       "path": "tests/unit/transformations/test_inversion.py"
     },
