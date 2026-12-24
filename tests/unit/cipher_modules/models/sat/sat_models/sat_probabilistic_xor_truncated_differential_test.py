@@ -22,6 +22,27 @@ from claasp.ciphers.permutations.chacha_permutation import ROUND_MODE_HALF, Chac
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE
 
 
+def _assert_model_finds_the_trail(model, fixed_values, output_id, output_value):
+    """
+    Check that ``model`` has a trail of weight 8 whose ``output_id`` is ``output_value`` (``?`` for an unknown bit).
+
+    Several trails have weight 8, and which one a search returns depends on the SAT solver and its version, so the
+    output is fixed to the expected value, instead of comparing it with the output of the trail the search returned.
+    """
+    fixed_output = set_fixed_variables(
+        component_id=output_id,
+        constraint_type="equal",
+        bit_positions=range(len(output_value)),
+        bit_values=[2 if bit == "?" else int(bit) for bit in output_value],
+    )
+    trail = model.find_one_xor_probabilistic_truncated_differential_trail_with_fixed_weight(
+        weight=8, fixed_values=fixed_values + [fixed_output], solver_name=solvers.CRYPTOMINISAT_EXT
+    )
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 8
+    assert trail["components_values"][output_id]["value"] == output_value
+
+
 def test_differential_truncated_in_single_key_scenario_speck3264():
     """
     This test is checking the resulting probability after combining two differentials, one regular and one truncated.
@@ -120,8 +141,16 @@ def test_find_one_xor_probabilistic_truncated_differential_trail_with_fixed_weig
         weight=8,
         fixed_values=[intermediate_output_1_12, key, plaintext],
         number_of_unknowns_per_component={"cipher_output_3_12": 31},
+        solver_name=solvers.CRYPTOMINISAT_EXT,
     )
-    assert trail["components_values"]["cipher_output_3_12"]["value"] == "????????00000000????????000000?1"
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 8
+    _assert_model_finds_the_trail(
+        sat_heterogeneous_model,
+        [intermediate_output_1_12, key, plaintext],
+        "cipher_output_3_12",
+        "????????00000000????????000000?1",
+    )
 
 
 def test_find_one_xor_probabilistic_truncated_differential_trail_with_fixed_weight_5_rounds():
@@ -194,9 +223,17 @@ def test_find_one_xor_probabilistic_truncated_differential_trail_with_fixed_weig
         weight=8,
         fixed_values=[intermediate_output_1_12, key, plaintext],
         number_of_unknowns_per_component={"cipher_output_4_12": 31},
+        solver_name=solvers.CRYPTOMINISAT_EXT,
     )
 
-    assert trail["components_values"]["cipher_output_4_12"]["value"] == "???????????????0????????????????"
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 8
+    _assert_model_finds_the_trail(
+        sat_heterogeneous_model,
+        [intermediate_output_1_12, key, plaintext],
+        "cipher_output_4_12",
+        "???????????????0????????????????",
+    )
 
 
 def test_find_lowest_xor_probabilistic_truncated_differential_trail_with_fixed_weight_5_rounds():
@@ -268,7 +305,14 @@ def test_find_lowest_xor_probabilistic_truncated_differential_trail_with_fixed_w
         fixed_values=[intermediate_output_1_12, key, plaintext], solver_name=solvers.CRYPTOMINISAT_EXT
     )
 
-    assert trail["components_values"]["cipher_output_4_12"]["value"] == "???????????????0????????????????"
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 8
+    _assert_model_finds_the_trail(
+        sat_heterogeneous_model,
+        [intermediate_output_1_12, key, plaintext],
+        "cipher_output_4_12",
+        "???????????????0????????????????",
+    )
 
 
 def test_wrong_fixed_variables_assignment():

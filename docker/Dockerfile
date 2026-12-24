@@ -73,7 +73,7 @@ ENV SOPLEX_HOME="/opt/soplex-release-716/build"
 # ("write jobserver: Bad file descriptor"), so LTO is turned off there. Native builds are unchanged.
 ARG BUILDPLATFORM
 ARG TARGETPLATFORM
-RUN wget https://github.com/ERGO-Code/HiGHS/releases/download/v1.15.1/source-archive.tar.gz \
+RUN wget https://github.com/ERGO-Code/HiGHS/releases/download/v1.16.1/source-archive.tar.gz \
     && tar -xf source-archive.tar.gz \
     && rm source-archive.tar.gz \
     && cd HiGHS \
@@ -150,7 +150,7 @@ RUN cd /opt/sts-2.1.2/sts-2.1.2 \
 
 
 # Installing Minizinc
-# No official Linux arm64 bundle exists for 2.9.4, so on arm64 we build from source
+# No official Linux arm64 bundle exists, so on arm64 we build from source (still 2.9.4)
 # and install under /MiniZinc to keep all downstream path references identical.
 RUN if [ "$TARGETARCH" = "arm64" ]; then \
         wget https://github.com/MiniZinc/libminizinc/archive/refs/tags/2.9.4.tar.gz \
@@ -161,10 +161,10 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
         && cmake --install libminizinc-2.9.4/build \
         && rm -rf libminizinc-2.9.4; \
     else \
-        wget https://github.com/MiniZinc/MiniZincIDE/releases/download/2.9.4/MiniZincIDE-2.9.4-bundle-linux-x86_64.tgz \
-        && tar -xf MiniZincIDE-2.9.4-bundle-linux-x86_64.tgz \
-        && mv MiniZincIDE-2.9.4-bundle-linux-x86_64 /MiniZinc \
-        && rm MiniZincIDE-2.9.4-bundle-linux-x86_64.tgz; \
+        wget https://github.com/MiniZinc/MiniZincIDE/releases/download/2.11.1/MiniZincIDE-2.11.1-x86_64-linux-gnu.tgz \
+        && tar -xf MiniZincIDE-2.11.1-x86_64-linux-gnu.tgz \
+        && mv MiniZincIDE-2.11.1-x86_64-linux-gnu /MiniZinc \
+        && rm MiniZincIDE-2.11.1-x86_64-linux-gnu.tgz; \
     fi
 
 # Copy all MiniZinc components to system locations
@@ -266,25 +266,29 @@ RUN mkdir -p /usr/local/share/minizinc/solvers \
   '}' > /usr/local/share/minizinc/solvers/cp-sat.msc
 
 # Installing CryptoMiniSat
-RUN wget https://github.com/msoos/cryptominisat/archive/refs/tags/release/v5.14.7.tar.gz \
-    && tar -xf v5.14.7.tar.gz \
-    && rm v5.14.7.tar.gz \
-    && cd cryptominisat-release-v5.14.7 \
+RUN wget https://github.com/msoos/cryptominisat/archive/refs/tags/release/v5.19.0.tar.gz \
+    && tar -xf v5.19.0.tar.gz \
+    && rm v5.19.0.tar.gz \
+    && cd cryptominisat-release-v5.19.0 \
     && cmake -DENABLE_TESTING=OFF -DIPASIR=ON -B build -S . \
     && cmake --build build
 
-ENV PATH="/opt/cryptominisat-release-v5.14.7/build/:${PATH}"
+ENV PATH="/opt/cryptominisat-release-v5.19.0/build/:${PATH}"
+
+# Installing pycryptosat (the CryptoMiniSat Python module, used by claasp and by the Sage SAT interface) with the
+# same version, instead of 5.8.0 of the python3-cryptominisat package
+RUN sage -pip install pycryptosat==5.19.0
 
 # Installing Kissat
-RUN wget https://github.com/arminbiere/kissat/archive/refs/tags/rel-4.0.4.tar.gz \
-    && tar -xf rel-4.0.4.tar.gz \
-    && rm rel-4.0.4.tar.gz \
-    && cd kissat-rel-4.0.4/ \
+RUN wget https://github.com/arminbiere/kissat/archive/refs/tags/rel-4.0.5.tar.gz \
+    && tar -xf rel-4.0.5.tar.gz \
+    && rm rel-4.0.5.tar.gz \
+    && cd kissat-rel-4.0.5/ \
     && ./configure \
     && cd build/ \
     && make
 
-ENV PATH="/opt/kissat-rel-4.0.4/build/:${PATH}"
+ENV PATH="/opt/kissat-rel-4.0.5/build/:${PATH}"
 
 # Installing Parkissat
 RUN wget -O parkissat.tar.gz https://github.com/songfu1983/ParKissat-RS/archive/refs/heads/master.tar.gz \
@@ -342,15 +346,15 @@ RUN cd espresso-logic-1.1 \
 ENV PATH="/opt/espresso-logic-1.1/bin:${PATH}"
 
 # Installing Cadical
-RUN wget https://github.com/arminbiere/cadical/archive/refs/tags/rel-1.5.3.tar.gz \
-    && tar -xf rel-1.5.3.tar.gz \
-    && rm rel-1.5.3.tar.gz
+RUN wget https://github.com/arminbiere/cadical/archive/refs/tags/rel-3.1.1.tar.gz \
+    && tar -xf rel-3.1.1.tar.gz \
+    && rm rel-3.1.1.tar.gz
 
-RUN cd cadical-rel-1.5.3 \
+RUN cd cadical-rel-3.1.1 \
     && ./configure \
     && make
 
-ENV PATH="/opt/cadical-rel-1.5.3/build:${PATH}"
+ENV PATH="/opt/cadical-rel-3.1.1/build:${PATH}"
 
 # Installing Yices
 # The build output directory name is derived from the host triple (e.g.
@@ -433,6 +437,14 @@ RUN printf '%s\n' \
 # Gecode binaries and MiniZinc definitions when the image has none installed.
 COPY docker/install_gecode.sh /usr/local/bin/install-gecode
 RUN bash /usr/local/bin/install-gecode
+
+# Installing z3 5.5.0 (the default SMT solver) on amd64 in /usr/local/bin, before the z3 4.8.12 package in the PATH.
+# z3 5 needs CMake 3.26 to build, newer than the one of Ubuntu 22.04, so the executable comes from the official
+# z3-solver wheel. arm64 keeps the package: the arm64 wheel needs glibc 2.38, newer than the one of Ubuntu 22.04.
+RUN if [ "$TARGETARCH" != "arm64" ]; then \
+        sage -pip install z3-solver==5.5.0.0 \
+        && z3 --version | grep -q "5.5.0"; \
+    fi
 
 
 FROM claasp-base AS claasp-lib
