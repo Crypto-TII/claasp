@@ -130,5 +130,6 @@ def test_decoded_trail_is_rechecked_independently():
 )
 def test_tampered_assignments_are_rejected(name, value, message):
     assignment = {**TOY_SPECK_ASSIGNMENT, name: value}
+    model = _toy_model()
     with pytest.raises(ValueError, match=message):
-        _toy_model().decode_trail(assignment)
+        model.decode_trail(assignment)

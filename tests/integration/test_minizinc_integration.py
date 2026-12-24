@@ -1063,7 +1063,8 @@ def test_minizinc_tdlt_search_decodes_a_checked_optimum():
     )
     assert result.require_complete().weight == Fraction(2)
     (middle,) = result.trail.middle
-    assert middle.component_id == "modular_add_1_1" and middle.is_possible
+    assert middle.component_id == "modular_add_1_1"
+    assert middle.is_possible
 
 
 def test_minizinc_tdlt_search_tries_every_prefix():
