@@ -111,3 +111,17 @@ def test_slice_preserves_structural_bindings_and_complete_composite_scopes():
     assert tuple(binding.kind.value for binding in derived.graph.bindings) == ("join",)
     assert tuple(scope.path for scope in derived.graph.scopes) == ("block",)
     assert derived.evaluate(1, 0) == primitive.evaluate(1, 0) == 2
+
+
+def test_round_slices_of_a_tweakable_cipher_keep_the_tweak_input():
+    from claasp.primitives import Threefish
+
+    primitive = Threefish(number_of_rounds=8)
+    inputs = {"plaintext": (1, 2, 3, 4), "key": (5, 6, 7, 8), "tweak": (9, 10)}
+    expected = primitive.evaluate(inputs)
+    prefix = slice_rounds(primitive, 0, 2).primitive
+    suffix = slice_rounds(primitive, 3, len(primitive.graph.rounds) - 1).primitive
+
+    assert tuple(suffix.graph.input_arrays) == ("state", "key", "tweak")
+    state = prefix.evaluate(inputs)
+    assert suffix.evaluate(state=state, key=inputs["key"], tweak=inputs["tweak"]) == expected

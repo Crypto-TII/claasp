@@ -11,7 +11,9 @@ Characteristic validation
 
 Search and enumeration check the solver constraints, then call the SAT
 model's ``decode()`` to independently recompute local signed coefficients
-before returning a trail. This is
+before returning a trail. The checks are the same for ``backend="sat"``
+(Kissat), ``backend="smt"`` (Z3) and an explicit ``solver=``, since all of
+them solve the same CNF model. This is
 validation of the represented expansion; it does not make a signed trail
 coefficient an ordinary differential probability.
 

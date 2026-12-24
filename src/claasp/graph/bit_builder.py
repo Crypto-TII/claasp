@@ -211,9 +211,11 @@ def set_2d_array_element_from_1d_array_index(index, values, element, width):
 
 
 def get_input_bit_positions_latin_dances(component, word_size=32):
+    # A state word that is still a selection of a primitive input keeps its own
+    # bit positions, whatever the input is called; component outputs start at 0.
     return (
         component.input_bit_positions
-        if component.id == INPUT_PLAINTEXT
+        if isinstance(component, BitState)
         else [list(range(word_size))]
     )
 
@@ -235,7 +237,9 @@ def add_intermediate_output_component_latin_dances_permutations(
     for row in primitive.state_of_components:
         for component in row:
             ids.append(component.id if isinstance(component.id, str) else component.id[0])
-            positions.append(list(range(primitive.WORD_SIZE)))
+            positions.append(
+                get_input_bit_positions_latin_dances(component, primitive.WORD_SIZE)[0]
+            )
     method = (
         primitive.add_primitive_output_component
         if round_index == number_of_rounds - 1

@@ -3258,13 +3258,13 @@ class WordwiseImpossibleCPModel:
         return self._sat_model.decode_trail(assignment)
 
 
-class SpeckSemiDeterministicTruncatedCPModel:
+class SpeckWindowedProbabilisticTruncatedCPModel:
     """Assemble recovered look-ahead-window Speck trails as MiniZinc.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckSemiDeterministicTruncatedCPModel(
+        >>> model = SpeckWindowedProbabilisticTruncatedCPModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -3276,8 +3276,8 @@ class SpeckSemiDeterministicTruncatedCPModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.CP,
-        "SpeckSemiDeterministicTruncatedCPModel",
-        "semi_deterministic_truncated_xor",
+        "SpeckWindowedProbabilisticTruncatedCPModel",
+        "windowed_probabilistic_truncated_xor",
         "exact MiniZinc translation of the recovered look-ahead-window Speck model",
         "Mechanical MiniZinc lowering; the nested modular-add declaration retains the unresolved source status.",
     )
@@ -3286,10 +3286,10 @@ class SpeckSemiDeterministicTruncatedCPModel:
         self, primitive, input_pattern, output_pattern, *, maximum_scaled_weight=None
     ) -> None:
         from claasp.representations.constraints.sat.trails import (
-            SpeckSemiDeterministicTruncatedSATModel,
+            SpeckWindowedProbabilisticTruncatedSATModel,
         )
 
-        self._sat_model = SpeckSemiDeterministicTruncatedSATModel(
+        self._sat_model = SpeckWindowedProbabilisticTruncatedSATModel(
             primitive,
             input_pattern,
             output_pattern,
@@ -3322,13 +3322,13 @@ class SpeckSemiDeterministicTruncatedCPModel:
         return self._sat_model.decode_trail(assignment)
 
 
-class WordSemiDeterministicXorDifferentialLinearCPModel:
-    """Assemble semi-deterministic differential-linear trails as MiniZinc.
+class WordWindowedProbabilisticXorDifferentialLinearCPModel:
+    """Assemble windowed probabilistic differential-linear trails as MiniZinc.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = WordSemiDeterministicXorDifferentialLinearCPModel(
+        >>> model = WordWindowedProbabilisticXorDifferentialLinearCPModel(
         ...     Speck(number_of_rounds=3), prefix_rounds=1, middle_rounds=1,
         ...     differential_maximum_weight=16,
         ...     middle_maximum_scaled_weight=None,
@@ -3341,9 +3341,9 @@ class WordSemiDeterministicXorDifferentialLinearCPModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.CP,
-        "WordSemiDeterministicXorDifferentialLinearCPModel",
+        "WordWindowedProbabilisticXorDifferentialLinearCPModel",
         "differential_linear",
-        "exact MiniZinc translation of the recovered semi-deterministic composition",
+        "exact MiniZinc translation of the recovered windowed probabilistic truncated composition",
         "Mechanical MiniZinc lowering; the nested middle relation retains the unresolved source status.",
     )
 
@@ -3360,10 +3360,10 @@ class WordSemiDeterministicXorDifferentialLinearCPModel:
         output_mask=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import (
-            WordSemiDeterministicXorDifferentialLinearSATModel,
+            WordWindowedProbabilisticXorDifferentialLinearSATModel,
         )
 
-        self._sat_model = WordSemiDeterministicXorDifferentialLinearSATModel(
+        self._sat_model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
             primitive,
             prefix_rounds=prefix_rounds,
             middle_rounds=middle_rounds,
