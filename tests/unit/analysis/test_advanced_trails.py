@@ -54,7 +54,6 @@ def test_sbox_boomerang_transition_reports_unsupported_and_unsolved_queries():
     primitive = ToySPN1(number_of_rounds=1)
     with pytest.raises(NotImplementedError, match="bijective bit-vector S-box"):
         find_sbox_boomerang_transition(primitive, "round_0_key_add")
+    solver = _UnsatisfiedSolver()
     with pytest.raises(RuntimeError, match="returned unsatisfiable"):
-        find_sbox_boomerang_transition(
-            primitive, "round_0_sbox_0", table="ebct", solver=_UnsatisfiedSolver()
-        )
+        find_sbox_boomerang_transition(primitive, "round_0_sbox_0", table="ebct", solver=solver)

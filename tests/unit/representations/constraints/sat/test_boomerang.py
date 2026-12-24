@@ -123,8 +123,9 @@ def test_sbox_switch_layer_covers_the_state_and_excludes_zero_bct_entries():
     )
     assert formula.provenance.count("bct_round_1_sbox_0") == zero
     assert "nonzero_boomerang_output" in formula.provenance
+    all_false = dict.fromkeys(formula.variables, False)
     with pytest.raises(ValueError, match="invalid boomerang SAT witness"):
-        model.decode(dict.fromkeys(formula.variables, False))
+        model.decode(all_false)
 
 
 def test_sbox_switch_layer_rejects_unsupported_selections():
@@ -145,8 +146,9 @@ def test_sbox_switch_layer_rejects_unsupported_selections():
         SBoxBoomerangSATModel(primitive, components=("round_1_key_add",))
     with pytest.raises(NotImplementedError, match="full-state layer"):
         SBoxBoomerangSATModel(primitive, components="round_1_sbox_0")
+    model = SBoxBoomerangSATModel(primitive, switch_round=1)
     with pytest.raises(ValueError, match="nonnegative integer"):
-        SBoxBoomerangSATModel(primitive, switch_round=1).cnf_formula(maximum_weight=-1)
+        model.cnf_formula(maximum_weight=-1)
     assert has_sbox_switch_layer(primitive, components="round_1_sbox_0")
     assert not has_sbox_switch_layer(primitive, components="round_1_key_add")
     assert not has_sbox_switch_layer(primitive, switch_round=5)

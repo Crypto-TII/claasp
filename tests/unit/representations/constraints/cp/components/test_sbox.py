@@ -31,15 +31,17 @@ def test_switch_table_columns_follow_the_retained_differences(table, columns):
 
 
 def test_switch_table_rejects_unretained_or_invalid_differences():
+    sbox = _sbox()
+    not_an_sbox = object()
     with pytest.raises(ValueError, match="not retained by the bct table"):
-        SBoxBoomerangCPModel(_sbox(), upper_output_difference=1)
+        SBoxBoomerangCPModel(sbox, upper_output_difference=1)
     with pytest.raises(ValueError, match="one of bct"):
-        SBoxBoomerangCPModel(_sbox(), table="xbct")
+        SBoxBoomerangCPModel(sbox, table="xbct")
     with pytest.raises(ValueError, match="fit the S-box width"):
-        SBoxBoomerangCPModel(_sbox(), table="lbct", lower_input_difference=8)
+        SBoxBoomerangCPModel(sbox, table="lbct", lower_input_difference=8)
     with pytest.raises(TypeError, match="BitVectorSBox"):
-        SBoxBoomerangCPModel(object())
-    model = SBoxBoomerangCPModel(_sbox(), table="lbct")
+        SBoxBoomerangCPModel(not_an_sbox)
+    model = SBoxBoomerangCPModel(sbox, table="lbct")
     with pytest.raises(ValueError, match="invalid boomerang table count"):
         model.decode(
             {

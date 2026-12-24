@@ -89,7 +89,8 @@ def test_portable_backend_preserves_restricted_boomerang_search():
     assert candidate.trail is not None and candidate.trail.model_complete
     result = analysis.find_lowest_weight_trail(solver=driver)
     assert result.status is BoomerangSearchStatus.SATISFIABLE
-    assert result.is_optimal and result.trail is not None
+    assert result.is_optimal
+    assert result.trail is not None
     assert result.trail.model_complete
 
 
@@ -100,7 +101,8 @@ def test_sbox_switch_search_returns_exact_bct_entries_and_proves_the_outer_minim
     result = primitive.analysis.find_lowest_weight_boomerang_trail(
         switch_round=1, solver=Z3Solver(timeout_seconds=30)
     )
-    assert result.status is BoomerangSearchStatus.SATISFIABLE and result.is_optimal
+    assert result.status is BoomerangSearchStatus.SATISFIABLE
+    assert result.is_optimal
     trail = result.trail
     assert trail.outer_weight == trail.upper.total_weight + trail.lower.total_weight == 2
     assert trail.total_weight == 2 * trail.outer_weight + trail.switch_weight

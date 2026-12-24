@@ -308,12 +308,12 @@ class BoomerangSATModel:
                 self.upper,
                 nonzero_input=self.input_name,
                 n_window=upper_window,
-                fixed_input_differences={name: 0 for name in self.upper.graph.secret_inputs}
+                fixed_input_differences=dict.fromkeys(self.upper.graph.secret_inputs, 0)
                 | ({self.input_name: input_difference} if input_difference is not None else {}),
             ),
             WordXorDifferentialSATModel(
                 self.lower,
-                fixed_input_differences={name: 0 for name in self.lower.graph.secret_inputs},
+                fixed_input_differences=dict.fromkeys(self.lower.graph.secret_inputs, 0),
                 output_difference=output_difference,
                 n_window=lower_window,
             ),
@@ -621,12 +621,12 @@ class SBoxBoomerangSATModel:
                 self.upper,
                 nonzero_input=self.input_name,
                 n_window=upper_window,
-                fixed_input_differences={name: 0 for name in self.upper.graph.secret_inputs}
+                fixed_input_differences=dict.fromkeys(self.upper.graph.secret_inputs, 0)
                 | ({self.input_name: input_difference} if input_difference is not None else {}),
             ),
             WordXorDifferentialSATModel(
                 self.lower,
-                fixed_input_differences={name: 0 for name in self.lower.graph.secret_inputs},
+                fixed_input_differences=dict.fromkeys(self.lower.graph.secret_inputs, 0),
                 output_difference=output_difference,
                 n_window=lower_window,
             ),
@@ -699,31 +699,41 @@ def _excluding_clause(bits, values, width):
 def _switch_sboxes(graph, public, switch_round, components):
     """Return the selected data-dependent S-boxes of one switch layer."""
     if components is None:
-        if switch_round is None:
-            switch_round = len(graph.rounds) // 2
-        if (
-            not isinstance(switch_round, int)
-            or isinstance(switch_round, bool)
-            or not 0 <= switch_round < len(graph.rounds)
-        ):
-            raise ValueError("switch_round must name a zero-based round")
-        tainted = _tainted_components(graph, public)
-        selected = [
-            c
-            for c in graph.rounds[switch_round].components
-            if isinstance(c, BitVectorSBox) and c.component_id in tainted
-        ]
+        selected = _round_switch_sboxes(graph, public, switch_round)
     elif switch_round is not None:
         raise ValueError("choose components or switch_round, not both")
     else:
-        names = (components,) if isinstance(components, str) else tuple(components)
-        by_id = {c.component_id: c for c in graph.components}
-        if not names or len(set(names)) != len(names) or any(n not in by_id for n in names):
-            raise ValueError("choose distinct S-box component IDs")
-        selected = [by_id[name] for name in names]
+        selected = _named_switch_sboxes(graph, components)
     if not selected or not all(isinstance(c, BitVectorSBox) for c in selected):
         raise NotImplementedError("the S-box switch layer needs bit-vector S-boxes")
     return selected
+
+
+def _round_switch_sboxes(graph, public, switch_round):
+    """Return the data-dependent S-boxes of one zero-based round."""
+    if switch_round is None:
+        switch_round = len(graph.rounds) // 2
+    if (
+        not isinstance(switch_round, int)
+        or isinstance(switch_round, bool)
+        or not 0 <= switch_round < len(graph.rounds)
+    ):
+        raise ValueError("switch_round must name a zero-based round")
+    tainted = _tainted_components(graph, public)
+    return [
+        c
+        for c in graph.rounds[switch_round].components
+        if isinstance(c, BitVectorSBox) and c.component_id in tainted
+    ]
+
+
+def _named_switch_sboxes(graph, components):
+    """Return the components named by one ID or a sequence of distinct IDs."""
+    names = (components,) if isinstance(components, str) else tuple(components)
+    by_id = {c.component_id: c for c in graph.components}
+    if not names or len(set(names)) != len(names) or any(n not in by_id for n in names):
+        raise ValueError("choose distinct S-box component IDs")
+    return [by_id[name] for name in names]
 
 
 def has_sbox_switch_layer(primitive, switch_round=None, components=None):

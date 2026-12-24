@@ -57,10 +57,10 @@ def test_extended_entries_refine_the_bct_and_reject_invalid_input():
         semantics.connectivity(1, 1, lower_input_difference=8)
     with pytest.raises(ValueError):
         semantics.switch_counts("xbct")
+    difference = XorDifference(1, 3)
+    narrow = XorDifference(1, 2)
     with pytest.raises(ValueError, match="equal widths"):
-        BoomerangConnectivity(
-            XorDifference(1, 3), XorDifference(1, 3), 1, upper_output_difference=XorDifference(1, 2)
-        )
+        BoomerangConnectivity(difference, difference, 1, upper_output_difference=narrow)
     entry = BoomerangConnectivity(
         XorDifference(1, 3),
         XorDifference(1, 3),
