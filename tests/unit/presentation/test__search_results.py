@@ -42,15 +42,15 @@ from claasp.representations.constraints.sat.partitioned_differential import (
 )
 from claasp.representations.constraints.sat.trails import (
     AutomaticWordImpossibleSATResult,
-    SemiDeterministicModularAddTransition,
     SharedDifferencePairedSATTrail,
     SharedDifferencePairedXorDifferentialLinearSATTrail,
-    SpeckSemiDeterministicTruncatedTrail,
+    SpeckWindowedProbabilisticTruncatedTrail,
+    WindowedProbabilisticTruncatedModularAddTransition,
     WordDeterministicTruncatedCharacteristic,
     WordDeterministicTruncatedEnumeration,
     WordDeterministicXorDifferentialLinearSATTrail,
     WordImpossibleSATTrail,
-    WordSemiDeterministicXorDifferentialLinearSATTrail,
+    WordWindowedProbabilisticXorDifferentialLinearSATTrail,
     WordwiseDeterministicTruncatedCharacteristic,
     WordwiseImpossibleMiddle,
     WordwiseImpossibleSATTrail,
@@ -166,15 +166,19 @@ def _fixtures():
             BoomerangConnectivity(XorDifference(1, 2), XorDifference(2, 2), 2), 0, "fixture", ()
         ),
         "probabilistic": probabilistic,
-        "semideterministic": SpeckSemiDeterministicTruncatedTrail(zero, zero, ()),
+        "windowed_probabilistic_truncated": SpeckWindowedProbabilisticTruncatedTrail(
+            zero, zero, ()
+        ),
         "differential_linear": composed,
         "differential_linear_search": XorDifferentialLinearSearchResult(
             composed, (1, 1, 1), Fraction(1, 256), ((1, 1, 1),), True
         ),
-        "semideterministic_linear": WordSemiDeterministicXorDifferentialLinearSATTrail(
+        "windowed_probabilistic_linear": WordWindowedProbabilisticXorDifferentialLinearSATTrail(
             differential,
-            SpeckSemiDeterministicTruncatedTrail(
-                zero, zero, (SemiDeterministicModularAddTransition(zero, zero, zero, 41),)
+            SpeckWindowedProbabilisticTruncatedTrail(
+                zero,
+                zero,
+                (WindowedProbabilisticTruncatedModularAddTransition(zero, zero, zero, 41),),
             ),
             linear,
         ),
@@ -310,7 +314,7 @@ def test_model_objectives_are_not_interchanged():
     assert list(_series(samples["boomerang"]).values()) == [(2.0, 2.0), (0.25,)]
     assert list(_series(samples["cp_add_boomerang"]).values()) == [(4.0, 1.0, 4.0)]
     assert list(_series(samples["probabilistic"]).values()) == [(1.41,), (1.41,)]
-    assert list(_series(samples["semideterministic_linear"]).values()) == [(2.0, 6.0), (0.41,)]
+    assert list(_series(samples["windowed_probabilistic_linear"]).values()) == [(2.0, 6.0), (0.41,)]
 
 
 def test_signed_factors_and_partial_sums_preserve_negative_values():

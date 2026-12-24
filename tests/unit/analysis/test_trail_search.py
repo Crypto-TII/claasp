@@ -265,3 +265,20 @@ def test_an_undecided_first_query_is_not_read_as_no_characteristic():
     solver = _UndecidedSolver()
     with pytest.raises(SolverInconclusiveError, match="nonzero characteristic"):
         analysis.find_optimal_trail(backend="sat", solver=solver)
+
+
+def test_multi_operand_modular_addition_is_rejected_instead_of_reassociated():
+    from claasp import Primitive, UnitArrayType
+    from claasp.analysis.trail_search import TrailSearchCapabilityError
+    from claasp.components import ModularAdd
+    from claasp.unit_types import Word
+
+    primitive = Primitive("three_operand_addition", {"state": UnitArrayType(Word(4), (3,))})
+    state = primitive.graph.input("state")
+    primitive._builder.add_round()
+    primitive._builder.set_output(
+        primitive._builder.add_component(ModularAdd((state[0], state[1], state[2])))
+    )
+
+    with pytest.raises(TrailSearchCapabilityError, match="arity 3"):
+        require_word_sat_capability(primitive, TrailKind.XOR_DIFFERENTIAL)

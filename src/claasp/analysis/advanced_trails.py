@@ -142,14 +142,14 @@ def propagate_truncated_xor_difference(primitive, input_pattern):
     return TruncatedPropagationResult(tuple(boundaries), primitive.family_name)
 
 
-def find_probabilistic_truncated_xor_differential(
+def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
     primitive, input_pattern, output_pattern, *, solver=None
 ):
     """Optimize the migrated counter-based Speck truncated model.
 
     EXAMPLES::
 
-        >>> callable(find_probabilistic_truncated_xor_differential)
+        >>> callable(find_lowest_weight_probabilistic_truncated_xor_differential_trail)
         True
     """
 
