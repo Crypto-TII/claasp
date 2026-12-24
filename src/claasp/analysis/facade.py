@@ -20,6 +20,15 @@ from claasp.representations.constraints.sat.encoding import (
 from claasp.semantics.cryptanalysis import TrailKind, TrailSearchResult
 
 
+def _selected_option(options, value, label):
+    """Return the member of the enum ``options`` named by ``value``, or explain the choices."""
+    try:
+        return options(value)
+    except (TypeError, ValueError) as error:
+        supported = ", ".join(item.value for item in options)
+        raise ValueError(f"unsupported {label} {value!r}; choose one of {supported}") from error
+
+
 class TrailSearchBackend(str, Enum):
     """High-level trail-search implementation selected by advanced callers.
 
@@ -592,7 +601,8 @@ class Analysis:
             timeout_seconds=timeout_seconds,
         )
 
-    def find_optimal_trail(  # NOSONAR: the public v5 facade keeps flat keyword options
+    # The public v5 facade keeps flat keyword options, so only S107 is waived here.
+    def find_optimal_trail(  # NOSONAR(S107)
         self,
         kind: TrailKind | str = TrailKind.XOR_DIFFERENTIAL,
         *,
@@ -678,30 +688,9 @@ class Analysis:
             True
         """
 
-        try:
-            selected_kind = kind if isinstance(kind, TrailKind) else TrailKind(kind)
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailKind)
-            raise ValueError(
-                f"unsupported trail kind {kind!r}; choose one of {supported}"
-            ) from error
-        try:
-            selected_backend = (
-                backend if isinstance(backend, TrailSearchBackend) else TrailSearchBackend(backend)
-            )
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailSearchBackend)
-            raise ValueError(
-                f"unsupported trail-search backend {backend!r}; choose one of {supported}"
-            ) from error
-
-        try:
-            selected_strategy = TrailSearchStrategy(strategy)
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailSearchStrategy)
-            raise ValueError(
-                f"unsupported trail-search strategy {strategy!r}; choose one of {supported}"
-            ) from error
+        selected_kind = _selected_option(TrailKind, kind, "trail kind")
+        selected_backend = _selected_option(TrailSearchBackend, backend, "trail-search backend")
+        selected_strategy = _selected_option(TrailSearchStrategy, strategy, "trail-search strategy")
 
         from claasp.analysis.constraints import _trail_constraints
 
@@ -710,26 +699,14 @@ class Analysis:
             item is not None
             for item in (minimum_weight, maximum_weight, target_weight, timeout_seconds)
         )
-        if selected_backend is TrailSearchBackend.DEPENDENCY_FREE and customized:
-            raise NotImplementedError(
-                "search strategies, weight bounds and timeout_seconds require a solver backend"
-            )
-        if selected_backend is TrailSearchBackend.DEPENDENCY_FREE and (
-            matsui_bounds is not None or log_file is not None
-        ):
-            raise NotImplementedError("Matsui SAT bounds and search logs require a solver backend")
-        specialized = self._dependency_free_trail_search(selected_kind)
-        if constraints._items and selected_backend is TrailSearchBackend.DEPENDENCY_FREE:
-            raise NotImplementedError("constraints require a solver-backed trail backend")
         if selected_backend is TrailSearchBackend.DEPENDENCY_FREE:
-            if solver is not None:
-                raise TypeError("dependency-free trail search cannot consume a custom solver")
-            if specialized is None:
-                raise NotImplementedError(
-                    f"primitive {self.primitive.family_name!r}, analysis {selected_kind.value!r}, "
-                    "backend 'dependency_free': no specialized exact implementation exists"
-                )
-            return specialized()
+            return self._dependency_free_optimum(
+                selected_kind,
+                solver=solver,
+                constraints=constraints,
+                customized=customized,
+                solver_options=(matsui_bounds, log_file),
+            )
         automatic = self._automatic_trail_search(selected_kind)
         if (
             selected_backend is TrailSearchBackend.AUTO
@@ -760,6 +737,26 @@ class Analysis:
             fixed_inputs=fixed_inputs,
             search=search,
         )
+
+    def _dependency_free_optimum(self, kind, *, solver, constraints, customized, solver_options):
+        """Run the specialized exact search after rejecting solver-only options."""
+        if customized:
+            raise NotImplementedError(
+                "search strategies, weight bounds and timeout_seconds require a solver backend"
+            )
+        if any(option is not None for option in solver_options):
+            raise NotImplementedError("Matsui SAT bounds and search logs require a solver backend")
+        specialized = self._dependency_free_trail_search(kind)
+        if constraints._items:
+            raise NotImplementedError("constraints require a solver-backed trail backend")
+        if solver is not None:
+            raise TypeError("dependency-free trail search cannot consume a custom solver")
+        if specialized is None:
+            raise NotImplementedError(
+                f"primitive {self.primitive.family_name!r}, analysis {kind.value!r}, "
+                "backend 'dependency_free': no specialized exact implementation exists"
+            )
+        return specialized()
 
     def _automatic_trail_search(self, kind):
         rounds = len(self.primitive.graph.rounds)
