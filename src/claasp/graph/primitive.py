@@ -1348,7 +1348,7 @@ class Primitive:
             cached = values, {}
             self._bit_source_cache = cached
         values, binding_cache = cached
-        selected = self._resolve_selection(selection, values, binding_cache)
+        selected = _resolve_bit_refs(selection, values, self._bindings, binding_cache)
         return tuple(
             ref
             for unit in selected
@@ -1850,3 +1850,19 @@ class PrimitiveBuilder:
             )
         self._built = True
         return self._primitive
+
+
+def _unpack_bit_refs(unit, width):
+    """Unpack a word of bit references; a one-bit word is a single reference."""
+
+    if width == 1 and isinstance(unit[0], str):
+        return (unit,)
+    return tuple(unit)
+
+
+def _resolve_bit_refs(selection, values, bindings, cache):
+    """Resolve a selection of bit references through structural bindings."""
+
+    from claasp.graph.propagation import resolve_selection
+
+    return resolve_selection(selection, values, bindings, cache, unpack=_unpack_bit_refs)
