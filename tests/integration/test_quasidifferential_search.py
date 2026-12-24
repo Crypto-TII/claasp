@@ -1,5 +1,6 @@
 """Search and complete fixed-key sums checked against tiny exhaustive functions."""
 
+import shutil
 from fractions import Fraction
 
 import pytest
@@ -131,3 +132,34 @@ def test_probability_result_retains_internal_difference_constraints():
     assert result.probability == 1
     assert result.event == "constrained differential"
     assert (internal, "1") in result.difference_constraints
+
+
+@pytest.mark.extended
+@pytest.mark.skipif(shutil.which("kissat") is None, reason="kissat is not on PATH")
+def test_toy_spn_key_classes_match_exhaustive_counting():
+    from collections import Counter
+
+    from claasp.primitives import ToySPN1
+
+    primitive = ToySPN1(number_of_rounds=2)
+    counts = Counter(
+        Fraction(
+            sum(
+                primitive.evaluate({"plaintext": x, "key": key})
+                ^ primitive.evaluate({"plaintext": x ^ 0x09, "key": key})
+                == 0x29
+                for x in range(64)
+            ),
+            64,
+        )
+        for key in range(64)
+    )
+    exhaustive = {probability: Fraction(count, 64) for probability, count in counts.items()}
+    analysis = primitive.analysis.quasidifferential()
+    distribution = analysis.estimate_fixed_key_probability_distribution(
+        0x09, 0x29, maximum_weight=8, backend="sat"
+    )
+    assert [basis.dimension for basis in distribution.bases] == [3, 3, 3, 3]
+    assert distribution.distribution == exhaustive
+    dependence = analysis.check_differential_key_dependence(0x09, 0x29, backend="sat")
+    assert dependence.complete and dependence.distribution == exhaustive
