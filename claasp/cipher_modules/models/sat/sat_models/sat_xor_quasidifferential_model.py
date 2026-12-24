@@ -62,6 +62,9 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
     ``use_trail_basis=True`` uses such bases and lists only the heavier trails;
     ``estimate_fixed_key_probability_distribution`` uses only the bases and returns ``{probability: share of keys}``.
 
+    ``find_key_independent_xor_differential`` searches for a differential whose probability is the same for every
+    key, checking each candidate of ``list_xor_differentials`` with ``check_xor_differential_key_dependence``.
+
     The weight is bounded with the sequential counter. The S-box transitions are clause templates minimized with
     Espresso, which must be on the ``PATH``.
 
@@ -637,8 +640,8 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
 
         return {"bases": bases, "distribution": self.combine_deterministic_xor_quasidifferential_trail_bases(bases)}
 
-    def _characteristics(self, max_weight, fixed_values, solver_name):
-        # Every characteristic of weight at most ``max_weight``: the trails with zero masks.
+    def _characteristics(self, max_weight, fixed_values, solver_name, limit=None):
+        # Every characteristic of weight at most ``max_weight``, the trails with zero masks, or the first ``limit``.
         self.build_xor_quasidifferential_trail_model(weight=max_weight, fixed_variables=fixed_values)
         model = self._model_constraints + [f"-{mask_id}" for mask_id in self._mask_ids()]
         characteristics = []
@@ -646,11 +649,83 @@ class SatXorQuasidifferentialModel(XorQuasidifferentialMixin, SatTrailSearchMode
         solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
         while is_satisfiable(solution):
             characteristics.append(solution)
+            if limit is not None and len(characteristics) >= limit:
+                break
             model.append(self._blocking_clause(solution))
             self._model_constraints = list(model)
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
         return characteristics
+
+    def _endpoint_exclusion(self, ends):
+        """
+        Return the clause ruling out one differential: at least one bit of its ends differs from these.
+
+        INPUT:
+
+        - ``ends`` -- **list**; the ``(id, bit size, difference)`` of the ends to rule out, every cipher input and
+          the output, as ``_differential_ends`` returns them
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: sat = SatXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: ends = [('plaintext', 6, 0x3f), ('key', 6, 0x00), ('cipher_output_0_6', 6, 0x00)]
+            sage: literals = sat._endpoint_exclusion(ends).split()
+            sage: len(literals), literals[0], literals[6], literals[-1]
+            (18, '-plaintext_0', 'key_0', 'cipher_output_0_6_5')
+
+        Ruling out 0x3f -> 0x00 under a zero key difference asks for a zero somewhere in the input difference or a
+        one somewhere in the key or the output difference, which is every other differential.
+        """
+        literals = []
+        for id_, bit_size, value in ends:
+            complement = value ^ ((1 << bit_size) - 1)
+            literals.extend(value_literals([f"{id_}_{position}" for position in range(bit_size)], complement))
+
+        return " ".join(literals)
+
+    def _characteristic_at_weight(self, weight, fixed_values, exclusions, solver_name):
+        """
+        Return a characteristic of exactly ``weight``, and whether that weight is above anything the cipher reaches.
+
+        INPUT:
+
+        - ``weight`` -- **integer**; the exact weight
+        - ``fixed_values`` -- **list**; difference constraints, built with ``set_fixed_variables``
+        - ``exclusions`` -- **list**; clauses ruling out the ends already seen, from ``_endpoint_exclusion``
+        - ``solver_name`` -- **string**; the SAT solver
+
+        EXAMPLES:
+
+        The two S-boxes of one round of ToySPN1 have six weight indicators between them, so no weight above six is
+        reachable::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
+            sage: toyspn = ToySPN1(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(toyspn)
+            sage: fixed_values = get_single_key_scenario_format_for_fixed_values(toyspn)
+            sage: characteristic, exhausted = sat._characteristic_at_weight(2, fixed_values, [], 'KISSAT_EXT')
+            sage: characteristic['total_weight'], exhausted
+            (2.0, False)
+            sage: sat._characteristic_at_weight(7, fixed_values, [], 'KISSAT_EXT')
+            (None, True)
+        """
+        self.build_xor_quasidifferential_trail_model(weight=weight, fixed_variables=fixed_values)
+        if weight > len([variable_id for variable_id in self._variables_list if variable_id.startswith("hw_")]):
+            return None, True
+
+        # The build bounds the total weight; at weight 0 the bound is already an equality.
+        if weight > 0:
+            self._constrain_weight_exactly(weight)
+        self._model_constraints.extend(f"-{mask_id}" for mask_id in self._mask_ids())
+        self._model_constraints.extend(exclusions)
+        solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+
+        return (solution if is_satisfiable(solution) else None), False
 
     def _apply_fixed_masks(self, fixed_masks):
         self._model_constraints.extend(self._build_fixed_mask_constraints(fixed_masks or []))

@@ -64,6 +64,14 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
     the heavier trails; ``estimate_fixed_key_probability_distribution`` uses only the bases and
     returns ``{probability: share of keys}``.
 
+    Those methods answer about a differential the caller already has.
+    ``find_key_independent_xor_differential`` goes the other way: it searches the cipher for a
+    differential whose probability is the same for every key, checking each candidate of
+    ``list_xor_differentials`` as soon as it is found and stopping at the first independent one. A
+    differential is a pair of differences and its probability is the sum over every characteristic
+    joining them, so ``check_xor_differential_key_dependence`` decides over that whole cluster by
+    default and over one characteristic only when asked to.
+
     INPUT:
 
     - ``cipher`` -- **Cipher object**; the cipher to model
@@ -916,7 +924,7 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
         ]
         return {"bases": bases, "distribution": self.combine_deterministic_xor_quasidifferential_trail_bases(bases)}
 
-    def _characteristics(self, max_weight, fixed_values, solver_name):
+    def _characteristics(self, max_weight, fixed_values, solver_name, limit=None):
         """
         Return every characteristic of weight at most ``max_weight``, one solver call each.
 
@@ -927,6 +935,10 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
         - ``max_weight`` -- **integer**; the highest weight of a characteristic
         - ``fixed_values`` -- **list**; can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string**; the name of the solver
+        - ``limit`` -- **integer** (default: `None`); stop after this many characteristics. A caller
+          cannot tell a list of exactly ``limit`` characteristics from a list cut short, the same way
+          ``estimate_fixed_key_probability`` reports a weight truncated whenever a bound stopped it:
+          telling the two apart would take the very solver call the bound was there to avoid
 
         EXAMPLES::
 
@@ -941,6 +953,8 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
             sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=2))
             sage: [c['total_weight'] for c in smt._characteristics(8, fixed_values, 'Z3_EXT')]
             [8.0, 8.0, 8.0, 8.0]
+            sage: len(smt._characteristics(8, fixed_values, 'Z3_EXT', limit=2))
+            2
         """
         self.build_xor_quasidifferential_trail_model(weight=max_weight, fixed_variables=fixed_values)
         model = self._model_constraints[: -len(constants.MODEL_SUFFIX)] + [
@@ -952,11 +966,118 @@ class SmtXorQuasidifferentialModel(XorQuasidifferentialMixin, SmtModel):
 
         while is_satisfiable(solution):
             characteristics.append(solution)
+
+            if limit is not None and len(characteristics) >= limit:
+                break
+
             model.append(utils.smt_assert(utils.smt_or(self._blocking_clause_operands(solution))))
             self._model_constraints = model + constants.MODEL_SUFFIX
             solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
 
         return characteristics
+
+    def _endpoint_exclusion(self, ends):
+        """
+        Return the assertion ruling out one differential, leaving every other one in the model.
+
+        It is the clause asking for at least one bit of the ends to differ from these, so a search
+        that carries it keeps the weight it is at and returns the next differential.
+
+        INPUT:
+
+        - ``ends`` -- **list**; the ``(id, bit size, difference)`` of the ends to rule out, every
+          cipher input and the output, as ``_differential_ends`` returns them
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: smt = SmtXorQuasidifferentialModel(ToySPN1(number_of_rounds=1))
+            sage: ends = [('plaintext', 6, 0x3f), ('key', 6, 0x00), ('cipher_output_0_6', 6, 0x00)]
+            sage: exclusion = smt._endpoint_exclusion(ends)
+            sage: exclusion.startswith('(assert (or (not plaintext_0) (not plaintext_1)')
+            True
+            sage: exclusion.count('(not plaintext_'), exclusion.count(' key_'), exclusion.count('cipher_output_0_6_')
+            (6, 6, 6)
+
+        Ruling out 0x3f -> 0x00 under a zero key difference asks for a zero somewhere in the input
+        difference or a one somewhere in the key or the output difference, which is every other
+        differential.
+        """
+        literals = []
+
+        for id_, bit_size, value in ends:
+            complement = value ^ ((1 << bit_size) - 1)
+            literals.extend(self._value_literals([f"{id_}_{position}" for position in range(bit_size)], complement))
+
+        return utils.smt_assert(utils.smt_or(literals))
+
+    def _characteristic_at_weight(self, weight, fixed_values, exclusions, solver_name):
+        """
+        Return a characteristic of exactly ``weight``, and whether that weight is even reachable.
+
+        A characteristic is a trail with every mask zero, so this is the model's own differential
+        search: no second model is involved, and the solution comes back with the masks already in
+        it, ready for ``check_xor_differential_key_dependence``.
+
+        INPUT:
+
+        - ``weight`` -- **integer**; the exact weight
+        - ``fixed_values`` -- **list**; difference constraints, built with ``set_fixed_variables``
+        - ``exclusions`` -- **list**; assertions ruling out the ends already seen, from
+          ``_endpoint_exclusion``
+        - ``solver_name`` -- **string**; the name of the solver
+
+        Returns ``(characteristic or None, whether the weight is above anything the cipher can
+        reach)``: past that point no higher weight can be reached either, and the search stops
+        instead of rebuilding the model for each of them.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import SmtXorQuasidifferentialModel
+            sage: from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
+            sage: toyspn = ToySPN1(number_of_rounds=1)
+            sage: smt = SmtXorQuasidifferentialModel(toyspn)
+            sage: fixed_values = get_single_key_scenario_format_for_fixed_values(toyspn)
+            sage: characteristic, exhausted = smt._characteristic_at_weight(2, fixed_values, [], 'Z3_EXT')
+            sage: characteristic['total_weight'], exhausted
+            (2.0, False)
+
+        Ruling those ends out leaves the rest of the weight-2 differentials, so the next solution is a
+        different one:
+
+            sage: ends = [characteristic['components_values'][id_]['value']
+            ....:     for id_, _ in smt._differential_endpoints()]
+            sage: excluded = [smt._endpoint_exclusion(smt._differential_ends(characteristic))]
+            sage: other, _ = smt._characteristic_at_weight(2, fixed_values, excluded, 'Z3_EXT')
+            sage: [other['components_values'][id_]['value'] for id_, _ in smt._differential_endpoints()] == ends
+            False
+
+        The two S-boxes of this round write six ``hw_`` indicators between them, so no weight above
+        six is reachable and the search is told to stop rather than try the next one:
+
+            sage: smt._characteristic_at_weight(7, fixed_values, [], 'Z3_EXT')
+            (None, True)
+        """
+        self.build_xor_quasidifferential_trail_model(weight=weight, fixed_variables=fixed_values)
+
+        if weight > len([variable_id for variable_id in self._variables_list if variable_id.startswith("hw_")]):
+            return None, True
+
+        # The build bounds the total weight by weight; turning that into an equality is what puts the
+        # candidates in order of weight. At weight 0 the bound is already an equality.
+        if weight > 0:
+            self._constrain_weight_exactly(weight)
+
+        self._model_constraints = (
+            self._model_constraints[: -len(constants.MODEL_SUFFIX)]
+            + [utils.smt_assert(utils.smt_not(mask_id)) for mask_id in self._mask_ids()]
+            + list(exclusions)
+            + constants.MODEL_SUFFIX
+        )
+        solution = self.solve(XOR_QUASIDIFFERENTIAL, solver_name=solver_name)
+        return (solution if is_satisfiable(solution) else None), False
 
     def _apply_fixed_masks(self, fixed_masks):
         """
