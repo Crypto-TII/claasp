@@ -932,6 +932,43 @@ class Shift(Component):
 
         return input_bit_ids + output_bit_ids, constraints
 
+    def _quasidifferential_mask_pairs(self):
+        """
+        Return the ``(output position, input position)`` pairs along which the masks of SHIFT travel.
+
+        The transpose of a shift is the shift the other way, so the mask of an input bit is the mask of the output bit
+        it moves to; the input bits the shift discards have no output position (``None``) and carry a zero mask.
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.shift_cipher import ShiftCipher
+            sage: ShiftCipher(bit_size=4, shift_amount=1).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
+            [(1, 0), (2, 1), (3, 2), (None, 3)]
+            sage: ShiftCipher(bit_size=4, shift_amount=-1).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
+            [(None, 0), (0, 1), (1, 2), (2, 3)]
+
+        A shift by 0 is the identity::
+
+            sage: ShiftCipher(bit_size=4, shift_amount=0).component_from_id('shift_0_0')._quasidifferential_mask_pairs()
+            [(0, 0), (1, 1), (2, 2), (3, 3)]
+        """
+        shift_amount = self.description[1]
+        inputs = list(range(self.input_bit_size))
+        outputs = list(range(self.output_bit_size))
+
+        if shift_amount == 0:
+            return list(zip(outputs, inputs))
+
+        if shift_amount < 0:
+            shift_amount = -shift_amount
+            mask_pairs = [(None, position) for position in inputs[:shift_amount]]
+            mask_pairs += list(zip(outputs[:-shift_amount], inputs[shift_amount:]))
+        else:
+            mask_pairs = list(zip(outputs[shift_amount:], inputs[:-shift_amount]))
+            mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
+
+        return mask_pairs
+
     def smt_xor_quasidifferential_propagation_constraints(
         self,
         model,
@@ -970,18 +1007,28 @@ class Shift(Component):
             4
         """
 
-        # The transpose of a shift is the shift the other way, and the
-        # bits the shift discards carry a zero mask.
-        shift_amount = self.description[1]
-        inputs = list(range(self.input_bit_size))
-        outputs = list(range(self.output_bit_size))
+        return model._bit_moving_propagation_constraints(self, self._quasidifferential_mask_pairs())
 
-        if shift_amount < 0:
-            shift_amount = -shift_amount
-            mask_pairs = [(None, position) for position in inputs[:shift_amount]]
-            mask_pairs += list(zip(outputs[:-shift_amount], inputs[shift_amount:]))
-        else:
-            mask_pairs = list(zip(outputs[shift_amount:], inputs[:-shift_amount]))
-            mask_pairs += [(None, position) for position in inputs[-shift_amount:]]
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of SHIFT for the SAT XOR quasidifferential model.
 
-        return model._bit_moving_propagation_constraints(self, mask_pairs)
+        SHIFT is linear but not invertible: differences go forwards through the shift, masks backwards through its
+        transpose, and the input bits the shift discards carry a zero mask (Theorem 3.2 (5) of [BR2022]_).
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.tea_block_cipher import TeaBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: tea = TeaBlockCipher(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(tea)
+            sage: variables, clauses = tea.component_from_id('shift_0_0').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[-1]
+            'qdt_shift_0_0_31'
+        """
+        return model._bit_moving_propagation_constraints(self, self._quasidifferential_mask_pairs())
+

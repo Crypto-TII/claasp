@@ -5,7 +5,8 @@ comes from, the published quasidifferential trails of a few characteristics, and
 trail, or its ends, into a model.
 
 The SAT and MILP models are tested on the same data. The module is imported as ``published_results``: as the tests are
-not packages, pytest puts the folder of ``tests/unit/cipher_modules/conftest.py``, where this module is, on the path.
+not packages, pytest puts the folder of ``tests/unit/cipher_modules/conftest.py``, where this module is, on the path,
+and ``tests/benchmark/conftest.py`` puts it there for the benchmarks.
 """
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT
@@ -277,6 +278,75 @@ ARADI_2_ROUNDS_QUASIDIFFERENTIAL = {
     "distribution": {0.0: (1, 2), 2.0**-7: (3, 8), 2.0**-7 + 2.0**-9: (1, 8)},  # probability: share of keys
 }
 
+# Beyne, Neyt, Sajjad, "Differential Cryptanalysis of ARADI", ToSC 2026(3) ([BNS2026]_), Example 1: a 5-round
+# characteristic of ARADI with key-averaged probability 2^-50, given as the differences a_0 before the first round and
+# a_i after round i. The w word is the most significant one, as in CLAASP. It has 2^8 deterministic quasidifferential
+# trails, spanned by 8 linearly independent ones, and its probability is 2^-42 for 1/256 of the keys and 0 for the
+# others. The benchmarks of the SAT and SMT quasidifferential models check it.
+ARADI_5_ROUNDS_QUASIDIFFERENTIAL = {
+    "states": (0x432800C5, 0x41000080, 0x40000000, 0x40800004, 0xC2C00485, 0x85F7EC63),
+    "weight": 50,
+    "basis_dimension": 8,
+    "weak_key_fraction": (1, 256),
+    "probability_in_class": 2.0**-42,
+}
+
+# Beyne, Rijmen, CRYPTO 2022, Section 6.2, Table 13 and Appendix B.4: the first of the two characteristics of average
+# probability 2^-65 of the 14-round differential iii of RECTANGLE, given as the rows of Table 13 before each S-box layer
+# (see rectangle_paper_state). Its 32 deterministic trails, spanned by 5, make its probability 2^-60 for the 1/32 of the
+# keys meeting the 5 conditions of Appendix B.4, each given as (paper bits of each round key, value of their sum), and 0
+# for the others. The conditions hold with Appendix B.4's round key k_r being the key input number r + 1, one more than
+# in Section 6.2 (see rectangle_paper_round_key_mask). The benchmarks of the SAT and SMT quasidifferential models check it.
+RECTANGLE_14_ROUNDS_QUASIDIFFERENTIAL = {
+    "rows": (
+        "........c....6..", "............6...", "...........2....", "..............8.", "..............1.",
+        "..4..........21.", ".e5.........23..", "e5...8.....2....", ".....5....2....6", ".........6....6.",
+        ".............6..", "............2...", "...............8", "...............1", "...4..........2.",
+    ),
+    "weight": 65,
+    "weak_key_conditions": (
+        ({4: (54, 4), 5: (57, 9), 6: (63, 61)}, 1),
+        ({4: (9, 4), 5: (9, 8)}, 1),
+        ({5: (59, 9), 6: (63, 61)}, 0),
+        ({5: (58, 8), 6: (63, 61)}, 1),
+        ({6: (42,)}, 0),
+    ),
+    "probability_in_class": 2.0**-60,
+}
+
+# Beyne, Rijmen, CRYPTO 2022, Section 8.3, Table 22 and Appendix D.3: the characteristic of average probability 2^-62 of
+# the 15-round differential ii of Speck64, given as the (left right) differences before the first round and after each
+# round. Its 8 deterministic trails, spanned by 3, make its probability 2^-59 for 1/8 of the keys and 0 for the others.
+# The benchmarks of the SAT and SMT quasidifferential models check it.
+SPECK64_15_ROUNDS_QUASIDIFFERENTIAL = {
+    "states": (
+        0x04092400_20040104, 0x20000820_20200001, 0x00000009_01000000, 0x08000000_00000000,
+        0x00080000_00080000, 0x00080800_00480800, 0x00480008_02084008, 0x06080808_164A0848,
+        0xF2400040_40104200, 0x00820200_00001202, 0x00009000_00000010, 0x00000080_00000000,
+        0x80000000_80000000, 0x80800000_80800004, 0x80008004_84008020, 0x808080A0_A08481A4,
+    ),
+    "weight": 62,
+    "basis_dimension": 3,
+    "weak_key_fraction": (1, 8),
+    "probability_in_class": 2.0**-59,
+}
+
+# Characteristics on which the SAT and SMT quasidifferential models are compared, given as the state differences
+# before the first round and after each round, with zero key differences (see fixed_state_differences).
+#
+# GIFT-64 without key schedule, the first 3 rounds of the characteristic of eprint 2025/1031, of weight 14. The S-box of
+# GIFT holds coefficients 3/8, not powers of two, on two of its differentials, which this characteristic avoids.
+GIFT64_3_ROUNDS_CHARACTERISTIC = {
+    "states": (0x0000000000000202, 0x0000000500000005, 0x0000000002020000, 0x0000005000000050),
+    "weight": 14,
+}
+# Skinny-64/64, 3 rounds: a characteristic of the best weight, 10 (SKINNY64_BEST_DIFFERENTIAL_TRAIL_WEIGHTS), as found
+# by the SAT XOR differential model.
+SKINNY64_3_ROUNDS_CHARACTERISTIC = {
+    "states": (0x0000C000000C00C0, 0x0000000000000800, 0x4000000000000000, 0x2000200000002000),
+    "weight": 10,
+}
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Fixed values putting a published trail, or its ends, into a model
@@ -409,6 +479,20 @@ def rectangle_paper_state(row):
 
     return rectangle_paper_bits(i for i in range(64) if (printed >> i) & 1)
 
+
+def rectangle_paper_round_key_mask(cipher, bits_by_round):
+    """
+    The mask, as an integer of the key inputs of RECTANGLE without its key schedule in the order of ``cipher.inputs``
+    (the integer that ``key`` and ``key_mask`` are read against), of the round key bits ``bits_by_round`` numbered as in
+    Appendix B.4 of Beyne and Rijmen (CRYPTO 2022): ``{r: positions}``, the bits of k_r as in rectangle_paper_bits, where
+    k_r is the key input number r + 1 (key_0_0 being number 0).
+    """
+    mask = 0
+    key_inputs = [(input_id, size) for input_id, size in zip(cipher.inputs, cipher.inputs_bit_size) if input_id.startswith(INPUT_KEY)]
+    for number, (_, size) in enumerate(key_inputs):
+        mask = (mask << size) | rectangle_paper_bits(bits_by_round.get(number - 1, ()))
+
+    return mask
 
 def fixed_state_differences(cipher, states):
     """

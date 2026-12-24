@@ -823,3 +823,28 @@ class Constant(Component):
             variables,
             diff_constraints,
         )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of CONSTANT for the SAT XOR quasidifferential model.
+
+        A constant has zero difference and a free mask; the mask enters the sign of the trail through the factor
+        ``(-1)^(v . t)`` of Theorem 3.2 (4) of [BR2022]_.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: speck = SpeckBlockCipher(number_of_rounds=2)
+            sage: sat = SatXorQuasidifferentialModel(speck)
+            sage: variables, clauses = speck.component_from_id('constant_1_0').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[16], clauses[0]
+            ('qdt_constant_1_0_0', '-constant_1_0_0')
+        """
+        output_bit_ids, diff_constraints = self.sat_xor_differential_propagation_constraints(model)
+
+        return output_bit_ids + [f"qdt_{bit_id}" for bit_id in output_bit_ids], diff_constraints

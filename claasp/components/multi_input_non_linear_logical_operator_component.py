@@ -22,6 +22,11 @@ from claasp.cipher_modules.models.milp.utils.generate_inequalities_for_and_opera
 )
 from claasp.cipher_modules.models.sat.utils import constants
 from claasp.cipher_modules.models.sat.utils import utils as sat_utils
+from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import (
+    and_quasidifferential_bit_relation,
+    cnf_template_from_predicate,
+    instantiate_template,
+)
 from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.component import Component
 from claasp.input import Input
@@ -815,3 +820,55 @@ class MultiInputNonlinearLogicalOperator(Component):
                 variables,
                 constraints,
             )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of a bitwise AND or OR for the SAT XOR quasidifferential model.
+
+        Each bit ``(a, b -> c; u, v, w)`` follows Theorem 5.1 of [BR2022]_, with local weight ``a or b or w``: see
+        ``and_quasidifferential_bit_relation``. Its clauses are the relation minimized with Espresso. OR has the same
+        conditions and weight as AND; only its sign differs, and ``compute_trail_sign`` applies it. Only 2 operands
+        are supported.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: simon = SimonBlockCipher(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(simon)
+            sage: variables, clauses = simon.component_from_id('and_0_4').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[32]
+            'hw_qdt_and_0_4_0'
+        """
+        num_operands = self.description[1]
+        if num_operands != 2:
+            raise NotImplementedError(
+                f"{self.id}: quasidifferential propagation for "
+                f"{self.description[0]} is only implemented for 2 operands "
+                f"(Theorem 5.1 of Beyne & Rijmen); got {num_operands}."
+            )
+        word_size = self.output_bit_size
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+        weight_bit_ids = [f"hw_qdt_{self.id}_{i}" for i in range(word_size)]
+        template = cnf_template_from_predicate(7, and_quasidifferential_bit_relation)
+        constraints = []
+        for i in range(word_size):
+            bit_ids = (
+                input_bit_ids[i],
+                input_bit_ids[word_size + i],
+                output_bit_ids[i],
+                qdt_input_bit_ids[i],
+                qdt_input_bit_ids[word_size + i],
+                qdt_output_bit_ids[i],
+                weight_bit_ids[i],
+            )
+            constraints.extend(instantiate_template(template, bit_ids))
+
+        return output_bit_ids + qdt_output_bit_ids + weight_bit_ids, constraints

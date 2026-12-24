@@ -17,6 +17,12 @@
 
 
 from claasp.cipher_modules.models.sat.utils import utils as sat_utils
+from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import (
+    cnf_template_from_predicate,
+    instantiate_template,
+    modadd_quasidifferential_bit_relation,
+    modadd_quasidifferential_top_bit_relation,
+)
 from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.components.modular_component import Modular
 
@@ -270,6 +276,105 @@ def smt_quasidifferential_modadd(
     variables = output_bit_ids + qdt_output_bit_ids + variables + weight_bit_ids
 
     return variables, constraints
+
+def sat_quasidifferential_modadd(component, name_prefix, a_ids, b_ids, c_ids, u_ids, v_ids, w_ids):
+    """
+    Return the SAT variables and clauses of Theorem 5.2 of [BR2022]_ for a two-operand modular addition, plus the
+    Lipmaa-Moriai differential validity condition.
+
+    It is the SAT counterpart of ``smt_quasidifferential_modadd``, with the same auxiliary variables: ``a' = b xor
+    c``, ``b' = a xor c``, ``c' = M+(a xor b xor c)``, ``u' = u xor w``, ``v' = v xor w``, ``w' = M^T(u xor v xor
+    w)`` (index 0 is the most significant bit, where ``c'`` and ``w'`` are 0). Each bit of the primed variables
+    follows ``modadd_quasidifferential_bit_relation``, the most significant one
+    ``modadd_quasidifferential_top_bit_relation``; their clauses are minimized with Espresso. Shared by MODADD and
+    MODSUB, which calls it with its arguments permuted.
+
+    INPUT:
+
+    - ``component`` -- **Component object**; the modular addition or subtraction component
+    - ``name_prefix`` -- **string**; the prefix of the auxiliary variables, ``'modadd_'`` or ``'modsub_'``
+    - ``a_ids`` -- **list**; the difference variables of the first addend
+    - ``b_ids`` -- **list**; the difference variables of the second addend
+    - ``c_ids`` -- **list**; the difference variables of the sum
+    - ``u_ids`` -- **list**; the mask variables of the first addend
+    - ``v_ids`` -- **list**; the mask variables of the second addend
+    - ``w_ids`` -- **list**; the mask variables of the sum
+
+    EXAMPLES::
+
+        sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+        sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+        sage: speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=1)
+        sage: sat = SatXorQuasidifferentialModel(speck)
+        sage: variables, clauses = speck.component_from_id('modadd_0_1').sat_xor_quasidifferential_propagation_constraints(sat)
+        sage: variables[-4:]
+        ['hw_qdt_modadd_0_1_0', 'hw_qdt_modadd_0_1_1', 'hw_qdt_modadd_0_1_2', 'hw_qdt_modadd_0_1_3']
+    """
+    word_size = component.output_bit_size
+    constraints = []
+    variables = []
+
+    def new_xor(prefix, index, operands):
+        variable_name = f"{prefix}_{component.id}_{index}"
+        constraints.extend(sat_utils.cnf_xor(variable_name, list(operands)))
+        variables.append(variable_name)
+        return variable_name
+
+    # a' = b xor c ; b' = a xor c ; c' = M+(a xor b xor c)
+    a_prime_ids = [new_xor(f"{name_prefix}aprime", i, (b_ids[i], c_ids[i])) for i in range(word_size)]
+    b_prime_ids = [new_xor(f"{name_prefix}bprime", i, (a_ids[i], c_ids[i])) for i in range(word_size)]
+    abc_xor_ids = [new_xor(f"{name_prefix}abcxor", i, (a_ids[i], b_ids[i], c_ids[i])) for i in range(word_size)]
+    c_prime_ids = [None] + [
+        new_xor(f"{name_prefix}cprime", q, (abc_xor_ids[q], abc_xor_ids[q - 1])) for q in range(1, word_size)
+    ]
+
+    # u' = u xor w ; v' = v xor w ; w' = M^T(u xor v xor w), the prefix XOR of the more significant bits
+    u_prime_ids = [new_xor(f"{name_prefix}uprime", i, (u_ids[i], w_ids[i])) for i in range(word_size)]
+    v_prime_ids = [new_xor(f"{name_prefix}vprime", i, (v_ids[i], w_ids[i])) for i in range(word_size)]
+    uvw_xor_ids = [new_xor(f"{name_prefix}uvwxor", i, (u_ids[i], v_ids[i], w_ids[i])) for i in range(word_size)]
+    w_prime_ids = [None] * word_size
+    for q in range(1, word_size):
+        if q == 1:
+            w_prime_ids[q] = new_xor(f"{name_prefix}wprime", q, (uvw_xor_ids[0],))
+        else:
+            w_prime_ids[q] = new_xor(f"{name_prefix}wprime", q, (w_prime_ids[q - 1], uvw_xor_ids[q - 1]))
+
+    # Differential validity (Lipmaa-Moriai): eq(a<<1, b<<1, c<<1) & (a xor b xor c xor (b<<1)) == 0. Where the bits
+    # i + 1 of a, b and c are equal, b_(i+1) equals them all, so bit i of a xor b xor c must equal it too.
+    for i in range(word_size):
+        if i == word_size - 1:
+            constraints.append(f"-{abc_xor_ids[i]}")
+        else:
+            a_next, b_next, c_next = a_ids[i + 1], b_ids[i + 1], c_ids[i + 1]
+            constraints.append(f"{a_next} {b_next} {c_next} -{abc_xor_ids[i]}")
+            constraints.append(f"-{a_next} -{b_next} -{c_next} {abc_xor_ids[i]}")
+
+    # Validity and local weight, bit by bit. The most significant bit carries no weight.
+    weight_bit_ids = [f"hw_qdt_{component.id}_{i}" for i in range(word_size)]
+    top_template = cnf_template_from_predicate(4, modadd_quasidifferential_top_bit_relation)
+    bit_template = cnf_template_from_predicate(7, modadd_quasidifferential_bit_relation)
+    for i in range(word_size):
+        if i == 0:
+            top_bit_ids = (a_prime_ids[0], b_prime_ids[0], u_prime_ids[0], v_prime_ids[0])
+            constraints.extend(instantiate_template(top_template, top_bit_ids))
+            constraints.append(f"-{weight_bit_ids[0]}")
+        else:
+            bit_ids = (
+                a_prime_ids[i],
+                b_prime_ids[i],
+                c_prime_ids[i],
+                u_prime_ids[i],
+                v_prime_ids[i],
+                w_prime_ids[i],
+                weight_bit_ids[i],
+            )
+            constraints.extend(instantiate_template(bit_template, bit_ids))
+
+    output_bit_ids = component._generate_output_ids()
+    qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+
+    return output_bit_ids + qdt_output_bit_ids + variables + weight_bit_ids, constraints
+
 
 def cms_modadd(output_ids, input0_ids, input1_ids, carry_ids):
     # The CMS modular addition between 2 addenda
@@ -737,6 +842,50 @@ class ModAdd(Modular):
         qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
 
         return smt_quasidifferential_modadd(
+            self,
+            "modadd_",
+            input_bit_ids[:word_size],
+            input_bit_ids[word_size:],
+            output_bit_ids,
+            qdt_input_bit_ids[:word_size],
+            qdt_input_bit_ids[word_size:],
+            qdt_output_bit_ids,
+        )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of a two-operand MODADD for the SAT XOR quasidifferential model.
+
+        See ``sat_quasidifferential_modadd``.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: speck = SpeckBlockCipher(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(speck)
+            sage: variables, clauses = speck.component_from_id('modadd_0_1').sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[16]
+            'qdt_modadd_0_1_0'
+        """
+        num_operands = self.description[1]
+        if num_operands != 2:
+            raise NotImplementedError(
+                f"{self.id}: quasidifferential propagation for MODADD is "
+                f"only implemented for 2 operands (Theorem 5.2 of "
+                f"Beyne & Rijmen); got {num_operands}."
+            )
+        word_size = self.output_bit_size
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+
+        return sat_quasidifferential_modadd(
             self,
             "modadd_",
             input_bit_ids[:word_size],

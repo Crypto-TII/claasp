@@ -19,7 +19,7 @@
 from claasp.cipher_modules.models.sat.utils import utils as sat_utils
 from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.components.modular_component import Modular
-from claasp.components.modadd_component import smt_quasidifferential_modadd
+from claasp.components.modadd_component import sat_quasidifferential_modadd, smt_quasidifferential_modadd
 
 def cp_twoterms(input_1, input_2, out, component_name, input_length, cp_constraints, cp_declarations):
     cp_declarations.append(f"array[0..{input_length - 1}] of var 0..1:pre_minus_{input_2};")
@@ -500,4 +500,51 @@ class ModSub(Modular):
             modsub_w_ids,
             modsub_v_ids,
             modsub_u_ids,
+        )
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of a two-operand MODSUB for the SAT XOR quasidifferential model.
+
+        ``z = x - y`` is ``x = z + y``, so MODSUB is MODADD with its roles permuted:
+        ``(a, b, c, u, v, w) = (C, B, A, W, V, U)``.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: from claasp.components.modsub_component import ModSub
+            sage: sat = SatXorQuasidifferentialModel(SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=1))
+            sage: modsub = ModSub(0, 0, ['plaintext', 'plaintext'], [[0, 1, 2, 3], [4, 5, 6, 7]], 4, None)
+            sage: variables, clauses = modsub.sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[:4]
+            ['modsub_0_0_0', 'modsub_0_0_1', 'modsub_0_0_2', 'modsub_0_0_3']
+        """
+        num_operands = self.description[1]
+        if num_operands != 2:
+            raise NotImplementedError(
+                f"{self.id}: quasidifferential propagation for MODSUB is "
+                f"only implemented for 2 operands (Theorem 5.2 of "
+                f"Beyne & Rijmen, via the reduction to MODADD); "
+                f"got {num_operands}."
+            )
+        word_size = self.output_bit_size
+        input_bit_ids = self._generate_input_ids()
+        output_bit_ids = self._generate_output_ids()
+        qdt_input_bit_ids = model._qdt_input_bit_ids(self)
+        qdt_output_bit_ids = [f"qdt_{bit_id}" for bit_id in output_bit_ids]
+
+        return sat_quasidifferential_modadd(
+            self,
+            "modsub_",
+            output_bit_ids,
+            input_bit_ids[word_size:],
+            input_bit_ids[:word_size],
+            qdt_output_bit_ids,
+            qdt_input_bit_ids[word_size:],
+            qdt_input_bit_ids[:word_size],
         )

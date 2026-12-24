@@ -3,6 +3,7 @@ import io
 from contextlib import redirect_stdout
 from fractions import Fraction
 
+import numpy as np
 import pytest
 
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
@@ -76,6 +77,7 @@ def test_estimate_fixed_key_probability():
         min_weight=13,
         fixed_values=_speck_six_round_characteristic(),
         fixed_masks=fixed_masks,
+        solver_name=YICES_EXT,
     )
     assert result["num_trails"] == 1
     assert result["trails"][0]["sign"] == 1
@@ -304,7 +306,7 @@ def test_estimate_fixed_key_probability_applies_the_key_factor():
     def probability(key):
         return SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
             max_weight=16, min_weight=12,
-            fixed_values=fixed_values, fixed_masks=boundary_masks, key=key,
+            fixed_values=fixed_values, fixed_masks=boundary_masks, key=key, solver_name=YICES_EXT,
         )
 
     average = probability(None)
@@ -434,7 +436,7 @@ def test_enumeration_bounds_report_truncation():
     bounded = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
         max_weight=16, min_weight=12,
         fixed_values=fixed_values, fixed_masks=boundary_masks, key=0,
-        max_trails_per_weight=1,
+        max_trails_per_weight=1, solver_name=YICES_EXT,
     )
     assert bounded["truncated"] is True
     assert bounded["truncated_weights"] == [12, 14, 16]
@@ -446,7 +448,7 @@ def test_enumeration_bounds_report_truncation():
     timed = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
         max_weight=16, min_weight=12,
         fixed_values=fixed_values, fixed_masks=boundary_masks, key=0,
-        timeout_per_weight=0,
+        timeout_per_weight=0, solver_name=YICES_EXT,
     )
     assert timed["truncated_weights"] == bounded["truncated_weights"]
     assert timed["estimated_probability"] == bounded["estimated_probability"]
@@ -460,7 +462,7 @@ def test_enumeration_bounds_report_truncation():
     ]
     exhaustive = SmtXorQuasidifferentialModel(speck).estimate_fixed_key_probability(
         max_weight=13, min_weight=13,
-        fixed_values=_speck_six_round_characteristic(), fixed_masks=fixed_masks,
+        fixed_values=_speck_six_round_characteristic(), fixed_masks=fixed_masks, solver_name=YICES_EXT,
     )
     assert exhaustive["truncated"] is False
     assert exhaustive["truncated_weights"] == []
@@ -553,7 +555,8 @@ def test_averaged_probability_agrees_with_the_differential_model():
 
     smt = SmtXorQuasidifferentialModel(rectangle)
     average = smt.estimate_fixed_key_probability(
-        min_weight=15, max_weight=17, fixed_values=fixed_values, fixed_masks=smt.boundary_masks()
+        min_weight=15, max_weight=17, fixed_values=fixed_values, fixed_masks=smt.boundary_masks(),
+        solver_name=YICES_EXT,
     )
 
     assert not average["truncated"]
@@ -569,7 +572,7 @@ def test_fixed_key_probability_on_a_key_alternating_cipher():
 
     result = smt.estimate_fixed_key_probability(
         min_weight=15, max_weight=17, fixed_values=fixed_values,
-        fixed_masks=smt.boundary_masks(), key=0,
+        fixed_masks=smt.boundary_masks(), key=0, solver_name=YICES_EXT,
     )
 
     assert not result["truncated"]
@@ -678,16 +681,32 @@ def test_trail_basis_average_hint_and_weight_without_characteristic():
     with redirect_stdout(output):
         listed, with_basis = (
             SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
-                8, min_weight=8, fixed_values=fixed_values, use_trail_basis=use_trail_basis
+                8, min_weight=8, fixed_values=fixed_values, use_trail_basis=use_trail_basis, solver_name=YICES_EXT
             )
             for use_trail_basis in (False, True)
         )
     assert "deterministic trails" in output.getvalue()
     assert listed["estimated_probability"] == with_basis["estimated_probability"] == 2.0**-6
 
+    # no characteristic of weight 7: a proved answer, with probability 0 for every key
     smt = SmtXorQuasidifferentialModel(cipher)
-    with pytest.raises(ValueError):
-        smt.find_deterministic_xor_quasidifferential_trail_basis(7, fixed_values=fixed_values)
+    basis = smt.find_deterministic_xor_quasidifferential_trail_basis(7, fixed_values=fixed_values)
+    assert basis["status"] == "UNSATISFIABLE"
+    assert basis["characteristic"] is None
+    assert basis["trails"] == []
+    assert basis["probability_in_class"] == 0.0
+
+
+def _hits_per_key(cipher, delta_in, delta_out):
+    """For each of the 64 keys of a 6-bit ToySPN1, how many of the 64 plaintexts follow delta_in -> delta_out."""
+    keys = np.repeat(np.arange(64, dtype=np.uint8), 64).reshape(1, -1)
+    plaintexts = np.tile(np.arange(64, dtype=np.uint8), 64)
+
+    def encrypt(values):
+        return np.asarray(cipher.evaluate_vectorized([values.reshape(1, -1), keys])[0]).reshape(-1)
+
+    hits = (encrypt(plaintexts) ^ encrypt(plaintexts ^ delta_in)) == delta_out
+    return [int(hits_of_key) for hits_of_key in hits.reshape(64, 64).sum(axis=1)]
 
 
 def test_fixed_key_probability_distribution_of_a_differential_matches_counting():
@@ -706,8 +725,7 @@ def test_fixed_key_probability_distribution_of_a_differential_matches_counting()
     assert sorted(basis["weak_key_fraction"] for basis in result["bases"]) == [Fraction(1, 4), Fraction(1, 2)]
 
     counted = {}
-    for key in range(64):
-        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x02, key]) == 0x20 for x in range(64))
+    for hits in _hits_per_key(cipher, 0x02, 0x20):
         counted[hits / 64] = counted.get(hits / 64, 0) + Fraction(1, 64)
     assert result["distribution"] == counted == {0.0: Fraction(1, 4), 2.0**-4: Fraction(3, 4)}
 
@@ -724,7 +742,7 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
     ]
     listed, with_basis = (
         SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
-            12, fixed_values=fixed_values, key=0, use_trail_basis=use_trail_basis
+            12, fixed_values=fixed_values, key=0, use_trail_basis=use_trail_basis, solver_name=YICES_EXT
         )
         for use_trail_basis in (False, True)
     )
@@ -733,6 +751,7 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
     def parity(value):
         return bin(value).count("1") % 2
 
+    hits_per_key = _hits_per_key(cipher, 0x04, 0x14)
     for key in range(64):
         listed_sum = sum(
             (-1) ** parity(t["key_mask"] & key) * t["sign"] * 2.0 ** -t["weight"] for t in listed["trails"]
@@ -744,8 +763,7 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
             for basis in with_basis["bases"]
             if all(parity(mask & key) == value for mask, value in basis["key_equations"])
         )
-        hits = sum(cipher.evaluate([x, key]) ^ cipher.evaluate([x ^ 0x04, key]) == 0x14 for x in range(64))
-        assert listed_sum == basis_sum == hits / 64
+        assert listed_sum == basis_sum == hits_per_key[key] / 64
 
 
 # Validation against the quasidifferential trails published by Beyne and Rijmen, CRYPTO 2022 (see published_results).
@@ -756,7 +774,12 @@ def test_trail_basis_gives_the_same_sum_as_listing_every_trail():
 def _trails_by_weight(cipher, fixed_values, weights, fixed_masks=None):
     """Every trail of each weight in ``weights``, with its sign and key masks, for the characteristic fixed."""
     result = SmtXorQuasidifferentialModel(cipher).estimate_fixed_key_probability(
-        max(weights), min_weight=min(weights), fixed_values=fixed_values, fixed_masks=fixed_masks, key=0
+        max(weights),
+        min_weight=min(weights),
+        fixed_values=fixed_values,
+        fixed_masks=fixed_masks,
+        key=0,
+        solver_name=YICES_EXT,
     )
     assert not result["truncated"]
     trails = {weight: [] for weight in weights}
@@ -877,6 +900,7 @@ def test_speck32_fixed_key_probability_matches_beyne_rijmen(k5):
         min_weight=published["characteristic_weight"],
         fixed_values=fixed_state_differences(speck, published["states"]),
         key=_key_integer(speck, {5: k5}),
+        solver_name=YICES_EXT,
     )
 
     paper = (
@@ -994,7 +1018,7 @@ def test_simon32_average_probability_matches_beyne_rijmen():
     lightest = published["independent_operands_weight"]
 
     result = SmtXorQuasidifferentialModel(simon).estimate_fixed_key_probability(
-        lightest + 2, min_weight=lightest, fixed_values=fixed_state_differences(simon, states)
+        lightest + 2, min_weight=lightest, fixed_values=fixed_state_differences(simon, states), solver_name=YICES_EXT
     )
 
     assert not result["truncated"]

@@ -46,6 +46,13 @@ from claasp.cipher_modules.models.milp.utils.generate_undisturbed_bits_inequalit
 from claasp.cipher_modules.models.milp.utils.milp_name_mappings import MILP_DEFAULT_WEIGHT_PRECISION
 from claasp.cipher_modules.models.milp.utils.utils import espresso_pos_to_constraints
 from claasp.cipher_modules.models.sat.utils import constants
+from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import (
+    instantiate_template,
+    sbox_qdt,
+    sbox_qdt_cnf_template,
+    sbox_qdt_cnf_template_for_differential,
+)
+from claasp.cipher_modules.models.sat.utils.quasidifferential_utils import value_literals as sat_value_literals
 from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import (
     SmtXorQuasidifferentialModel,
@@ -2692,3 +2699,61 @@ class Sbox(Component):
         variables = output_diff_bit_ids + output_qdt_bit_ids + weight_bit_ids
 
         return variables, constraints
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of an S-BOX for the SAT XOR quasidifferential model.
+
+        A transition ``(a, u) -> (b, v)`` is allowed when its QDT coefficient is non-zero, with weight
+        ``-log2|coefficient|``, a thermometer of ``hw_qdt_`` indicators. The clauses are the transitions minimized with
+        Espresso, cached by S-box. When the characteristic decides the differences ``a -> b`` of the S-box, only that
+        differential is written: its differences as unit clauses and its masks and weights as a smaller template.
+
+        The model holds a weight as a whole number, so a differential holding a coefficient that is not a power of
+        two is refused. Only the differential the characteristic selects is checked, or the whole table when it
+        selects none.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES:
+
+        ``[0, 1, 3, 2]`` is linear, so every transition has weight 0 and the S-box needs no weight indicator::
+
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: from claasp.ciphers.toys.toyspn1 import ToySPN1
+            sage: from claasp.components.sbox_component import Sbox
+            sage: toyspn1 = ToySPN1(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(toyspn1)
+            sage: sbox = Sbox(0, 0, ['plaintext'], [[0, 1]], 2, [0, 1, 3, 2])
+            sage: variables, clauses = sbox.sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables
+            ['sbox_0_0_0', 'sbox_0_0_1', 'qdt_sbox_0_0_0', 'qdt_sbox_0_0_1']
+        """
+        input_diff_bit_ids = self._generate_input_ids()
+        output_diff_bit_ids = self._generate_output_ids()
+        input_qdt_bit_ids = model._qdt_input_bit_ids(self)
+        output_qdt_bit_ids = [f"qdt_{output_bit_id}" for output_bit_id in output_diff_bit_ids]
+        n, m = self.input_bit_size, self.output_bit_size
+        sbox_values = tuple(self.description)
+        qdt, _ = sbox_qdt(sbox_values, n, m)
+        # Kept for the sign of a solved trail (SatXorQuasidifferentialModel.compute_trail_sign).
+        model.sboxes_qdt_matrices[str(self.description)] = qdt
+
+        if self.id in model.sbox_differences:
+            a_fixed, b_fixed = model.sbox_differences[self.id]
+            try:
+                template, max_weight = sbox_qdt_cnf_template_for_differential(sbox_values, n, m, a_fixed, b_fixed)
+            except ValueError as error:
+                raise ValueError(f"{self.id}: {error}") from error
+            weight_bit_ids = model._qdt_local_weight_variables(self, max_weight)
+            constraints = sat_value_literals(input_diff_bit_ids, a_fixed) + sat_value_literals(output_diff_bit_ids, b_fixed)
+            constraints += instantiate_template(template, input_qdt_bit_ids + output_qdt_bit_ids + weight_bit_ids)
+        else:
+            template, max_weight = sbox_qdt_cnf_template(sbox_values, n, m)
+            weight_bit_ids = model._qdt_local_weight_variables(self, max_weight)
+            bit_ids = input_diff_bit_ids + input_qdt_bit_ids + output_diff_bit_ids + output_qdt_bit_ids + weight_bit_ids
+            constraints = instantiate_template(template, bit_ids)
+
+        return output_diff_bit_ids + output_qdt_bit_ids + weight_bit_ids, constraints

@@ -1295,3 +1295,33 @@ class MixColumn(LinearLayer):
         self.description = original_description
         result = variables, constraints
         return result
+
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of MIX_COLUMN for the SAT XOR quasidifferential model.
+
+        The mix column is the linear layer of its binary matrix, as in the SMT model.
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.single_component_ciphers.mix_column_cipher import MixColumnCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: cipher = MixColumnCipher(word_size=2, matrix=[[1, 1], [0, 1]], irreducible_polynomial=0x7)
+            sage: sat = SatXorQuasidifferentialModel(cipher)
+            sage: component = cipher.component_from_id('mix_column_0_0')
+            sage: variables, clauses = component.sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: variables[3], variables[4]
+            ('mix_column_0_0_3', 'qdt_mix_column_0_0_0')
+        """
+        matrix = binary_matrix_of_linear_component(self)
+        matrix_transposed = [[matrix[i][j] for i in range(matrix.nrows())] for j in range(matrix.ncols())]
+        original_description = deepcopy(self.description)
+        self.description = matrix_transposed
+        try:
+            return super().sat_xor_quasidifferential_propagation_constraints(model)
+        finally:
+            self.description = original_description

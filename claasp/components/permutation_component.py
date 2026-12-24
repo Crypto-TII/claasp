@@ -443,6 +443,31 @@ class Permutation(Component):
             self, list(zip(range(self.output_bit_size), self._bit_perm()))
         )
 
+    def sat_xor_quasidifferential_propagation_constraints(self, model):
+        """
+        Return the variables and clauses of PERMUTATION for the SAT XOR quasidifferential model.
+
+        A permutation matrix is orthogonal, so the mask goes through the same bit permutation as the difference
+        (Theorem 3.2 (5) of [BR2022]_).
+
+        INPUT:
+
+        - ``model`` -- **model object**; a ``SatXorQuasidifferentialModel`` instance
+
+        EXAMPLES::
+
+            sage: from claasp.ciphers.block_ciphers.present_block_cipher import PresentBlockCipher
+            sage: from claasp.cipher_modules.models.sat.sat_models.sat_xor_quasidifferential_model import SatXorQuasidifferentialModel
+            sage: present = PresentBlockCipher(number_of_rounds=1)
+            sage: sat = SatXorQuasidifferentialModel(present)
+            sage: from claasp.components.permutation_component import Permutation
+            sage: component = next(c for c in present.all_components() if isinstance(c, Permutation))
+            sage: variables, clauses = component.sat_xor_quasidifferential_propagation_constraints(sat)
+            sage: len(variables)
+            128
+        """
+        return model._bit_moving_propagation_constraints(self, list(zip(range(self.output_bit_size), self._bit_perm())))
+
     def cp_constraints(self):
         """
         Return lists of declarations and constraints for PERMUTATION component for CP CIPHER model.
