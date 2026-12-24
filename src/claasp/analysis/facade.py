@@ -42,6 +42,33 @@ class TrailSearchBackend(str, Enum):
     DEPENDENCY_FREE = "dependency_free"
 
 
+class TrailSearchStrategy(str, Enum):
+    """Order in which an exact optimizer queries trail-weight bounds.
+
+    Every strategy returns the same optimum when it runs to completion; they
+    differ in what an interrupted search has established.
+
+    ``BINARY`` finds one trail and bisects between the proved lower bound and
+    the lightest trail found. ``FROM_BELOW`` queries weight bounds ``0, 1,
+    2, ...``: every UNSAT answer raises the proved lower bound, and the first
+    trail is optimal. ``FROM_ABOVE`` finds one trail and then asks for a
+    strictly lighter one until the solver proves none exists: every answer
+    lowers the upper bound, so a search stopped by ``timeout_seconds`` still
+    returns the lightest trail found.
+
+    EXAMPLES::
+
+        >>> [strategy.value for strategy in TrailSearchStrategy]
+        ['binary', 'from_below', 'from_above']
+        >>> TrailSearchStrategy("from_above") is TrailSearchStrategy.FROM_ABOVE
+        True
+    """
+
+    BINARY = "binary"
+    FROM_BELOW = "from_below"
+    FROM_ABOVE = "from_above"
+
+
 @dataclass(frozen=True, slots=True)
 class AnalysisResult:
     """Projected user values and reproducibility data from an analysis.
@@ -391,7 +418,7 @@ class Analysis:
         selected_solver = KissatSolver() if solver is None else solver
         if not hasattr(selected_solver, "solve"):
             raise TypeError("solver must provide a solve(formula) method")
-        results = []
+        results: list[AnalysisResult] = []
         projected_names = tuple(
             name
             for selection in problem.projections.values()
@@ -529,11 +556,26 @@ class Analysis:
         log_file=None,
         nonzero_input=None,
         fixed_input_differences=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find an exact minimum-weight XOR-differential characteristic.
 
-        ``matsui_bounds`` and ``log_file`` have the same meaning as in
-        :meth:`find_optimal_trail`.
+        ``matsui_bounds``, ``log_file``, ``strategy``, ``minimum_weight``,
+        ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` have
+        the same meaning as in :meth:`find_optimal_trail`. The following
+        example requires Kissat.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySpeck
+            >>> result = ToySpeck(3).analysis.find_lowest_weight_xor_differential_trail(
+            ...     strategy="from_above", timeout_seconds=60)
+            >>> result.trail.total_weight, result.is_optimal
+            (1.0, True)
         """
 
         return self.find_optimal_trail(
@@ -543,6 +585,11 @@ class Analysis:
             log_file=log_file,
             nonzero_input=nonzero_input,
             fixed_input_differences=fixed_input_differences,
+            strategy=strategy,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
     def find_optimal_trail(
@@ -558,6 +605,11 @@ class Analysis:
         fixed_input_differences=None,
         fixed_input_masks=None,
         fixed_inputs=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find a proved optimum using graph capabilities.
 
@@ -566,8 +618,50 @@ class Analysis:
         setting. These are mathematical assumptions supplied by the caller;
         zero bounds are always safe. Integral SAT weights are required.
         ``log_file`` appends JSON lines with each queried objective, solver
-        status, runtime, and any proved strict lower bound. Fractional-weight
-        searches log exact probability numerators instead of rounded weights.
+        status, runtime, any proved strict lower bound and the weight of
+        each trail found, then one ``"event": "conclusion"`` line saying why
+        the search ended. Fractional-weight searches log exact probability
+        numerators instead of rounded weights.
+
+        Parameters:
+
+        strategy
+            A :class:`TrailSearchStrategy` or its value: the order of the
+            weight-bound queries. The default ``"binary"`` bisects;
+            ``"from_below"`` raises a proved lower bound until the first
+            trail; ``"from_above"`` keeps asking for a strictly lighter trail.
+        minimum_weight
+            A caller-certified lower bound on the optimum, like
+            ``matsui_bounds``: no lighter weight is queried.
+        maximum_weight
+            An upper bound for the first query. ``RuntimeError`` is raised
+            when no trail of at most this weight exists.
+        target_weight
+            Stop as soon as a trail of weight at most ``target_weight`` is
+            found; the result is then optimal only if its lower bound is met.
+        timeout_seconds
+            Cut-off of each solver query of the default solver. The first
+            query that a cut-off stops ends the search: the lightest trail
+            found is returned with ``lower_bound`` set to the proved lower
+            bound, so ``is_optimal`` is ``False`` unless they meet. With a
+            supplied ``solver``, set the cut-off on the solver itself, for
+            example ``KissatSolver(timeout_seconds=600)``: its time-outs have
+            the same effect.
+
+        Raises:
+
+        ValueError
+            An unknown strategy, a negative or non-integral weight limit,
+            ``minimum_weight > maximum_weight``, a non-positive
+            ``timeout_seconds``, or ``timeout_seconds`` with a supplied solver.
+        TimeoutError
+            The cut-off stopped a query before any trail was found.
+        NotImplementedError
+            A strategy, weight bound or ``timeout_seconds`` was requested for
+            fractional transition weights or the dependency-free backend.
+
+        A trail-search result has ``lower_bound == trail.total_weight``
+        exactly when it is proved optimal, whatever the strategy.
 
         EXAMPLES::
 
@@ -601,9 +695,25 @@ class Analysis:
                 f"unsupported trail-search backend {backend!r}; choose one of {supported}"
             ) from error
 
+        try:
+            selected_strategy = TrailSearchStrategy(strategy)
+        except (TypeError, ValueError) as error:
+            supported = ", ".join(item.value for item in TrailSearchStrategy)
+            raise ValueError(
+                f"unsupported trail-search strategy {strategy!r}; choose one of {supported}"
+            ) from error
+
         from claasp.analysis.constraints import _trail_constraints
 
         constraints = _trail_constraints(constraints, self.primitive)
+        customized = selected_strategy is not TrailSearchStrategy.BINARY or any(
+            item is not None
+            for item in (minimum_weight, maximum_weight, target_weight, timeout_seconds)
+        )
+        if selected_backend is TrailSearchBackend.DEPENDENCY_FREE and customized:
+            raise NotImplementedError(
+                "search strategies, weight bounds and timeout_seconds require a solver backend"
+            )
         if selected_backend is TrailSearchBackend.DEPENDENCY_FREE and (
             matsui_bounds is not None or log_file is not None
         ):
@@ -628,6 +738,7 @@ class Analysis:
             and not constraints._items
             and matsui_bounds is None
             and log_file is None
+            and not customized
         ):
             return automatic()
         from claasp.analysis.trail_search import optimize_word_characteristic
@@ -644,6 +755,11 @@ class Analysis:
             fixed_input_differences=fixed_input_differences,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
+            strategy=selected_strategy.value,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
     def _automatic_trail_search(self, kind):
@@ -1322,8 +1438,15 @@ class Analysis:
         output_mask=None,
         solver=None,
         log_file=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        timeout_seconds=None,
     ):
         """Optimize the declared differential/truncated/linear characteristic model.
+
+        ``strategy`` and ``timeout_seconds`` follow :meth:`find_optimal_trail`,
+        except that ``"from_below"`` is rejected (scores are not integral
+        weights) and a cut-off returns the best characteristic found with
+        ``complete=False``.
 
         Requires Kissat; the integration job executes the examples below.
         The rational score P_D * C_L**2 is relative to the declared model,
@@ -1346,6 +1469,8 @@ class Analysis:
             output_mask=output_mask,
             solver=solver,
             log_file=log_file,
+            strategy=strategy,
+            timeout_seconds=timeout_seconds,
         )
 
     def find_impossible_xor_differential(
@@ -2248,14 +2373,20 @@ class Analysis:
         nonzero_input=None,
         fixed_input_masks=None,
         fixed_inputs=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find an exact minimum-weight XOR-linear characteristic.
 
         ``constraints`` combines solver-independent restrictions on any named
         input mask, component output mask, or the external output mask. Use
         ``fixed_inputs`` separately when concrete key values should be fixed.
-        ``matsui_bounds`` and ``log_file`` follow :meth:`find_optimal_trail`.
-        The following example requires Kissat.
+        ``matsui_bounds``, ``log_file``, ``strategy``, ``minimum_weight``,
+        ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` follow
+        :meth:`find_optimal_trail`. The following example requires Kissat.
 
         EXAMPLES::
 
@@ -2277,6 +2408,11 @@ class Analysis:
             nonzero_input=nonzero_input,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
+            strategy=strategy,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
     def _project(self, selection: Selection, assignment: Mapping[str, int]) -> tuple[int, ...]:

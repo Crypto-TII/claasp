@@ -22,6 +22,7 @@ def test_matsui_matches_unbounded_optimum_and_logs_proof(kind, tmp_path):
     assert bounded.is_optimal
     assert "caller-certified Matsui window bounds (0, 0)" in bounded.metadata.technique
     records = [json.loads(line) for line in log.read_text().splitlines()]
+    assert records.pop()["event"] == "conclusion"
     assert records
     assert records[0]["bound"] is None
     assert all(item["matsui_bounds"] == [0, 0] for item in records)

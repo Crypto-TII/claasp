@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from subprocess import TimeoutExpired
 from time import perf_counter
 
 from claasp.components import (
@@ -32,6 +33,14 @@ from claasp.representations.constraints import (
 from claasp.representations.constraints.sat import (
     WordXorDifferentialSATModel,
     WordXorLinearSATModel,
+)
+from claasp.representations.constraints.sat._optimization import (
+    BINARY,
+    FROM_ABOVE,
+    FROM_BELOW,
+    INCONCLUSIVE,
+    ORDERS,
+    minimize_integer,
 )
 from claasp.representations.constraints.smt._probability_encoding import (
     _comparison_clauses,
@@ -237,8 +246,18 @@ def optimize_word_characteristic(
     fixed_input_masks=None,
     fixed_inputs=None,
     output_difference=None,
+    strategy=BINARY,
+    minimum_weight=None,
+    maximum_weight=None,
+    target_weight=None,
+    timeout_seconds=None,
 ) -> TrailSearchResult:
     """Optimize exact characteristic probabilities and prove the optimum.
+
+    ``strategy`` chooses the order of the weight queries (``"binary"``,
+    ``"from_below"`` or ``"from_above"``); ``minimum_weight``,
+    ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` bound the
+    search as documented by ``Analysis.find_optimal_trail``.
 
     EXAMPLES::
 
@@ -252,15 +271,19 @@ def optimize_word_characteristic(
     from claasp.analysis._search_progress import _SearchLog
     from claasp.analysis.constraints import _trail_constraints
     from claasp.representations.constraints.sat._matsui_bounds import (
-        _bounded_formula,
         _round_weights,
         _validated_bounds,
     )
 
+    search = _WeightSearch.validated(
+        strategy, minimum_weight, maximum_weight, target_weight, timeout_seconds
+    )
     bounds = _validated_bounds(matsui_bounds, len(primitive.graph.rounds))
     log = _SearchLog(log_file, primitive.family_name, kind.value)
     if bounds is not None:
         log.context["matsui_bounds"] = bounds[1:]
+    if search.strategy != BINARY:
+        log.context["strategy"] = search.strategy
     constraints = _trail_constraints(constraints, primitive)
     targeted_inputs = {item.target for item in constraints._items}
     _require_exact_trail_capability(primitive, kind, backend=backend)
@@ -283,12 +306,14 @@ def optimize_word_characteristic(
                 and ("key" in name.lower() or "tweak" in name.lower())
             ):
                 resolved_fixed_inputs.setdefault(name, 0)
-    selected_solver = _solver_for_backend(backend) if solver is None else solver
+    if solver is not None and timeout_seconds is not None:
+        raise ValueError(
+            "timeout_seconds configures the default solver; set the cut-off on the supplied solver"
+        )
+    selected_solver = _solver_for_backend(backend, timeout_seconds) if solver is None else solver
     if not callable(getattr(selected_solver, "solve", None)):
         raise TypeError("solver must provide a solve(formula) method")
     started = perf_counter()
-    runtime = 0.0
-    peak_memory = None
 
     def build(bound):
         if kind is TrailKind.XOR_DIFFERENTIAL:
@@ -312,10 +337,14 @@ def optimize_word_characteristic(
 
     initial_model = build(None)
     initial_formula = initial_model.cnf_formula()
-    if bounds is not None and initial_model._shared._probability_bits:
-        raise NotImplementedError("Matsui SAT bounds require integral transition weights")
-    weights = _round_weights(initial_model) if bounds is not None else ()
     if initial_model._shared._probability_bits:
+        if bounds is not None:
+            raise NotImplementedError("Matsui SAT bounds require integral transition weights")
+        if search.is_customized:
+            raise NotImplementedError(
+                "search strategies, weight bounds and timeout_seconds require integral "
+                "transition weights"
+            )
         return _optimize_probability_characteristic(
             primitive,
             kind,
@@ -327,82 +356,173 @@ def optimize_word_characteristic(
             started,
             log,
         )
-
-    def solve(bound):
-        nonlocal peak_memory, runtime
-        model = initial_model
-        formula = (
-            initial_formula
-            if bound is None
-            else _bounded_formula(
-                initial_formula, initial_model._shared._weight_names, weights, bound, bounds
-            )
-        )
-        result = selected_solver.solve(formula)
-        log.record(bound, result)
-        if _status(result) is SatStatus.SATISFIABLE and not formula.is_satisfied(result.assignment):
-            raise RuntimeError("solver returned an invalid bounded trail witness")
-        runtime += result.runtime_seconds
-        result_peak_memory = getattr(result, "peak_memory_bytes", None)
-        if result_peak_memory is not None:
-            peak_memory = max(peak_memory or 0, result_peak_memory)
-        return model, formula, result
-
-    best_model, best_formula, feasible = solve(None)
-    if _status(feasible) is not SatStatus.SATISFIABLE:
-        raise RuntimeError(
-            f"no nonzero {kind.value} characteristic exists for {primitive.family_name!r}"
-        )
-    best = best_model.decode_characteristic(feasible.assignment)
-    if not best_model.check_characteristic(best):
-        raise RuntimeError("decoded SAT characteristic failed independent validation")
-    upper, lower = int(best.total_weight), 0
-    while lower < upper:
-        candidate = (lower + upper) // 2
-        model, formula, solved = solve(candidate)
-        if _status(solved) is SatStatus.UNSATISFIABLE:
-            lower = candidate + 1
-        elif _status(solved) is SatStatus.SATISFIABLE:
-            characteristic = model.decode_characteristic(solved.assignment)
-            if not model.check_characteristic(characteristic):
-                raise RuntimeError("decoded SAT characteristic failed independent validation")
-            best_model, best_formula, best = model, formula, characteristic
-            upper = min(candidate, int(characteristic.total_weight))
-        else:
-            raise RuntimeError("SAT solver did not complete exact trail optimization")
-    if int(best.total_weight) != upper:
-        best_model, best_formula, solved = solve(upper)
-        if _status(solved) is not SatStatus.SATISFIABLE:
-            raise RuntimeError("SAT optimum could not be reconstructed")
-        best = best_model.decode_characteristic(solved.assignment)
-    if upper > 0:
-        _, _, proof = solve(upper - 1)
-        if _status(proof) is not SatStatus.UNSATISFIABLE:
-            raise RuntimeError(f"bound {upper - 1} was not proved UNSAT")
-    if not best_model.check_characteristic(best):
-        raise RuntimeError("optimal SAT characteristic failed independent validation")
+    weights = _round_weights(initial_model) if bounds is not None else ()
+    queries = _WeightQueries(selected_solver, initial_model, initial_formula, weights, bounds, log)
+    outcome = search.run(queries.query, len(initial_model._shared._weight_names))
+    if outcome.weight is None:
+        raise search.no_trail_error(outcome, kind.value, primitive.family_name)
+    _, best_formula, best = outcome.witness
     trail = _trail(primitive, kind, policy.nonzero_input, best)
-    components, rounds = _evidence(primitive, kind, best_model._shared, best)
+    components, rounds = _evidence(primitive, kind, initial_model._shared, best)
     version = getattr(selected_solver, "version", None)
     technique_backend = "sat" if backend == "auto" else backend
     metadata = TrailSearchMetadata(
-        f"exact {technique_backend.upper()} optimization by binary search; "
-        "immediate lower bound proved UNSAT"
+        f"exact {technique_backend.upper()} optimization {search.description(outcome)}"
         + (f"; caller-certified Matsui window bounds {bounds[1:]!r}" if bounds is not None else ""),
         "Kissat" if isinstance(selected_solver, KissatSolver) else type(selected_solver).__name__,
         version() if callable(version) else None,
-        max(runtime, perf_counter() - started),
-        peak_memory,
+        max(queries.runtime, perf_counter() - started),
+        queries.peak_memory,
     )
+    log.conclude(outcome)
     return TrailSearchResult(
         trail,
-        float(upper),
+        float(outcome.lower),
         metadata,
         components,
         _constraint_models(best_formula.constraint_models, backend, kind),
         rounds,
         input_patterns=_external_patterns(primitive, kind, best),
     )
+
+
+# A per-query cut-off surfaces from the drivers as subprocess.TimeoutExpired.
+_CUT_OFF_ERRORS = (TimeoutExpired, TimeoutError)
+
+
+@dataclass(frozen=True, slots=True)
+class _WeightSearch:
+    """Validated order and limits of one integral weight minimization."""
+
+    strategy: str
+    minimum_weight: int | None
+    maximum_weight: int | None
+    target_weight: int | None
+    timeout_seconds: float | None
+
+    @classmethod
+    def validated(cls, strategy, minimum_weight, maximum_weight, target_weight, timeout_seconds):
+        value = getattr(strategy, "value", strategy)
+        if value not in ORDERS:
+            raise ValueError(
+                f"unsupported trail-search strategy {strategy!r}; choose one of "
+                + ", ".join(ORDERS)
+            )
+        for name, weight in (
+            ("minimum_weight", minimum_weight),
+            ("maximum_weight", maximum_weight),
+            ("target_weight", target_weight),
+        ):
+            if weight is not None and (type(weight) is not int or weight < 0):
+                raise ValueError(f"{name} must be a nonnegative integer or None")
+        if None not in (minimum_weight, maximum_weight) and minimum_weight > maximum_weight:
+            raise ValueError("minimum_weight must not exceed maximum_weight")
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not timeout_seconds > 0
+        ):
+            raise ValueError("timeout_seconds must be positive")
+        return cls(value, minimum_weight, maximum_weight, target_weight, timeout_seconds)
+
+    @property
+    def is_customized(self) -> bool:
+        return self.strategy != BINARY or any(
+            value is not None
+            for value in (
+                self.minimum_weight,
+                self.maximum_weight,
+                self.target_weight,
+                self.timeout_seconds,
+            )
+        )
+
+    def run(self, query, ceiling):
+        return minimize_integer(
+            query,
+            self.strategy,
+            lower=self.minimum_weight or 0,
+            upper=self.maximum_weight,
+            target=self.target_weight,
+            ceiling=ceiling,
+        )
+
+    def no_trail_error(self, outcome, kind, family):
+        if outcome.cut_off:
+            return TimeoutError(
+                f"the query of weight at most {outcome.cut_off_bound} ended without an answer "
+                f"(cut off) before any {kind} characteristic was found"
+            )
+        limit = self.maximum_weight if self.strategy != FROM_BELOW else outcome.lower - 1
+        if limit is None:
+            return RuntimeError(f"no nonzero {kind} characteristic exists for {family!r}")
+        return RuntimeError(
+            f"no nonzero {kind} characteristic of weight at most {limit} exists for {family!r}"
+        )
+
+    def description(self, outcome):
+        order = {
+            BINARY: "by binary search",
+            FROM_BELOW: "from below",
+            FROM_ABOVE: "from above",
+        }[self.strategy]
+        if outcome.cut_off:
+            return (
+                f"{order}; stopped when the query of weight at most {outcome.cut_off_bound} "
+                f"was cut off; weight {outcome.lower} is a proved lower bound"
+            )
+        if not outcome.proved:
+            return (
+                f"{order}; stopped at target weight {self.target_weight}; "
+                f"weight {outcome.lower} is a proved lower bound"
+            )
+        if self.minimum_weight is not None and outcome.lower == self.minimum_weight:
+            return f"{order}; optimum meets the caller-certified minimum weight"
+        return f"{order}; immediate lower bound proved UNSAT"
+
+
+class _WeightQueries:
+    """Checked weight-at-most queries sharing one propagation formula."""
+
+    def __init__(self, solver, model, formula, weights, bounds, log):
+        self.solver, self.model, self.formula = solver, model, formula
+        self.weights, self.bounds, self.log = weights, bounds, log
+        self.runtime, self.peak_memory = 0.0, None
+
+    def query(self, bound):
+        from claasp.representations.constraints.sat._matsui_bounds import _bounded_formula
+
+        formula = (
+            self.formula
+            if bound is None
+            else _bounded_formula(
+                self.formula, self.model._shared._weight_names, self.weights, bound, self.bounds
+            )
+        )
+        try:
+            result = self.solver.solve(formula)
+        except _CUT_OFF_ERRORS as error:
+            self.log.record_cut_off(bound, getattr(error, "timeout", None))
+            return INCONCLUSIVE
+        self.runtime += result.runtime_seconds
+        measured = getattr(result, "peak_memory_bytes", None)
+        if measured is not None:
+            self.peak_memory = max(self.peak_memory or 0, measured)
+        status = _status(result)
+        if status is SatStatus.UNSATISFIABLE:
+            self.log.record(bound, result)
+            return None
+        if status is not SatStatus.SATISFIABLE:
+            self.log.record(bound, result)
+            return INCONCLUSIVE
+        if not formula.is_satisfied(result.assignment):
+            raise RuntimeError("solver returned an invalid bounded trail witness")
+        characteristic = self.model.decode_characteristic(result.assignment)
+        if not self.model.check_characteristic(characteristic):
+            raise RuntimeError("decoded SAT characteristic failed independent validation")
+        weight = int(characteristic.total_weight)
+        self.log.record(bound, result, weight=weight)
+        return weight, (self.model, formula, characteristic)
 
 
 def _optimize_probability_characteristic(
@@ -486,21 +606,21 @@ def _optimize_probability_characteristic(
     )
 
 
-def _solver_for_backend(backend):
+def _solver_for_backend(backend, timeout_seconds=None):
     if backend in ("auto", "sat"):
-        return KissatSolver()
+        return KissatSolver(timeout_seconds=timeout_seconds)
     if backend == "smt":
         from claasp.drivers.solvers import Z3Solver
 
-        return Z3Solver()
+        return Z3Solver(timeout_seconds=timeout_seconds)
     if backend == "milp":
         from claasp.drivers.solvers import GLPKSolver
 
-        return GLPKSolver()
+        return GLPKSolver(timeout_seconds=timeout_seconds)
     if backend == "cp":
         from claasp.drivers.solvers import MiniZincSolver
 
-        return MiniZincSolver()
+        return MiniZincSolver(timeout_seconds=timeout_seconds)
     raise ValueError(f"unsupported exact trail backend {backend!r}")
 
 

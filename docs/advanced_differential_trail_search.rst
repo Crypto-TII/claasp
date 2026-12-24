@@ -212,6 +212,37 @@ trail with total weight 1, corresponding to a probability
 of 1/2.
 
 
+Searching from above with a time cut-off
+----------------------------------------
+
+On hard instances, an exact search can run for a long
+time before it proves anything. The search from above
+returns a usable trail early: it finds one trail, then
+asks the solver for a strictly lighter one until the
+solver proves that none exists.
+
+.. code-block:: python
+
+   from claasp.primitives import ToySpeck
+
+   result = ToySpeck(3).analysis.find_optimal_trail(
+       backend="sat",
+       strategy="from_above",
+       timeout_seconds=600,
+       log_file="search.jsonl"
+   )
+
+   result.trail.total_weight, result.lower_bound, result.is_optimal
+
+The ``timeout_seconds`` parameter cuts off each solver
+query. When a cut-off ends the search, the lightest trail
+found is returned, ``result.lower_bound`` is the lower
+bound proved so far, and ``result.is_optimal`` is
+``False``. The last line of the log file says whether the
+search proved the optimum or was cut off. Matsui bounds
+can be combined with every search strategy.
+
+
 Further usages of to_terminal()
 -------------------------------
 
