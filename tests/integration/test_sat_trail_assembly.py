@@ -9,7 +9,7 @@ from claasp.representations.constraints.sat import (
     SharedDifferencePairedWordXorDifferentialLinearSATModel,
     SharedDifferencePairedWordXorDifferentialSATModel,
     WordDeterministicXorDifferentialLinearSATModel,
-    WordSemiDeterministicXorDifferentialLinearSATModel,
+    WordWindowedProbabilisticXorDifferentialLinearSATModel,
     WordXorDifferentialNativeXorSATModel,
     WordXorDifferentialSATModel,
     WordXorLinearNativeXorSATModel,
@@ -20,8 +20,8 @@ pytestmark = pytest.mark.external
 
 
 @pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver))
-def test_semi_deterministic_differential_linear_is_solver_independent(solver_type):
-    model = WordSemiDeterministicXorDifferentialLinearSATModel(
+def test_windowed_probabilistic_differential_linear_is_solver_independent(solver_type):
+    model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,

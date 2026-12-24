@@ -242,7 +242,7 @@ class ProbabilisticTruncatedModularAddCPModel:
             declarations,
             tuple(constraints),
             solve="solve minimize scaled_weight;",
-            provenance=("legacy counter_based_modadd_semideterministic fixture",),
+            provenance=("legacy counter_based_modadd_probabilistic_truncated fixture",),
             constraint_models=(ConstraintModelApplication(self.model_provenance),),
         )
 

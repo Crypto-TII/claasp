@@ -6,11 +6,11 @@ from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Speck, ToyAES, ToySpeck
 from claasp.representations.constraints.milp import (
     SpeckImpossibleMILPModel,
-    SpeckSemiDeterministicTruncatedMILPModel,
+    SpeckWindowedProbabilisticTruncatedMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
     WordImpossibleMILPModel,
-    WordSemiDeterministicXorDifferentialLinearMILPModel,
+    WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseBranchNumberActiveSBoxesMILPModel,
     WordwiseDeterministicTruncatedMILPModel,
     WordwiseImpossibleBoundaryMILPModel,
@@ -151,9 +151,9 @@ def test_glpk_solves_complete_wordwise_impossible_graphs():
     ) in model._sat_model._INCOMPATIBLE
 
 
-def test_glpk_solves_and_independently_checks_semi_deterministic_truncated_trail():
+def test_glpk_solves_and_independently_checks_windowed_probabilistic_truncated_trail():
     output_pattern = "???????????????1???????????????1"
-    model = SpeckSemiDeterministicTruncatedMILPModel(
+    model = SpeckWindowedProbabilisticTruncatedMILPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         output_pattern,
@@ -180,7 +180,7 @@ def test_glpk_solves_and_independently_checks_differential_linear_trail():
 
 
 def test_glpk_solves_and_independently_checks_semi_differential_linear_trail():
-    model = WordSemiDeterministicXorDifferentialLinearMILPModel(
+    model = WordWindowedProbabilisticXorDifferentialLinearMILPModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,

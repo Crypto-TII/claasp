@@ -1053,13 +1053,13 @@ class SpeckImpossibleMILPModel(WordImpossibleMILPModel):
         self.active_input = "plaintext"
 
 
-class SpeckSemiDeterministicTruncatedMILPModel:
+class SpeckWindowedProbabilisticTruncatedMILPModel:
     """Assemble recovered look-ahead-window Speck trails as MILP.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckSemiDeterministicTruncatedMILPModel(
+        >>> model = SpeckWindowedProbabilisticTruncatedMILPModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -1071,8 +1071,8 @@ class SpeckSemiDeterministicTruncatedMILPModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.MILP,
-        "SpeckSemiDeterministicTruncatedMILPModel",
-        "semi_deterministic_truncated_xor",
+        "SpeckWindowedProbabilisticTruncatedMILPModel",
+        "windowed_probabilistic_truncated_xor",
         "exact MILP translation of the recovered look-ahead-window Speck model",
         "Mechanical MILP lowering; the nested modular-add declaration retains the unresolved source status.",
     )
@@ -1081,10 +1081,10 @@ class SpeckSemiDeterministicTruncatedMILPModel:
         self, primitive, input_pattern, output_pattern, *, maximum_scaled_weight=None
     ) -> None:
         from claasp.representations.constraints.sat.trails import (
-            SpeckSemiDeterministicTruncatedSATModel,
+            SpeckWindowedProbabilisticTruncatedSATModel,
         )
 
-        self._sat_model = SpeckSemiDeterministicTruncatedSATModel(
+        self._sat_model = SpeckWindowedProbabilisticTruncatedSATModel(
             primitive,
             input_pattern,
             output_pattern,
@@ -1211,13 +1211,13 @@ class WordDeterministicXorDifferentialLinearMILPModel:
         )
 
 
-class WordSemiDeterministicXorDifferentialLinearMILPModel:
-    """Assemble semi-deterministic differential-linear trails as MILP.
+class WordWindowedProbabilisticXorDifferentialLinearMILPModel:
+    """Assemble windowed probabilistic differential-linear trails as MILP.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = WordSemiDeterministicXorDifferentialLinearMILPModel(
+        >>> model = WordWindowedProbabilisticXorDifferentialLinearMILPModel(
         ...     Speck(number_of_rounds=3), prefix_rounds=1, middle_rounds=1,
         ...     differential_maximum_weight=16,
         ...     middle_maximum_scaled_weight=None,
@@ -1230,9 +1230,9 @@ class WordSemiDeterministicXorDifferentialLinearMILPModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.MILP,
-        "WordSemiDeterministicXorDifferentialLinearMILPModel",
+        "WordWindowedProbabilisticXorDifferentialLinearMILPModel",
         "differential_linear",
-        "exact MILP translation of the recovered semi-deterministic composition",
+        "exact MILP translation of the recovered windowed probabilistic truncated composition",
         "Mechanical MILP lowering; the nested middle relation retains the unresolved source status.",
     )
 
@@ -1249,10 +1249,10 @@ class WordSemiDeterministicXorDifferentialLinearMILPModel:
         output_mask=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import (
-            WordSemiDeterministicXorDifferentialLinearSATModel,
+            WordWindowedProbabilisticXorDifferentialLinearSATModel,
         )
 
-        self._sat_model = WordSemiDeterministicXorDifferentialLinearSATModel(
+        self._sat_model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
             primitive,
             prefix_rounds=prefix_rounds,
             middle_rounds=middle_rounds,
