@@ -196,6 +196,13 @@ from claasp.analysis.neural_workflows import (
     train_staged_neural_distinguisher,
 )
 from claasp.analysis.problem import AnalysisProblem, MinimizeWeight
+from claasp.analysis.quadratic_feistel_boomerang import (
+    AffineSystemCertificate,
+    QuadraticFeistelBoomerangAnalysis,
+    QuadraticFeistelBoomerangResult,
+    QuadraticFeistelKeyModel,
+    QuadraticFeistelWitness,
+)
 from claasp.analysis.quasidifferential import (
     FixedKeyProbabilityResult,
     QuasidifferentialAnalysis,
@@ -275,6 +282,11 @@ __all__ = [
     "BoomerangAnalysis",
     "BoomerangSearchResult",
     "BoomerangSearchStatus",
+    "AffineSystemCertificate",
+    "QuadraticFeistelBoomerangAnalysis",
+    "QuadraticFeistelBoomerangResult",
+    "QuadraticFeistelKeyModel",
+    "QuadraticFeistelWitness",
     "ContinuousDifferentialAnalysis",
     "ContinuousCorrelationResult",
     "CircleDifferentialAnalysis",
