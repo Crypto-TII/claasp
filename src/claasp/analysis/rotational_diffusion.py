@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pathlib
 from dataclasses import dataclass, replace
-from math import erfc, isfinite, sqrt
+from math import erfc, sqrt
 from random import Random
 from typing import TYPE_CHECKING, TextIO
 
@@ -409,12 +409,8 @@ def _check_settings(number_of_samples, validation_samples, top, seed, significan
     _check_integer("top", top, 1)
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed must be an integer")
-    if (
-        isinstance(significance_level, bool)
-        or not isfinite(significance_level)
-        or significance_level <= 0
-        or significance_level >= 1
-    ):
+    # The chained comparison is false for NaN and both infinities.
+    if isinstance(significance_level, bool) or not 0 < significance_level < 1:
         raise ValueError("significance_level must be finite and strictly between zero and one")
 
 

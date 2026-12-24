@@ -134,7 +134,8 @@ def test_coset_check_status_tells_whether_a_larger_budget_can_help(options, expe
     check = result.coset_check
     assert check is not None
     assert check.codimension == 2
-    assert (check.status, check.cosets_hit, check.round_number) == expected
+    observed = (check.status, check.cosets_hit, check.round_number)
+    assert observed == expected
     assert result.verdict is InvariantResistanceVerdict.NOT_PROVEN
 
 
