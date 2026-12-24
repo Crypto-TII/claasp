@@ -1344,10 +1344,6 @@ class Analysis:
             >>> result = ToySpeck(3).analysis.find_optimal_xor_differential_linear_trail().require_complete()  # doctest: +SKIP
             >>> result.partition, result.score  # doctest: +SKIP
             ((1, 1, 1), Fraction(1, 1))
-            >>> tdlt = ToySpeck(3).analysis.find_optimal_xor_differential_linear_trail(  # doctest: +SKIP
-            ...     prefix_rounds=1, formulation="truncated_differential_linear_table")
-            >>> tdlt.require_complete().weight  # doctest: +SKIP
-            Fraction(0, 1)
         """
         from claasp.analysis.composed_search import find_optimal_xor_differential_linear_trail
 
