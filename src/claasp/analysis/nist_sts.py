@@ -76,6 +76,7 @@ higher-quality random sources to avoid false failures.
 from __future__ import annotations
 
 import math
+from concurrent.futures import ProcessPoolExecutor
 from importlib import import_module
 from typing import Any, ClassVar, Optional
 
@@ -104,6 +105,45 @@ fft = _ScientificDependency("scipy.fft", "fft")
 norm = _ScientificDependency("scipy.stats", "norm")
 
 __all__ = ["NISTTests", "parse_nist_stats", "parse_final_analysis_report"]
+
+# Per-process copy of the sequences and options used by parallel test families.
+_WORKER_STATE: dict[str, Any] = {}
+
+
+def _init_nist_worker(sequences, options):
+    """Share the input once per worker process instead of once per test family."""
+    _WORKER_STATE["sequences"] = sequences
+    _WORKER_STATE["options"] = options
+
+
+def _run_nist_test_family(test_name):
+    """Run one test family serially inside a worker process."""
+    return NISTTests.run_all_tests(
+        _WORKER_STATE["sequences"], test_names=[test_name], **_WORKER_STATE["options"]
+    )
+
+
+def _validate_max_workers(max_workers):
+    """Reject worker counts that are not positive integers."""
+    if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:
+        raise ValueError("max_workers must be a positive integer")
+
+
+def _run_test_families_in_parallel(sequences, test_names, options, max_workers):
+    """Run independent test families in worker processes and merge them in input order."""
+    results = {
+        "tests": [],
+        "num_sequences": len(sequences),
+        "alpha": options["alpha"],
+        "detailed_results": {},
+    }
+    with ProcessPoolExecutor(
+        max_workers=max_workers, initializer=_init_nist_worker, initargs=(sequences, options)
+    ) as executor:
+        for family_result in executor.map(_run_nist_test_family, test_names):
+            results["tests"].extend(family_result["tests"])
+            results["detailed_results"].update(family_result["detailed_results"])
+    return results
 
 
 class NISTTests:
@@ -790,33 +830,20 @@ class NISTTests:
                 },
             }
 
-        def gf2_rank(mat):
-            mat = mat.copy()
-            rows, cols = mat.shape
+        def gf2_rank(rows):
+            """Eliminate 32-bit rows using integer XOR over GF(2)."""
+            basis = [0] * 32
             rank = 0
-            col = 0
-            for r in range(rows):
-                while col < cols and not mat[r:, col].any():
-                    col += 1
-                if col >= cols:
-                    break
-
-                pivot = r + np.argmax(mat[r:, col])
-                if mat[pivot, col] == 0:
-                    col += 1
-                    if col >= cols:
+            for row in rows:
+                value = int(row)
+                while value:
+                    pivot = value.bit_length() - 1
+                    if basis[pivot]:
+                        value ^= basis[pivot]
+                    else:
+                        basis[pivot] = value
+                        rank += 1
                         break
-                    continue
-
-                if pivot != r:
-                    mat[[r, pivot]] = mat[[pivot, r]]
-
-                for rr in range(rows):
-                    if rr != r and mat[rr, col]:
-                        mat[rr, :] ^= mat[r, :]
-
-                rank += 1
-                col += 1
             return rank
 
         # Count matrices by rank
@@ -824,13 +851,12 @@ class NISTTests:
         fm1 = 0  # rank m-1
         remainder = 0  # remaining
 
-        for i in range(num_matrices):
-            # Extract matrix
-            block = binary_data[i * m * q : (i + 1) * m * q]
-            matrix = block.reshape((m, q)).astype(np.uint8)
+        blocks = binary_data[: num_matrices * m * q].reshape((num_matrices, m, q))
+        powers = 1 << np.arange(q - 1, -1, -1, dtype=np.uint32)
+        packed_rows = (blocks * powers).sum(axis=2, dtype=np.uint32)
 
-            # Compute rank over GF(2)
-            rank = gf2_rank(matrix)
+        for rows in packed_rows:
+            rank = gf2_rank(rows)
 
             if rank == m:
                 fm += 1
@@ -991,18 +1017,7 @@ class NISTTests:
                     for template_idx, tmpl in enumerate(templates)
                 ]
 
-            results = []
-            for template_idx, tmpl in enumerate(templates):
-                result = NISTTests.non_overlapping_template_test_given_template(
-                    binary_data=binary_data,
-                    template=tmpl,
-                    num_blocks=8,
-                    template_index=template_idx,
-                )
-                result["template_index"] = template_idx
-                results.append(result)
-
-            return results
+            return NISTTests._non_overlapping_template_test_all(binary_data, templates)
 
         if template is None:
             template = np.array([0, 0, 0, 0, 0, 0, 0, 0, 1], dtype=np.uint8)
@@ -1016,6 +1031,74 @@ class NISTTests:
             template=template,
             block_size=block_size,
         )
+
+    @staticmethod
+    def _non_overlapping_template_test_all(binary_data, templates):
+        """Evaluate a set of equal-length templates using shared window counts.
+
+        A template with no matching proper prefix and suffix cannot overlap
+        itself. Its non-overlapping count is therefore its ordinary window count.
+        Other templates use the existing single-template implementation.
+        """
+        if not templates:
+            return []
+
+        n = len(binary_data)
+        num_blocks = 8
+        block_len = n // num_blocks
+        m = len(templates[0])
+        template_codes = np.array(
+            [
+                sum(int(bit) << (m - 1 - i) for i, bit in enumerate(template))
+                for template in templates
+            ],
+            dtype=np.int64,
+        )
+        counts = np.empty((num_blocks, len(templates)), dtype=np.int64)
+
+        for block_index in range(num_blocks):
+            block = binary_data[block_index * block_len : (block_index + 1) * block_len]
+            window_count = block_len - m + 1
+            codes = np.zeros(window_count, dtype=np.int64)
+            for offset in range(m):
+                codes = (codes << 1) | block[offset : offset + window_count]
+            counts[block_index] = np.bincount(codes, minlength=1 << m)[template_codes]
+
+        lambda_val = (block_len - m + 1) / (2**m)
+        var_wj = block_len * ((1 / (2**m)) - ((2 * m - 1) / (2 ** (2 * m))))
+        results = []
+        for template_index, template in enumerate(templates):
+            if any(np.array_equal(template[:length], template[-length:]) for length in range(1, m)):
+                result = NISTTests.non_overlapping_template_test_given_template(
+                    binary_data, template, num_blocks=num_blocks, template_index=template_index
+                )
+                result["template_index"] = template_index
+                results.append(result)
+                continue
+
+            wj = counts[:, template_index].tolist()
+            chi_squared = np.sum(((np.array(wj) - lambda_val) / np.sqrt(var_wj)) ** 2)
+            p_value = spc.gammaincc(num_blocks / 2, chi_squared / 2)
+            results.append(
+                {
+                    "p_value": p_value,
+                    "passed": bool(p_value >= 0.01),
+                    "template_index": template_index,
+                    "computational_information": {
+                        "LAMBDA": float(lambda_val),
+                        "M": int(block_len),
+                        "N": int(num_blocks),
+                        "m": int(m),
+                        "n": int(n),
+                        "Index": int(template_index),
+                        "Template": "".join(str(bit) for bit in template.tolist()),
+                        "W": wj,
+                        "Chi^2": float(chi_squared),
+                        "P_value": float(p_value),
+                    },
+                }
+            )
+        return results
 
     @staticmethod
     def non_overlapping_template_test_given_template(
@@ -1970,6 +2053,8 @@ class NISTTests:
         approximate_entropy_block_size=10,
         serial_block_size=16,
         linear_complexity_block_size=500,
+        *,
+        max_workers=1,
     ):
         """
         Run NIST statistical tests on multiple sequences and return comprehensive results.
@@ -1995,6 +2080,10 @@ class NISTTests:
             - ``approximate_entropy_block_size`` -- **integer** (default: 10); m parameter for Approximate Entropy Test
             - ``serial_block_size`` -- **integer** (default: 16); m parameter for Serial Test
             - ``linear_complexity_block_size`` -- **integer** (default: 500); block size for Linear Complexity Test
+            - ``max_workers`` -- **integer** (default: 1, keyword-only); number of worker
+              processes running independent test families. ``1`` runs serially in the
+              calling process. Results are identical for every worker count: families
+              are merged in ``test_names`` order.
 
         OUTPUT:
 
@@ -2010,6 +2099,16 @@ class NISTTests:
             - 'passed': Boolean indicating overall test success
                     - 'detailed_results': Per-test raw outputs aggregated by test name.
 
+        RAISES:
+
+            - ``ValueError`` -- if ``max_workers`` is not a positive integer.
+
+        SIDE EFFECTS:
+
+            - With ``max_workers > 1`` and more than one selected test family, starts a
+              ``concurrent.futures.ProcessPoolExecutor`` that receives one copy of the
+              sequences per worker process.
+
         EXAMPLES::
 
             >>> from claasp.analysis.nist_sts import NISTTests
@@ -2018,6 +2117,11 @@ class NISTTests:
             >>> sequences = [np.random.randint(0, 2, 1000, dtype=np.uint8) for _ in range(3)]
             >>> results = NISTTests.run_all_tests(sequences, test_names=['frequency', 'runs'])
             >>> len(results['tests']) >= 2
+            True
+            >>> # Independent test families can run in worker processes
+            >>> parallel = NISTTests.run_all_tests(
+            ...     sequences, test_names=['frequency', 'runs'], max_workers=2)
+            >>> parallel['tests'] == results['tests']
             True
             >>> # Run with custom block sizes (like assess --blockfreq 64 --serial 32)
             >>> results = NISTTests.run_all_tests(
@@ -2028,6 +2132,7 @@ class NISTTests:
             >>> len(results['tests']) >= 2
             True
         """
+        _validate_max_workers(max_workers)
         if test_names is None:
             # Run all tests
             test_names = [
@@ -2047,6 +2152,18 @@ class NISTTests:
                 "serial",
                 "linear_complexity",
             ]
+
+        if max_workers > 1 and len(test_names) > 1:
+            options = {
+                "alpha": alpha,
+                "block_frequency_block_size": block_frequency_block_size,
+                "non_overlapping_template_block_size": non_overlapping_template_block_size,
+                "overlapping_template_block_size": overlapping_template_block_size,
+                "approximate_entropy_block_size": approximate_entropy_block_size,
+                "serial_block_size": serial_block_size,
+                "linear_complexity_block_size": linear_complexity_block_size,
+            }
+            return _run_test_families_in_parallel(sequences, test_names, options, max_workers)
 
         def _run_non_overlapping_templates(seq):
             if non_overlapping_template_block_size <= 21:
@@ -2551,6 +2668,8 @@ class NISTTests:
         serial_block_size=16,
         linear_complexity_block_size=500,
         verbose=False,
+        *,
+        max_workers=1,
     ):
         """
         Run NIST statistical tests on a dataset file (mimics the original sts-2.1.2 assess binary interface).
@@ -2581,6 +2700,9 @@ class NISTTests:
         - ``serial_block_size`` -- **int** (default: 16); like --serial flag
         - ``linear_complexity_block_size`` -- **int** (default: 500); like --complexity flag
         - ``verbose`` -- **bool** (default: False); print configuration and test selection output
+        - ``max_workers`` -- **int** (default: 1, keyword-only); worker processes for
+          independent test families, passed to :meth:`run_all_tests`. Results do not
+          depend on the worker count.
 
         OUTPUT:
 
@@ -2869,6 +2991,7 @@ class NISTTests:
             approximate_entropy_block_size=approximate_entropy_block_size,
             serial_block_size=serial_block_size,
             linear_complexity_block_size=linear_complexity_block_size,
+            max_workers=max_workers,
         )
         results["input_file"] = file_path
 
