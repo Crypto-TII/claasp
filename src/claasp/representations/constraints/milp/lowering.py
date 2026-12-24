@@ -1,5 +1,6 @@
 """Select and compose MILP component encodings for complete graphs."""
 
+from functools import lru_cache
 from typing import cast
 
 from claasp.graph import GraphPropagation
@@ -105,8 +106,9 @@ class BooleanGraphMILPModel:
 class BooleanMonomialGraphMILPModel:
     """Monomial-reachability degree model for Boolean Bit/Word graphs.
 
-    The initial graph-wide slice supports the structural and Boolean word
-    components needed by Simon. Every component input has a separate edge
+    The graph-wide slice supports XOR, AND, rotation, constants, and
+    bit-vector lookups; a lookup selects one of its exact monomial transitions.
+    Every component input has a separate edge
     exponent; fan-out is modeled as Boolean COPY rather than accidental
     equality between all consumers.
 
@@ -190,7 +192,7 @@ class BooleanMonomialGraphMILPModel:
     def milp_model(self) -> MILPModel:
         """Return a portable maximization model for the selected output bit."""
 
-        from claasp.components import BitwiseAnd, Constant, Rotate, Xor
+        from claasp.components import BitVectorSBox, BitwiseAnd, Constant, Rotate, Xor
 
         variables = []
         constraints = []
@@ -259,6 +261,12 @@ class BooleanMonomialGraphMILPModel:
                             f"rotate_{component_index}_{bit}",
                         )
                     )
+            elif isinstance(component, BitVectorSBox):
+                constraints.extend(
+                    _lookup_transition_rows(
+                        component, operand_edges[0], output, allocate, f"lookup_{component_index}"
+                    )
+                )
             elif isinstance(component, Constant):
                 unit_width = component.output_type.unit_type.encoded_bit_size
                 for unit, value in enumerate(component.values):
@@ -352,3 +360,56 @@ class BooleanMonomialGraphMILPModel:
                 ),
             ),
         )
+
+
+@lru_cache(maxsize=64)
+def _lookup_monomial_transitions(table, output_width):
+    """Return every exact ``(input_mask, output_mask)`` monomial transition of a lookup table.
+
+    ``u -> v`` is a transition when the monomial ``x^u`` occurs with an odd
+    coefficient in the product of the output bits selected by ``v``.
+    """
+    input_width = len(table).bit_length() - 1
+    transitions: list[tuple[int, int]] = []
+    for output_mask in range(1 << output_width):
+        coefficients = [int(value & output_mask == output_mask) for value in table]
+        for bit in range(input_width):
+            for mask in range(len(table)):
+                if mask >> bit & 1:
+                    coefficients[mask] ^= coefficients[mask ^ (1 << bit)]
+        transitions.extend(
+            (input_mask, output_mask) for input_mask, odd in enumerate(coefficients) if odd
+        )
+    return tuple(transitions)
+
+
+def _lookup_transition_rows(component, inputs, outputs, allocate, prefix):
+    """Select one exact monomial transition of a bit-vector lookup component."""
+    transitions = _lookup_monomial_transitions(component.table, len(outputs))
+    selectors = [allocate(f"{prefix}_transition_{index}") for index in range(len(transitions))]
+    rows = [
+        LinearConstraint(
+            LinearExpression.from_terms(dict.fromkeys(selectors, 1)),
+            ConstraintSense.EQUAL,
+            1,
+            f"{prefix}_select",
+        )
+    ]
+    for column, variables in enumerate((inputs, outputs)):
+        for bit, variable in enumerate(variables):
+            shift = len(variables) - 1 - bit
+            terms = {variable: 1}
+            terms.update(
+                (selector, -1)
+                for selector, transition in zip(selectors, transitions)
+                if transition[column] >> shift & 1
+            )
+            rows.append(
+                LinearConstraint(
+                    LinearExpression.from_terms(terms),
+                    ConstraintSense.EQUAL,
+                    0,
+                    f"{prefix}_project_{column}_{bit}",
+                )
+            )
+    return rows

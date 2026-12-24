@@ -137,3 +137,48 @@ def test_truncated_solution_pool_cannot_certify_projected_parity():
 def test_simon_graph_model_rejects_invalid_variable_positions(positions):
     with pytest.raises(ValueError, match="variable_positions"):
         BooleanMonomialGraphMILPModel(Simon(number_of_rounds=1), 0, "plaintext", positions)
+
+
+def test_full_adder_lookup_transitions_are_the_weight_rule():
+    from claasp.representations.constraints.milp.lowering import _lookup_monomial_transitions
+
+    transitions = _lookup_monomial_transitions((0, 1, 1, 2, 1, 2, 2, 3), 2)
+    # a + b + c = s + 2 c', with the output mask ordered (carry, sum)
+    expected = {(u, (u.bit_count() >= 2) << 1 | u.bit_count() % 2) for u in range(8)}
+    assert len(transitions) == 8 and set(transitions) == expected
+
+
+def test_square_lookup_transitions_match_the_monomial_transition_table():
+    from claasp.representations.constraints.milp.lowering import _lookup_monomial_transitions
+    from claasp.representations.constraints.polynomial import monomial_transition_table
+
+    present = (12, 5, 6, 11, 9, 0, 10, 13, 3, 14, 15, 8, 4, 7, 1, 2)
+    table = monomial_transition_table(present)
+    expected = {(u, v) for v, inputs in table.items() for u in inputs}
+    assert set(_lookup_monomial_transitions(present, 4)) == expected
+
+
+@pytest.mark.parametrize("carry,feasible", [(1, True), (0, False)])
+def test_graph_model_selects_one_exact_transition_of_a_bit_vector_lookup(carry, feasible):
+    from claasp.primitives import BitVectorSBox
+    from claasp.representations.constraints.milp.lowering import _lookup_monomial_transitions
+
+    table = (0, 1, 1, 2, 1, 2, 2, 3)
+    model = BooleanMonomialGraphMILPModel(
+        BitVectorSBox(3, table, output_bit_size=2), 1 - carry, "input"
+    ).milp_model()
+    # the monomial a*b occurs in the carry but not in the sum
+    output = 0b10 if carry else 0b01
+    witness = {variable.name: 0 for variable in model.variables}
+    witness.update(
+        dict.fromkeys(
+            ("wire_input_0", "wire_input_1", "edge_0_0_0", "edge_0_0_1"),
+            1,
+        )
+    )
+    output_wire = f"wire_bit_vector_s_box_0_0_{1 - carry}"
+    witness.update({output_wire: 1, f"primitive_output_{1 - carry}": 1})
+    transitions = _lookup_monomial_transitions(table, 2)
+    if (0b110, output) in transitions:
+        witness[f"lookup_0_transition_{transitions.index((0b110, output))}"] = 1
+    assert model.is_feasible(witness) is feasible

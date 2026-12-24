@@ -111,3 +111,76 @@ def test_monomial_workflow_api_doctests():
             example.options[doctest.SKIP] = False
         runner.run(test)
     assert runner.summarize().failed == 0
+
+
+def _anf_degree_in_input(primitive, output_bit, input_name):
+    """Exact degree of one output bit in one input, from the ANF of its truth table."""
+    arrays = primitive.graph.input_arrays
+    widths = [array.array_type.encoded_bit_size for array in arrays.values()]
+    total = sum(widths)
+    output_width = primitive.graph.output.array_type.encoded_bit_size
+    coefficients = []
+    for point in range(1 << total):
+        values, rest = {}, point
+        for name, width in reversed(list(zip(arrays, widths))):
+            values[name], rest = rest & ((1 << width) - 1), rest >> width
+        coefficients.append(primitive.evaluate(**values) >> (output_width - 1 - output_bit) & 1)
+    for bit in range(total):
+        for mask in range(1 << total):
+            if mask >> bit & 1:
+                coefficients[mask] ^= coefficients[mask ^ (1 << bit)]
+    offset = sum(widths[list(arrays).index(input_name) + 1 :])
+    group = ((1 << arrays[input_name].array_type.encoded_bit_size) - 1) << offset
+    return max(
+        ((mask & group).bit_count() for mask, odd in enumerate(coefficients) if odd), default=-1
+    )
+
+
+@pytest.mark.parametrize(
+    "primitive,output_bit,input_name",
+    [
+        ("rotate", 0, "input"),
+        ("rotate", 0, "amount"),
+        ("shift", 3, "amount"),
+        ("shift", 1, "input"),
+    ],
+)
+def test_variable_amount_degrees_match_the_exact_anf(primitive, output_bit, input_name):
+    from claasp.primitives import VariableRotate, VariableShift
+
+    instance = (
+        VariableRotate(bit_size=4, amount_bit_size=2, direction="left")
+        if primitive == "rotate"
+        else VariableShift(bit_size=4, amount_bit_size=2, direction="left")
+    )
+    result = instance.analysis.algebraic_degree(
+        output_bit=output_bit,
+        variable_input=input_name,
+        exact=True,
+        solver=GLPKSolver(timeout_seconds=10),
+    ).require_complete()
+    assert result.exact_degree == _anf_degree_in_input(instance, output_bit, input_name)
+
+
+def test_idea_multiplication_degree_bounds_are_sound():
+    from claasp.primitives import IDEAMultiply
+
+    instance = IDEAMultiply(3)
+    for output_bit in range(3):
+        bound = instance.analysis.algebraic_degree(
+            output_bit=output_bit, variable_input="input_0", solver=GLPKSolver(timeout_seconds=10)
+        )
+        assert bound.upper_bound == 3
+        assert _anf_degree_in_input(instance, output_bit, "input_0") <= bound.upper_bound
+
+
+def test_full_adder_lookup_paths_have_the_exact_carry_parity():
+    from claasp.analysis.monomial import enumerate_optimal_monomial_parity
+    from claasp.primitives import BitVectorSBox
+    from claasp.representations.constraints.milp import BooleanMonomialGraphMILPModel
+
+    adder = BitVectorSBox(3, (0, 1, 1, 2, 1, 2, 2, 3), output_bit_size=2)
+    compilation = BooleanMonomialGraphMILPModel(adder, 0, "input")
+    result = enumerate_optimal_monomial_parity(compilation, GLPKSolver(timeout_seconds=10))
+    assert result.complete and result.degree == 2
+    assert result.odd_input_monomials == (0b011, 0b101, 0b110)
