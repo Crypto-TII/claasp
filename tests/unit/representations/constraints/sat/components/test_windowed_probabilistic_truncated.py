@@ -10,6 +10,7 @@ from claasp.representations.constraints.sat.components._windowed_probabilistic_t
     SOURCE_SHA256,
     WINDOW_TEMPLATES,
 )
+from claasp.representations.constraints.sat.model import CNFFormula
 
 
 def test_generated_templates_match_the_reviewed_legacy_utility():
@@ -61,3 +62,45 @@ def test_windowed_probabilistic_truncated_model_validates_width_and_patterns():
         ModularAddWindowedProbabilisticTruncatedSATModel(1)
     with pytest.raises(ValueError, match="contain 4 bits"):
         ModularAddWindowedProbabilisticTruncatedSATModel(4, left_pattern="0")
+
+
+def test_windowed_probabilistic_truncated_model_rejects_non_pattern_boundaries():
+    with pytest.raises(TypeError, match="TruncatedXorDifference"):
+        ModularAddWindowedProbabilisticTruncatedSATModel(4, left_pattern=0)
+
+
+def test_windowed_probabilistic_truncated_boundaries_fix_unknown_positions():
+    formula = ModularAddWindowedProbabilisticTruncatedSATModel(
+        3, left_pattern="0?0", output_pattern="010"
+    ).cnf_formula()
+    fixed = [
+        clause
+        for clause, label in zip(formula.clauses, formula.provenance)
+        if label.startswith("fixed_")
+    ]
+    assert fixed[:4] == [(-1,), (-2,), (3,), (-5,)]
+    assert len(fixed) == 11
+
+
+def test_windowed_probabilistic_truncated_decodes_the_zero_transition():
+    model = ModularAddWindowedProbabilisticTruncatedSATModel(
+        3, left_pattern="000", right_pattern="000", output_pattern="000"
+    )
+    with pytest.raises(ValueError, match="build the formula"):
+        model.decode_transition({})
+    formula = model.cnf_formula()
+    zero = dict.fromkeys(formula.variables, False)
+    left, right, output, scaled_weight = model.decode_transition(zero)
+    assert (str(left), str(right), str(output), scaled_weight) == ("000", "000", "000", 0)
+    with pytest.raises(ValueError, match="invalid windowed probabilistic truncated"):
+        model.decode_transition({**zero, "output_2_value": True})
+
+
+def test_windowed_probabilistic_truncated_rejects_unused_weight_codes():
+    model = ModularAddWindowedProbabilisticTruncatedSATModel(2)
+    variables = model.cnf_formula().variables
+    model._formula = CNFFormula(variables, (), (), ())
+    witness = dict.fromkeys(variables, False)
+    witness.update({"weight_p_0": True, "weight_q_0": True})
+    with pytest.raises(ValueError, match="invalid weight code"):
+        model.decode_transition(witness)
