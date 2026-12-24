@@ -5,6 +5,11 @@ comments and string literals may freely use cryptographic terminology,
 including the word cipher. Only executable Python identifiers are checked;
 real taxonomy names and the published name CipherFour remain valid.
 
+The guard also rejects the retired ``semi_deterministic`` identifiers. The
+look-ahead-window truncated models are named windowed probabilistic
+truncated, and the counter-based ones probabilistic truncated, as in CLAASP
+develop.
+
 This module is dependency-free (standard library only) so it can run in the
 fast unit-test job without pulling in any optional tooling. It is exercised by
 ``tests/unit/repository/test_terminology_guard.py`` and may also be run directly:
@@ -49,11 +54,13 @@ _ALLOWED_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _CIPHER_PATTERN = re.compile("ciphers?", re.IGNORECASE)
+#: Retired truncated-model vocabulary, in any identifier spelling.
+_RETIRED_PATTERN = re.compile("semi_?deterministic", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
 class Violation:
-    """One source line containing an obsolete generic Cipher identifier."""
+    """One source line containing an obsolete identifier."""
 
     path: Path
     line_number: int
@@ -67,6 +74,14 @@ def _mask_allowed_phrases(text: str) -> str:
     """Replace every allowed phrase with same-length filler so it cannot match."""
 
     return _ALLOWED_PATTERN.sub(lambda match: "#" * len(match.group(0)), text)
+
+
+def _is_obsolete(identifier: str) -> bool:
+    """Return whether an identifier uses a generic Cipher or a retired model name."""
+
+    if _RETIRED_PATTERN.search(identifier):
+        return True
+    return bool(_CIPHER_PATTERN.search(_mask_allowed_phrases(identifier)))
 
 
 def _iter_scanned_files(roots: tuple[str, ...]) -> list[Path]:
@@ -99,9 +114,7 @@ def find_violations(roots: tuple[str, ...] = DEFAULT_SCAN_ROOTS) -> list[Violati
         lines = text.splitlines()
         offending_lines = set()
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type == tokenize.NAME and _CIPHER_PATTERN.search(
-                _mask_allowed_phrases(token.string)
-            ):
+            if token.type == tokenize.NAME and _is_obsolete(token.string):
                 offending_lines.add(token.start[0])
         for line_number in sorted(offending_lines):
             violations.append(Violation(path, line_number, lines[line_number - 1]))
@@ -111,14 +124,15 @@ def find_violations(roots: tuple[str, ...] = DEFAULT_SCAN_ROOTS) -> list[Violati
 def main() -> int:
     violations = find_violations()
     if not violations:
-        print("terminology guard: no obsolete Cipher identifiers found")
+        print("terminology guard: no obsolete identifiers found")
         return 0
-    print("terminology guard: obsolete Cipher identifiers found:", file=sys.stderr)
+    print("terminology guard: obsolete identifiers found:", file=sys.stderr)
     for violation in violations:
         print(f"  {violation}", file=sys.stderr)
     print(
         "\nUse Primitive/primitive for generic Python API identifiers. "
-        "The word cipher is allowed in documentation, comments and strings.",
+        "Use windowed_probabilistic_truncated or probabilistic_truncated instead of "
+        "semi_deterministic. Prose, comments and strings are not checked.",
         file=sys.stderr,
     )
     return 1

@@ -13,7 +13,7 @@
     {"id": "exact_xor_linear", "status": "supported", "api": "Analysis.find_optimal_trail(kind='xor_linear')", "evidence": "tests/integration/test_generic_optimal_trails.py"},
     {"id": "trail_enumeration", "status": "supported", "api": "Analysis.enumerate_xor_differential_trails / enumerate_xor_linear_trails", "evidence": "tests/unit/analysis/test_trail_search.py"},
     {"id": "deterministic_truncated", "status": "supported", "api": "Analysis.propagate_truncated_xor_difference", "evidence": "tests/unit/analysis/test_advanced_trails.py"},
-    {"id": "probabilistic_truncated", "status": "supported", "api": "Analysis.find_probabilistic_truncated_xor_differential", "evidence": "tests/integration/test_minizinc_integration.py"},
+    {"id": "probabilistic_truncated", "status": "supported", "api": "Analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail", "evidence": "tests/integration/test_minizinc_integration.py"},
     {"id": "impossible_differential", "status": "supported", "api": "Analysis.find_impossible_xor_differential", "evidence": "tests/integration/test_minizinc_integration.py"},
     {"id": "boomerang", "status": "supported", "api": "Analysis.find_sbox_boomerang_transition / run_speck32_boomerang_experiment", "evidence": "tests/integration/test_minizinc_integration.py"},
     {"id": "differential_linear", "status": "supported", "api": "claasp.analysis.composed", "evidence": "tests/unit/analysis/test_composed.py"},

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark portable semi-deterministic differential-linear MILP."""
+"""Benchmark portable windowed probabilistic differential-linear MILP."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from time import monotonic
 from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Speck
 from claasp.representations.constraints.milp import (
-    WordSemiDeterministicXorDifferentialLinearMILPModel,
+    WordWindowedProbabilisticXorDifferentialLinearMILPModel,
 )
 
 
@@ -27,7 +27,7 @@ def main():
     model = formulation = None
     for _ in range(args.repeats):
         started = monotonic()
-        model = WordSemiDeterministicXorDifferentialLinearMILPModel(
+        model = WordWindowedProbabilisticXorDifferentialLinearMILPModel(
             Speck(number_of_rounds=3),
             prefix_rounds=1,
             middle_rounds=1,
@@ -46,7 +46,7 @@ def main():
         "schema_version": 1,
         "environment": {"platform": platform.platform(), "python": sys.version.split()[0]},
         "workload": {
-            "description": "Speck32/64-3 semi-deterministic differential-linear MILP",
+            "description": "Speck32/64-3 windowed probabilistic differential-linear MILP",
             "timeout_seconds": 30,
         },
         "result": {

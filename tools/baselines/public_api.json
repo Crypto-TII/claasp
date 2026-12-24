@@ -4953,6 +4953,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.find_lowest_weight_circle_linear_trail"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_lowest_weight_xor_differential_trail",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -5029,12 +5035,6 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_optimal_xor_differential_linear_trail"
-    },
-    {
-      "canonical_name": "claasp.analysis.facade.Analysis.find_probabilistic_truncated_xor_differential",
-      "defined_in": "claasp.analysis.facade",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.facade.Analysis.find_probabilistic_truncated_xor_differential"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_sbox_boomerang_transition",
@@ -5389,6 +5389,12 @@
       "qualified_name": "claasp.analysis.find_longest_zero_correlation_linear_hull"
     },
     {
+      "canonical_name": "claasp.analysis.advanced_trails.find_lowest_weight_probabilistic_truncated_xor_differential_trail",
+      "defined_in": "claasp.analysis.advanced_trails",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail"
+    },
+    {
       "canonical_name": "claasp.analysis.impossible_zero.find_multidimensional_zero_correlation_basis",
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "function",
@@ -5399,12 +5405,6 @@
       "defined_in": "claasp.analysis.composed_search",
       "kind": "function",
       "qualified_name": "claasp.analysis.find_optimal_xor_differential_linear_trail"
-    },
-    {
-      "canonical_name": "claasp.analysis.advanced_trails.find_probabilistic_truncated_xor_differential",
-      "defined_in": "claasp.analysis.advanced_trails",
-      "kind": "function",
-      "qualified_name": "claasp.analysis.find_probabilistic_truncated_xor_differential"
     },
     {
       "canonical_name": "claasp.analysis.advanced_trails.find_sbox_boomerang_transition",
@@ -26721,16 +26721,16 @@
       "qualified_name": "claasp.representations.constraints.cp.SpeckProbabilisticTruncatedCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.SpeckSemiDeterministicTruncatedCPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.SpeckTruncatedCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.SpeckWindowedProbabilisticTruncatedCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel",
@@ -26757,10 +26757,10 @@
       "qualified_name": "claasp.representations.constraints.cp.WordImpossibleCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.WordSemiDeterministicXorDifferentialLinearCPModel"
+      "qualified_name": "claasp.representations.constraints.cp.WordWindowedProbabilisticXorDifferentialLinearCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordXorDifferentialCPModel",
@@ -27709,25 +27709,6 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckProbabilisticTruncatedCPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.decode_trail"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel",
@@ -27745,6 +27726,25 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel.decode_output"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.__init__",
@@ -27835,23 +27835,23 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.WordImpossibleCPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel",
+      "documented_by": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.cp_model",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.cp_model",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.cp_model"
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.cp_model"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordXorDifferentialCPModel.__init__",
@@ -28231,10 +28231,10 @@
       "qualified_name": "claasp.representations.constraints.milp.SpeckImpossibleMILPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.SpeckSemiDeterministicTruncatedMILPModel"
+      "qualified_name": "claasp.representations.constraints.milp.SpeckWindowedProbabilisticTruncatedMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.model.VariableKind",
@@ -28261,10 +28261,10 @@
       "qualified_name": "claasp.representations.constraints.milp.WordImpossibleMILPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.WordSemiDeterministicXorDifferentialLinearMILPModel"
+      "qualified_name": "claasp.representations.constraints.milp.WordWindowedProbabilisticXorDifferentialLinearMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordXorDifferentialMILPModel",
@@ -29858,23 +29858,23 @@
       "qualified_name": "claasp.representations.constraints.milp.trails.SpeckImpossibleMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel",
+      "documented_by": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.milp_model",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.milp_model"
+      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordDeterministicTruncatedMILPModel.__init__",
@@ -29946,23 +29946,23 @@
       "qualified_name": "claasp.representations.constraints.milp.trails.WordImpossibleMILPModel.milp_model"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel",
+      "documented_by": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.milp_model",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.milp_model",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.milp_model"
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordXorDifferentialMILPModel.__init__",
@@ -30770,10 +30770,10 @@
       "qualified_name": "claasp.representations.constraints.sat.ModularAddNativeXorSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.ModularAddSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.ModularAddWindowedProbabilisticTruncatedSATModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.modular_add.ModularAddXorDifferentialSATModel",
@@ -30872,12 +30872,6 @@
       "qualified_name": "claasp.representations.constraints.sat.SBoxXorLinearSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.SemiDeterministicModularAddTransition"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.trails.SharedDifferencePairedSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
@@ -30920,16 +30914,16 @@
       "qualified_name": "claasp.representations.constraints.sat.SpeckProbabilisticTruncatedSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.SpeckWindowedProbabilisticTruncatedSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckSemiDeterministicTruncatedTrail"
+      "qualified_name": "claasp.representations.constraints.sat.SpeckWindowedProbabilisticTruncatedTrail"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.xor_differential_linear.TruncatedToXorLinearSATModel",
@@ -30942,6 +30936,12 @@
       "defined_in": "claasp.representations.constraints.sat.components.wiring",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.sat.VariableWiringFunctionalSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.WindowedProbabilisticTruncatedModularAddTransition"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.wiring.WiringFunctionalSATModel",
@@ -30998,16 +30998,16 @@
       "qualified_name": "claasp.representations.constraints.sat.WordImpossibleSATTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.WordSemiDeterministicXorDifferentialLinearSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.WordWindowedProbabilisticXorDifferentialLinearSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.WordSemiDeterministicXorDifferentialLinearSATTrail"
+      "qualified_name": "claasp.representations.constraints.sat.WordWindowedProbabilisticXorDifferentialLinearSATTrail"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordXorDifferentialNativeXorSATModel",
@@ -31374,10 +31374,10 @@
       "qualified_name": "claasp.representations.constraints.sat.components.ModularAddNativeXorSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.components.ModularAddSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.components.ModularAddWindowedProbabilisticTruncatedSATModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.modular_add.ModularAddXorDifferentialSATModel",
@@ -31865,37 +31865,6 @@
       "qualified_name": "claasp.representations.constraints.sat.components.sbox.SBoxXorLinearSATModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "module",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.__init__",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "documented_by": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.cnf_formula",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.cnf_formula"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.decode_transition",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.decode_transition"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.components.truncated",
       "defined_in": "claasp.representations.constraints.sat.components.truncated",
       "kind": "module",
@@ -31950,6 +31919,37 @@
       "defined_in": "claasp.representations.constraints.sat.components.truncated",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.components.truncated.ProbabilisticTruncatedModularAddSATModel.decode_transition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "documented_by": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.decode_transition",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.decode_transition"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.wiring",
@@ -32540,53 +32540,6 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.NWindowSATStrategy.window_size"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.__init__",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.left",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.left"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.output",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.output"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.right",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.right"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.scaled_weight",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.scaled_weight"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.weight",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.weight"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.trails.SharedDifferencePairedSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
@@ -32766,7 +32719,7 @@
       "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.cnf_formula",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "inherited_by": [
-        "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel"
+        "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
       ],
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.cnf_formula"
@@ -32775,89 +32728,136 @@
       "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.decode_trail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "inherited_by": [
-        "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel"
+        "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
       ],
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.decode_trail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.input_pattern",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.input_pattern",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.input_pattern"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.input_pattern"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.output_pattern",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.output_pattern",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.output_pattern"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.output_pattern"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.plot",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.plot",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.plot"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.plot"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.scaled_weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.scaled_weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.scaled_weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.scaled_weight"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.to_terminal",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.to_terminal",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.to_terminal"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.to_terminal"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.transitions",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.transitions",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.transitions"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.transitions"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.__init__",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.left",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.left"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.output",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.output"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.right",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.right"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.scaled_weight",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.weight",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.weight"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordDeterministicTruncatedCharacteristic",
@@ -33207,89 +33207,89 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.to_terminal"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.cnf_formula",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.cnf_formula",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.cnf_formula"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.cnf_formula"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.decode_trail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.differential",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.differential",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.differential"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.differential"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.legacy_objective_weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.legacy_objective_weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.legacy_objective_weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.legacy_objective_weight"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.linear",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.linear",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.linear"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.linear"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle_weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle_weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle_weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle_weight"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.plot",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.plot",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.plot"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.plot"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.to_terminal",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.to_terminal",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.to_terminal"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.to_terminal"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordXorDifferentialNativeXorSATModel",

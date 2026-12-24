@@ -4,11 +4,11 @@ from claasp.representations.constraints.milp import (
     PresentFixedActiveSBoxesMILPModel,
     PresentXorDifferentialMILPModel,
     SpeckImpossibleMILPModel,
-    SpeckSemiDeterministicTruncatedMILPModel,
+    SpeckWindowedProbabilisticTruncatedMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
     WordImpossibleMILPModel,
-    WordSemiDeterministicXorDifferentialLinearMILPModel,
+    WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseBranchNumberActiveSBoxesMILPModel,
     WordXorDifferentialMILPModel,
     WordXorLinearMILPModel,
@@ -105,8 +105,8 @@ def test_generic_word_impossible_milp_preserves_complete_split_formula():
     assert formulation.constraint_models[0].model == model.model_provenance
 
 
-def test_semi_deterministic_truncated_milp_preserves_formula_size_and_objective():
-    model = SpeckSemiDeterministicTruncatedMILPModel(
+def test_windowed_probabilistic_truncated_milp_preserves_formula_size_and_objective():
+    model = SpeckWindowedProbabilisticTruncatedMILPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -116,7 +116,7 @@ def test_semi_deterministic_truncated_milp_preserves_formula_size_and_objective(
     assert len(formulation.objective.terms) == 160
     assert formulation.constraint_models[-1].model == model.model_provenance
     assert any(
-        item.model.component_model == "ModularAddSemiDeterministicTruncatedSATModel"
+        item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
         and item.model.reference_status.value == "TBD"
         for item in formulation.constraint_models
     )
@@ -138,7 +138,7 @@ def test_differential_linear_milp_preserves_formula_size_and_objective():
 
 
 def test_semi_differential_linear_milp_preserves_formula_size_and_objective():
-    model = WordSemiDeterministicXorDifferentialLinearMILPModel(
+    model = WordWindowedProbabilisticXorDifferentialLinearMILPModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,
@@ -152,7 +152,7 @@ def test_semi_differential_linear_milp_preserves_formula_size_and_objective():
     assert set(coefficient for _, coefficient in formulation.objective.terms) == {1.0, 2.0}
     assert formulation.constraint_models[-1].model == model.model_provenance
     assert any(
-        item.model.component_model == "ModularAddSemiDeterministicTruncatedSATModel"
+        item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
         and item.model.reference_status.value == "TBD"
         for item in formulation.constraint_models
     )
