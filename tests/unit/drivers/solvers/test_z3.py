@@ -34,3 +34,22 @@ def test_z3_incremental_rejects_native_parity_before_starting_a_process():
     with pytest.raises(TypeError, match="native XOR"):
         with Z3Solver(executable="definitely-no-z3").incremental(native):
             raise AssertionError("session must not start")
+
+
+def test_z3_session_checks_assumptions_for_one_query_only(monkeypatch):
+    from claasp.drivers.solvers import SatStatus
+    from claasp.representations.constraints.sat import CNFFormula
+
+    # x == y
+    formula = CNFFormula(("x", "y"), ((1, -2), (-1, 2)), ("equal", "equal"))
+    with Z3Solver(timeout_seconds=10).incremental(formula) as session:
+        assert session.check_sat_assuming({"x": 1, "y": 0}) is SatStatus.UNSATISFIABLE
+        assert session.check_sat_assuming({"x": True, "y": True}) is SatStatus.SATISFIABLE
+        assert session.solve(formula).status is SatStatus.SATISFIABLE
+        with pytest.raises(ValueError, match="unknown variable"):
+            session.check_sat_assuming({"z": 1})
+        with pytest.raises(ValueError, match="Boolean"):
+            session.check_sat_assuming({"x": 2})
+        monkeypatch.setattr(session, "_exchange", lambda text, start: "unknown\n")
+        with pytest.raises(RuntimeError, match="unrecognized Z3 status"):
+            session.check_sat_assuming({"x": 1})
