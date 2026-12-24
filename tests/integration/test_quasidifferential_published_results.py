@@ -107,7 +107,7 @@ def test_speck32_fixed_key_probability_matches_table_7(k5):
     # trail of weight 17 with mask 0102 that the paper leaves out: it adds
     # (-1)^(0102 . k5) 2^-17 to the published value.
     primitive, differences = _speck_without_key_schedule(SPECK32_6_ROUNDS, 32, 64)
-    key = {name: 0 for name in primitive.graph.secret_inputs}
+    key = dict.fromkeys(primitive.graph.secret_inputs, 0)
     key["round_key_4"] = k5
 
     result = primitive.analysis.quasidifferential().estimate_fixed_key_probability(
@@ -156,7 +156,7 @@ def _simon32_lefts(and_differences):
 def test_simon32_average_probability_matches_appendix_e(backend):
     lefts, first_right = _simon32_lefts(SIMON32_6_ROUNDS_AND_DIFFERENCES)
     primitive = remove_key_schedule(Simon(number_of_rounds=6)).primitive
-    keys = {name: 0 for name in primitive.graph.secret_inputs}
+    keys = dict.fromkeys(primitive.graph.secret_inputs, 0)
     differences = {"plaintext": (lefts[0] << 16) | first_right, **keys}
     differences.update({f"round_{number}_xor": left for number, left in enumerate(lefts[1:])})
     result = primitive.analysis.enumerate_xor_quasidifferential_trails(
