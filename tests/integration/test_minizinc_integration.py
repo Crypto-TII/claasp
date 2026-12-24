@@ -1053,3 +1053,22 @@ def test_minizinc_direct_linear_wrapper_enforces_output_mask():
             assert trail.output_mask == mask and model.check_characteristic(trail)
         else:
             assert solved.status is CPStatus.UNSATISFIABLE
+
+
+def test_minizinc_tdlt_search_decodes_a_checked_optimum():
+    from fractions import Fraction
+
+    result = ToySpeck(4).analysis.find_optimal_xor_differential_linear_trail(
+        prefix_rounds=1, output_mask=0x11, formulation="truncated_differential_linear_table"
+    )
+    assert result.require_complete().weight == Fraction(2)
+    (middle,) = result.trail.middle
+    assert middle.component_id == "modular_add_1_1" and middle.is_possible
+
+
+def test_minizinc_tdlt_search_tries_every_prefix():
+    result = ToySpeck(3).analysis.find_optimal_xor_differential_linear_trail(
+        formulation="truncated_differential_linear_table"
+    )
+    assert result.require_complete().attempted_prefix_rounds == (1, 2)
+    assert result.weight == 0

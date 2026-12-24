@@ -1322,6 +1322,7 @@ class Analysis:
         output_mask=None,
         solver=None,
         log_file=None,
+        formulation="deterministic_truncated",
     ):
         """Optimize the declared differential/truncated/linear characteristic model.
 
@@ -1329,12 +1330,24 @@ class Analysis:
         The rational score P_D * C_L**2 is relative to the declared model,
         not an empirical whole-primitive correlation.
 
+        ``formulation="truncated_differential_linear_table"`` selects the
+        TDLT model (IACR ePrint 2026/3319): a probabilistic-truncated prefix of
+        ``prefix_rounds`` rounds, the first modular-addition layer of the next
+        round as middle, and an XOR-linear suffix. It requires MiniZinc
+        (default ``MiniZincSolver()``), rejects ``middle_rounds`` and returns a
+        ``TruncatedXorDifferentialLinearSearchResult`` whose weight is
+        ``differential + 2 * linear`` in bits.
+
         EXAMPLES::
 
             >>> from claasp.primitives import ToySpeck
             >>> result = ToySpeck(3).analysis.find_optimal_xor_differential_linear_trail().require_complete()  # doctest: +SKIP
             >>> result.partition, result.score  # doctest: +SKIP
             ((1, 1, 1), Fraction(1, 1))
+            >>> tdlt = ToySpeck(3).analysis.find_optimal_xor_differential_linear_trail(  # doctest: +SKIP
+            ...     prefix_rounds=1, formulation="truncated_differential_linear_table")
+            >>> tdlt.require_complete().weight  # doctest: +SKIP
+            Fraction(0, 1)
         """
         from claasp.analysis.composed_search import find_optimal_xor_differential_linear_trail
 
@@ -1346,6 +1359,7 @@ class Analysis:
             output_mask=output_mask,
             solver=solver,
             log_file=log_file,
+            formulation=formulation,
         )
 
     def find_impossible_xor_differential(

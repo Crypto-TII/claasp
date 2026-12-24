@@ -170,3 +170,118 @@ def test_wordwise_arx_candidate_cannot_match_any_small_concrete_pair():
                 for i in range(len(words))
             )
             assert not all(word in allowed(item) for word, item in zip(actual_words, outputs))
+
+
+TDLT = "truncated_differential_linear_table"
+
+
+class _FixedCPSolver:
+    """Return one prepared MiniZinc outcome for every TDLT query."""
+
+    def __init__(self, status, values=None, stdout="==========\n", error=None):
+        self.status, self.values, self.stdout, self.error = status, values, stdout, error
+        self.queries = 0
+
+    def solve(self, model):
+        from claasp.drivers.solvers import CPResult
+
+        self.queries += 1
+        if self.error is not None:
+            raise self.error
+        return CPResult(self.status, self.values, 0.01, "fixed", self.stdout, "")
+
+
+def _toy_speck_assignment():
+    import json
+    from pathlib import Path
+
+    fixture = Path("tests/fixtures/analysis/truncated_differential_linear_toy_speck.json")
+    return json.loads(fixture.read_text())["assignment"]
+
+
+def test_tdlt_formulation_returns_the_checked_minimum(tmp_path):
+    from fractions import Fraction
+
+    from claasp.analysis import TruncatedXorDifferentialLinearSearchResult
+    from claasp.drivers.solvers import CPStatus
+
+    log = tmp_path / "tdlt.jsonl"
+    solver = _FixedCPSolver(CPStatus.SATISFIED, _toy_speck_assignment())
+    result = ToySpeck(4).analysis.find_optimal_xor_differential_linear_trail(
+        prefix_rounds=1, output_mask=0x11, formulation=TDLT, solver=solver, log_file=log
+    )
+    assert isinstance(result, TruncatedXorDifferentialLinearSearchResult)
+    assert result.require_complete().found
+    assert (result.prefix_rounds, result.weight, result.attempted_prefix_rounds) == (
+        1,
+        Fraction(2),
+        (1,),
+    )
+    assert '"objective": "minimum_scaled_weight"' in log.read_text()
+
+
+@pytest.mark.parametrize(
+    "options",
+    (
+        {"status": "unknown"},
+        {"status": "satisfied", "stdout": ""},
+        {"status": "satisfied", "error": "timeout"},
+    ),
+)
+def test_tdlt_formulation_reports_unfinished_optimization(options):
+    from subprocess import TimeoutExpired
+
+    from claasp.drivers.solvers import CPStatus
+
+    status = CPStatus(options["status"])
+    values = _toy_speck_assignment() if status is CPStatus.SATISFIED else None
+    error = TimeoutExpired("minizinc", 1) if options.get("error") else None
+    solver = _FixedCPSolver(status, values, options.get("stdout", "==========\n"), error)
+    result = ToySpeck(4).analysis.find_optimal_xor_differential_linear_trail(
+        prefix_rounds=1, output_mask=0x11, formulation=TDLT, solver=solver
+    )
+    assert not result.complete
+    with pytest.raises(RuntimeError, match="incomplete"):
+        result.require_complete()
+
+
+def test_tdlt_formulation_exhausts_every_prefix_when_all_are_infeasible():
+    from io import StringIO
+
+    from claasp.drivers.solvers import CPStatus
+
+    solver = _FixedCPSolver(CPStatus.UNSATISFIABLE)
+    result = ToySpeck(4).analysis.find_optimal_xor_differential_linear_trail(
+        formulation=TDLT, solver=solver
+    )
+    assert (result.found, result.complete, result.attempted_prefix_rounds) == (
+        False,
+        True,
+        (1, 2, 3),
+    )
+    stream = StringIO()
+    result.to_terminal(file=stream)
+    assert "weight: None" in stream.getvalue()
+
+
+def test_tdlt_formulation_validates_before_solving():
+    primitive = ToySpeck(3)
+    for options in (
+        {"formulation": "invented"},
+        {"formulation": TDLT, "middle_rounds": 1},
+        {"formulation": TDLT, "prefix_rounds": 3},
+        {"formulation": TDLT, "prefix_rounds": True},
+    ):
+        with pytest.raises(ValueError):
+            primitive.analysis.find_optimal_xor_differential_linear_trail(**options)
+
+
+def test_tdlt_prefix_scan_skips_rounds_without_a_middle_addition():
+    from claasp.analysis.composed_search import _tdlt_models
+
+    class NoMiddle:
+        def __init__(self, primitive, *, prefix_rounds, input_difference, output_mask):
+            raise ValueError("the selected round has no plaintext-dependent modular addition")
+
+    with pytest.raises(ValueError, match="no round"):
+        _tdlt_models(ToySpeck(3), None, None, None, NoMiddle)

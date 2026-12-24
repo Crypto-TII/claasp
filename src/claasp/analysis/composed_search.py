@@ -1,12 +1,20 @@
 """Automatic searches over declared impossible and differential-linear models."""
 
 from dataclasses import dataclass, replace
+from enum import Enum
 from fractions import Fraction
+from subprocess import TimeoutExpired
+from typing import TYPE_CHECKING
 
 from claasp._result_presentation import ImpossiblePlotMixin as _ImpossiblePlotMixin
 from claasp._result_presentation import ImpossibleTerminalMixin as _ImpossibleTerminalMixin
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp.drivers.solvers import KissatSolver, SatStatus
+
+if TYPE_CHECKING:
+    from claasp.representations.constraints.cp.truncated_differential_linear import (
+        TruncatedXorDifferentialLinearTrail,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,6 +352,76 @@ class XorDifferentialLinearSearchResult(_PlotMixin):
         print(f"model optimization complete: {self.complete}", file=file)
 
 
+class XorDifferentialLinearFormulation(str, Enum):
+    """Characteristic model searched by the differential-linear optimizer.
+
+    ``DETERMINISTIC_TRUNCATED`` composes an exact XOR-differential prefix, a
+    deterministic-truncated middle and an XOR-linear suffix, solved exactly
+    with SAT. ``TRUNCATED_DIFFERENTIAL_LINEAR_TABLE`` composes a
+    probabilistic-truncated prefix, one layer of modular additions checked
+    with their truncated differential-linear table (TDLT), and an XOR-linear
+    suffix, solved with MiniZinc.
+
+    EXAMPLES::
+
+        >>> XorDifferentialLinearFormulation("truncated_differential_linear_table").name
+        'TRUNCATED_DIFFERENTIAL_LINEAR_TABLE'
+    """
+
+    DETERMINISTIC_TRUNCATED = "deterministic_truncated"
+    TRUNCATED_DIFFERENTIAL_LINEAR_TABLE = "truncated_differential_linear_table"
+
+
+@dataclass(frozen=True, slots=True)
+class TruncatedXorDifferentialLinearSearchResult:
+    """Minimum TDLT characteristic weight over the attempted prefix lengths.
+
+    ``weight`` is ``differential + 2 * linear`` in bits for the returned
+    ``TruncatedXorDifferentialLinearTrail``: the prefix uses legacy
+    probabilistic-truncated fixed-point costs and the middle adds no weight.
+    It is a model objective, not a measured correlation.
+
+    EXAMPLES::
+
+        >>> from io import StringIO
+        >>> result = TruncatedXorDifferentialLinearSearchResult(None, None, None, (1, 2), True)
+        >>> result.found, result.require_complete().complete
+        (False, True)
+        >>> stream = StringIO()
+        >>> result.to_terminal(file=stream)
+        >>> "attempted prefix rounds: (1, 2)" in stream.getvalue()
+        True
+    """
+
+    trail: "TruncatedXorDifferentialLinearTrail | None"
+    prefix_rounds: int | None
+    weight: Fraction | None
+    attempted_prefix_rounds: tuple[int, ...]
+    complete: bool
+
+    @property
+    def found(self) -> bool:
+        """Return whether a checked characteristic was found."""
+        return self.trail is not None
+
+    def require_complete(self) -> "TruncatedXorDifferentialLinearSearchResult":
+        """Reject an unfinished search before claiming model optimality."""
+        if not self.complete:
+            raise RuntimeError("truncated differential-linear optimization is incomplete")
+        return self
+
+    def to_terminal(self, *, file=None):
+        """Print the selected prefix length, the model weight and completeness."""
+        print("Truncated differential-linear characteristic search", file=file)
+        print(f"prefix rounds: {self.prefix_rounds}", file=file)
+        print(f"attempted prefix rounds: {self.attempted_prefix_rounds}", file=file)
+        weight = None if self.weight is None else float(self.weight)
+        print(f"weight: {weight}", file=file)
+        print(f"model optimization complete: {self.complete}", file=file)
+        if self.trail is not None:
+            self.trail.to_terminal(file=file)
+
+
 def _objective_formula(model):
     from claasp.representations.constraints.sat import CNFFormula
     from claasp.representations.constraints.smt._probability_encoding import (
@@ -402,13 +480,20 @@ def find_optimal_xor_differential_linear_trail(
     output_mask=None,
     solver=None,
     log_file=None,
-) -> XorDifferentialLinearSearchResult:
+    formulation=XorDifferentialLinearFormulation.DETERMINISTIC_TRUNCATED,
+) -> XorDifferentialLinearSearchResult | TruncatedXorDifferentialLinearSearchResult:
     """Optimize all valid partitions using exact integer probability products.
 
     Specify prefix_rounds/middle_rounds to restrict the declared model search.
     Default execution uses the optional Kissat executable. No sampled or
     ``log_file`` appends exact probability-bound queries as JSON lines. No
     whole-primitive correlation is inferred from the characteristic score.
+
+    ``formulation="truncated_differential_linear_table"`` instead minimizes
+    the TDLT objective with MiniZinc (default ``MiniZincSolver()``) and
+    returns a ``TruncatedXorDifferentialLinearSearchResult``. Its middle is
+    the first modular-addition layer of round ``prefix_rounds``, so
+    ``middle_rounds`` must be omitted.
 
     Requires Kissat; these examples run in its integration job. The score is
     P_D * C_L**2 for this characteristic model, not a measured whole-primitive
@@ -421,6 +506,24 @@ def find_optimal_xor_differential_linear_trail(
         >>> result.partition, result.score  # doctest: +SKIP
         ((1, 1, 1), Fraction(1, 1))
     """
+    try:
+        selected = XorDifferentialLinearFormulation(formulation)
+    except ValueError as error:
+        supported = ", ".join(item.value for item in XorDifferentialLinearFormulation)
+        raise ValueError(
+            f"unsupported differential-linear formulation {formulation!r}; choose one of {supported}"
+        ) from error
+    if selected is XorDifferentialLinearFormulation.TRUNCATED_DIFFERENTIAL_LINEAR_TABLE:
+        if middle_rounds is not None:
+            raise ValueError("the TDLT middle is one modular-addition layer; omit middle_rounds")
+        return _find_optimal_truncated_xor_differential_linear_trail(
+            primitive,
+            prefix_rounds=prefix_rounds,
+            input_difference=input_difference,
+            output_mask=output_mask,
+            solver=solver,
+            log_file=log_file,
+        )
     from claasp.analysis._search_progress import _SearchLog
     from claasp.representations.constraints.sat import (
         WordDeterministicXorDifferentialLinearSATModel,
@@ -506,4 +609,84 @@ def find_optimal_xor_differential_linear_trail(
                 best, best_partition, best_score = witness, (prefix, middle, suffix), score
     return XorDifferentialLinearSearchResult(
         best, best_partition, best_score, tuple(attempted), True
+    )
+
+
+def _find_optimal_truncated_xor_differential_linear_trail(
+    primitive, *, prefix_rounds, input_difference, output_mask, solver, log_file
+) -> TruncatedXorDifferentialLinearSearchResult:
+    from claasp.analysis._search_progress import _SearchLog
+    from claasp.drivers.solvers.minizinc import CPStatus, MiniZincSolver
+    from claasp.representations.constraints.cp.truncated_differential_linear import (
+        WordTruncatedXorDifferentialLinearCPModel,
+    )
+
+    models = _tdlt_models(
+        primitive,
+        prefix_rounds,
+        input_difference,
+        output_mask,
+        WordTruncatedXorDifferentialLinearCPModel,
+    )
+    solver = MiniZincSolver() if solver is None else solver
+    log = _SearchLog(log_file, primitive.family_name, "xor_differential_linear")
+    best, best_prefix, attempted = None, None, []
+    for model in models:
+        attempted.append(model.prefix_rounds)
+        log.context["prefix_rounds"] = model.prefix_rounds
+        try:
+            run = solver.solve(model.cp_model())
+        except TimeoutExpired:
+            return _tdlt_result(best, best_prefix, attempted, False)
+        log.record(None, run, objective="minimum_scaled_weight")
+        if run.status is CPStatus.UNSATISFIABLE:
+            continue
+        if run.status is not CPStatus.SATISFIED or run.values is None:
+            return _tdlt_result(best, best_prefix, attempted, False)
+        trail = model.decode_trail(run.values)
+        if best is None or trail.scaled_weight < best.scaled_weight:
+            best, best_prefix = trail, model.prefix_rounds
+        if "==========" not in (line.strip() for line in run.stdout.splitlines()):
+            return _tdlt_result(best, best_prefix, attempted, False)
+    return _tdlt_result(best, best_prefix, attempted, True)
+
+
+def _tdlt_models(primitive, prefix_rounds, input_difference, output_mask, model_type):
+    count = len(primitive.graph.rounds)
+    if prefix_rounds is not None and (
+        type(prefix_rounds) is not int or not 1 <= prefix_rounds < count
+    ):
+        raise ValueError("prefix_rounds must leave a nonempty prefix and a later round")
+    if prefix_rounds is not None:
+        return [
+            model_type(
+                primitive,
+                prefix_rounds=prefix_rounds,
+                input_difference=input_difference,
+                output_mask=output_mask,
+            )
+        ]
+    models = []
+    for candidate in range(1, count):
+        try:
+            models.append(
+                model_type(
+                    primitive,
+                    prefix_rounds=candidate,
+                    input_difference=input_difference,
+                    output_mask=output_mask,
+                )
+            )
+        except ValueError:
+            # Without an explicit prefix, rounds lacking a middle addition are skipped.
+            continue
+    if not models:
+        raise ValueError("no round has a plaintext-dependent modular addition after a prefix")
+    return models
+
+
+def _tdlt_result(trail, prefix, attempted, complete):
+    weight = None if trail is None else trail.weight
+    return TruncatedXorDifferentialLinearSearchResult(
+        trail, prefix, weight, tuple(attempted), complete
     )

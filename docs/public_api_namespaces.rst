@@ -745,6 +745,12 @@ claasp.representations.constraints.cp.continuous_differential
 .. automodule:: claasp.representations.constraints.cp.continuous_differential
    :no-index:
 
+claasp.representations.constraints.cp.truncated_differential_linear
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.representations.constraints.cp.truncated_differential_linear
+   :no-index:
+
 claasp.representations.constraints.milp
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

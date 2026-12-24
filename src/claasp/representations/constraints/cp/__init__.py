@@ -47,6 +47,9 @@ __all__ = [
     "SpeckProbabilisticTruncatedCPModel",
     "SpeckSemiDeterministicTruncatedCPModel",
     "SpeckTruncatedCPModel",
+    "TruncatedDifferentialLinearModularAddTransition",
+    "TruncatedXorDifferentialLinearTrail",
+    "WordTruncatedXorDifferentialLinearCPModel",
     "WordwiseDifferenceCPModel",
     "WordwiseDeterministicTruncatedCPModel",
     "WordwiseImpossibleCPModel",
@@ -128,6 +131,14 @@ def __getattr__(name: str):
         from claasp.representations.constraints.cp import trails
 
         return getattr(trails, name)
+    if name in {
+        "TruncatedDifferentialLinearModularAddTransition",
+        "TruncatedXorDifferentialLinearTrail",
+        "WordTruncatedXorDifferentialLinearCPModel",
+    }:
+        from claasp.representations.constraints.cp import truncated_differential_linear
+
+        return getattr(truncated_differential_linear, name)
     if name == "SBoxXorDifferentialCPModel":
         from claasp.representations.constraints.cp.components import (
             SBoxXorDifferentialCPModel,
