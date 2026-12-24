@@ -6382,6 +6382,85 @@
       "category": "block_ciphers",
       "classification_basis": "reviewed fixed-length interface classification (M10.9b)",
       "components": [
+        "BitwiseAnd",
+        "Constant",
+        "Xor"
+      ],
+      "domains": [
+        "Word"
+      ],
+      "family": "sand",
+      "fixed_evidence": [
+        "tests/unit/primitives/block_ciphers/test_sand.py"
+      ],
+      "input_roles": [
+        "plaintext",
+        "key"
+      ],
+      "inputs": [
+        {
+          "name": "plaintext",
+          "role": "plaintext",
+          "visibility": "public"
+        },
+        {
+          "name": "key",
+          "role": "key",
+          "visibility": "secret"
+        }
+      ],
+      "kind": "block_cipher",
+      "labels": [],
+      "legacy_source": null,
+      "module": "claasp.primitives.block_ciphers.sand",
+      "name": "Sand",
+      "official_instances_from": "Sand",
+      "official_name": "Sand",
+      "parameter_sets": [
+        {
+          "name": "standard-1",
+          "values": {
+            "block_bit_size": 64,
+            "key_bit_size": 128,
+            "number_of_rounds": 48
+          }
+        },
+        {
+          "name": "standard-2",
+          "values": {
+            "block_bit_size": 128,
+            "key_bit_size": 128,
+            "number_of_rounds": 54
+          }
+        }
+      ],
+      "realizations": [
+        {
+          "capabilities": [
+            "batch_evaluation",
+            "scalar_evaluation"
+          ],
+          "maturity": "stable",
+          "name": "default",
+          "priority": 0,
+          "provenance": [
+            "native CLAASP v5 source"
+          ],
+          "structure": [
+            "typed_graph"
+          ]
+        }
+      ],
+      "tags": [
+        "block_ciphers"
+      ]
+    },
+    {
+      "authenticity": "canonical",
+      "bijectivity_obligation": true,
+      "category": "block_ciphers",
+      "classification_basis": "reviewed fixed-length interface classification (M10.9b)",
+      "components": [
         "BitVectorSBox",
         "Constant",
         "Rotate",
@@ -11357,6 +11436,71 @@
               "top"
             ],
             "word_size": 32
+          }
+        }
+      ],
+      "realizations": [
+        {
+          "capabilities": [
+            "batch_evaluation",
+            "scalar_evaluation"
+          ],
+          "maturity": "stable",
+          "name": "default",
+          "priority": 0,
+          "provenance": [
+            "native CLAASP v5 source"
+          ],
+          "structure": [
+            "typed_graph"
+          ]
+        }
+      ],
+      "tags": [
+        "arx",
+        "permutations",
+        "purearx"
+      ]
+    },
+    {
+      "authenticity": "canonical",
+      "bijectivity_obligation": true,
+      "category": "permutations",
+      "classification_basis": "reviewed fixed-length interface classification (M10.9b)",
+      "components": [
+        "ModularAdd",
+        "Rotate",
+        "Xor"
+      ],
+      "domains": [
+        "Word"
+      ],
+      "family": "siphash",
+      "fixed_evidence": [
+        "tests/unit/primitives/permutations/test_siphash.py"
+      ],
+      "input_roles": [
+        "state"
+      ],
+      "inputs": [
+        {
+          "name": "state",
+          "role": "state",
+          "visibility": "public"
+        }
+      ],
+      "kind": "permutation",
+      "labels": [],
+      "legacy_source": null,
+      "module": "claasp.primitives.permutations.siphash",
+      "name": "SipHashPermutation",
+      "official_instances_from": "SipHashPermutation",
+      "official_name": "SipHashPermutation",
+      "parameter_sets": [
+        {
+          "name": "default",
+          "values": {
+            "number_of_rounds": 4
           }
         }
       ],
