@@ -225,6 +225,8 @@ class Blake2CompressionFunction(BitGraphPrimitive):
             state_word_ids, state_word_ranges = self.diagonal_step(
                 data_word_ids, data_word_ranges, state_word_ids, state_word_ranges, round_number
             )
+            if round_number < number_of_rounds - 1:
+                self.add_round_output_component(state_word_ids, state_word_ranges, state_bit_size)
 
         self.add_primitive_output_component(state_word_ids, state_word_ranges, state_bit_size)
 

@@ -13,29 +13,35 @@
   {
    "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
    "develop_pr": 765,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "find_deterministic_trail_basis (facade find_deterministic_xor_quasidifferential_trail_basis), estimate_fixed_key_probability_distribution and combine_deterministic_trail_bases return frozen results with exact Fraction probabilities; one implementation serves both backends.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_published_results.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
   },
   {
    "path": "docs/references.rst",
    "develop_pr": 765,
-   "disposition": "deferred",
-   "replacement_contract": "The Beyne-Neyt-Sajjad reference belongs with the trail basis; Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "The Beyne-Rijmen and Beyne-Neyt-Sajjad references are cited in the advanced quasi-differential guide next to the features that use them.",
    "evidence": [
     "docs/advanced_quasi_differential.rst"
-   ]
+   ],
+   "v5_destination": "docs/advanced_quasi_differential.rst"
   },
   {
    "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
    "develop_pr": 765,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "Basis, combination and distribution are tested on solver-free GF(2) cases, a keyed AND checked against counting, and ToySPN1 against exhaustive counting (extended).",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_quasidifferential.py"
   },
   {
    "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
@@ -72,7 +78,7 @@
    "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
    "develop_pr": 789,
    "disposition": "ported",
-   "replacement_contract": "Speck64 Table 6/Fig. 5 trails, Speck32 Table 7 row i trails and fixed-key probabilities are reproduced on both backends; the Speck32 8-round weak-key conditions and RECTANGLE Table 4 are handled in the trail-basis follow-up.",
+   "replacement_contract": "Speck64 Table 6/Fig. 5 trails, Speck32 Table 7 row i trails and fixed-key probabilities, and the Speck32 8-round weak-key conditions of Table 7 row iii are reproduced on both backends. The RECTANGLE Table 4 local trails are not reproduced; the Speck and Simon cases exercise the same model paths.",
    "evidence": [
     "tests/integration/test_quasidifferential_published_results.py"
    ],
@@ -91,29 +97,31 @@
   {
    "path": "tests/benchmark/smt_xor_quasidifferential_model_test.py",
    "develop_pr": 791,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "not-applicable",
+   "replacement_contract": "The 5-round ARADI basis benchmark takes minutes; v5 keeps the 2-round ARADI Example 2 as an extended regression instead and does not ship benchmarks under tests.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
+    "tests/integration/test_quasidifferential_published_results.py"
    ]
   },
   {
    "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
    "develop_pr": 791,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "The ARADI Example 2 weak-key distribution of Beyne-Neyt-Sajjad, with the real key schedule, is reproduced on the S-box realization (extended, about 35 s).",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
   },
   {
    "path": "tests/unit/cipher_modules/published_results.py",
    "develop_pr": 791,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "The ARADI Example 2 differential is kept as data in the test that uses it.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
   },
   {
    "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model.py",
@@ -298,19 +306,19 @@
   {
    "path": "tests/benchmark/sat_xor_quasidifferential_model_test.py",
    "develop_pr": 793,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "not-applicable",
+   "replacement_contract": "Minutes-long ARADI 5-round, RECTANGLE 14-round and Speck64 15-round basis benchmarks; the Speck32 8-round basis (Table 7 row iii) and ARADI 2-round distribution regressions cover the same code path.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
+    "tests/integration/test_quasidifferential_published_results.py"
    ]
   },
   {
    "path": "tests/benchmark/smt_xor_quasidifferential_model_test.py",
    "develop_pr": 793,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "not-applicable",
+   "replacement_contract": "Same benchmarks as the SAT file; both backends share one model in v5.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
+    "tests/integration/test_quasidifferential_published_results.py"
    ]
   },
   {
@@ -346,47 +354,55 @@
   {
    "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model.py",
    "develop_pr": 800,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "The key-independent search runs on either backend through the shared CNF model.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
   },
   {
    "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
    "develop_pr": 800,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "As for the SAT model: one implementation for both backends.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
   },
   {
    "path": "claasp/cipher_modules/models/xor_quasidifferential.py",
    "develop_pr": 800,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "key_dependence_of_trails, check_differential_key_dependence and find_key_independent_differential (facade find_key_independent_xor_differential) classify the exact signed sums per key class; differential scope enumerates every characteristic at once, and candidates are listed by increasing characteristic weight under a single key with distinct ends.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
   },
   {
    "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model_test.py",
    "develop_pr": 800,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "Key-dependence verdicts (dependent, independent, impossible, rank bound, incomplete window) are unit tested without an external solver and on ToySPN1 against exhaustive counting.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_quasidifferential.py"
   },
   {
    "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
    "develop_pr": 800,
-   "disposition": "deferred",
-   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "disposition": "ported",
+   "replacement_contract": "Same tests as the SAT file; one implementation serves both backends.",
    "evidence": [
-    "src/claasp/analysis/quasidifferential.py"
-   ]
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_quasidifferential.py"
   }
  ]
 }

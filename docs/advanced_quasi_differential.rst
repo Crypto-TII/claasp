@@ -89,6 +89,105 @@ characteristic of Beyne and Rijmen, Appendix E, this gives the published
 average probability :math:`2^{-21}`, rather than the :math:`2^{-23}` obtained
 when the two operands of each bitwise-and are treated as independent.
 
+Deterministic trail bases and weak keys
+---------------------------------------
+
+The trails of a characteristic whose absolute coefficient equals its
+probability :math:`2^{-w}` are its deterministic trails. They form a vector
+space, so a basis of :math:`d` of them stands for all :math:`2^d`. Each basis
+trail with key mask :math:`m` gives the key equation :math:`m \cdot k = 1`
+when its sign is negative and :math:`m \cdot k = 0` otherwise. For the keys
+solving every equation the characteristic has probability
+:math:`2^{d - w}`, and zero for the others.
+
+``find_deterministic_xor_quasidifferential_trail_basis(weight, ...)`` takes
+the characteristic weight and the constraints fixing the characteristic, and
+needs :math:`d + 2` solver calls. Two rounds of ToySPN1 and the
+characteristic ``09 -> 3d -> 29``:
+
+.. plot::
+   :context: close-figs
+   :nofigs:
+   :include-source:
+
+   from fractions import Fraction
+
+   from claasp.primitives import ToySPN1
+
+   toy = ToySPN1(number_of_rounds=2)
+   basis = toy.analysis.find_deterministic_xor_quasidifferential_trail_basis(
+       8,
+       backend="sat",
+       fixed_differences={"plaintext": 0x09, "round_0_rotation": 0x3D},
+       output_difference=0x29,
+   )
+   assert (basis.dimension, basis.key_rank) == (3, 3)
+   assert basis.weak_key_fraction == Fraction(1, 8)
+   assert basis.probability_in_class == Fraction(1, 32)
+
+Key masks pack the secret inputs in graph order, the first secret input in the
+most significant bits. Lookup components must be modelled as S-boxes. A
+bit-level decomposition of an S-box into AND gates splits its deterministic
+trails into cancelling pairs of higher weight, so use the S-box realization
+of a primitive, for example ``AradiSBox`` rather than ``Aradi``.
+
+``primitive.analysis.quasidifferential().estimate_fixed_key_probability_distribution(...)``
+finds every characteristic of a differential up to ``maximum_weight``, takes
+the basis of each, and joins their weak-key classes into a distribution: a
+mapping from each probability to the share of keys that get it. Heavier trails
+are left out, so this is an estimate. On the differential ``09 -> 29`` it
+matches counting over every key and plaintext:
+
+.. plot::
+   :context:
+   :nofigs:
+   :include-source:
+
+   analysis = toy.analysis.quasidifferential()
+   estimate = analysis.estimate_fixed_key_probability_distribution(
+       0x09, 0x29, maximum_weight=8, backend="sat"
+   )
+   assert estimate.distribution == {
+       Fraction(0): Fraction(23, 32),
+       Fraction(1, 32): Fraction(1, 8),
+       Fraction(1, 16): Fraction(1, 8),
+       Fraction(1, 8): Fraction(1, 32),
+   }
+
+``combine_deterministic_trail_bases`` joins bases computed separately.
+
+Key-independent differentials
+-----------------------------
+
+``check_differential_key_dependence(input_difference, output_difference)``
+enumerates every trail of the differential with free key masks, over every
+characteristic, and sums the trails in each class of keys that give the same
+parities to their key masks. The result says whether the probability depends
+on the key (``key_dependent``), whether it is zero for every key
+(``impossible``), and gives the exact ``distribution``. Without
+``maximum_weight`` and with a complete listing the verdict is exact;
+otherwise ``complete`` is ``False`` and the verdict holds for the trails found.
+
+``find_key_independent_xor_differential`` checks candidates in order of
+increasing characteristic weight, or those given in ``candidates``, and stops
+at the first differential with the same nonzero probability for every key:
+
+.. plot::
+   :context:
+   :nofigs:
+   :include-source:
+
+   search = toy.analysis.find_key_independent_xor_differential(
+       backend="sat", maximum_candidates=4
+   )
+   assert (search.found.input_difference, search.found.output_difference) == (0x01, 0x10)
+   assert search.found.distribution == {Fraction(1, 16): Fraction(1)}
+
+The weight window is the lowest characteristic weight of each candidate plus
+``extra_weight``. Differentials of probability zero for every key are listed in
+``search.impossible_differentials`` and never returned as found. A search that
+finds nothing says nothing about the differentials it did not check.
+
 Published results reproduced by the tests
 -----------------------------------------
 
@@ -101,13 +200,24 @@ case below with both backends in a few seconds:
   weight 13, two of weight 15 with masks ``0003`` and ``0180`` on
   :math:`k_5`, two of weight 17, and the fixed-key probability
   :math:`(1 \pm 1/4)(1 \pm 1/4) 2^{-13}` of each key class;
+* SPECK32/64, the 8-round characteristic of Table 7, row iii: a basis of
+  three deterministic trails whose key equations span the published
+  conditions on :math:`k_2` and :math:`k_3`, and probability :math:`2^{-24}`
+  for one key in eight;
 * SIMON32/64, the characteristic of Table 24: four trails with zero key
   masks that add up to the average probability :math:`2^{-21}`, and four
   trails of its last round that add up to :math:`2^{-6}`.
 
-Reference
----------
+The weak-key distribution of the 2-round ARADI differential of Beyne, Neyt and
+Sajjad, Example 2, with the real key schedule, is reproduced by an
+``extended`` test that takes about half a minute.
+
+References
+----------
 
 * Tim Beyne and Vincent Rijmen, `Differential Cryptanalysis in the Fixed-Key
   Model <https://eprint.iacr.org/2022/837>`_, CRYPTO 2022: quasidifferential
   trails, their signed coefficients and the fixed-key probability.
+* T. Beyne, A. Neyt and A. Sajjad, `Differential Cryptanalysis of
+  ARADI <https://doi.org/10.46586/tosc.avomjbv793gq>`_, ToSC 2026(3): bases of
+  deterministic trails and the weak-key distribution of a differential.
