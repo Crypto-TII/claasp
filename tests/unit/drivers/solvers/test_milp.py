@@ -24,7 +24,8 @@ def _fake(monkeypatch, returncode, solution):
 def test_a_time_limit_without_a_witness_is_unknown_for_boolean_formulas(monkeypatch):
     _fake(monkeypatch, 0, "Stopped on time - objective value 0\n")
     result = CbcSolver(timeout_seconds=1).solve(_FORMULA)
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -38,5 +39,6 @@ def test_a_solver_without_a_readable_answer_raises_a_crash_error(
     monkeypatch, returncode, solution, reason
 ):
     _fake(monkeypatch, returncode, solution)
+    solver = CbcSolver()
     with pytest.raises(SolverCrashedError, match="cbc " + reason):
-        CbcSolver().solve(_FORMULA)
+        solver.solve(_FORMULA)

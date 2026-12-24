@@ -24,7 +24,8 @@ def _fake(monkeypatch, returncode, stdout):
 def test_a_solver_stopped_before_deciding_reports_unknown(monkeypatch, solver, stdout):
     _fake(monkeypatch, 0, stdout)
     result = solver.solve(_FORMULA)
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -39,5 +40,6 @@ def test_a_solver_without_a_readable_answer_raises_a_crash_error(
     monkeypatch, returncode, stdout, reason
 ):
     _fake(monkeypatch, returncode, stdout)
+    solver = CadicalSolver()
     with pytest.raises(SolverCrashedError, match="cadical " + reason):
-        CadicalSolver().solve(_FORMULA)
+        solver.solve(_FORMULA)

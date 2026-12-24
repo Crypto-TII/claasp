@@ -37,7 +37,9 @@ def test_message_quotes_only_the_end_of_long_outputs_and_keeps_them_whole():
     lines = str(error).splitlines()
     assert lines[1] == "end of stdout: " + ("x" * 600 + "END")[-500:]
     assert lines[2] == "end of stderr: "
-    assert error.stdout.endswith("END") and len(error.stdout) == 603 and error.stderr == ""
+    assert error.stdout.endswith("END")
+    assert len(error.stdout) == 603
+    assert error.stderr == ""
 
 
 def test_crash_errors_survive_pickling_for_parallel_callers():

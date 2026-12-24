@@ -41,7 +41,9 @@ def test_glpk_undefined_status_is_not_an_infeasibility_proof():
     formula = CNFFormula(("x",), ((1,),), ("test",))
     model = cnf_to_milp(formula)
     status, assignment, objective = GLPKSolver._parse_solution("s mip 1 1 u 0\n", model, {1: "x"})
-    assert status is MILPStatus.UNKNOWN and assignment is None and objective is None
+    assert status is MILPStatus.UNKNOWN
+    assert assignment is None
+    assert objective is None
 
     class UnknownSolver(GLPKSolver):
         def solve(self, model):
@@ -50,4 +52,5 @@ def test_glpk_undefined_status_is_not_an_infeasibility_proof():
             return super().solve(model)
 
     result = UnknownSolver().solve(formula)
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None

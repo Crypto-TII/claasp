@@ -62,7 +62,8 @@ def test_cryptominisat_indeterminate_reports_unknown(monkeypatch):
 
     _fake_cryptominisat(monkeypatch, 15, "s INDETERMINATE\n")
     result = CryptoMiniSatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -79,5 +80,7 @@ def test_cryptominisat_without_a_readable_answer_raises_a_crash_error(
     from claasp.representations.constraints.sat import CNFFormula
 
     _fake_cryptominisat(monkeypatch, returncode, stdout)
+    solver = CryptoMiniSatSolver()
+    problem = CNFFormula(("x",), ((1,),), ("fixed",))
     with pytest.raises(SolverCrashedError, match="CryptoMiniSat " + reason):
-        CryptoMiniSatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
+        solver.solve(problem)

@@ -15,6 +15,7 @@ from claasp.representations.constraints.milp.exporter import LPExporter
 from claasp.representations.constraints.milp.model import MILPModel, VariableKind
 from claasp.representations.constraints.sat import CNFFormula
 
+_MISSING_OBJECTIVE = "did not report an objective"
 _NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 
 
@@ -143,7 +144,7 @@ class CbcSolver(_LinearSolver):
             return MILPStatus.UNKNOWN, None, None
         match = re.search(rf"objective value\s+({_NUMBER})", header)
         if match is None:
-            raise SolverCrashedError(self.executable_name, "did not report an objective")
+            raise SolverCrashedError(self.executable_name, _MISSING_OBJECTIVE)
         assignment = {variable.name: 0.0 for variable in model.variables}
         for line in lines[1:]:
             fields = line.split()
@@ -186,7 +187,7 @@ class ScipSolver(_LinearSolver):
         if "optimal solution found" not in lines[0]:
             return MILPStatus.UNKNOWN, None, None
         if len(lines) < 2 or not lines[1].startswith("objective value:"):
-            raise SolverCrashedError(self.executable_name, "did not report an objective")
+            raise SolverCrashedError(self.executable_name, _MISSING_OBJECTIVE)
         objective = float(lines[1].split(":", 1)[1].strip())
         assignment = {variable.name: 0.0 for variable in model.variables}
         for line in lines[2:]:
@@ -224,7 +225,7 @@ class SoplexSolver(_LinearSolver):
             return MILPStatus.UNKNOWN, None, None
         objective_match = re.search(rf"Objective value\s*:\s*({_NUMBER})", stdout)
         if objective_match is None:
-            raise SolverCrashedError(self.executable_name, "did not report an objective")
+            raise SolverCrashedError(self.executable_name, _MISSING_OBJECTIVE)
         assignment = {variable.name: 0.0 for variable in model.variables}
         if "Primal solution (name, value):" not in stdout:
             raise SolverCrashedError(self.executable_name, "did not print a primal solution")

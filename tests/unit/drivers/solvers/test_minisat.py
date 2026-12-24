@@ -60,7 +60,8 @@ def _fake_minisat(monkeypatch, returncode, result_text):
 def test_minisat_indeterminate_reports_unknown(monkeypatch):
     _fake_minisat(monkeypatch, 0, "INDETERMINATE\n")
     result = MinisatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -76,5 +77,7 @@ def test_minisat_without_a_readable_answer_raises_a_crash_error(
     monkeypatch, returncode, result_text, reason
 ):
     _fake_minisat(monkeypatch, returncode, result_text)
+    solver = MinisatSolver()
+    problem = CNFFormula(("x",), ((1,),), ("fixed",))
     with pytest.raises(SolverCrashedError, match="MiniSat " + reason):
-        MinisatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
+        solver.solve(problem)

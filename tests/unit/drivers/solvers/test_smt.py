@@ -21,7 +21,8 @@ def _fake(monkeypatch, returncode, stdout):
 def test_an_unknown_answer_is_reported_and_never_read_as_unsat(monkeypatch):
     _fake(monkeypatch, 0, "unknown\n")
     result = MathSatSolver().solve(_FORMULA)
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -37,5 +38,6 @@ def test_an_answer_that_cannot_be_read_raises_a_crash_error(
     monkeypatch, returncode, stdout, reason
 ):
     _fake(monkeypatch, returncode, stdout)
+    solver = MathSatSolver()
     with pytest.raises(SolverCrashedError, match="mathsat " + reason):
-        MathSatSolver().solve(_FORMULA)
+        solver.solve(_FORMULA)

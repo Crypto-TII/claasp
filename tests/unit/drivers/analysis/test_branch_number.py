@@ -77,7 +77,8 @@ def test_minizinc_best_so_far_is_never_reported_as_the_branch_number(monkeypatch
     result = driver.analyze(_component(), _request())
 
     assert result.claim is PropertyClaim.UNAVAILABLE
-    assert result.diagnostic is not None and "optimal" in result.diagnostic.message
+    assert result.diagnostic is not None
+    assert "optimal" in result.diagnostic.message
 
 
 def test_word_compression_matches_exhaustive_independent_binary_matrix_weights():

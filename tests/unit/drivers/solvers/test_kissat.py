@@ -77,12 +77,16 @@ def _fake_kissat(monkeypatch, returncode, stdout, stderr=""):
 def test_kissat_stopped_before_deciding_reports_unknown(monkeypatch):
     _fake_kissat(monkeypatch, 0, "c limit reached\ns UNKNOWN\n")
     result = KissatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
     assert not result.is_satisfiable
 
 
 def test_kissat_killed_by_a_signal_raises_a_crash_error(monkeypatch):
     _fake_kissat(monkeypatch, -9, "c partial output", "out of memory")
+    solver = KissatSolver()
+    problem = CNFFormula(("x",), ((1,),), ("fixed",))
     with pytest.raises(SolverCrashedError, match="Kissat failed \\(killed by SIGKILL\\)") as error:
-        KissatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
-    assert error.value.returncode == -9 and error.value.stderr == "out of memory"
+        solver.solve(problem)
+    assert error.value.returncode == -9
+    assert error.value.stderr == "out of memory"

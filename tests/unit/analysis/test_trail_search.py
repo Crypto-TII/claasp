@@ -261,5 +261,7 @@ def test_an_undecided_first_query_is_not_read_as_no_characteristic():
     from claasp.drivers.solvers import SolverInconclusiveError
     from claasp.primitives import ToySpeck
 
+    analysis = ToySpeck(2).analysis
+    solver = _UndecidedSolver()
     with pytest.raises(SolverInconclusiveError, match="nonzero characteristic"):
-        ToySpeck(2).analysis.find_optimal_trail(backend="sat", solver=_UndecidedSolver())
+        analysis.find_optimal_trail(backend="sat", solver=solver)

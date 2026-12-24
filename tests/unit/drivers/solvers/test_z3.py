@@ -74,7 +74,8 @@ def test_z3_undecided_answers_are_unknown_even_after_the_get_value_error(monkeyp
 
     _fake_z3(monkeypatch, 1, answer + '\n(error "model is not available")\n')
     result = Z3Solver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
-    assert result.status is SatStatus.UNKNOWN and result.assignment is None
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -86,5 +87,7 @@ def test_z3_without_an_answer_raises_a_crash_error(monkeypatch, returncode, stdo
     from claasp.representations.constraints.sat import CNFFormula
 
     _fake_z3(monkeypatch, returncode, stdout)
+    solver = Z3Solver()
+    problem = CNFFormula(("x",), ((1,),), ("fixed",))
     with pytest.raises(SolverCrashedError, match="Z3 " + reason):
-        Z3Solver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
+        solver.solve(problem)
