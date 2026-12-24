@@ -91,6 +91,10 @@ def minimize_integer(solve, order, *, lower=0, upper=None, target=None, ceiling)
     if first is None:
         return WeightSearchOutcome(lower)
     weight, witness = _checked(first, upper, lower)
+    return _descend(solve, order, lower, weight, witness, target)
+
+
+def _descend(solve, order, lower, weight, witness, target):
     while lower < weight and (target is None or weight > target):
         bound = weight - 1 if order == FROM_ABOVE else (lower + weight) // 2
         found = solve(bound)

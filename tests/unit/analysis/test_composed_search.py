@@ -180,19 +180,20 @@ def test_differential_linear_strategy_and_cut_off_options():
             raise TimeoutExpired("kissat", 2)
 
     primitive = ToySpeck(3)
+    analysis = primitive.analysis
+    solver = TimeoutSolver()
     with pytest.raises(NotImplementedError, match="integral weights"):
         primitive.analysis.find_optimal_xor_differential_linear_trail(strategy="from_below")
     with pytest.raises(ValueError, match="unsupported trail-search strategy"):
         primitive.analysis.find_optimal_xor_differential_linear_trail(strategy="sideways")
     with pytest.raises(ValueError, match="supplied solver"):
-        primitive.analysis.find_optimal_xor_differential_linear_trail(
-            solver=TimeoutSolver(), timeout_seconds=1
-        )
+        analysis.find_optimal_xor_differential_linear_trail(solver=solver, timeout_seconds=1)
     for strategy in ("binary", "from_above"):
         result = primitive.analysis.find_optimal_xor_differential_linear_trail(
             solver=TimeoutSolver(), strategy=strategy, prefix_rounds=1, middle_rounds=1
         )
-        assert not result.complete and not result.found
+        assert not result.complete
+        assert not result.found
 
 
 def test_score_maximization_orders_agree_and_stop_at_a_cut_off():

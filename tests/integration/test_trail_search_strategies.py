@@ -38,7 +38,8 @@ def test_a_cut_off_returns_the_first_trail_without_claiming_optimality():
         solver=_CutOffAfter(1), strategy="from_above"
     )
     assert result.trail.total_weight >= 1
-    assert result.lower_bound == 0.0 and not result.is_optimal
+    assert result.lower_bound == 0.0
+    assert not result.is_optimal
 
 
 def test_differential_linear_from_above_matches_binary_and_keeps_a_cut_off_witness():
@@ -49,9 +50,11 @@ def test_differential_linear_from_above_matches_binary_and_keeps_a_cut_off_witne
     above = analysis.find_optimal_xor_differential_linear_trail(
         prefix_rounds=1, middle_rounds=1, strategy="from_above", timeout_seconds=60
     )
-    assert above.complete and above.score == reference.score
+    assert above.complete
+    assert above.score == reference.score
     cut = analysis.find_optimal_xor_differential_linear_trail(
         prefix_rounds=1, middle_rounds=1, solver=_CutOffAfter(1), strategy="from_above"
     )
-    assert cut.found and not cut.complete
+    assert cut.found
+    assert not cut.complete
     assert cut.score <= reference.score

@@ -592,7 +592,7 @@ class Analysis:
             timeout_seconds=timeout_seconds,
         )
 
-    def find_optimal_trail(
+    def find_optimal_trail(  # NOSONAR: the public v5 facade keeps flat keyword options
         self,
         kind: TrailKind | str = TrailKind.XOR_DIFFERENTIAL,
         *,
@@ -741,8 +741,11 @@ class Analysis:
             and not customized
         ):
             return automatic()
-        from claasp.analysis.trail_search import optimize_word_characteristic
+        from claasp.analysis.trail_search import _WeightSearch, optimize_word_characteristic
 
+        search = _WeightSearch.validated(
+            selected_strategy.value, minimum_weight, maximum_weight, target_weight, timeout_seconds
+        )
         return optimize_word_characteristic(
             self.primitive,
             selected_kind,
@@ -755,11 +758,7 @@ class Analysis:
             fixed_input_differences=fixed_input_differences,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
-            strategy=selected_strategy.value,
-            minimum_weight=minimum_weight,
-            maximum_weight=maximum_weight,
-            target_weight=target_weight,
-            timeout_seconds=timeout_seconds,
+            search=search,
         )
 
     def _automatic_trail_search(self, kind):

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from math import isnan
 from subprocess import TimeoutExpired
 from time import perf_counter
 
@@ -246,18 +247,15 @@ def optimize_word_characteristic(
     fixed_input_masks=None,
     fixed_inputs=None,
     output_difference=None,
-    strategy=BINARY,
-    minimum_weight=None,
-    maximum_weight=None,
-    target_weight=None,
-    timeout_seconds=None,
+    search: "_WeightSearch | None" = None,
 ) -> TrailSearchResult:
     """Optimize exact characteristic probabilities and prove the optimum.
 
-    ``strategy`` chooses the order of the weight queries (``"binary"``,
-    ``"from_below"`` or ``"from_above"``); ``minimum_weight``,
-    ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` bound the
-    search as documented by ``Analysis.find_optimal_trail``.
+    ``search`` bundles the validated order of the weight queries
+    (``"binary"``, ``"from_below"`` or ``"from_above"``) with the
+    ``minimum_weight``, ``maximum_weight``, ``target_weight`` and
+    ``timeout_seconds`` limits documented by ``Analysis.find_optimal_trail``;
+    ``None`` is the default binary search without limits.
 
     EXAMPLES::
 
@@ -275,9 +273,8 @@ def optimize_word_characteristic(
         _validated_bounds,
     )
 
-    search = _WeightSearch.validated(
-        strategy, minimum_weight, maximum_weight, target_weight, timeout_seconds
-    )
+    if search is None:
+        search = _WeightSearch.validated(BINARY, None, None, None, None)
     bounds = _validated_bounds(matsui_bounds, len(primitive.graph.rounds))
     log = _SearchLog(log_file, primitive.family_name, kind.value)
     if bounds is not None:
@@ -306,11 +303,13 @@ def optimize_word_characteristic(
                 and ("key" in name.lower() or "tweak" in name.lower())
             ):
                 resolved_fixed_inputs.setdefault(name, 0)
-    if solver is not None and timeout_seconds is not None:
+    if solver is not None and search.timeout_seconds is not None:
         raise ValueError(
             "timeout_seconds configures the default solver; set the cut-off on the supplied solver"
         )
-    selected_solver = _solver_for_backend(backend, timeout_seconds) if solver is None else solver
+    selected_solver = (
+        _solver_for_backend(backend, search.timeout_seconds) if solver is None else solver
+    )
     if not callable(getattr(selected_solver, "solve", None)):
         raise TypeError("solver must provide a solve(formula) method")
     started = perf_counter()
@@ -392,7 +391,12 @@ _CUT_OFF_ERRORS = (TimeoutExpired, TimeoutError)
 
 @dataclass(frozen=True, slots=True)
 class _WeightSearch:
-    """Validated order and limits of one integral weight minimization."""
+    """Validated order and limits of one integral weight minimization.
+
+    Build it with :meth:`validated`, which rejects an unknown ``strategy``,
+    negative or non-integral weight limits, ``minimum_weight >
+    maximum_weight`` and a non-positive ``timeout_seconds``.
+    """
 
     strategy: str
     minimum_weight: int | None
@@ -420,7 +424,8 @@ class _WeightSearch:
         if timeout_seconds is not None and (
             isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
-            or not timeout_seconds > 0
+            or isnan(timeout_seconds)
+            or timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be positive")
         return cls(value, minimum_weight, maximum_weight, target_weight, timeout_seconds)

@@ -83,7 +83,8 @@ def test_a_cut_off_returns_the_lightest_trail_found_without_claiming_optimality(
     assert "was cut off" in result.metadata.technique
     records = [json.loads(line) for line in log.read_text().splitlines()]
     assert [item.get("status") for item in records] == ["satisfiable", "cut_off", None]
-    assert records[0]["weight"] == 2 and records[0]["strategy"] == "from_above"
+    assert records[0]["weight"] == 2
+    assert records[0]["strategy"] == "from_above"
     assert records[1]["runtime_seconds"] == 1.5
     assert records[2] == {
         "event": "conclusion",
@@ -109,10 +110,10 @@ def test_an_unknown_answer_stops_the_linear_search_like_a_cut_off():
 
 
 def test_a_cut_off_before_any_trail_raises_timeout_error():
+    analysis = _and_primitive().analysis
+    solver = _HeaviestSolver(cut_off_at=1)
     with pytest.raises(TimeoutError, match="before any xor_differential characteristic"):
-        _and_primitive().analysis.find_optimal_trail(
-            backend="sat", solver=_HeaviestSolver(cut_off_at=1)
-        )
+        analysis.find_optimal_trail(backend="sat", solver=solver)
 
 
 def test_weight_limits_start_stop_and_bound_the_search(tmp_path):
@@ -125,14 +126,17 @@ def test_weight_limits_start_stop_and_bound_the_search(tmp_path):
     assumed = analysis.find_optimal_trail(
         backend="sat", solver=_HeaviestSolver(), strategy="from_below", minimum_weight=1
     )
-    assert assumed.is_optimal and "caller-certified minimum weight" in assumed.metadata.technique
+    assert assumed.is_optimal
+    assert "caller-certified minimum weight" in assumed.metadata.technique
     bounded = analysis.find_optimal_trail(backend="sat", solver=_HeaviestSolver(), maximum_weight=1)
     assert bounded.is_optimal
+    solver = _HeaviestSolver()
     with pytest.raises(RuntimeError, match="of weight at most 0 exists"):
-        analysis.find_optimal_trail(backend="sat", solver=_HeaviestSolver(), maximum_weight=0)
+        analysis.find_optimal_trail(backend="sat", solver=solver, maximum_weight=0)
+    solver = _HeaviestSolver()
     with pytest.raises(RuntimeError, match="of weight at most 0 exists"):
         analysis.find_optimal_trail(
-            backend="sat", solver=_HeaviestSolver(), strategy="from_below", maximum_weight=0
+            backend="sat", solver=solver, strategy="from_below", maximum_weight=0
         )
     log = tmp_path / "proved.jsonl"
     analysis.find_optimal_trail(backend="sat", solver=_HeaviestSolver(), log_file=log)
@@ -153,16 +157,16 @@ def test_weight_limits_start_stop_and_bound_the_search(tmp_path):
     ),
 )
 def test_invalid_search_options_are_rejected_before_solving(options, error):
+    analysis = _and_primitive().analysis
     with pytest.raises(error):
-        _and_primitive().analysis.find_optimal_trail(backend="sat", **options)
+        analysis.find_optimal_trail(backend="sat", **options)
 
 
 def test_strategies_need_integral_weights_and_a_solver_backend():
+    heys = Heys(number_of_rounds=1).analysis
+    solver = _HeaviestSolver()
     with pytest.raises(NotImplementedError, match="integral transition weights"):
-        Heys(number_of_rounds=1).analysis.find_optimal_trail(
-            kind="xor_linear", solver=_HeaviestSolver(), strategy="from_above"
-        )
+        heys.find_optimal_trail(kind="xor_linear", solver=solver, strategy="from_above")
+    present = Present(number_of_rounds=2).analysis
     with pytest.raises(NotImplementedError, match="require a solver backend"):
-        Present(number_of_rounds=2).analysis.find_optimal_trail(
-            backend="dependency_free", timeout_seconds=1
-        )
+        present.find_optimal_trail(backend="dependency_free", timeout_seconds=1)

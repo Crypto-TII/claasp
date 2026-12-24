@@ -29,7 +29,8 @@ def test_every_order_proves_the_same_minimum(order):
     oracle = _Oracle({3, 5, 9})
     outcome = minimize_integer(oracle, order, ceiling=12)
     assert (outcome.lower, outcome.weight, outcome.witness) == (3, 3, "w3")
-    assert outcome.proved and not outcome.cut_off
+    assert outcome.proved
+    assert not outcome.cut_off
 
 
 def test_orders_query_bounds_in_their_documented_sequence():
@@ -46,7 +47,8 @@ def test_a_cut_off_keeps_the_lightest_witness_and_the_proved_lower_bound():
     oracle = _Oracle({3, 5, 9}, cut_off_at=3)
     outcome = minimize_integer(oracle, "from_above", ceiling=12)
     assert (outcome.lower, outcome.weight, outcome.cut_off_bound) == (0, 5, 4)
-    assert outcome.cut_off and not outcome.proved
+    assert outcome.cut_off
+    assert not outcome.proved
     below = minimize_integer(_Oracle({3}, cut_off_at=2), "from_below", ceiling=12)
     assert (below.lower, below.weight, below.cut_off) == (1, None, True)
 
