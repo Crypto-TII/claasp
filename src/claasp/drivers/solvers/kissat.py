@@ -10,9 +10,18 @@ from time import monotonic
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints.sat.cnf import CNFFormula
 from claasp.representations.constraints.sat.exporters import DimacsExporter
 from claasp.representations.constraints.sat.model import _require_plain_cnf
+
+_SOLVER = "Kissat"
+_EXIT_STATUSES = {0: SatStatus.UNKNOWN, 10: SatStatus.SATISFIABLE, 20: SatStatus.UNSATISFIABLE}
+_STATUS_LINES = {
+    "s SATISFIABLE": SatStatus.SATISFIABLE,
+    "s UNSATISFIABLE": SatStatus.UNSATISFIABLE,
+    "s UNKNOWN": SatStatus.UNKNOWN,
+}
 
 
 class KissatSolver:
@@ -40,7 +49,18 @@ class KissatSolver:
         formula: CNFFormula,
         assumptions: Mapping[str, int | bool] | None = None,
     ) -> SatResult:
-        """Solve ``formula`` with optional named unit assumptions."""
+        """Solve ``formula`` with optional named unit assumptions.
+
+        Returns ``SATISFIABLE`` with a checked assignment, ``UNSATISFIABLE``,
+        or ``UNKNOWN`` when Kissat stops before deciding. ``timeout_seconds``
+        is a wall-clock limit: when it expires the process is stopped and
+        ``subprocess.TimeoutExpired`` is raised.
+
+        Raises
+        ------
+        SolverCrashedError
+            Kissat crashed, was killed, or printed no readable answer.
+        """
 
         _require_plain_cnf(formula)
         assumption_clauses = self._assumption_clauses(formula, assumptions or {})
@@ -110,6 +130,14 @@ class KissatSolver:
 
         A satisfiable result returns literals in the reported order. Callers
         that execute staged files can check the literals against those files.
+        ``s UNKNOWN`` with exit code 0, which Kissat prints when it stops at
+        a limit, returns ``SatStatus.UNKNOWN`` and no literals.
+
+        Raises
+        ------
+        SolverCrashedError
+            The exit code is not 0, 10 or 20, no status line was printed, or
+            the status disagrees with the exit code.
 
         EXAMPLES::
 
@@ -118,15 +146,23 @@ class KissatSolver:
             ... )
             >>> (status.value, literals)
             ('satisfiable', (1, -2))
+            >>> KissatSolver.parse_dimacs_result("s UNKNOWN\\n", returncode=0)[0].value
+            'unknown'
         """
-        if returncode not in (10, 20):
-            raise RuntimeError(
-                f"Kissat failed with exit code {returncode}: {stderr.strip() or stdout.strip()}"
+
+        def crash(reason: str) -> SolverCrashedError:
+            return SolverCrashedError(
+                _SOLVER, reason, returncode=returncode, stdout=stdout, stderr=stderr
             )
+
+        expected = _EXIT_STATUSES.get(returncode)
+        if expected is None:
+            raise crash("failed")
         status, literals = KissatSolver._parse_dimacs_output(stdout)
-        expected = SatStatus.SATISFIABLE if returncode == 10 else SatStatus.UNSATISFIABLE
+        if status is None:
+            raise crash("printed no recognizable status line")
         if status is not expected:
-            raise RuntimeError("Kissat exit code and result status disagree")
+            raise crash("exit code and result status disagree")
         return status, literals
 
     def version(self) -> str:
@@ -164,13 +200,14 @@ class KissatSolver:
         return tuple(clauses)
 
     @staticmethod
-    def _parse_dimacs_output(text: str) -> tuple[SatStatus, tuple[int, ...] | None]:
+    def _parse_dimacs_output(text: str) -> tuple[SatStatus | None, tuple[int, ...] | None]:
         lines = tuple(line.strip() for line in text.splitlines() if line.strip())
         statuses = tuple(line for line in lines if line.startswith("s "))
-        if statuses == ("s UNSATISFIABLE",):
-            return SatStatus.UNSATISFIABLE, None
-        if statuses != ("s SATISFIABLE",):
-            raise RuntimeError("Kissat returned an unrecognized or missing status")
+        if len(statuses) != 1 or statuses[0] not in _STATUS_LINES:
+            return None, None
+        status = _STATUS_LINES[statuses[0]]
+        if status is not SatStatus.SATISFIABLE:
+            return status, None
         literals = tuple(
             int(token)
             for line in lines
@@ -187,11 +224,11 @@ class KissatSolver:
         if literals is None:
             return None
         if any(abs(literal) > len(variables) for literal in literals):
-            raise RuntimeError("Kissat assignment refers to an unknown variable")
+            raise SolverCrashedError(_SOLVER, "printed an assignment to an unknown variable")
         assignment_by_index = {abs(literal): int(literal > 0) for literal in literals}
         expected = set(range(1, len(variables) + 1))
         if set(assignment_by_index) != expected:
-            raise RuntimeError("Kissat returned an incomplete assignment")
+            raise SolverCrashedError(_SOLVER, "printed an incomplete assignment")
         return {name: assignment_by_index[index] for index, name in enumerate(variables, 1)}
 
     @staticmethod

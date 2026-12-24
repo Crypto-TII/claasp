@@ -22,7 +22,7 @@ from claasp.components import (
     Shift,
     Xor,
 )
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.graph import as_selection
 from claasp.representations.constraints import (
     ConstraintBackend,
@@ -349,7 +349,7 @@ def optimize_word_characteristic(
         return model, formula, result
 
     best_model, best_formula, feasible = solve(None)
-    if _status(feasible) is not SatStatus.SATISFIABLE:
+    if _decided(feasible, "the search for a nonzero characteristic") is not SatStatus.SATISFIABLE:
         raise RuntimeError(
             f"no nonzero {kind.value} characteristic exists for {primitive.family_name!r}"
         )
@@ -360,24 +360,22 @@ def optimize_word_characteristic(
     while lower < upper:
         candidate = (lower + upper) // 2
         model, formula, solved = solve(candidate)
-        if _status(solved) is SatStatus.UNSATISFIABLE:
+        if _decided(solved, "exact trail optimization") is SatStatus.UNSATISFIABLE:
             lower = candidate + 1
-        elif _status(solved) is SatStatus.SATISFIABLE:
+        else:
             characteristic = model.decode_characteristic(solved.assignment)
             if not model.check_characteristic(characteristic):
                 raise RuntimeError("decoded SAT characteristic failed independent validation")
             best_model, best_formula, best = model, formula, characteristic
             upper = min(candidate, int(characteristic.total_weight))
-        else:
-            raise RuntimeError("SAT solver did not complete exact trail optimization")
     if int(best.total_weight) != upper:
         best_model, best_formula, solved = solve(upper)
-        if _status(solved) is not SatStatus.SATISFIABLE:
+        if _decided(solved, "the optimum reconstruction") is not SatStatus.SATISFIABLE:
             raise RuntimeError("SAT optimum could not be reconstructed")
         best = best_model.decode_characteristic(solved.assignment)
     if upper > 0:
         _, _, proof = solve(upper - 1)
-        if _status(proof) is not SatStatus.UNSATISFIABLE:
+        if _decided(proof, f"the proof of bound {upper - 1}") is not SatStatus.UNSATISFIABLE:
             raise RuntimeError(f"bound {upper - 1} was not proved UNSAT")
     if not best_model.check_characteristic(best):
         raise RuntimeError("optimal SAT characteristic failed independent validation")
@@ -437,11 +435,8 @@ def _optimize_probability_characteristic(
         measured = getattr(solved, "peak_memory_bytes", None)
         if measured is not None:
             peak_memory = max(peak_memory or 0, measured)
-        status = _status(solved)
-        if status is SatStatus.UNSATISFIABLE:
+        if _decided(solved, "exact probability optimization") is SatStatus.UNSATISFIABLE:
             return None
-        if status is not SatStatus.SATISFIABLE:
-            raise RuntimeError("solver did not complete exact probability optimization")
         if not bounded.is_satisfied(solved.assignment):
             raise RuntimeError("solver returned an invalid probability-bound witness")
         characteristic = model.decode_characteristic(solved.assignment)
@@ -502,6 +497,14 @@ def _solver_for_backend(backend):
 
         return MiniZincSolver()
     raise ValueError(f"unsupported exact trail backend {backend!r}")
+
+
+def _decided(result, purpose):
+    """Return SATISFIABLE or UNSATISFIABLE, or raise when the solver did not decide."""
+    status = _status(result)
+    if status is None:
+        raise SolverInconclusiveError(f"solver did not complete {purpose}")
+    return status
 
 
 def _status(result):

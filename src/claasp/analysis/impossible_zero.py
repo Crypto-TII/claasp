@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from itertools import product
 from typing import TYPE_CHECKING, TextIO
 
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 
 if TYPE_CHECKING:
     from claasp.drivers.renderers.presentation import FigureArtifact
@@ -253,7 +253,7 @@ def _verify(primitive, source, target, *, rounds, active_input, solver, linear):
             active_input,
         )
     if run.status is not SatStatus.SATISFIABLE:
-        raise RuntimeError("endpoint proof requires a completed SAT or UNSAT result")
+        raise SolverInconclusiveError("endpoint proof requires a completed SAT or UNSAT result")
     if run.assignment is None or not formula.is_satisfied(run.assignment):
         raise RuntimeError("solver returned an invalid endpoint witness")
     counterexample = model.decode_characteristic(run.assignment)
@@ -814,7 +814,7 @@ def _linear_mask_supported(primitive, masks, output_mask, solver):
     )
     status = solver.solve(model.cnf_formula()).status
     if status not in (SatStatus.SATISFIABLE, SatStatus.UNSATISFIABLE):
-        raise RuntimeError("linear frontier search requires completed SAT queries")
+        raise SolverInconclusiveError("linear frontier search requires completed SAT queries")
     return status is SatStatus.SATISFIABLE
 
 

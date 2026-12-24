@@ -248,3 +248,18 @@ def test_round_evidence_preserves_sparse_publications_and_final_output_order():
         (0xA2, 8),
         (0xA3, 8),
     ]
+
+
+class _UndecidedSolver:
+    def solve(self, formula):
+        from claasp.drivers.solvers import SatResult, SatStatus
+
+        return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+
+
+def test_an_undecided_first_query_is_not_read_as_no_characteristic():
+    from claasp.drivers.solvers import SolverInconclusiveError
+    from claasp.primitives import ToySpeck
+
+    with pytest.raises(SolverInconclusiveError, match="nonzero characteristic"):
+        ToySpeck(2).analysis.find_optimal_trail(backend="sat", solver=_UndecidedSolver())

@@ -16,9 +16,12 @@ from typing import overload
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints._execution import _checked_assignment
 from claasp.representations.constraints.cp import MiniZincModel
 from claasp.representations.constraints.sat import CNFFormula
+
+_SOLVER = "MiniZinc"
 
 
 class CPStatus(str, Enum):
@@ -39,11 +42,20 @@ class CPStatus(str, Enum):
 class CPResult:
     """MiniZinc status, projected named values, and process diagnostics.
 
+    ``values`` is the last solution MiniZinc printed. ``complete`` is true
+    only when MiniZinc finished its search: it printed ``==========`` after
+    the last solution, or proved that there is none. For an optimization
+    model, a ``SATISFIED`` result that is not complete is the best solution
+    found so far, not a proved optimum; ``is_optimal`` tells the two apart.
+
     EXAMPLES::
 
         >>> from dataclasses import fields
         >>> (CPResult.__dataclass_params__.frozen, tuple(field.name for field in fields(CPResult)))
-        (True, ('status', 'values', 'runtime_seconds', 'solver', 'stdout', 'stderr'))
+        (True, ('status', 'values', 'runtime_seconds', 'solver', 'stdout', 'stderr', 'complete'))
+        >>> best_so_far = CPResult(CPStatus.SATISFIED, {"weight": 5}, 1.0, "gecode", "", "")
+        >>> best_so_far.is_optimal
+        False
     """
 
     status: CPStatus
@@ -52,12 +64,29 @@ class CPResult:
     solver: str
     stdout: str
     stderr: str
+    complete: bool = False
 
     @property
     def is_satisfied(self) -> bool:
         """Whether MiniZinc produced a solution."""
 
         return self.status is CPStatus.SATISFIED
+
+    @property
+    def is_optimal(self) -> bool:
+        """Whether the solution is a proved optimum of an optimization model.
+
+        It is true only for a ``SATISFIED`` result of a completed search. A
+        search stopped before completion keeps its best solution with
+        ``is_optimal`` false.
+
+        EXAMPLES::
+
+            >>> CPResult(CPStatus.SATISFIED, {"weight": 3}, 0.1, "gecode", "", "", True).is_optimal
+            True
+        """
+
+        return self.status is CPStatus.SATISFIED and self.complete
 
     @property
     def is_satisfiable(self) -> bool:
@@ -136,7 +165,13 @@ class MiniZincSolver:
         Native MiniZinc models retain ``CPResult`` and ``CPStatus``. Portable
         Boolean queries use ``SatResult`` and ``SatStatus`` consistently with
         the SAT, SMT and MILP solver adapters. Unknown outcomes never establish
-        Boolean infeasibility.
+        Boolean infeasibility: they give ``SatStatus.UNKNOWN``.
+
+        ``CPStatus.UNKNOWN`` means that MiniZinc stopped before deciding. A
+        MiniZinc error, a nonzero exit code, or output without a status or a
+        solution raises ``SolverCrashedError``. ``timeout_seconds`` is a
+        wall-clock limit: MiniZinc is stopped and
+        ``subprocess.TimeoutExpired`` is raised with the partial output.
         """
 
         if isinstance(model, CNFFormula):
@@ -144,7 +179,10 @@ class MiniZincSolver:
 
             solved = self.solve(BooleanMiniZincLowerer().lower(model))
             if solved.status is CPStatus.UNKNOWN:
-                raise RuntimeError("MiniZinc returned unknown; Boolean infeasibility is not proved")
+                # Infeasibility is not proved: report the undecided answer.
+                return SatResult(
+                    SatStatus.UNKNOWN, None, solved.runtime_seconds, solved.stdout, solved.stderr
+                )
             boolean_status = (
                 SatStatus.SATISFIABLE
                 if solved.status is CPStatus.SATISFIED
@@ -172,15 +210,14 @@ class MiniZincSolver:
                 timeout=self.timeout_seconds,
             )
             elapsed = monotonic() - start
-        if completed.returncode != 0:
-            raise RuntimeError(
-                "MiniZinc failed: " + (completed.stderr.strip() or completed.stdout.strip())
-            )
-        status, values = _parse_output(completed.stdout)
+        status, solutions, complete, _ = self._checked_output(completed)
+        values = solutions[-1] if solutions else None
         if values is not None and model.name_mapping:
             logical_names = dict(model.name_mapping)
             values = {logical_names.get(name, name): value for name, value in values.items()}
-        return CPResult(status, values, elapsed, self.solver, completed.stdout, completed.stderr)
+        return CPResult(
+            status, values, elapsed, self.solver, completed.stdout, completed.stderr, complete
+        )
 
     def solve_all(self, model: MiniZincModel | CNFFormula) -> CPEnumerationResult:
         """Enumerate every solution and retain explicit exhaustion status."""
@@ -211,11 +248,7 @@ class MiniZincSolver:
                 timeout=self.timeout_seconds,
             )
             elapsed = monotonic() - start
-        if completed.returncode != 0:
-            raise RuntimeError(
-                "MiniZinc failed: " + (completed.stderr.strip() or completed.stdout.strip())
-            )
-        status, solutions, complete, termination = _parse_all_output(completed.stdout)
+        status, solutions, complete, termination = self._checked_output(completed)
         if model.name_mapping:
             logical_names = dict(model.name_mapping)
             solutions = tuple(
@@ -232,6 +265,15 @@ class MiniZincSolver:
             completed.stdout,
             completed.stderr,
         )
+
+    def _checked_output(self, completed):
+        name = f"MiniZinc ({self.solver})"
+        if completed.returncode != 0:
+            raise SolverCrashedError.from_process(name, "failed", completed)
+        try:
+            return _parse_all_output(completed.stdout)
+        except SolverCrashedError as error:
+            raise SolverCrashedError.from_process(name, error.reason, completed) from error
 
 
 def _run_process(command, *, timeout):
@@ -274,10 +316,20 @@ def _parse_all_output(
     # Solver diagnostics/statistics are full-line MiniZinc comments, including
     # Gecode's "% Top level failure!" and "% [<UNKNOWN>]". They are not JSON
     # candidates or termination statuses. Preserve percent signs inside JSON.
-    markers = {"==========", "=====UNSATISFIABLE=====", "=====UNKNOWN====="}
+    markers = {
+        "==========",
+        "=====UNSATISFIABLE=====",
+        "=====UNSATorUNBOUNDED=====",
+        "=====UNKNOWN=====",
+        "=====ERROR=====",
+    }
     lines = [line for line in output.splitlines() if not line.lstrip().startswith("%")]
     statuses = {line.strip() for line in lines if line.strip() in markers}
-    complete = bool(statuses & {"==========", "=====UNSATISFIABLE====="})
+    if "=====ERROR=====" in statuses:
+        raise SolverCrashedError(_SOLVER, "reported an error")
+    # MIP solvers print UNSATorUNBOUNDED; CLAASP models have bounded objectives.
+    unsatisfiable = bool(statuses & {"=====UNSATISFIABLE=====", "=====UNSATorUNBOUNDED====="})
+    complete = "==========" in statuses or unsatisfiable
     unknown = "=====UNKNOWN=====" in statuses
     payload = "\n".join(line for line in lines if line.strip() not in markers)
     solutions = []
@@ -288,9 +340,9 @@ def _parse_all_output(
         try:
             solution = json.loads(block)
         except json.JSONDecodeError as error:
-            raise RuntimeError("MiniZinc returned invalid JSON solution stream") from error
+            raise SolverCrashedError(_SOLVER, "printed an invalid JSON solution stream") from error
         if not isinstance(solution, dict):
-            raise RuntimeError("MiniZinc JSON solution must be an object")
+            raise SolverCrashedError(_SOLVER, "printed a JSON solution that is not an object")
         solutions.append(solution)
     if unknown:
         return CPStatus.UNKNOWN, tuple(solutions), False, "unknown"
@@ -301,9 +353,9 @@ def _parse_all_output(
             complete,
             ("exhausted" if complete else "missing_terminal_marker"),
         )
-    if "=====UNSATISFIABLE=====" in statuses:
+    if unsatisfiable:
         return CPStatus.UNSATISFIABLE, (), True, "exhausted_unsat"
-    raise RuntimeError("MiniZinc returned no status or solution")
+    raise SolverCrashedError(_SOLVER, "printed no status or solution")
 
 
 __catalogue__ = (

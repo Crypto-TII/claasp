@@ -207,3 +207,14 @@ def test_saved_result_reports_preserve_the_endpoint_and_trace_evidence():
             assert artifact.kind == kind
         finally:
             pyplot.close(artifact.figure)
+
+
+def test_an_undecided_solver_never_proves_an_impossible_differential():
+    from claasp.drivers.solvers import SatResult, SatStatus, SolverInconclusiveError
+
+    class Undecided:
+        def solve(self, formula):
+            return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+
+    with pytest.raises(SolverInconclusiveError, match="completed SAT or UNSAT"):
+        Identity(2).analysis.verify_impossible_differential(1, 2, solver=Undecided())

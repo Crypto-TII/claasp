@@ -4,7 +4,7 @@ from itertools import product
 
 import pytest
 
-from claasp.drivers.solvers import GLPKSolver, MILPResult, MILPStatus
+from claasp.drivers.solvers import GLPKSolver, MILPResult, MILPStatus, SatStatus
 from claasp.primitives import Simon, Speck
 from claasp.representations.constraints.milp import (
     BooleanGraphMILPModel,
@@ -49,5 +49,5 @@ def test_glpk_undefined_status_is_not_an_infeasibility_proof():
                 return MILPResult(MILPStatus.UNKNOWN, None, None, 0, "", "")
             return super().solve(model)
 
-    with pytest.raises(RuntimeError, match="unknown"):
-        UnknownSolver().solve(formula)
+    result = UnknownSolver().solve(formula)
+    assert result.status is SatStatus.UNKNOWN and result.assignment is None

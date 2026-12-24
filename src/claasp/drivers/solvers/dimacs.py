@@ -9,14 +9,28 @@ from time import monotonic
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints.sat.exporters import DimacsExporter
 from claasp.representations.constraints.sat.model import CNFFormula, _require_plain_cnf
+
+_DIMACS_STATUSES = {
+    "s SATISFIABLE": SatStatus.SATISFIABLE,
+    "s UNSATISFIABLE": SatStatus.UNSATISFIABLE,
+    "s UNKNOWN": SatStatus.UNKNOWN,
+    "s INDETERMINATE": SatStatus.UNKNOWN,
+}
+_YICES_STATUSES = {
+    "sat": SatStatus.SATISFIABLE,
+    "unsat": SatStatus.UNSATISFIABLE,
+    "unknown": SatStatus.UNKNOWN,
+}
 
 
 class _DimacsSolver:
     executable_name = ""
     options: tuple[str, ...] = ()
     status_exit_codes: tuple[int, int] = (10, 20)
+    unknown_exit_code = 0
     yices_output = False
 
     def __init__(self, executable: str | None = None, timeout_seconds: float | None = None) -> None:
@@ -33,7 +47,14 @@ class _DimacsSolver:
         formula: CNFFormula,
         assumptions: Mapping[str, int | bool] | None = None,
     ) -> SatResult:
-        """Solve plain CNF and independently check a satisfying assignment."""
+        """Solve plain CNF and independently check a satisfying assignment.
+
+        Returns ``SATISFIABLE``, ``UNSATISFIABLE``, or ``UNKNOWN`` when the
+        solver reports that it stopped before deciding. ``timeout_seconds``
+        is a wall-clock limit that raises ``subprocess.TimeoutExpired``.
+        A crash, an unexpected exit code, or unreadable output raises
+        ``SolverCrashedError``.
+        """
 
         _require_plain_cnf(formula)
         executable = shutil.which(self.executable)
@@ -67,12 +88,17 @@ class _DimacsSolver:
                 check=False,
             )
             elapsed = monotonic() - start
-        status, assignment = self._parse_result(completed.stdout, augmented.variables)
-        expected_code = self.status_exit_codes[0 if status is SatStatus.SATISFIABLE else 1]
-        if completed.returncode != expected_code:
-            raise RuntimeError(
-                f"{self.executable_name} exited with {completed.returncode} after reporting "
-                f"{status.value}: {completed.stderr.strip()}"
+        try:
+            status, assignment = self._parse_result(completed.stdout, augmented.variables)
+        except SolverCrashedError as error:
+            raise SolverCrashedError.from_process(
+                self.executable_name, error.reason, completed
+            ) from error
+        if completed.returncode != self._exit_code(status):
+            raise SolverCrashedError.from_process(
+                self.executable_name,
+                f"exited unexpectedly after reporting {status.value}",
+                completed,
             )
         if assignment is not None and not augmented.is_satisfied(assignment):
             raise RuntimeError(f"{self.executable_name} returned an invalid assignment")
@@ -83,35 +109,43 @@ class _DimacsSolver:
     ) -> tuple[SatStatus, dict[str, int] | None]:
         lines = tuple(line.strip() for line in output.splitlines() if line.strip())
         if self.yices_output:
-            statuses = tuple(line for line in lines if line in ("sat", "unsat"))
-            sat, unsat = "sat", "unsat"
+            statuses = tuple(line for line in lines if line in _YICES_STATUSES)
+            names = _YICES_STATUSES
             model_lines = lines[1:]
         else:
             statuses = tuple(line for line in lines if line.startswith("s "))
-            sat, unsat = "s SATISFIABLE", "s UNSATISFIABLE"
+            names = _DIMACS_STATUSES
             model_lines = tuple(line[2:] for line in lines if line.startswith("v "))
-        if statuses == (unsat,):
-            return SatStatus.UNSATISFIABLE, None
-        if statuses != (sat,):
-            raise RuntimeError(f"{self.executable_name} returned no unambiguous SAT status")
+        if len(statuses) != 1 or statuses[0] not in names:
+            raise SolverCrashedError(self.executable_name, "printed no unambiguous SAT status")
+        status = names[statuses[0]]
+        if status is not SatStatus.SATISFIABLE:
+            return status, None
         try:
             literals = [
                 int(token) for line in model_lines for token in line.split() if token != "0"
             ]
         except ValueError as exc:
-            raise RuntimeError(f"{self.executable_name} returned an invalid model") from exc
+            raise SolverCrashedError(self.executable_name, "printed an invalid model") from exc
         if any(abs(literal) > len(variables) for literal in literals):
-            raise RuntimeError(f"{self.executable_name} model names an unknown variable")
+            raise SolverCrashedError(
+                self.executable_name, "printed a model with an unknown variable"
+            )
         assignment_by_index: dict[int, int] = {}
         for literal in literals:
             value = int(literal > 0)
             index = abs(literal)
             if index in assignment_by_index and assignment_by_index[index] != value:
-                raise RuntimeError(f"{self.executable_name} returned a contradictory model")
+                raise SolverCrashedError(self.executable_name, "printed a contradictory model")
             assignment_by_index[index] = value
         return SatStatus.SATISFIABLE, {
             name: assignment_by_index.get(index, 0) for index, name in enumerate(variables, 1)
         }
+
+    def _exit_code(self, status: SatStatus) -> int:
+        if status is SatStatus.UNKNOWN:
+            return self.unknown_exit_code
+        return self.status_exit_codes[0 if status is SatStatus.SATISFIABLE else 1]
 
 
 class CadicalSolver(_DimacsSolver):

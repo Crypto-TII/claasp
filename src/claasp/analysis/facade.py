@@ -9,7 +9,7 @@ from claasp._catalogue_metadata import _entry
 from claasp.analysis.boolean import lower_boolean_problem
 from claasp.analysis.constraints import FixedValue
 from claasp.analysis.problem import AnalysisProblem
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.graph import Primitive, Selection
 from claasp.provenance import DriverIdentity, DriverKind, ResultProvenance
 from claasp.representations.constraints.sat.cnf import CNFFormula
@@ -425,7 +425,9 @@ class Analysis:
                 units = self._project(selection, solved.assignment)
                 projected[name] = self.primitive._encode_boundary(units, selection.array_type)
         if getattr(solved.status, "value", None) == "unknown":
-            raise RuntimeError("solver returned unknown; no analysis result can be projected")
+            raise SolverInconclusiveError(
+                "solver returned unknown; no analysis result can be projected"
+            )
         status = SatStatus.SATISFIABLE if solved.is_satisfiable else SatStatus.UNSATISFIABLE
         return AnalysisResult(
             status,

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claasp.drivers.solvers import HighsSolver, MILPStatus
+from claasp.drivers.solvers import HighsSolver, MILPStatus, SatStatus
 from claasp.representations.constraints.milp import (
     LinearExpression,
     LinearVariable,
@@ -77,8 +77,8 @@ def test_boolean_timeout_without_witness_is_not_unsat(monkeypatch):
         lambda *args, **kwargs: SimpleNamespace(status=1, x=None, fun=None, message="time limit"),
     )
     formula = CNFFormula(("x",), ((1,),), ("clause",))
-    with pytest.raises(RuntimeError, match="unknown.*not proved"):
-        HighsSolver().solve(formula)
+    result = HighsSolver().solve(formula)
+    assert result.status is SatStatus.UNKNOWN and result.assignment is None
 
 
 def test_boolean_time_limit_with_checked_incumbent_proves_sat(monkeypatch):

@@ -40,8 +40,8 @@ def test_cnf_unsat_is_a_common_boolean_status(monkeypatch):
 )
 def test_cnf_unknown_never_becomes_an_unsat_proof(monkeypatch, stdout):
     _output(monkeypatch, stdout)
-    with pytest.raises(RuntimeError, match="unknown.*not proved"):
-        MiniZincSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
+    result = MiniZincSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
+    assert result.status is SatStatus.UNKNOWN and result.assignment is None
 
 
 @pytest.mark.parametrize(
@@ -58,3 +58,53 @@ def test_native_cp_results_keep_their_native_status_and_values(monkeypatch):
     result = MiniZincSolver().solve(MiniZincModel(("var 0..4: x;",), ("constraint x = 3;",)))
     assert isinstance(result, CPResult)
     assert result.status is CPStatus.SATISFIED and result.values == {"x": 3}
+
+
+def _minimize():
+    return MiniZincModel(("var 0..4: x;",), ("constraint x >= 1;",), "solve minimize x;")
+
+
+@pytest.mark.parametrize(
+    "stdout,complete",
+    (
+        ('{"x": 2}\n----------\n{"x": 1}\n----------\n==========\n', True),
+        ('{"x": 2}\n----------\n', False),
+    ),
+)
+def test_a_proved_optimum_is_told_apart_from_a_best_so_far(monkeypatch, stdout, complete):
+    _output(monkeypatch, stdout)
+    result = MiniZincSolver().solve(_minimize())
+    assert result.status is CPStatus.SATISFIED and result.values == {"x": 1 if complete else 2}
+    assert (result.complete, result.is_optimal) == (complete, complete)
+
+
+def test_unsat_or_unbounded_is_unsatisfiable_and_complete(monkeypatch):
+    _output(monkeypatch, "=====UNSATorUNBOUNDED=====\n")
+    result = MiniZincSolver(solver="coin-bc").solve(_minimize())
+    assert (result.status, result.complete, result.is_optimal) == (
+        CPStatus.UNSATISFIABLE,
+        True,
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    "returncode,stdout,reason",
+    (
+        (-9, "", "failed \\(killed by SIGKILL\\)"),
+        (0, "=====ERROR=====\n", "reported an error \\(exit code 0\\)"),
+        (0, "% only comments\n", "printed no status or solution \\(exit code 0\\)"),
+    ),
+)
+def test_minizinc_without_an_answer_raises_a_crash_error(monkeypatch, returncode, stdout, reason):
+    from claasp.drivers.solvers import SolverCrashedError
+
+    monkeypatch.setattr(
+        "claasp.drivers.solvers.minizinc.shutil.which", lambda executable: "/fake/minizinc"
+    )
+    monkeypatch.setattr(
+        "claasp.drivers.solvers.minizinc._run_process",
+        lambda *args, **kwargs: SimpleNamespace(returncode=returncode, stdout=stdout, stderr=""),
+    )
+    with pytest.raises(SolverCrashedError, match="MiniZinc \\(chuffed\\) " + reason):
+        MiniZincSolver(solver="chuffed").solve(_minimize())

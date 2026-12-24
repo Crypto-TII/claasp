@@ -103,6 +103,14 @@ MiniZinc and Gecode installed:
    assert result.is_satisfied
    assert result.values["x"] == 2
 
+For an optimization model, ``result.values`` is the last solution MiniZinc
+printed. ``result.complete`` is true only when MiniZinc finished its search
+(it printed ``==========`` or proved that there is no solution), and
+``result.is_optimal`` is true only for a complete ``SATISFIED`` result. A
+best solution found so far therefore never looks like a proved optimum.
+``=====UNSATorUNBOUNDED=====`` is read as ``UNSATISFIABLE``; MiniZinc errors,
+nonzero exit codes and output without a status raise ``SolverCrashedError``.
+
 ``MiniZincSolver.solve_all`` requests every satisfying assignment. Its result
 sets ``complete=True`` only after MiniZinc emits an exhaustive terminal marker;
 an unknown or interrupted run cannot support an exact solution count.

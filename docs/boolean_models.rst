@@ -72,9 +72,31 @@ for fixing plaintext, key, or ciphertext bits.
 With MiniSat installed, a caller can run ``result = solver.solve(formula,
 {"plaintext_0": 0})``. A satisfiable result contains an assignment keyed by
 the original graph-derived variable names. ``result.status`` distinguishes
-``SATISFIABLE`` from ``UNSATISFIABLE``, and ``runtime_seconds``, ``stdout``,
-and ``stderr`` retain execution diagnostics. Missing executables, timeouts,
-malformed output, and nonstandard exit codes are reported explicitly.
+``SATISFIABLE`` from ``UNSATISFIABLE`` and from ``UNKNOWN``, which MiniSat
+reports as ``INDETERMINATE`` when it stops before deciding. ``runtime_seconds``,
+``stdout``, and ``stderr`` retain execution diagnostics. A missing executable
+raises ``FileNotFoundError`` and an expired ``timeout_seconds`` raises
+``subprocess.TimeoutExpired``. A crash, a nonstandard exit code, or output
+without a readable answer raises ``SolverCrashedError``.
+
+Every solver driver follows the same contract, which a new driver must keep:
+return ``UNKNOWN`` (never ``UNSATISFIABLE`` or ``INFEASIBLE``) when the solver
+stops undecided, raise ``SolverCrashedError`` (from
+``claasp.drivers.solvers``) when it gives no answer, and raise an ordinary
+``RuntimeError`` when a returned witness fails independent validation.
+``SolverCrashedError.from_process(solver, reason, completed)`` builds the error
+from a finished ``subprocess.CompletedProcess``. Exact searches turn
+``UNKNOWN`` into ``SolverInconclusiveError``; both errors derive from
+``SolverError``.
+
+.. doctest::
+
+   >>> import subprocess
+   >>> from claasp.drivers.solvers import SolverCrashedError
+   >>> completed = subprocess.CompletedProcess(["minisat"], -9, "", "")
+   >>> error = SolverCrashedError.from_process("MiniSat", "failed", completed)
+   >>> print(str(error).splitlines()[0])
+   MiniSat failed (killed by SIGKILL)
 
 Weighted SAT trails
 -------------------

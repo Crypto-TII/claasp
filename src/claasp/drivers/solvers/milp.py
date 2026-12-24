@@ -9,6 +9,7 @@ from time import monotonic
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.drivers.solvers.milp_results import MILPResult, MILPStatus
 from claasp.representations.constraints.milp.exporter import LPExporter
 from claasp.representations.constraints.milp.model import MILPModel, VariableKind
@@ -41,7 +42,10 @@ class _LinearSolver:
             solved = self.solve(cnf_to_milp(model))
             assert isinstance(solved, MILPResult)
             if solved.status is MILPStatus.UNKNOWN:
-                raise RuntimeError(f"{self.executable_name} could not decide the Boolean formula")
+                # Infeasibility is not proved: report the undecided answer.
+                return SatResult(
+                    SatStatus.UNKNOWN, None, solved.runtime_seconds, solved.stdout, solved.stderr
+                )
             boolean_assignment = (
                 None
                 if solved.assignment is None
@@ -80,12 +84,16 @@ class _LinearSolver:
             )
             elapsed = monotonic() - start
             if completed.returncode != 0:
-                raise RuntimeError(
-                    f"{self.executable_name} failed with exit code {completed.returncode}: "
-                    f"{completed.stderr.strip() or completed.stdout.strip()}"
-                )
+                raise SolverCrashedError.from_process(self.executable_name, "failed", completed)
             solution = result_path.read_text(encoding="ascii") if result_path.exists() else ""
-            status, assignment, objective = self._parse_solution(solution, completed.stdout, model)
+            try:
+                status, assignment, objective = self._parse_solution(
+                    solution, completed.stdout, model
+                )
+            except SolverCrashedError as error:
+                raise SolverCrashedError.from_process(
+                    self.executable_name, error.reason, completed
+                ) from error
         if assignment is not None:
             if not model.is_feasible(assignment):
                 raise RuntimeError(f"{self.executable_name} returned an infeasible assignment")
@@ -127,7 +135,7 @@ class CbcSolver(_LinearSolver):
     def _parse_solution(self, solution, stdout, model):
         lines = solution.splitlines()
         if not lines:
-            raise RuntimeError("CBC did not write a solution status")
+            raise SolverCrashedError(self.executable_name, "did not write a solution status")
         header = lines[0]
         if header.startswith("Infeasible"):
             return MILPStatus.INFEASIBLE, None, None
@@ -135,7 +143,7 @@ class CbcSolver(_LinearSolver):
             return MILPStatus.UNKNOWN, None, None
         match = re.search(rf"objective value\s+({_NUMBER})", header)
         if match is None:
-            raise RuntimeError("CBC did not report an objective")
+            raise SolverCrashedError(self.executable_name, "did not report an objective")
         assignment = {variable.name: 0.0 for variable in model.variables}
         for line in lines[1:]:
             fields = line.split()
@@ -172,13 +180,13 @@ class ScipSolver(_LinearSolver):
     def _parse_solution(self, solution, stdout, model):
         lines = solution.splitlines()
         if not lines or not lines[0].startswith("solution status:"):
-            raise RuntimeError("SCIP did not write a solution status")
+            raise SolverCrashedError(self.executable_name, "did not write a solution status")
         if "infeasible" in lines[0]:
             return MILPStatus.INFEASIBLE, None, None
         if "optimal solution found" not in lines[0]:
             return MILPStatus.UNKNOWN, None, None
         if len(lines) < 2 or not lines[1].startswith("objective value:"):
-            raise RuntimeError("SCIP did not report an objective")
+            raise SolverCrashedError(self.executable_name, "did not report an objective")
         objective = float(lines[1].split(":", 1)[1].strip())
         assignment = {variable.name: 0.0 for variable in model.variables}
         for line in lines[2:]:
@@ -209,17 +217,17 @@ class SoplexSolver(_LinearSolver):
     def _parse_solution(self, solution, stdout, model):
         match = re.search(r"SoPlex status\s*:\s*problem is solved \[([^]]+)\]", stdout)
         if match is None:
-            raise RuntimeError("SoPlex did not report a solve status")
+            raise SolverCrashedError(self.executable_name, "did not report a solve status")
         if match.group(1) == "infeasible":
             return MILPStatus.INFEASIBLE, None, None
         if match.group(1) != "optimal":
             return MILPStatus.UNKNOWN, None, None
         objective_match = re.search(rf"Objective value\s*:\s*({_NUMBER})", stdout)
         if objective_match is None:
-            raise RuntimeError("SoPlex did not report an objective")
+            raise SolverCrashedError(self.executable_name, "did not report an objective")
         assignment = {variable.name: 0.0 for variable in model.variables}
         if "Primal solution (name, value):" not in stdout:
-            raise RuntimeError("SoPlex did not print a primal solution")
+            raise SolverCrashedError(self.executable_name, "did not print a primal solution")
         primal = stdout.split("Primal solution (name, value):", 1)[1]
         for line in primal.splitlines():
             fields = line.split()

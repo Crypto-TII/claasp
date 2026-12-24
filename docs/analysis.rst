@@ -194,6 +194,52 @@ or masks according to single-key/single-tweak semantics.  Use
 ``fixed_inputs`` to override that policy.  Ambiguous multi-input functions
 require an explicit active input.
 
+When a solver gives no answer
+-----------------------------
+
+Every solver driver reports one of three outcomes, with the same spelling for
+SAT, SMT, MILP, CP and MaxSAT solvers:
+
+* a decided answer, such as ``SatStatus.SATISFIABLE``,
+  ``SatStatus.UNSATISFIABLE``, ``MILPStatus.OPTIMAL`` or
+  ``MILPStatus.INFEASIBLE``;
+* ``UNKNOWN`` (``SatStatus.UNKNOWN``, ``MILPStatus.UNKNOWN``,
+  ``CPStatus.UNKNOWN`` or ``MaxSATStatus.UNKNOWN``) when the solver stopped
+  before deciding, for example at its own time or conflict limit. It is never
+  read as "no solution";
+* ``SolverCrashedError`` when the solver crashed, was killed, or printed
+  nothing that can be read. Its first message line names the solver and the
+  reason, for example ``Kissat failed (killed by SIGKILL)``, and the error
+  keeps the exit code and the captured output.
+
+A search that needs an exact answer, such as ``find_optimal_trail``, a
+lowest-weight search, an enumeration or an impossibility proof, raises
+``SolverInconclusiveError`` when a solver answers ``UNKNOWN`` instead of
+returning a result that could be wrong. All these errors derive from
+``SolverError``, a ``RuntimeError``:
+
+.. doctest::
+
+   >>> from claasp.drivers.solvers import SatResult, SatStatus, SolverInconclusiveError
+   >>> from claasp.primitives import ToySpeck
+   >>> class StoppedSolver:
+   ...     def solve(self, formula):
+   ...         return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+   >>> try:
+   ...     ToySpeck(2).analysis.find_optimal_trail(backend="sat", solver=StoppedSolver())
+   ... except SolverInconclusiveError as error:
+   ...     print(error)
+   solver did not complete the search for a nonzero characteristic
+
+``timeout_seconds`` on a command-line driver is a wall-clock limit: when it
+expires the solver process is stopped and ``subprocess.TimeoutExpired`` is
+raised. Searches that keep a best-so-far result, such as the boomerang and
+minimax searches, catch it and return status ``unknown`` with
+``is_optimal=False`` and a diagnostic saying why the minimum is not proved.
+A search never reports an unproved bound as optimal; for CP optimization,
+``CPResult.is_optimal`` is true only when MiniZinc finished its search, and
+``CPResult.complete`` tells a proved optimum from a best solution so far.
+
 ARX trail search
 ----------------
 
