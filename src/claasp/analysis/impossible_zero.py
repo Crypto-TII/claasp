@@ -419,16 +419,22 @@ def _find_pairs(
     oracle = _EndpointOracle(selected, active_input, rounds=rounds, linear=linear)
     with ExitStack() as stack:
         decide = _pair_decider(oracle, solver, stack)
-        proofs = []
-        examined = 0
-        for source, target in pairs:
-            examined += 1
-            if decide(source, target):
-                proofs.append(oracle.record(source, target, True))
-                if limit is not None and len(proofs) >= limit:
-                    complete = examined == count
-                    reason = "exhausted" if complete else "result limit"
-                    return EndpointSearchResult(tuple(proofs), examined, complete, reason)
+        return _sweep_pairs(oracle, decide, pairs, count, limit)
+
+
+def _sweep_pairs(oracle, decide, pairs, count, limit):
+    """Record the proved pairs in order, stopping once ``limit`` proofs are found."""
+    proofs = []
+    examined = 0
+    for source, target in pairs:
+        examined += 1
+        if not decide(source, target):
+            continue
+        proofs.append(oracle.record(source, target, True))
+        if limit is not None and len(proofs) >= limit:
+            complete = examined == count
+            reason = "exhausted" if complete else "result limit"
+            return EndpointSearchResult(tuple(proofs), examined, complete, reason)
     return EndpointSearchResult(tuple(proofs), examined, True, "exhausted")
 
 
