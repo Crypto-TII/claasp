@@ -275,3 +275,48 @@ rather than private operations. Tests cover five published eSTREAM 80/80
 vectors, an all-zero 256-bit keystream, scalar/batch parity, and reduced
 instances checked against an independent transcription of the specification
 pseudocode.
+
+SAND
+----
+
+``Sand`` implements SAND-64/128 (48 rounds) and SAND-128/128 (54 rounds), the
+AND-RX Feistel ciphers of `Chen et al. <https://doi.org/10.1007/s10623-021-00970-9>`_.
+The plaintext is ``left || right`` and the key is the published 128-bit
+integer, so the paper's vectors can be checked directly:
+
+.. doctest::
+
+   >>> from claasp.primitives import Sand
+   >>> f"{Sand().evaluate(0x0F1F2F3F4F5F6F7F, 0x0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFFF):016x}"
+   '4de90f3b2b5e706b'
+   >>> sand128 = Sand(block_bit_size=128)
+   >>> plaintext = 0xFFEFDFCFBFAF9F8F7F6F5F4F3F2F1F0F
+   >>> f"{sand128.evaluate(plaintext, 0x1F1E1D1C1B1A19181716151413121110):032x}"
+   'f1fbe865bece10f82a34c6c99d6a7303'
+
+Each branch word is split into four nibble planes, the transposed state on
+which the designers define the nonlinear functions ``G0`` and ``G1``. The
+graph applies ``BitwiseAnd`` and ``Xor`` to those planes, and the nibble
+permutation is wiring. The linear master-key schedule is in the graph and
+every round publishes its round key. Like the designers' reference code, the
+last round does not swap the branches; ``number_of_rounds`` builds a reduced
+cipher that follows the same rule. Tests cover both full-round vectors from
+appendix A of the `open paper <https://eprint.iacr.org/2021/1560>`_, the exact
+inverse, and reduced instances checked against an independent transcription
+of the reference code in appendix B.
+
+SipRound permutation
+--------------------
+
+``SipHashPermutation`` iterates SipRound, the ARX round of
+`SipHash <https://cr.yp.to/siphash/siphash-20120918.pdf>`_, on the full
+256-bit state ``v0 || v1 || v2 || v3``. It has no key, message absorption or
+finalization; ``SiphashMAC`` remains the MAC itself.
+
+.. doctest::
+
+   >>> from claasp.primitives import SipHashPermutation
+   >>> permutation = SipHashPermutation(number_of_rounds=2)
+   >>> state = 0x0123456789ABCDEF
+   >>> permutation.edit.inverse().primitive.evaluate(permutation.evaluate(state)) == state
+   True
