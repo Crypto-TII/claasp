@@ -1,7 +1,12 @@
 """Dependency-free Boolean/CNF constraint representations."""
 
 from claasp._catalogue_metadata import _entry
-from claasp.representations.constraints.sat.boomerang import ARXBoomerangTrail, BoomerangSATModel
+from claasp.representations.constraints.sat.boomerang import (
+    ARXBoomerangTrail,
+    BoomerangSATModel,
+    SBoxBoomerangSATModel,
+    SBoxBoomerangTrail,
+)
 from claasp.representations.constraints.sat.components import (
     BooleanFunctionalSATModel,
     BooleanNativeXorSATModel,
@@ -85,6 +90,8 @@ __all__ = [
     "BinaryFieldFunctionalSATModel",
     "BoomerangSATModel",
     "ARXBoomerangTrail",
+    "SBoxBoomerangSATModel",
+    "SBoxBoomerangTrail",
     "QuasidifferentialSATModel",
     "AutomaticWordImpossibleSATResult",
     "BooleanCNFModel",

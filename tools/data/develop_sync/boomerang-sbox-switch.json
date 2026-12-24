@@ -1,0 +1,469 @@
+{
+ "schema_version": 1,
+ "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+ "develop_prs": [
+  737,
+  751,
+  752,
+  753
+ ],
+ "records": [
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_sbox_switch_tables.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "SBoxBoomerangSemantics.switch_counts and connectivity count exact BCT, UBCT, LBCT and EBCT entries; SBoxBoomerangCPModel(table=...) lowers each table and find_sbox_boomerang_transition(table=...) optimizes or checks one entry.",
+   "evidence": [
+    "tests/unit/semantics/cryptanalysis/test_composed.py",
+    "tests/unit/representations/constraints/cp/components/test_sbox.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "src/claasp/semantics/cryptanalysis/composed.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/minizinc_utils/mzn_sbox_switch_tables_test.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "The four tables are checked against an independent four-execution quartet enumeration and the CP lowering rejects unretained differences.",
+   "evidence": [
+    "tests/unit/semantics/cryptanalysis/test_composed.py",
+    "tests/unit/representations/constraints/cp/components/test_sbox.py"
+   ],
+   "v5_destination": "tests/unit/semantics/cryptanalysis/test_composed.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_bct_predicates.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_bct_predicate.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_ubct_predicates.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_ubct_predicate.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_lbct_predicates.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_lbct_predicate.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_approx_logarithm_predicate.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py",
+    "tests/unit/representations/constraints/sat/test_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/minizinc_utils/mzn_approx_logarithm_predicate_test.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "The capped secant approximation is exercised through the bundled local SPECK model exports.",
+   "evidence": [
+    "tests/integration/test_speck_local_boomerang_exports.py"
+   ],
+   "v5_destination": "tests/integration/test_speck_local_boomerang_exports.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_ebct_predicates.py",
+   "develop_pr": 737,
+   "disposition": "deferred",
+   "replacement_contract": "Modular-addition EBCT switches only arise for local middles of three or more rounds; v5 has no multi-round local-middle ARX model yet, and its exact alternative is the four-execution BoomerangQuartetModel. S-box EBCT entries are ported.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/unit/semantics/cryptanalysis/test_composed.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_ebct_predicate.py",
+   "develop_pr": 737,
+   "disposition": "deferred",
+   "replacement_contract": "Modular-addition EBCT switches only arise for local middles of three or more rounds; v5 has no multi-round local-middle ARX model yet, and its exact alternative is the four-execution BoomerangQuartetModel. S-box EBCT entries are ported.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/unit/semantics/cryptanalysis/test_composed.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "find_one_boomerang_trail and find_lowest_weight_boomerang_trail now also join exact S-box trails through one full-state BCT layer (SBoxBoomerangSATModel) and report the 2*outer+switch characteristic weight; the ARX large-switch model and the bundled local SPECK models cover modular additions, BoomerangQuartetModel covers the exact four-execution middle. Generic multi-round local middles and AND switches are not ported.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_boomerang.py",
+    "tests/integration/test_boomerang_search.py",
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model.py",
+   "develop_pr": 751,
+   "disposition": "already-covered",
+   "replacement_contract": "Retained-bit quartet constraints, endpoint measurement and rectangle ranking were ported to BoomerangQuartetModel, measure_speck_boomerang, measure_rectangle and find_rectangle_trail.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model.py",
+   "develop_pr": 752,
+   "disposition": "already-covered",
+   "replacement_contract": "Retained-bit quartet constraints, endpoint measurement and rectangle ranking were ported to BoomerangQuartetModel, measure_speck_boomerang, measure_rectangle and find_rectangle_trail.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model.py",
+   "develop_pr": 753,
+   "disposition": "already-covered",
+   "replacement_contract": "Retained-bit quartet constraints, endpoint measurement and rectangle ranking were ported to BoomerangQuartetModel, measure_speck_boomerang, measure_rectangle and find_rectangle_trail.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model_test.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "S-box switch searches, trail checking and the exact four-execution middle are tested on toy primitives.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_boomerang.py",
+    "tests/integration/test_boomerang_search.py",
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "tests/integration/test_boomerang_search.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model_test.py",
+   "develop_pr": 753,
+   "disposition": "already-covered",
+   "replacement_contract": "S-box switch searches, trail checking and the exact four-execution middle are tested on toy primitives.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_boomerang.py",
+    "tests/integration/test_boomerang_search.py",
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "tests/integration/test_boomerang_search.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_boomerang_joint_middle_test.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "S-box switch searches, trail checking and the exact four-execution middle are tested on toy primitives.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_boomerang.py",
+    "tests/integration/test_boomerang_search.py",
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "tests/integration/test_boomerang_search.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_boomerang_value_constraints.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_boomerang_value_constraints_test.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_boomerang_value_constraints_test.py",
+   "develop_pr": 751,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_boomerang_quartet_model.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_boomerang_quartet_model.py",
+   "develop_pr": 751,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_boomerang_quartet_model_test.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_boomerang_quartet_model_test.py",
+   "develop_pr": 751,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/rectangle_validation.py",
+   "develop_pr": 753,
+   "disposition": "already-covered",
+   "replacement_contract": "measure_rectangle measures the independent-pair rectangle event and BoomerangQuartetModel.count_projected(rectangle=True) counts it exactly.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/usefulfunctions.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Escapes backslashes in legacy MiniZinc helper strings; v5 assembles MiniZinc text through MiniZincModel and has no equivalent string helper.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_model.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Adds the legacy candidate-validation mixin to the MiniZinc model base; v5 decoders recheck every solution independently.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/solvers.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Registers Gecode by name; v5 selects any installed MiniZinc solver through MiniZincSolver(solver=...).",
+   "evidence": [
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "src/claasp/drivers/solvers/minizinc.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_model.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Adds the legacy candidate-validation mixin and import wrapping; v5 solver results are decoded and rechecked by the typed model that built them.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_model.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Adds the legacy candidate-validation mixin and import wrapping; v5 solver results are decoded and rechecked by the typed model that built them.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_model.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Adds the legacy candidate-validation mixin and import wrapping; v5 solver results are decoded and rechecked by the typed model that built them.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/utils/utils.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Makes the legacy espresso pickle cache atomic; v5 computes S-box inequalities in memory without a pickle cache.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/utils/generate_undisturbed_bits_inequalities_for_sboxes.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Uses the atomic legacy pickle cache; v5 has no on-disk espresso cache.",
+   "evidence": []
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/utils/generate_undisturbed_bits_inequalities_for_sboxes_test.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Tests the legacy pickle cache, which v5 does not have.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_differential_model.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Unsupported components raise NotImplementedError instead of being skipped; the v5 Word differential model already raises for unsupported components.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/smt/word_xor_differential.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_differential_model_test.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "v5 rejects unsupported differential components explicitly.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/smt/word_xor_differential.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Import and constant reorganisation of the legacy SMT quasidifferential model without new behaviour for boomerang analysis.",
+   "evidence": []
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Tests for the legacy import reorganisation.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/cipher_modules/models/utils.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Legacy dictionary result helpers for the MiniZinc boomerang model; v5 results are typed frozen dataclasses.",
+   "evidence": []
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/models_utils_test.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Tests the legacy dictionary result helpers.",
+   "evidence": []
+  },
+  {
+   "path": "claasp/component.py",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Adds in-place component ID prefixing for legacy graph namespacing; v5 slices immutable graphs with slice_primitive and prefixes solver variables instead.",
+   "evidence": []
+  },
+  {
+   "path": ".github/workflows/run-pytest-and-sonarcloud-scan.yaml",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Installs Gecode in the legacy workflow; v5 CI installs MiniZinc in its own MiniZinc execution job.",
+   "evidence": []
+  },
+  {
+   "path": ".gitignore",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Legacy repository ignore entries.",
+   "evidence": []
+  },
+  {
+   "path": "docker/Dockerfile",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Adds Gecode to the legacy image; v5 images are built from docker/v5.",
+   "evidence": []
+  },
+  {
+   "path": "docker/install_gecode.sh",
+   "develop_pr": 737,
+   "disposition": "not-applicable",
+   "replacement_contract": "Legacy Gecode build script; the v5 MiniZinc job uses the distribution MiniZinc bundle.",
+   "evidence": []
+  },
+  {
+   "path": "docs/boomerang_switch_audit.md",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "The switch table definitions, their scope and the characteristic-weight caveats are documented in the boomerang user guide.",
+   "evidence": [
+    "docs/basic_boomerang.rst"
+   ],
+   "v5_destination": "docs/basic_boomerang.rst"
+  }
+ ]
+}

@@ -38,3 +38,23 @@ def test_public_advanced_search_error_names_actual_primitive_and_capability():
         match="present.*impossible_xor_differential.*inverse",
     ):
         primitive.analysis.find_impossible_xor_differential(1)
+
+
+class _UnsatisfiedSolver:
+    def solve(self, model):
+        from claasp.drivers.solvers import CPResult, CPStatus
+
+        return CPResult(CPStatus.UNSATISFIABLE, None, 0.0, "fixed", "", "")
+
+
+def test_sbox_boomerang_transition_reports_unsupported_and_unsolved_queries():
+    from claasp.analysis.advanced_trails import find_sbox_boomerang_transition
+    from claasp.primitives import ToySPN1
+
+    primitive = ToySPN1(number_of_rounds=1)
+    with pytest.raises(NotImplementedError, match="bijective bit-vector S-box"):
+        find_sbox_boomerang_transition(primitive, "round_0_key_add")
+    with pytest.raises(RuntimeError, match="returned unsatisfiable"):
+        find_sbox_boomerang_transition(
+            primitive, "round_0_sbox_0", table="ebct", solver=_UnsatisfiedSolver()
+        )

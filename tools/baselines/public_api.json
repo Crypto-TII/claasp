@@ -30750,6 +30750,18 @@
       "qualified_name": "claasp.representations.constraints.sat.QuasidifferentialSATModel"
     },
     {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.SBoxBoomerangSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.SBoxBoomerangTrail"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.sat.components.sbox.SBoxFunctionalSATModel",
       "defined_in": "claasp.representations.constraints.sat.components.sbox",
       "kind": "class",
@@ -31051,6 +31063,99 @@
       "defined_in": "claasp.representations.constraints.sat.boomerang",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.boomerang.BoomerangSATModel.decode"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.decode",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.decode"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.__init__",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.lower",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.lower"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.model_complete",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.model_complete"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.outer_weight",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.outer_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.plot"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.scope",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.scope"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switch_weight",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switch_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switches",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switches"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.to_terminal",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.total_weight",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.total_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.upper",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.upper"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.circle",
@@ -35009,6 +35114,12 @@
       "qualified_name": "claasp.semantics.BoomerangSwitchBoundary"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "enum",
+      "qualified_name": "claasp.semantics.BoomerangSwitchTable"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangTrail",
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "kind": "dataclass",
@@ -35352,6 +35463,12 @@
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "kind": "dataclass",
       "qualified_name": "claasp.semantics.cryptanalysis.BoomerangSwitchBoundary"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "enum",
+      "qualified_name": "claasp.semantics.cryptanalysis.BoomerangSwitchTable"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangTrail",
@@ -36379,11 +36496,31 @@
       "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.is_possible"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.lower_input_difference",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.lower_input_difference"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.output_difference",
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity",
       "kind": "dataclass_field",
       "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.output_difference"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.table",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "property",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.table"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.upper_output_difference",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.upper_output_difference"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.weight",
@@ -36432,6 +36569,53 @@
       "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchBoundary",
       "kind": "dataclass_field",
       "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchBoundary.weight"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.BCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.BCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.EBCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.EBCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.LBCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.LBCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.UBCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.UBCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.__init__",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "constructor",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.__init__"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_lower_input",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "property",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_lower_input"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_upper_output",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "property",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_upper_output"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangTrail.__init__",
@@ -36573,6 +36757,12 @@
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "kind": "method",
       "qualified_name": "claasp.semantics.cryptanalysis.composed.SBoxBoomerangSemantics.connectivity"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.SBoxBoomerangSemantics.switch_counts",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.SBoxBoomerangSemantics.switch_counts"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.XorDifferentialLinearTrail.__init__",

@@ -91,3 +91,19 @@ def test_portable_backend_preserves_restricted_boomerang_search():
     assert result.status is BoomerangSearchStatus.SATISFIABLE
     assert result.is_optimal and result.trail is not None
     assert result.trail.model_complete
+
+
+def test_sbox_switch_search_returns_exact_bct_entries_and_proves_the_outer_minimum():
+    from claasp.primitives import ToySPN1
+
+    primitive = ToySPN1(number_of_rounds=2)
+    result = primitive.analysis.find_lowest_weight_boomerang_trail(
+        switch_round=1, solver=Z3Solver(timeout_seconds=30)
+    )
+    assert result.status is BoomerangSearchStatus.SATISFIABLE and result.is_optimal
+    trail = result.trail
+    assert trail.outer_weight == trail.upper.total_weight + trail.lower.total_weight == 2
+    assert trail.total_weight == 2 * trail.outer_weight + trail.switch_weight
+    assert all(entry.is_possible for _, entry in trail.switches)
+    unsat = primitive.analysis.find_one_boomerang_trail(switch_round=1, output_difference=0)
+    assert unsat.status is BoomerangSearchStatus.UNSATISFIABLE
