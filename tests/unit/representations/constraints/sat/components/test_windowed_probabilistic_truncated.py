@@ -1,12 +1,12 @@
-"""Parity checks for recovered semi-deterministic SAT windows."""
+"""Parity checks for recovered windowed probabilistic truncated SAT windows."""
 
 import pytest
 
 from claasp.representations.constraints.sat import (
-    ModularAddSemiDeterministicTruncatedSATModel,
+    ModularAddWindowedProbabilisticTruncatedSATModel,
     ProbabilisticTruncatedModularAddSATModel,
 )
-from claasp.representations.constraints.sat.components._semi_deterministic_templates import (
+from claasp.representations.constraints.sat.components._windowed_probabilistic_truncated_templates import (
     SOURCE_SHA256,
     WINDOW_TEMPLATES,
 )
@@ -22,16 +22,16 @@ def test_generated_templates_match_the_reviewed_legacy_utility():
     }
 
 
-def test_semi_deterministic_formula_preserves_window_selection_and_clause_order():
-    formula = ModularAddSemiDeterministicTruncatedSATModel(6).cnf_formula()
+def test_windowed_probabilistic_truncated_formula_preserves_window_selection_and_clause_order():
+    formula = ModularAddWindowedProbabilisticTruncatedSATModel(6).cnf_formula()
     assert (formula.variable_count, formula.clause_count, formula.literal_count) == (
         54,
         401,
         2665,
     )
-    assert formula.provenance[7:61] == ("semi_deterministic_window_3",) * 54
-    assert formula.provenance[61:115] == ("semi_deterministic_window_3",) * 54
-    assert formula.provenance[115:164] == ("semi_deterministic_window_2",) * 49
+    assert formula.provenance[7:61] == ("windowed_probabilistic_truncated_window_3",) * 54
+    assert formula.provenance[61:115] == ("windowed_probabilistic_truncated_window_3",) * 54
+    assert formula.provenance[115:164] == ("windowed_probabilistic_truncated_window_2",) * 49
     assert formula.clauses[:7] == (
         (-11,),
         (-23,),
@@ -43,21 +43,21 @@ def test_semi_deterministic_formula_preserves_window_selection_and_clause_order(
     )
 
 
-def test_semi_deterministic_relation_is_compact_on_a_shared_weight_fixture():
+def test_windowed_probabilistic_truncated_relation_is_compact_on_a_shared_weight_fixture():
     options = {
         "left_pattern": "0001",
         "right_pattern": "0000",
         "output_pattern": "0001",
     }
     exact = ProbabilisticTruncatedModularAddSATModel(4, **options).cnf_formula()
-    recovered = ModularAddSemiDeterministicTruncatedSATModel(4, **options).cnf_formula()
+    recovered = ModularAddWindowedProbabilisticTruncatedSATModel(4, **options).cnf_formula()
     assert (recovered.variable_count, recovered.clause_count) == (36, 317)
     assert recovered.variable_count < exact.variable_count
     assert recovered.clause_count < exact.clause_count
 
 
-def test_semi_deterministic_model_validates_width_and_patterns():
+def test_windowed_probabilistic_truncated_model_validates_width_and_patterns():
     with pytest.raises(ValueError, match="at least two"):
-        ModularAddSemiDeterministicTruncatedSATModel(1)
+        ModularAddWindowedProbabilisticTruncatedSATModel(1)
     with pytest.raises(ValueError, match="contain 4 bits"):
-        ModularAddSemiDeterministicTruncatedSATModel(4, left_pattern="0")
+        ModularAddWindowedProbabilisticTruncatedSATModel(4, left_pattern="0")

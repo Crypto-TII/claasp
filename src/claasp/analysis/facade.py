@@ -1018,16 +1018,16 @@ class Analysis:
 
         return propagate_truncated_xor_difference(self.primitive, input_pattern)
 
-    def find_probabilistic_truncated_xor_differential(
+    def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
         self, input_pattern, output_pattern, *, solver=None
     ):
         """Optimize a supported counter-based truncated characteristic."""
 
         from claasp.analysis.advanced_trails import (
-            find_probabilistic_truncated_xor_differential,
+            find_lowest_weight_probabilistic_truncated_xor_differential_trail,
         )
 
-        return find_probabilistic_truncated_xor_differential(
+        return find_lowest_weight_probabilistic_truncated_xor_differential_trail(
             self.primitive, input_pattern, output_pattern, solver=solver
         )
 

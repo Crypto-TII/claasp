@@ -320,16 +320,19 @@ large—554,782 variables and 1,327,845 clauses—and Kissat reported a median
 692.6 MiB peak. The data establishes correctness and a concrete optimization
 target; it does not make a general solver-performance claim.
 
-The recovered alternative, ``SpeckSemiDeterministicTruncatedSATModel``, uses
+The recovered alternative, ``SpeckWindowedProbabilisticTruncatedSATModel``, uses
 the historical look-ahead-window clauses while preserving the same graph,
-boundary, and scaled-weight interface:
+boundary, and scaled-weight interface. Its name follows CLAASP develop: the
+*windowed* probabilistic truncated model uses local window rules, while the
+plain probabilistic truncated models use the counter-based carry costs. Earlier
+releases called the windowed model semi-deterministic.
 
 .. doctest::
 
    >>> from claasp.representations.constraints.sat import (
-   ...     SpeckSemiDeterministicTruncatedSATModel,
+   ...     SpeckWindowedProbabilisticTruncatedSATModel,
    ... )
-   >>> recovered_model = SpeckSemiDeterministicTruncatedSATModel(
+   >>> recovered_model = SpeckWindowedProbabilisticTruncatedSATModel(
    ...     Speck(number_of_rounds=2),
    ...     "00000000011111001110000000000000",
    ...     "???????????????1???????????????1",
@@ -340,12 +343,12 @@ boundary, and scaled-weight interface:
    (554272, 1116019)
 
 Solving and passing the assignment to ``recovered_model.decode_trail`` returns
-a ``SpeckSemiDeterministicTruncatedTrail``. Decoding projects the legacy
+a ``SpeckWindowedProbabilisticTruncatedTrail``. Decoding projects the legacy
 two-bit unknown representation to canonical trits, checks rotations and XOR
 wiring independently, and reports the sum of the recovered per-bit costs.
 
 The like-for-like ten-run ARM64 benchmark in
-``tools/benchmark_sat_semi_deterministic_trails.py`` found
+``tools/benchmark_sat_windowed_probabilistic_truncated_trails.py`` found
 median solve times of 0.258, 0.308, and 0.251 seconds for the recovered model
 under MiniSat, Kissat, and CryptoMiniSat. The portable model took 3.139, 0.564,
 and 0.640 seconds respectively. These results justify retaining the recovered
@@ -575,7 +578,7 @@ does not claim the probability of a concrete four-evaluation experiment.
 Differential-linear SAT boundaries
 ----------------------------------
 
-The semi-deterministic alternative replaces the deterministic middle with the
+The windowed probabilistic truncated alternative replaces the deterministic middle with the
 recovered look-ahead-window modular-add encoding. Its estimated middle weight
 is reported separately because the legacy objective did not consistently mix
 that fixed-point estimate with exact differential and linear weights.
@@ -584,15 +587,15 @@ that fixed-point estimate with exact differential and linear weights.
 
    >>> from claasp.primitives import Speck
    >>> from claasp.representations.constraints.sat import (
-   ...     WordSemiDeterministicXorDifferentialLinearSATModel,
+   ...     WordWindowedProbabilisticXorDifferentialLinearSATModel,
    ... )
-   >>> semi_dl = WordSemiDeterministicXorDifferentialLinearSATModel(
+   >>> windowed_dl = WordWindowedProbabilisticXorDifferentialLinearSATModel(
    ...     Speck(number_of_rounds=3), prefix_rounds=1, middle_rounds=1,
    ...     differential_maximum_weight=16,
    ...     middle_maximum_scaled_weight=None, linear_maximum_weight=16,
    ... )
-   >>> formula = semi_dl.cnf_formula()
-   >>> "semi_deterministic_weight_code" in formula.provenance
+   >>> formula = windowed_dl.cnf_formula()
+   >>> "windowed_probabilistic_truncated_weight_code" in formula.provenance
    True
 
 Set ``middle_maximum_scaled_weight`` when a bound on the historical
