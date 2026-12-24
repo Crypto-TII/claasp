@@ -6,7 +6,7 @@ from claasp.analysis.advanced_trails import (
     CPCharacteristicResult,
     TruncatedPropagationResult,
     find_impossible_xor_differential,
-    find_probabilistic_truncated_xor_differential,
+    find_lowest_weight_probabilistic_truncated_xor_differential_trail,
     find_sbox_boomerang_transition,
     propagate_truncated_xor_difference,
 )
@@ -458,7 +458,7 @@ __all__ = [
     "find_circle_characteristic",
     "circle_coordinate_graph",
     "find_impossible_xor_differential",
-    "find_probabilistic_truncated_xor_differential",
+    "find_lowest_weight_probabilistic_truncated_xor_differential_trail",
     "find_sbox_boomerang_transition",
     "high_density_dataset",
     "low_density_dataset",

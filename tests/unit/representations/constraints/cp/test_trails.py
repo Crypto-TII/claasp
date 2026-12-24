@@ -21,11 +21,11 @@ from claasp.representations.constraints.cp import (
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
-    SpeckSemiDeterministicTruncatedCPModel,
+    SpeckWindowedProbabilisticTruncatedCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
     WordImpossibleCPModel,
-    WordSemiDeterministicXorDifferentialLinearCPModel,
+    WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordXorDifferentialCPModel,
     WordXorLinearCPModel,
 )
@@ -198,8 +198,8 @@ def test_present_fixed_activity_cp_restores_weight_objective():
     assert query.constraint_models[0].model == model.model_provenance
 
 
-def test_semi_deterministic_truncated_cp_assembles_complete_speck_graph():
-    model = SpeckSemiDeterministicTruncatedCPModel(
+def test_windowed_probabilistic_truncated_cp_assembles_complete_speck_graph():
+    model = SpeckWindowedProbabilisticTruncatedCPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -208,14 +208,14 @@ def test_semi_deterministic_truncated_cp_assembles_complete_speck_graph():
     assert (len(query.declarations), len(query.constraints)) == (672, 3483)
     assert query.constraint_models[-1].model == model.model_provenance
     assert any(
-        item.model.component_model == "ModularAddSemiDeterministicTruncatedSATModel"
+        item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
         and item.model.reference_status.value == "TBD"
         for item in query.constraint_models
     )
 
 
-def test_semi_deterministic_differential_linear_cp_assembles_complete_composition():
-    model = WordSemiDeterministicXorDifferentialLinearCPModel(
+def test_windowed_probabilistic_differential_linear_cp_assembles_complete_composition():
+    model = WordWindowedProbabilisticXorDifferentialLinearCPModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,
@@ -227,7 +227,7 @@ def test_semi_deterministic_differential_linear_cp_assembles_complete_compositio
     assert (len(query.declarations), len(query.constraints)) == (2303, 6599)
     assert query.constraint_models[-1].model == model.model_provenance
     assert any(
-        item.model.component_model == "ModularAddSemiDeterministicTruncatedSATModel"
+        item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
         and item.model.reference_status.value == "TBD"
         for item in query.constraint_models
     )

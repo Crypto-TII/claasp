@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark portable semi-deterministic differential-linear MiniZinc."""
+"""Benchmark portable windowed probabilistic truncated Speck MiniZinc."""
 
 import argparse
 import json
@@ -11,9 +11,7 @@ from time import monotonic
 
 from claasp.drivers.solvers import CPStatus, MiniZincSolver
 from claasp.primitives import Speck
-from claasp.representations.constraints.cp import (
-    WordSemiDeterministicXorDifferentialLinearCPModel,
-)
+from claasp.representations.constraints.cp import SpeckWindowedProbabilisticTruncatedCPModel
 
 
 def main():
@@ -27,13 +25,10 @@ def main():
     model = query = None
     for _ in range(args.repeats):
         started = monotonic()
-        model = WordSemiDeterministicXorDifferentialLinearCPModel(
-            Speck(number_of_rounds=3),
-            prefix_rounds=1,
-            middle_rounds=1,
-            differential_maximum_weight=16,
-            middle_maximum_scaled_weight=None,
-            linear_maximum_weight=16,
+        model = SpeckWindowedProbabilisticTruncatedCPModel(
+            Speck(number_of_rounds=2),
+            "00000000011111001110000000000000",
+            "???????????????1???????????????1",
         )
         query = model.cp_model()
         builds.append(monotonic() - started)
@@ -47,7 +42,7 @@ def main():
         "schema_version": 1,
         "environment": {"platform": platform.platform(), "python": sys.version.split()[0]},
         "workload": {
-            "description": "Speck32/64-3 semi-deterministic differential-linear composition",
+            "description": "Speck32/64-2 windowed probabilistic truncated trail",
             "timeout_seconds": 30,
         },
         "result": {
@@ -58,9 +53,7 @@ def main():
             "construction_seconds_median": median(builds),
             "solver_seconds_median": median(result.runtime_seconds for result in results),
             "solver_status": CPStatus.SATISFIED.value,
-            "assignment_valid": all(
-                trail.linear.output_mask != 0 and trail.middle_weight >= 0 for trail in trails
-            ),
+            "assignment_valid": all(len(trail.transitions) == 2 for trail in trails),
             "peak_memory_bytes_median": None,
             "peak_memory_status": "not_reported_by_minizinc_driver",
         },
