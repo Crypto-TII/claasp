@@ -50,8 +50,9 @@ def test_unsupported_backend_is_rejected(backend):
 
 
 def test_solver_without_solve_method_is_rejected():
+    solver = object()
     with pytest.raises(TypeError, match="solve"):
-        _selected_solver("sat", object())
+        _selected_solver("sat", solver)
 
 
 def test_backend_is_validated_before_the_model_is_built():
@@ -67,7 +68,8 @@ def test_facade_entry_points_forward_backend_and_solver():
     enumeration = analysis.enumerate_xor_quasidifferential_trails(
         backend="smt", solver=solver, maximum_trails=3
     )
-    assert enumeration.complete and enumeration.trails == ()
+    assert enumeration.complete
+    assert enumeration.trails == ()
     with pytest.raises(ValueError, match="no quasidifferential trail"):
         analysis.find_lowest_weight_xor_quasidifferential_trail(backend="sat", solver=solver)
     assert len(solver.formulas) == 3
@@ -75,5 +77,6 @@ def test_facade_entry_points_forward_backend_and_solver():
 
 def test_satisfiable_answer_without_witness_is_rejected():
     analysis = Speck(number_of_rounds=1).analysis
+    solver = _NoWitness()
     with pytest.raises(RuntimeError, match="invalid quasidifferential witness"):
-        analysis.enumerate_xor_quasidifferential_trails(backend="sat", solver=_NoWitness())
+        analysis.enumerate_xor_quasidifferential_trails(backend="sat", solver=solver)

@@ -320,6 +320,76 @@ def _solve(model, formula, solver):
     return trail, assignment
 
 
+def _extended(formula, clauses, label="quasidifferential_query"):
+    """Return ``formula`` with extra clauses over its variable indices."""
+    if not clauses:
+        return formula
+    clauses = tuple(clauses)
+    return replace(
+        formula,
+        clauses=formula.clauses + clauses,
+        provenance=formula.provenance + (label,) * len(clauses),
+    )
+
+
+def _lowest_weight(model, selected, extra=()):
+    """Return a proved optimal trail of ``model`` with ``extra`` clauses, or None."""
+    found = _solve(model, _extended(model.cnf_formula(), extra), selected)
+    if found is None:
+        return None
+    optimize = _maximize_probability if model.factors else _minimize_cost
+    return replace(optimize(model, selected, extra, found), is_optimal=True)
+
+
+def _maximize_probability(model, selected, extra, found):
+    """Binary search on the exact probability numerator of a fractional model."""
+
+    def query(score):
+        return _solve(model, _extended(model.cnf_formula(minimum_score=score), extra), selected)
+
+    denominator = model.probability_denominator
+    if denominator is None:
+        raise RuntimeError("fractional quasidifferential model has no probability denominator")
+    best = found[0]
+    lower = int(abs(best.coefficient) * denominator)
+    upper = denominator
+    while lower < upper:
+        threshold = (lower + upper + 1) // 2
+        found = query(threshold)
+        if found is None:
+            upper = threshold - 1
+        else:
+            best = found[0]
+            lower = int(abs(best.coefficient) * denominator)
+    if lower < denominator and query(lower + 1) is not None:
+        raise RuntimeError("strict improvement was not proved infeasible")
+    return best
+
+
+def _minimize_cost(model, selected, extra, found):
+    """Binary search on the integer cost of a power-of-two model."""
+
+    def query(cost):
+        return _solve(model, _extended(model.cnf_formula(maximum_cost=cost), extra), selected)
+
+    def cost_of(assignment):
+        return sum(bool(assignment[name]) for name in model.weights)
+
+    best, assignment = found
+    lower, upper = 0, cost_of(assignment)
+    while lower < upper:
+        threshold = (lower + upper) // 2
+        found = query(threshold)
+        if found is None:
+            lower = threshold + 1
+        else:
+            best, assignment = found
+            upper = cost_of(assignment)
+    if lower and query(lower - 1) is not None:
+        raise RuntimeError("strict improvement was not proved infeasible")
+    return best
+
+
 class QuasidifferentialAnalysis:
     """Search signed QDT trails and sum them for a specified fixed key.
 
@@ -390,45 +460,10 @@ class QuasidifferentialAnalysis:
         """
         selected = _selected_solver(backend, solver)
         model = self.model(**constraints)
-        found = _solve(model, model.cnf_formula(), selected)
-        if found is None:
+        best = _lowest_weight(model, selected)
+        if best is None:
             raise ValueError("no quasidifferential trail satisfies the constraints")
-        best, assignment = found
-        if model.factors:
-            denominator = model.probability_denominator
-            assert denominator is not None
-            lower = int(abs(best.coefficient) * denominator)
-            upper = denominator
-            while lower < upper:
-                threshold = (lower + upper + 1) // 2
-                found = _solve(model, model.cnf_formula(minimum_score=threshold), selected)
-                if found is None:
-                    upper = threshold - 1
-                else:
-                    best, assignment = found
-                    lower = int(abs(best.coefficient) * denominator)
-            if (
-                lower < denominator
-                and _solve(model, model.cnf_formula(minimum_score=lower + 1), selected) is not None
-            ):
-                raise RuntimeError("strict improvement was not proved infeasible")
-        else:
-            lower = 0
-            upper = sum(bool(assignment[name]) for name in model.weights)
-            while lower < upper:
-                threshold = (lower + upper) // 2
-                found = _solve(model, model.cnf_formula(maximum_cost=threshold), selected)
-                if found is None:
-                    lower = threshold + 1
-                else:
-                    best, assignment = found
-                    upper = sum(bool(assignment[name]) for name in model.weights)
-            if (
-                lower
-                and _solve(model, model.cnf_formula(maximum_cost=lower - 1), selected) is not None
-            ):
-                raise RuntimeError("strict improvement was not proved infeasible")
-        return replace(best, is_optimal=True)
+        return best
 
     def enumerate_trails(
         self,
