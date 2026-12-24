@@ -1,0 +1,500 @@
+{
+ "schema_version": 1,
+ "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+ "develop_prs": [
+  784,
+  799
+ ],
+ "records": [
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_probabilistic_truncated_xor_differential_model.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "v5 already names the counter-based carry-cost model probabilistic truncated: SpeckProbabilisticTruncatedCPModel, ProbabilisticTruncatedModularAddCPModel, the MiniZinc predicate counter_based_probabilistic_truncated_modadd and the PROBABILISTIC_TRUNCATED_XOR semantic type. The facade entry point is now find_lowest_weight_probabilistic_truncated_xor_differential_trail.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/cp/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_semi_deterministic_truncated_xor_differential_model.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "v5 already names the counter-based carry-cost model probabilistic truncated: SpeckProbabilisticTruncatedCPModel, ProbabilisticTruncatedModularAddCPModel, the MiniZinc predicate counter_based_probabilistic_truncated_modadd and the PROBABILISTIC_TRUNCATED_XOR semantic type. The facade entry point is now find_lowest_weight_probabilistic_truncated_xor_differential_trail.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/cp/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_model.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "v5 already names the counter-based carry-cost model probabilistic truncated: SpeckProbabilisticTruncatedCPModel, ProbabilisticTruncatedModularAddCPModel, the MiniZinc predicate counter_based_probabilistic_truncated_modadd and the PROBABILISTIC_TRUNCATED_XOR semantic type. The facade entry point is now find_lowest_weight_probabilistic_truncated_xor_differential_trail.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/cp/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/minizinc_utils/usefulfunctions.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "The v5 MiniZinc predicate is already named counter_based_probabilistic_truncated_modadd and is checked again by check_probabilistic_truncated_modular_add.",
+   "evidence": [
+    "tests/unit/representations/constraints/test_package__provenance.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/cp/components/modular_add.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_differential_linear_model.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no MiniZinc differential-linear composition with a counter-based middle part; its CP differential-linear compositions are named after their middle model (WordDeterministicXorDifferentialLinearCPModel, WordWindowedProbabilisticXorDifferentialLinearCPModel).",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_windowed_probabilistic_truncated_xor_differential_model.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The look-ahead-window SAT model is now ModularAddWindowedProbabilisticTruncatedSATModel with Speck compositions SpeckWindowedProbabilisticTruncated{SAT,CP,MILP}Model and SpeckWindowedProbabilisticTruncatedTrail; no deprecated aliases, as elsewhere in v5.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/components/windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_semi_deterministic_truncated_xor_differential_model.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The look-ahead-window SAT model is now ModularAddWindowedProbabilisticTruncatedSATModel with Speck compositions SpeckWindowedProbabilisticTruncated{SAT,CP,MILP}Model and SpeckWindowedProbabilisticTruncatedTrail; no deprecated aliases, as elsewhere in v5.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/components/windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_model.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The model-type label renames map to the renamed typed windowed probabilistic truncated SAT classes and their provenance label windowed_probabilistic_truncated_xor.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py",
+    "tests/unit/representations/constraints/test_package__provenance.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_truncated_xor_differential_model.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The model-type label renames map to the renamed typed windowed probabilistic truncated SAT classes and their provenance label windowed_probabilistic_truncated_xor.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py",
+    "tests/unit/representations/constraints/test_package__provenance.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_probabilistic_xor_truncated_differential_model.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The model-type label renames map to the renamed typed windowed probabilistic truncated SAT classes and their provenance label windowed_probabilistic_truncated_xor.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py",
+    "tests/unit/representations/constraints/test_package__provenance.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_differential_linear_model.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The differential-linear composition with the windowed middle part is WordWindowedProbabilisticXorDifferentialLinear{SAT,CP,MILP}Model returning WordWindowedProbabilisticXorDifferentialLinearSATTrail.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py",
+    "tests/integration/test_sat_trail_assembly.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/trails.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/utils/utils.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The window CNF templates live in _windowed_probabilistic_truncated_templates.py and their clauses carry windowed_probabilistic_truncated_window_N provenance labels. The CryptoMiniSat helper extraction is a legacy refactor with no v5 counterpart.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/components/_windowed_probabilistic_truncated_templates.py"
+  },
+  {
+   "path": "claasp/components/modular_component.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The modular-add relations are the typed ModularAddWindowedProbabilisticTruncatedSATModel (SAT) and ProbabilisticTruncatedModularAddCPModel (CP), not component methods.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/test_package__provenance.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/components/windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "claasp/component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/cipher_output_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/constant_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/intermediate_output_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/linear_layer_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/mix_column_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/not_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/permutation_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/rotate_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/sbox_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/shift_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/components/xor_component.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint methods; the windowed probabilistic truncated Speck models wire rotations and XORs directly from the typed graph.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/name_mappings.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "v5 uses the PROBABILISTIC_TRUNCATED_XOR semantic type for the counter-based model and the provenance label windowed_probabilistic_truncated_xor for the windowed model; the terminology guard rejects semi_deterministic identifiers.",
+   "evidence": [
+    "tests/unit/representations/constraints/test_package__provenance.py",
+    "tests/unit/repository/test_terminology_guard.py"
+   ],
+   "v5_destination": "src/claasp/semantics/base.py"
+  },
+  {
+   "path": "tests/benchmark/sat_differential_linear_model_test.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "Legacy ChaCha benchmark; the v5 windowed differential-linear composition supports Speck and is benchmarked by tools/benchmark_sat_windowed_probabilistic_differential_linear.py.",
+   "evidence": [
+    "tools/benchmark_sat_windowed_probabilistic_differential_linear.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_model_test.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "The counter-based CP model tests already use the probabilistic truncated names; the facade test uses the renamed entry point.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "tests/integration/test_minizinc_integration.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_probabilistic_truncated_xor_differential_model_test.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "The counter-based CP model tests already use the probabilistic truncated names; the facade test uses the renamed entry point.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "tests/integration/test_minizinc_integration.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_semi_deterministic_truncated_xor_differential_model_test.py",
+   "develop_pr": 784,
+   "disposition": "already-covered",
+   "replacement_contract": "The counter-based CP model tests already use the probabilistic truncated names; the facade test uses the renamed entry point.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py",
+    "tests/integration/test_minizinc_integration.py"
+   ],
+   "v5_destination": "tests/integration/test_minizinc_integration.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_differential_linear_model_test.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "No v5 MiniZinc differential-linear composition with a counter-based middle part.",
+   "evidence": [
+    "tests/unit/representations/constraints/cp/test_trails.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/models_utils_test.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "Legacy helper test for string model types; v5 uses typed classes.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_windowed_probabilistic_truncated_xor_differential_model_test.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The windowed probabilistic truncated SAT tests are renamed with the classes.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_semi_deterministic_xor_differential_model_test.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The windowed probabilistic truncated SAT tests are renamed with the classes.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_probabilistic_xor_truncated_differential_test.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The windowed probabilistic truncated SAT tests are renamed with the classes.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_trail_search_model_test.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "The windowed probabilistic truncated SAT tests are renamed with the classes.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_differential_linear_test.py",
+   "develop_pr": 784,
+   "disposition": "ported",
+   "replacement_contract": "Windowed differential-linear SAT tests renamed with the classes.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ],
+   "v5_destination": "tests/unit/representations/constraints/sat/test_trails.py"
+  },
+  {
+   "path": "tests/unit/components/permutation_component_test.py",
+   "develop_pr": 784,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 components carry no per-model constraint wrappers.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_trails.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_differential_linear_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_probabilistic_xor_truncated_differential_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_shared_difference_paired_input_differential_linear_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_shared_difference_paired_input_differential_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_differential_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_linear_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_trail_search_model.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_differential_linear_test.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_differential_model_test.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_linear_model_test.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/published_results.py",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "v5 has no search-from-above (down-to-weight) SAT trail search, no time-cutoff variant and no weight-estimation method, so there is nothing to rename. v5 find_* facade methods already return a decided answer; a future port must use find_ for proved and search_ for possibly unproved results.",
+   "evidence": [
+    "tests/integration/test_trail_query_facade.py"
+   ]
+  },
+  {
+   "path": "docs/references.rst",
+   "develop_pr": 799,
+   "disposition": "not-applicable",
+   "replacement_contract": "The [BBDG+2026] citation documents the search from above, which v5 does not provide.",
+   "evidence": [
+    "docs/boolean_models.rst"
+   ]
+  }
+ ]
+}
