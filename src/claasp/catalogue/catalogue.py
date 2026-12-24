@@ -157,9 +157,12 @@ class Catalogue:
         True
 
         >>> # Category, design, and component filters compose.
-        >>> [item.name for item in catalogue.primitives(
+        >>> names = [item.name for item in catalogue.primitives(
         ...     category="permutations", filters="pure-arx", components="xor")]
-        ['ChaChaPermutation', 'ChaskeyPi', 'Forro', 'SalsaPermutation', 'Speckey']
+        >>> names[:4]
+        ['ChaChaPermutation', 'ChaskeyPi', 'Forro', 'SalsaPermutation']
+        >>> names[4:]
+        ['SipHashPermutation', 'Speckey']
 
         >>> # Realizations, parameter sets, and drivers remain distinct records.
         >>> [item.name for item in catalogue.realizations(
