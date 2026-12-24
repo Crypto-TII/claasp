@@ -14,7 +14,8 @@ from types import MappingProxyType
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.drivers.solvers import SatStatus, Z3Solver
+from claasp.analysis.facade import TrailSearchBackend
+from claasp.drivers.solvers import KissatSolver, SatStatus, Z3Solver
 from claasp.representations.constraints.sat.quasidifferential import (
     QuasidifferentialSATModel,
     _packed,
@@ -254,6 +255,40 @@ class _IncompleteSolve(RuntimeError):
     pass
 
 
+_QUASIDIFFERENTIAL_BACKENDS = (
+    TrailSearchBackend.AUTO,
+    TrailSearchBackend.SAT,
+    TrailSearchBackend.SMT,
+)
+
+
+def _selected_solver(backend, solver):
+    """Return the solver a quasidifferential query runs on.
+
+    The model is one CNF formula for every backend: ``'sat'`` solves it with
+    Kissat, ``'smt'`` and ``'auto'`` with Z3. An explicit ``solver`` must
+    provide ``solve(formula)`` and takes precedence over the backend default.
+    """
+    try:
+        selected = (
+            backend if isinstance(backend, TrailSearchBackend) else TrailSearchBackend(backend)
+        )
+    except (TypeError, ValueError) as error:
+        raise ValueError(_unsupported_backend(backend)) from error
+    if selected not in _QUASIDIFFERENTIAL_BACKENDS:
+        raise ValueError(_unsupported_backend(backend))
+    if solver is not None:
+        if not hasattr(solver, "solve"):
+            raise TypeError("solver must provide a solve(formula) method")
+        return solver
+    return KissatSolver() if selected is TrailSearchBackend.SAT else Z3Solver()
+
+
+def _unsupported_backend(backend):
+    supported = ", ".join(repr(item.value) for item in _QUASIDIFFERENTIAL_BACKENDS)
+    return f"unsupported quasidifferential backend {backend!r}; choose one of {supported}"
+
+
 def _solve(model, formula, solver):
     solved = solver.solve(formula)
     if solved.status is SatStatus.UNSATISFIABLE:
@@ -310,36 +345,51 @@ class QuasidifferentialAnalysis:
         """
         return QuasidifferentialSATModel(self.primitive, **constraints)
 
-    def find_one_trail(self, *, solver=None, **constraints):
+    def find_one_trail(self, *, backend=TrailSearchBackend.AUTO, solver=None, **constraints):
         """Return one checked trail, or None after a proved infeasible query.
 
+        The model is one CNF formula whatever the backend: ``backend='sat'``
+        solves it with Kissat, ``'smt'`` and the default ``'auto'`` with Z3,
+        and any other backend raises ``ValueError``. An explicit ``solver``
+        with ``solve(formula)`` overrides the backend default. Other keyword
+        options are those of :class:`QuasidifferentialSATModel`. The default
+        solvers run the ``kissat`` or ``z3`` executable.
+
         EXAMPLES::
 
             >>> from claasp.primitives import Speck
             >>> analysis = QuasidifferentialAnalysis(Speck(number_of_rounds=1))
-            >>> result = analysis.find_one_trail()  # doctest: +SKIP
+            >>> result = analysis.find_one_trail(backend='sat')  # doctest: +SKIP
             >>> result.coefficient != 0  # doctest: +SKIP
             True
-
-        Executing the search requires ``z3`` or an explicitly supplied solver.
+            >>> analysis.find_one_trail(backend='milp')
+            Traceback (most recent call last):
+            ...
+            ValueError: unsupported quasidifferential backend 'milp'; choose one of 'auto', 'sat', 'smt'
         """
+        selected = _selected_solver(backend, solver)
         model = self.model(**constraints)
-        found = _solve(model, model.cnf_formula(), Z3Solver() if solver is None else solver)
+        found = _solve(model, model.cnf_formula(), selected)
         return None if found is None else found[0]
 
-    def find_lowest_weight_trail(self, *, solver=None, **constraints):
+    def find_lowest_weight_trail(
+        self, *, backend=TrailSearchBackend.AUTO, solver=None, **constraints
+    ):
         """Prove an optimum using integer costs or exact dyadic products.
+
+        ``backend`` and ``solver`` select the solver as in :meth:`find_one_trail`;
+        the optimum and its optimality proof do not depend on the choice.
 
         EXAMPLES::
 
             >>> from claasp.primitives import Speck
             >>> analysis = QuasidifferentialAnalysis(Speck(number_of_rounds=1))
-            >>> result = analysis.find_lowest_weight_trail()  # doctest: +SKIP
+            >>> result = analysis.find_lowest_weight_trail(backend='sat')  # doctest: +SKIP
             >>> result.is_optimal  # doctest: +SKIP
             True
         """
+        selected = _selected_solver(backend, solver)
         model = self.model(**constraints)
-        selected = Z3Solver() if solver is None else solver
         found = _solve(model, model.cnf_formula(), selected)
         if found is None:
             raise ValueError("no quasidifferential trail satisfies the constraints")
@@ -380,16 +430,34 @@ class QuasidifferentialAnalysis:
                 raise RuntimeError("strict improvement was not proved infeasible")
         return replace(best, is_optimal=True)
 
-    def enumerate_trails(self, *, maximum_trails=10000, solver=None, **constraints):
+    def enumerate_trails(
+        self,
+        *,
+        maximum_trails=10000,
+        backend=TrailSearchBackend.AUTO,
+        solver=None,
+        **constraints,
+    ):
         """Enumerate complete projected trails, with an explicit resource-limit result.
+
+        Each trail found is excluded by a clause over every model variable
+        before the next query: the differences and the masks of every wire,
+        including each read of a forked wire. Trails that differ only in how
+        the mask of a wire splits between the inputs of a nonlinear component
+        are therefore all listed, so complete sums are exact. ``backend`` and
+        ``solver`` select the solver as in :meth:`find_one_trail`.
 
         EXAMPLES::
 
             >>> from claasp.primitives import Speck
             >>> analysis = QuasidifferentialAnalysis(Speck(number_of_rounds=1))
-            >>> result = analysis.enumerate_trails(maximum_trails=1)  # doctest: +SKIP
+            >>> result = analysis.enumerate_trails(maximum_trails=1, backend='sat')  # doctest: +SKIP
             >>> len(result.trails) <= 1  # doctest: +SKIP
             True
+            >>> analysis.enumerate_trails(maximum_trails=0)
+            Traceback (most recent call last):
+            ...
+            ValueError: maximum_trails must be positive
         """
         if (
             not isinstance(maximum_trails, int)
@@ -397,8 +465,8 @@ class QuasidifferentialAnalysis:
             or maximum_trails < 1
         ):
             raise ValueError("maximum_trails must be positive")
+        selected = _selected_solver(backend, solver)
         model = self.model(**constraints)
-        selected = Z3Solver() if solver is None else solver
         formula = model.cnf_formula()
         trails: list[QuasidifferentialTrail] = []
         while True:
@@ -430,6 +498,7 @@ class QuasidifferentialAnalysis:
         *,
         input_name="plaintext",
         maximum_trails=10000,
+        backend=TrailSearchBackend.AUTO,
         solver=None,
         maximum_weight=None,
         minimum_weight=None,
@@ -444,6 +513,7 @@ class QuasidifferentialAnalysis:
         ``key=None`` the result is averaged over keys: nonzero key masks
         contribute zero. A weight cap makes the full-probability claim
         incomplete. Extra fixed differences select a characteristic event.
+        ``backend`` and ``solver`` select the solver as in :meth:`find_one_trail`.
 
         EXAMPLES::
 
@@ -492,6 +562,7 @@ class QuasidifferentialAnalysis:
             raise ValueError("fixed-key probability requires zero key differences")
         enumeration = self.enumerate_trails(
             maximum_trails=maximum_trails,
+            backend=backend,
             solver=solver,
             fixed_differences=differences,
             output_difference=output_difference,

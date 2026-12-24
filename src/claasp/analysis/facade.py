@@ -348,13 +348,100 @@ class Analysis:
 
         return QuasidifferentialAnalysis(self.primitive)
 
-    def find_lowest_weight_xor_quasidifferential_trail(self, **constraints):
+    def find_one_xor_quasidifferential_trail(
+        self,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
+        """Find one checked signed trail without optimizing its coefficient.
+
+        Returns ``None`` only after a proved infeasible query. ``backend='sat'``
+        solves the CNF model with Kissat; ``'smt'`` and ``'auto'`` use Z3. An
+        explicit ``solver`` overrides the backend default. Other keyword options
+        are those of
+        :class:`~claasp.representations.constraints.sat.quasidifferential.QuasidifferentialSATModel`.
+        The examples require the ``kissat`` executable on PATH.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Speck
+            >>> trail = Speck(number_of_rounds=1).analysis.find_one_xor_quasidifferential_trail(
+            ...     backend='sat')
+            >>> trail.coefficient != 0
+            True
+            >>> Speck(number_of_rounds=1).analysis.find_one_xor_quasidifferential_trail(backend='cp')
+            Traceback (most recent call last):
+            ...
+            ValueError: unsupported quasidifferential backend 'cp'; choose one of 'auto', 'sat', 'smt'
+        """
+        return self.quasidifferential().find_one_trail(
+            backend=backend, solver=solver, **constraints
+        )
+
+    def find_lowest_weight_xor_quasidifferential_trail(
+        self,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
         """Find a signed trail with maximum absolute coefficient.
 
         Solver witnesses and the exact product of local coefficients are checked;
         a negative coefficient is retained, rather than interpreted as a probability.
+        ``backend='sat'`` solves the CNF model with Kissat; ``'smt'`` and
+        ``'auto'`` use Z3. An explicit ``solver`` overrides the backend default.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Speck
+            >>> trail = Speck(number_of_rounds=2).analysis.find_lowest_weight_xor_quasidifferential_trail(
+            ...     backend='sat')
+            >>> (trail.is_optimal, trail.weight)
+            (True, 1.0)
+            >>> Speck(number_of_rounds=2).analysis.find_lowest_weight_xor_quasidifferential_trail(
+            ...     backend='milp')
+            Traceback (most recent call last):
+            ...
+            ValueError: unsupported quasidifferential backend 'milp'; choose one of 'auto', 'sat', 'smt'
         """
-        return self.quasidifferential().find_lowest_weight_trail(**constraints)
+        return self.quasidifferential().find_lowest_weight_trail(
+            backend=backend, solver=solver, **constraints
+        )
+
+    def enumerate_xor_quasidifferential_trails(
+        self,
+        *,
+        maximum_trails: int = 10000,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
+        """Enumerate distinct signed trails, with an explicit completeness verdict.
+
+        Trails differing only in a mask, including the mask of one read of a
+        forked wire, are distinct. A result cut short by ``maximum_trails`` or
+        by an incomplete solver answer has ``complete=False``. ``backend`` and
+        ``solver`` are as in :meth:`find_one_xor_quasidifferential_trail`.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Simon
+            >>> result = Simon(number_of_rounds=1).analysis.enumerate_xor_quasidifferential_trails(
+            ...     backend='sat', fixed_differences={'plaintext': 0x08A80000},
+            ...     output_difference=0x23A008A8, nonzero_input=False)
+            >>> (result.complete, len(result.trails))
+            (True, 4)
+            >>> Simon(number_of_rounds=1).analysis.enumerate_xor_quasidifferential_trails(maximum_trails=0)
+            Traceback (most recent call last):
+            ...
+            ValueError: maximum_trails must be positive
+        """
+        return self.quasidifferential().enumerate_trails(
+            maximum_trails=maximum_trails, backend=backend, solver=solver, **constraints
+        )
 
     def solve(self, problem: AnalysisProblem, solver: object | None = None) -> AnalysisResult:
         """Solve a backend-neutral problem through a SAT adapter."""
@@ -391,7 +478,7 @@ class Analysis:
         selected_solver = KissatSolver() if solver is None else solver
         if not hasattr(selected_solver, "solve"):
             raise TypeError("solver must provide a solve(formula) method")
-        results = []
+        results: list[AnalysisResult] = []
         projected_names = tuple(
             name
             for selection in problem.projections.values()

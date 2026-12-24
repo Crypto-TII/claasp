@@ -1,0 +1,392 @@
+{
+ "schema_version": 1,
+ "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+ "develop_prs": [
+  765,
+  788,
+  789,
+  791,
+  793,
+  800
+ ],
+ "records": [
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
+   "develop_pr": 765,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "docs/references.rst",
+   "develop_pr": 765,
+   "disposition": "deferred",
+   "replacement_contract": "The Beyne-Neyt-Sajjad reference belongs with the trail basis; Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "docs/advanced_quasi_differential.rst"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 765,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
+   "develop_pr": 788,
+   "disposition": "already-covered",
+   "replacement_contract": "The v5 enumeration blocks each trail with a clause over every model variable, including the mask of every read of a forked wire and every nonlinear input mask, so no trail differing only in a mask split is lost.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 788,
+   "disposition": "ported",
+   "replacement_contract": "The Simon32 average probability 2^-21 of Beyne-Rijmen Appendix E and the four trails of its last round (2^-6) are reproduced on both backends.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/published_results.py",
+   "develop_pr": 788,
+   "disposition": "ported",
+   "replacement_contract": "The Simon32 Table 24 characteristic is kept as data next to the integration test that uses it.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 789,
+   "disposition": "ported",
+   "replacement_contract": "Speck64 Table 6/Fig. 5 trails, Speck32 Table 7 row i trails and fixed-key probabilities are reproduced on both backends; the Speck32 8-round weak-key conditions and RECTANGLE Table 4 are handled in the trail-basis follow-up.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/published_results.py",
+   "develop_pr": 789,
+   "disposition": "ported",
+   "replacement_contract": "The Speck64 and Speck32 characteristics of Beyne-Rijmen are kept as data next to the integration test that uses them.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
+  },
+  {
+   "path": "tests/benchmark/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 791,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 791,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/published_results.py",
+   "develop_pr": 791,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model.py",
+   "develop_pr": 793,
+   "disposition": "ported",
+   "replacement_contract": "The v5 quasidifferential model is already one CNF formula; backend='sat' on find_one/find_lowest_weight/enumerate_xor_quasidifferential_trails and estimate_fixed_key_probability solves it with Kissat, backend='smt' or 'auto' with Z3, and solver= overrides either.",
+   "evidence": [
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/utils/quasidifferential_utils.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Lookup QDTs are encoded exactly in CNF by selector clauses over the signed table rows, with an independent per-component coefficient check, so no espresso-minimised clauses are needed.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/xor_quasidifferential.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "QuasidifferentialAnalysis holds the solver-independent trail decoding, signs and sums for every backend.",
+   "evidence": [
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_search.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quasidifferential.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
+   "develop_pr": 793,
+   "disposition": "not-applicable",
+   "replacement_contract": "Develop moved shared code out of the SMT model into a mixin; v5 has a single model and no SMT-specific copy.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ]
+  },
+  {
+   "path": "claasp/components/cipher_output_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/constant_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/linear_layer_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/mix_column_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/modadd_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/modsub_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/multi_input_non_linear_logical_operator_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/not_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/permutation_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/rotate_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/sbox_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/shift_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "claasp/components/xor_component.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "Per-component quasidifferential propagation lives in QuasidifferentialSATModel, which lowers every supported component type and raises for unsupported ones.",
+   "evidence": [
+    "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+  },
+  {
+   "path": "tests/benchmark/conftest.py",
+   "develop_pr": 793,
+   "disposition": "not-applicable",
+   "replacement_contract": "Develop's benchmark solver selection; v5 parametrises its quasidifferential checks over backend='sat' and backend='smt' directly.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ]
+  },
+  {
+   "path": "tests/benchmark/sat_xor_quasidifferential_model_test.py",
+   "develop_pr": 793,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "tests/benchmark/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 793,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model_test.py",
+   "develop_pr": 793,
+   "disposition": "ported",
+   "replacement_contract": "Backend selection, solver override and the published Beyne-Rijmen trails are tested on the SAT backend; SAT/SMT agreement holds by construction since both solve the same CNF model.",
+   "evidence": [
+    "tests/unit/analysis/test_quasidifferential.py",
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_quasidifferential.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 793,
+   "disposition": "already-covered",
+   "replacement_contract": "The same published cases run on both backends.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ],
+   "v5_destination": "tests/integration/test_quasidifferential_published_results.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/published_results.py",
+   "develop_pr": 793,
+   "disposition": "not-applicable",
+   "replacement_contract": "The GIFT-64 and Skinny-64 characteristics only compared develop's two separate models; v5 has one model for both backends.",
+   "evidence": [
+    "tests/integration/test_quasidifferential_published_results.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model.py",
+   "develop_pr": 800,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model.py",
+   "develop_pr": 800,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/xor_quasidifferential.py",
+   "develop_pr": 800,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model_test.py",
+   "develop_pr": 800,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/smt/smt_models/smt_xor_quasidifferential_model_test.py",
+   "develop_pr": 800,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred to the stacked follow-up PR that ports the deterministic trail basis, its key-class distribution and the key-independent differential search onto QuasidifferentialAnalysis.",
+   "evidence": [
+    "src/claasp/analysis/quasidifferential.py"
+   ]
+  }
+ ]
+}
