@@ -107,7 +107,8 @@ def test_fixed_key_nondegenerate_windows_match_complete_two_bit_cipher_counts(ta
             assert result.full_probability == result.probability + returning
             assert result.witness is None
             if result.fiber_counts:
-                assert result.stacked_rank is not None and result.key_target is not None
+                assert result.stacked_rank is not None
+                assert result.key_target is not None
                 scale = 1 << (2 + result.stacked_rank)
                 assert result.probability == Fraction(result.fiber_counts[result.key_target], scale)
             probabilities.append(result.probability)
@@ -141,7 +142,8 @@ def test_five_bit_fixed_key_counts_depend_on_the_middle_key():
 def test_closure_obstruction_and_joint_contradiction_are_reported():
     analysis = QuadraticFeistelBoomerangAnalysis(2, lambda x: (x & 1) * (x >> 1))
     rejected = analysis.analyze(1, 0, 0, 2, 0, 0)
-    assert rejected.system("upper").consistent and rejected.system("lower").consistent
+    assert rejected.system("upper").consistent
+    assert rejected.system("lower").consistent
     _check_contradiction(rejected.system("joint"))
     obstructed = analysis.analyze(0, 0, 1, 0, 2, 0)
     assert (obstructed.obstruction, obstructed.nonzero_word) == ("middle_second_derivative", 1)

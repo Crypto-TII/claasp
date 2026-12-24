@@ -17,7 +17,10 @@ from enum import Enum
 from fractions import Fraction
 from operator import index
 
-_SYSTEMS = ("upper", "lower", "joint")
+_JOINT = "joint"
+_PROBABILITY = "probability"
+_FIBER_COUNTS = "fiber_counts"
+_SYSTEMS = ("upper", "lower", _JOINT)
 
 
 class QuadraticFeistelKeyModel(str, Enum):
@@ -205,7 +208,7 @@ class QuadraticFeistelBoomerangAnalysis:
             output = index(self._function(value))
         except TypeError as error:
             raise ValueError("the round function must return a word-sized integer") from error
-        if not 0 <= output < 1 << self.word_bits:
+        if output < 0 or output >= 1 << self.word_bits:
             raise ValueError("the round function output does not fit word_bits")
         return output
 
@@ -307,7 +310,7 @@ class QuadraticFeistelBoomerangAnalysis:
         except TypeError as error:
             raise ValueError("differences must be word-sized integers") from error
         if any(isinstance(word, bool) for word in words) or any(
-            not 0 <= value < 1 << self.word_bits for value in values
+            value < 0 or value >= 1 << self.word_bits for value in values
         ):
             raise ValueError("differences must fit the word size")
         return values
@@ -320,7 +323,8 @@ class QuadraticFeistelBoomerangAnalysis:
         if (
             isinstance(middle_round_key, bool)
             or not isinstance(middle_round_key, int)
-            or not 0 <= middle_round_key < 1 << self.word_bits
+            or middle_round_key < 0
+            or middle_round_key >= 1 << self.word_bits
         ):
             raise ValueError("middle_round_key must fit the word size")
         return middle_round_key
@@ -383,7 +387,7 @@ class QuadraticFeistelBoomerangAnalysis:
         counts = _fixed_key_distribution(
             self._evaluate, self.word_bits, dict(systems), keyword, max_overlap
         )
-        probability = counts["probability"]
+        probability = counts[_PROBABILITY]
         return QuadraticFeistelBoomerangResult(
             boundary,
             probability > 0,
@@ -396,11 +400,11 @@ class QuadraticFeistelBoomerangAnalysis:
             overlap_rank=counts["overlap_rank"],
             stacked_rank=counts["stacked_rank"],
             key_target=counts["key_target"],
-            fiber_counts=counts["fiber_counts"],
+            fiber_counts=counts[_FIBER_COUNTS],
         )
 
     def _witness(self, systems):
-        left, right, next_left = (systems[name].solution for name in ("joint", "upper", "lower"))
+        left, right, next_left = (systems[name].solution for name in (_JOINT, "upper", "lower"))
         w = self.word_bits
         return QuadraticFeistelWitness(
             (right << w) | (left ^ self._evaluate(right)),
@@ -422,8 +426,8 @@ class QuadraticFeistelBoomerangAnalysis:
             self.word_bits,
             self.word_bits,
         )
-        systems["joint"] = _certificate(systems["joint"].rows + extra)
-        if not systems["joint"].consistent:
+        systems[_JOINT] = _certificate(systems[_JOINT].rows + extra)
+        if not systems[_JOINT].consistent:
             return Fraction(0), ()
         probability = Fraction(1, 1 << sum(system.rank for system in systems.values()))
         if keyword is None:
@@ -431,7 +435,7 @@ class QuadraticFeistelBoomerangAnalysis:
         counts = _fixed_key_distribution(
             self._evaluate, self.word_bits, systems, keyword, max_overlap
         )
-        return counts["probability"], counts["fiber_counts"]
+        return counts[_PROBABILITY], counts[_FIBER_COUNTS]
 
 
 def _degree(function, width):
@@ -485,6 +489,15 @@ def _certificate(rows):
 def _affine_space(rows, width):
     """Return reduced rows, one particular solution and a kernel basis."""
     work = [mask | (rhs << width) for mask, rhs in rows]
+    pivots = _reduce_in_place(work, width)
+    mask = (1 << width) - 1
+    reduced = [(row & mask, row >> width) for row in work[: len(pivots)]]
+    particular = sum(rhs << column for (_, rhs), column in zip(reduced, pivots))
+    return reduced, particular, _kernel_basis(reduced, pivots, width)
+
+
+def _reduce_in_place(work, width):
+    """Bring ``work`` to reduced row echelon form on its low ``width`` bits; return the pivots."""
     pivots: list[int] = []
     for column in range(width):
         rank = len(pivots)
@@ -496,17 +509,20 @@ def _affine_space(rows, width):
             if j != rank and row >> column & 1:
                 work[j] ^= work[rank]
         pivots.append(column)
-    mask = (1 << width) - 1
-    reduced = [(row & mask, row >> width) for row in work[: len(pivots)]]
-    particular = sum(rhs << column for (_, rhs), column in zip(reduced, pivots))
+    return pivots
+
+
+def _kernel_basis(reduced, pivots, width):
+    """Return one kernel vector per free column of the reduced rows."""
     kernel = []
     for column in range(width):
-        if column not in pivots:
-            vector = 1 << column
-            for (row, _), pivot in zip(reduced, pivots):
-                vector |= ((row >> column) & 1) << pivot
-            kernel.append(vector)
-    return reduced, particular, kernel
+        if column in pivots:
+            continue
+        vector = 1 << column
+        for (row, _), pivot in zip(reduced, pivots):
+            vector |= ((row >> column) & 1) << pivot
+        kernel.append(vector)
+    return kernel
 
 
 def _character_sum(constant, linear, adjacency):
@@ -517,9 +533,7 @@ def _character_sum(constant, linear, adjacency):
     while True:
         first = next((i for i, row in enumerate(rows) if active >> i & 1 and row & active), None)
         if first is None:
-            if linear & active:
-                return 0
-            return (-1 if constant else 1) * multiplier * (1 << active.bit_count())
+            return _affine_character_sum(constant, linear, active, multiplier)
         adjacent = rows[first] & active
         second = (adjacent & -adjacent).bit_length() - 1
         remaining = active & ~(1 << first | 1 << second)
@@ -527,13 +541,23 @@ def _character_sum(constant, linear, adjacency):
         u, v = linear >> first & 1, linear >> second & 1
         constant ^= u & v
         linear = (linear ^ (b if u else 0) ^ (a if v else 0) ^ (a & b)) & remaining
-        for i in range(len(rows)):
-            if remaining >> i & 1:
-                rows[i] = (
-                    rows[i] ^ (b if a >> i & 1 else 0) ^ (a if b >> i & 1 else 0)
-                ) & remaining
+        _substitute_pair(rows, a, b, remaining)
         active = remaining
         multiplier *= 2
+
+
+def _affine_character_sum(constant, linear, active, multiplier):
+    """Return the scaled character sum once no quadratic term is left."""
+    if linear & active:
+        return 0
+    return (-1 if constant else 1) * multiplier * (1 << active.bit_count())
+
+
+def _substitute_pair(rows, a, b, remaining):
+    """Update the remaining quadratic terms after eliminating one variable pair."""
+    for i in range(len(rows)):
+        if remaining >> i & 1:
+            rows[i] = (rows[i] ^ (b if a >> i & 1 else 0) ^ (a if b >> i & 1 else 0)) & remaining
 
 
 def _fiber_counts(function, particular, kernel, output_bits):
@@ -551,16 +575,28 @@ def _fiber_counts(function, particular, kernel, output_bits):
     ]
     spectrum = []
     for selector in range(1 << output_bits):
-        adjacency = [0] * len(kernel)
-        for i, j, value in pairs:
-            if (value & selector).bit_count() & 1:
-                adjacency[i] |= 1 << j
-                adjacency[j] |= 1 << i
+        adjacency = _selected_adjacency(pairs, selector, len(kernel))
         linear = sum(
             (((value ^ constant) & selector).bit_count() & 1) << i
             for i, value in enumerate(singleton)
         )
         spectrum.append(_character_sum((constant & selector).bit_count() & 1, linear, adjacency))
+    _walsh_hadamard_in_place(spectrum)
+    return tuple(value // len(spectrum) for value in spectrum)
+
+
+def _selected_adjacency(pairs, selector, size):
+    """Return the adjacency rows of the quadratic part selected by ``selector``."""
+    adjacency = [0] * size
+    for i, j, value in pairs:
+        if (value & selector).bit_count() & 1:
+            adjacency[i] |= 1 << j
+            adjacency[j] |= 1 << i
+    return adjacency
+
+
+def _walsh_hadamard_in_place(spectrum):
+    """Apply the unnormalized Walsh-Hadamard butterfly to ``spectrum``."""
     stride = 1
     while stride < len(spectrum):
         for block in range(0, len(spectrum), 2 * stride):
@@ -570,13 +606,11 @@ def _fiber_counts(function, particular, kernel, output_bits):
                     spectrum[j] - spectrum[j + stride],
                 )
         stride *= 2
-    return tuple(value // len(spectrum) for value in spectrum)
 
 
-def _fixed_key_distribution(function, width, systems, middle_key, max_overlap):
-    """Count the fixed-middle-key event on the joint affine left-word space."""
-    upper, lower, joint = (_affine_space(systems[name].rows, width) for name in _SYSTEMS)
-    rows = upper[0] + lower[0]
+def _row_space_intersection(upper_rows, lower_rows, width):
+    """Return ``(word, rhs)`` relations spanning the overlap of two row spaces."""
+    rows = upper_rows + lower_rows
     transposed = [
         (sum(((row >> bit) & 1) << j for j, (row, _) in enumerate(rows)), 0) for bit in range(width)
     ]
@@ -586,9 +620,16 @@ def _fixed_key_distribution(function, width, systems, middle_key, max_overlap):
         for j, (row, value) in enumerate(rows):
             if relation >> j & 1:
                 rhs ^= value
-                if j < len(upper[0]):
+                if j < len(upper_rows):
                     word ^= row
         intersection.append((word, rhs))
+    return intersection
+
+
+def _fixed_key_distribution(function, width, systems, middle_key, max_overlap):
+    """Count the fixed-middle-key event on the joint affine left-word space."""
+    upper, lower, joint = (_affine_space(systems[name].rows, width) for name in _SYSTEMS)
+    intersection = _row_space_intersection(upper[0], lower[0], width)
     overlap = len(intersection)
     if overlap > max_overlap:
         raise ValueError(f"row-space overlap {overlap} exceeds max_overlap {max_overlap}")
@@ -606,9 +647,9 @@ def _fixed_key_distribution(function, width, systems, middle_key, max_overlap):
     )
     stacked = len(upper[0]) + len(lower[0]) - overlap
     return {
-        "probability": Fraction(counts[target], 1 << (width + stacked)),
+        _PROBABILITY: Fraction(counts[target], 1 << (width + stacked)),
         "overlap_rank": overlap,
         "stacked_rank": stacked,
         "key_target": target,
-        "fiber_counts": counts,
+        _FIBER_COUNTS: counts,
     }
