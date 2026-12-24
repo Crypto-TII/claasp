@@ -22,7 +22,7 @@ and ``backend="smt"`` or ``backend="auto"`` with Z3. Any other backend raises
 The model, the decoded trails and the optimality proof do not depend on the
 backend. Keyword options such as ``fixed_differences``, ``fixed_masks``,
 ``output_difference``, ``maximum_weight`` and ``maximum_table_entries`` go to
-:class:`~claasp.representations.constraints.sat.quasidifferential.QuasidifferentialSATModel`.
+``QuasidifferentialSATModel`` (``claasp.representations.constraints.sat.quasidifferential``).
 
 Masks on public inputs and on the output default to zero. Key masks are free,
 and key differences default to zero.

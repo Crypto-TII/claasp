@@ -352,7 +352,7 @@ class QuasidifferentialAnalysis:
         solves it with Kissat, ``'smt'`` and the default ``'auto'`` with Z3,
         and any other backend raises ``ValueError``. An explicit ``solver``
         with ``solve(formula)`` overrides the backend default. Other keyword
-        options are those of :class:`QuasidifferentialSATModel`. The default
+        options are those of ``QuasidifferentialSATModel``. The default
         solvers run the ``kissat`` or ``z3`` executable.
 
         EXAMPLES::

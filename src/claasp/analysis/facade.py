@@ -361,7 +361,7 @@ class Analysis:
         solves the CNF model with Kissat; ``'smt'`` and ``'auto'`` use Z3. An
         explicit ``solver`` overrides the backend default. Other keyword options
         are those of
-        :class:`~claasp.representations.constraints.sat.quasidifferential.QuasidifferentialSATModel`.
+        ``QuasidifferentialSATModel`` (``claasp.representations.constraints.sat.quasidifferential``).
         The examples require the ``kissat`` executable on PATH.
 
         EXAMPLES::
