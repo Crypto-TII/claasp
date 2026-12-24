@@ -139,6 +139,13 @@ from claasp.analysis.impossible_zero import (
     verify_impossible_differential,
     verify_zero_correlation_linear_hull,
 )
+from claasp.analysis.invariants import (
+    CosetCheckResult,
+    CosetCheckStatus,
+    InvariantResistanceResult,
+    InvariantResistanceVerdict,
+    verify_round_constant_invariant_resistance,
+)
 from claasp.analysis.legacy_evidence import (
     LegacyBoundedXorDifferentialCluster,
     ublock_three_round_legacy_cluster,
@@ -202,7 +209,19 @@ from claasp.analysis.quasidifferential import (
     QuasidifferentialEnumeration,
     QuasidifferentialTrail,
 )
-from claasp.analysis.spn_structure import SpnStructure, SubstitutionBox, SubstitutionLayer
+from claasp.analysis.rotational_diffusion import (
+    RotationalBitStatistic,
+    RotationalCandidate,
+    RotationalDiffusionResult,
+    RotationalRoundResult,
+    rotational_diffusion,
+)
+from claasp.analysis.spn_structure import (
+    AffinePart,
+    SpnStructure,
+    SubstitutionBox,
+    SubstitutionLayer,
+)
 from claasp.analysis.statistical import (
     StatisticalCampaignResult,
     StatisticalRoundResult,
@@ -264,6 +283,7 @@ def __getattr__(name):
 
 __all__ = [
     "CircleComponentTrailSearchResult",
+    "AffinePart",
     "SpnStructure",
     "SubstitutionBox",
     "SubstitutionLayer",
@@ -298,6 +318,16 @@ __all__ = [
     "two_subset_transition_table",
     "ContinuousDiffusionResult",
     "continuous_diffusion",
+    "RotationalBitStatistic",
+    "RotationalCandidate",
+    "RotationalDiffusionResult",
+    "RotationalRoundResult",
+    "rotational_diffusion",
+    "CosetCheckResult",
+    "CosetCheckStatus",
+    "InvariantResistanceResult",
+    "InvariantResistanceVerdict",
+    "verify_round_constant_invariant_resistance",
     "Analysis",
     "ANFResult",
     "AlgebraicDegreeResult",

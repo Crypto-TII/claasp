@@ -500,3 +500,40 @@ def test_trail_plot_explains_missing_optional_dependency(trail_plot_result, monk
     monkeypatch.setattr(builtins, "__import__", without_matplotlib)
     with pytest.raises(ImportError, match="presentation"):
         trail_plot_result.plot(show=False)
+
+
+def test_rotational_diffusion_summary_marks_distinguished_rounds(tmp_path):
+    from claasp.analysis import (
+        RotationalBitStatistic,
+        RotationalCandidate,
+        RotationalDiffusionResult,
+        RotationalRoundResult,
+    )
+
+    def round_result(number, count, found):
+        statistic = RotationalBitStatistic(count, 64, 8)
+        candidate = RotationalCandidate(number, 1, 0, 1, statistic, statistic)
+        return RotationalRoundResult(number, 8, (candidate,), found)
+
+    result = RotationalDiffusionResult(
+        "toy",
+        "state",
+        4,
+        4,
+        (1,),
+        64,
+        64,
+        0,
+        0.01,
+        (round_result(1, 0, True), round_result(2, 30, False)),
+    )
+    artifact = result.plot(show=False, save_to=tmp_path / "rotational.png")
+    try:
+        assert artifact.kind == "rotational_diffusion"
+        assert artifact.series == (("max_absolute_bias", (0.5, 0.03125)),)
+        axis = pyplot.figure(artifact.figure).axes[0]
+        assert axis.get_ylim() == (0, 0.5)
+        assert axis.collections[0].get_offsets().tolist() == [[1.0, 0.5]]
+        assert (tmp_path / "rotational.png").read_bytes().startswith(b"\x89PNG")
+    finally:
+        pyplot.close("all")

@@ -403,6 +403,12 @@
       "qualified_name": "claasp.analysis.ActiveSBoxResult"
     },
     {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart",
+      "defined_in": "claasp.analysis.spn_structure",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.AffinePart"
+    },
+    {
       "canonical_name": "claasp.analysis.monomial_workflows.AlgebraicDegreeResult",
       "defined_in": "claasp.analysis.monomial_workflows",
       "kind": "dataclass",
@@ -679,6 +685,18 @@
       "qualified_name": "claasp.analysis.ContinuousDiffusionResult"
     },
     {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.CosetCheckResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.CosetCheckStatus"
+    },
+    {
       "canonical_name": "claasp.analysis.cube.CubeSumResult",
       "defined_in": "claasp.analysis.cube",
       "kind": "dataclass",
@@ -785,6 +803,18 @@
       "defined_in": "claasp.analysis.composed_search",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.ImpossibleSearchResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.InvariantResistanceResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.InvariantResistanceVerdict"
     },
     {
       "canonical_name": "claasp.analysis.legacy_evidence.LegacyBoundedXorDifferentialCluster",
@@ -1013,6 +1043,30 @@
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.QuasidifferentialTrail"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalBitStatistic"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalCandidate"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalDiffusionResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalRoundResult"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.trails.SBoxTransitionSemantics",
@@ -5127,6 +5181,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.recover_input"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.rotational_diffusion",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.rotational_diffusion"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.run_autond",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -5179,6 +5239,12 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.verify_round_constant_invariant_resistance",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.verify_round_constant_invariant_resistance"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.verify_zero_correlation_linear_hull",
@@ -5980,6 +6046,221 @@
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "method",
       "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.codimension",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.codimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.cosets_hit",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.cosets_hit"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.round_number",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.round_number"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.samples",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.samples"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.status",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.status"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.INCOMPLETE",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.INCOMPLETE"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.NOT_PROVEN",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.NOT_PROVEN"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.PROVEN",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.PROVEN"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.SKIPPED",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.SKIPPED"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension_per_transition",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension_per_transition"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.coset_check",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.coset_check"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.exhaustive_limit",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.exhaustive_limit"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.is_proven",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.is_proven"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.linear_invariant_in_every_layer",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.linear_invariant_in_every_layer"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.max_codimension",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.max_codimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.max_samples_factor",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.max_samples_factor"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.method",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.method"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.primitive_family",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.primitive_family"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.seed",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.seed"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.state_size",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.state_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.to_terminal",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.transitions_skipped",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.transitions_skipped"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.verdict",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.verdict"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.NOT_PROVEN",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.NOT_PROVEN"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_COSET_CHECK",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_COSET_CHECK"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_DIMENSION_CRITERION",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_DIMENSION_CRITERION"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.__init__"
     },
     {
       "canonical_name": "claasp.analysis.legacy_evidence.LegacyBoundedXorDifferentialCluster.__init__",
@@ -7810,6 +8091,293 @@
       "qualified_name": "claasp.analysis.recover_superpoly"
     },
     {
+      "canonical_name": "claasp.analysis.rotational_diffusion.rotational_diffusion",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.rotational_diffusion"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.bias",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.bias"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.confidence_interval",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.confidence_interval"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.corrected_p_value",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.corrected_p_value"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.disagreement_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.disagreement_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.frequency",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.frequency"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.hypotheses",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.hypotheses"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.p_value",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.p_value"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.sample_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.sample_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.z_score",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.z_score"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.discovery",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.discovery"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.output_bit",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.output_bit"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.partner_output_bit",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.partner_output_bit"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.qualifies",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.qualifies"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.rotation",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.rotation"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.round_number",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.round_number"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.validation",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.validation"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.claim_kind",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.claim_kind"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.first_round_without_distinguisher",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.first_round_without_distinguisher"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.input_name",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.input_name"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.max_absolute_biases",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.max_absolute_biases"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.method",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.method"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.output_word_size",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.output_word_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.plot",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.primitive_family",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.primitive_family"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rotations",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rotations"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.round_numbers",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.round_numbers"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rounds",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.sample_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.sample_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.seed",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.seed"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.significance_level",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.significance_level"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.to_terminal",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.validation_sample_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.validation_sample_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.word_size",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.word_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.best",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.best"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.candidates",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.candidates"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.distinguisher_found",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.distinguisher_found"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.round_number",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.round_number"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.tested_pairs",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.tested_pairs"
+    },
+    {
       "canonical_name": "claasp.analysis.neural.round_component_ids",
       "defined_in": "claasp.analysis.neural",
       "kind": "function",
@@ -7868,6 +8436,34 @@
       "defined_in": "claasp.analysis.composed",
       "kind": "function",
       "qualified_name": "claasp.analysis.speck32_xor_differential_linear_legacy_fixture"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.__init__",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.constant",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.constant"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.key",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.key"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.linear",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.linear"
     },
     {
       "canonical_name": "claasp.analysis.spn_structure.SpnStructure.__init__",
@@ -8843,6 +9439,12 @@
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "function",
       "qualified_name": "claasp.analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.verify_round_constant_invariant_resistance",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.verify_round_constant_invariant_resistance"
     },
     {
       "canonical_name": "claasp.analysis.impossible_zero.verify_zero_correlation_linear_hull",

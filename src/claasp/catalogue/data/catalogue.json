@@ -1235,6 +1235,21 @@
       "restriction": null
     },
     {
+      "drivers": [
+        "python_scalar"
+      ],
+      "entry_point": "Primitive.analysis.rotational_diffusion",
+      "evidence": "empirical",
+      "kind": "statistical",
+      "name": "rotational_diffusion",
+      "primitives": [],
+      "representations": [
+        "concrete_execution"
+      ],
+      "required_components": [],
+      "restriction": "rotates the words of one input; other inputs are shared inside each pair"
+    },
+    {
       "drivers": [],
       "entry_point": "Primitive.analysis.run_autond",
       "evidence": "unspecified",
@@ -1374,6 +1389,17 @@
       ],
       "required_components": [],
       "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [],
+      "entry_point": "Primitive.analysis.verify_round_constant_invariant_resistance",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "verify_round_constant_invariant_resistance",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
       "drivers": [
