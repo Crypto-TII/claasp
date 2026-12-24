@@ -1103,7 +1103,7 @@ class QuasidifferentialAnalysis:
         Every characteristic of weight at most ``maximum_weight`` joining the
         two differences gets a basis of its deterministic trails
         (:meth:`find_deterministic_trail_basis`), and the weak-key classes are
-        joined by :func:`combine_deterministic_trail_bases`. Heavier trails
+        joined by ``combine_deterministic_trail_bases``. Heavier trails
         are left out, so this is an estimate; :meth:`estimate_fixed_key_probability`
         sums every trail for one key. Key differences are zero and public
         differences other than ``input_name`` are zero.
