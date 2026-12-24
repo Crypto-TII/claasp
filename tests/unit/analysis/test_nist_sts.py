@@ -542,3 +542,64 @@ class TestNISTTests:
         short_seq = np.random.randint(0, 2, 50, dtype=np.uint8)
         result = NISTTests.overlapping_template_test(short_seq, block_size=1000)
         self._assert_not_applicable_or_failed(result)
+
+    def test_rank_test_known_matrix_ranks(self):
+        full = np.eye(32, dtype=np.uint8)
+        rank_31 = full.copy()
+        rank_31[-1] = 0
+        rank_30 = full.copy()
+        rank_30[-2:] = 0
+        sequence = np.concatenate([full.ravel(), rank_31.ravel(), rank_30.ravel()])
+        info = NISTTests.rank_test(sequence)["computational_information"]
+        assert (info["F_32"], info["F_31"], info["F_30"]) == (1, 1, 1)
+        assert info["discarded_bits"] == 0
+
+    @pytest.mark.parametrize("template_length", [2, 9])
+    def test_non_overlapping_template_set_matches_single_template(
+        self, random_binary_sequence, template_length
+    ):
+        templates = NISTTests._load_nonoverlap_templates(template_length)
+        results = NISTTests.non_overlapping_template_test(
+            random_binary_sequence, block_size=template_length
+        )
+        assert len(results) == len(templates)
+        for index, template in enumerate(templates):
+            reference = NISTTests.non_overlapping_template_test_given_template(
+                random_binary_sequence, template, num_blocks=8, template_index=index
+            )
+            reference["template_index"] = index
+            assert results[index] == reference
+
+    def test_non_overlapping_template_periodic_fallback(self, random_binary_sequence):
+        periodic = np.array([1, 1, 1], dtype=np.uint8)
+        result = NISTTests._non_overlapping_template_test_all(random_binary_sequence, [periodic])
+        reference = NISTTests.non_overlapping_template_test_given_template(
+            random_binary_sequence, periodic, num_blocks=8, template_index=0
+        )
+        assert result == [{**reference, "template_index": 0}]
+        assert NISTTests._non_overlapping_template_test_all(random_binary_sequence, []) == []
+
+    def test_parallel_results_match_serial(self, random_binary_sequence):
+        sequences = [random_binary_sequence, np.roll(random_binary_sequence, 13)]
+        names = ["frequency", "rank", "serial"]
+        serial = NISTTests.run_all_tests(sequences, test_names=names)
+        parallel = NISTTests.run_all_tests(sequences, test_names=names, max_workers=2)
+        np.testing.assert_equal(parallel, serial)
+        assert [test["test_name"] for test in parallel["tests"]] == [
+            test["test_name"] for test in serial["tests"]
+        ]
+
+    def test_worker_family_runs_in_process(self, random_binary_sequence):
+        from claasp.analysis import nist_sts
+
+        nist_sts._init_nist_worker([random_binary_sequence], {"alpha": 0.01})
+        family = nist_sts._run_nist_test_family("frequency")
+        serial = NISTTests.run_all_tests([random_binary_sequence], test_names=["frequency"])
+        assert family == serial
+
+    @pytest.mark.parametrize("max_workers", [0, True, 1.5])
+    def test_invalid_max_workers(self, random_binary_sequence, max_workers):
+        with pytest.raises(ValueError, match="max_workers must be a positive integer"):
+            NISTTests.run_all_tests(
+                [random_binary_sequence], test_names=["frequency"], max_workers=max_workers
+            )

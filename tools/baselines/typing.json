@@ -14,16 +14,16 @@
     "operator": 69,
     "return-value": 1,
     "type-var": 2,
-    "union-attr": 66,
-    "var-annotated": 114
+    "union-attr": 61,
+    "var-annotated": 113
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 618,
+    "src/claasp": 612,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 776,
+  "diagnostic_count": 770,
   "diagnostics": [
     {
       "code": "operator",
@@ -234,48 +234,6 @@
       "line": 75,
       "message": "Value expression in dictionary comprehension has incompatible type \"object\"; expected type \"int\"",
       "path": "src/claasp/drivers/solvers/minizinc.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 22,
-      "line": 119,
-      "message": "Need type annotation for \"lines\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 21,
-      "line": 135,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"__iter__\" (not iterable)",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 21,
-      "line": 140,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"__iter__\" (not iterable)",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 9,
-      "line": 174,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"write\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 9,
-      "line": 175,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"flush\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 13,
-      "line": 211,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"close\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
     },
     {
       "code": "arg-type",
