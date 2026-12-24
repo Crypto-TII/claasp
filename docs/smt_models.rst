@@ -271,6 +271,10 @@ fixtures retain exactly 12 weight-one and 13 weight-at-most-one results.
 Z3 enumeration uses one isolated incremental process, appending only no-good
 clauses. The driver rejects changed declarations/assertion prefixes, enforces
 per-query timeouts, checks complete named assignments, and always closes the
+process. A session's ``check_sat_assuming(assumptions)`` decides the loaded
+formula under named Boolean values that hold for that query only, and returns
+a ``SatStatus`` without an assignment. Impossible-differential and
+zero-correlation searches use it to decide all their endpoint pairs in one
 process. Other drivers may still use ordinary independent solves.
 
 The AND provider retains the legacy one-bit DDT counts

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+  "develop_prs": [768],
+  "records": [
+    {
+      "path": "claasp/cipher.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "find_impossible_differentials and find_zero_correlation_linear_hulls build one exact support model per sweep with no weight bound and free non-active input masks, and fix each pair's endpoint bits per query; input_candidates and output_candidates already choose the swept values.",
+      "evidence": ["tests/unit/analysis/test_impossible_zero.py"],
+      "v5_destination": "src/claasp/analysis/impossible_zero.py"
+    },
+    {
+      "path": "claasp/cipher_modules/models/milp/solvers.py",
+      "develop_pr": 768,
+      "disposition": "already-covered",
+      "replacement_contract": "GLPKSolver reads the status from the glpsol solution record rather than matching console messages, so an infeasible LP relaxation is reported as INFEASIBLE.",
+      "evidence": ["tests/unit/drivers/solvers/test_glpk__mip_solution.py"],
+      "v5_destination": "src/claasp/drivers/solvers/glpk.py"
+    },
+    {
+      "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_differential_model.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "The differential trail checker becomes the private endpoint oracle of the sweep: one unbounded WordXorDifferentialSATModel with zero non-active differences, queried per pair through solver=Z3Solver() assumptions or one formula per pair.",
+      "evidence": ["tests/unit/analysis/test_impossible_zero.py"],
+      "v5_destination": "src/claasp/analysis/impossible_zero.py"
+    },
+    {
+      "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_linear_model.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "The linear trail checker becomes the same endpoint oracle over one unbounded WordXorLinearSATModel whose key and other non-active input masks stay free.",
+      "evidence": ["tests/unit/analysis/test_impossible_zero.py"],
+      "v5_destination": "src/claasp/analysis/impossible_zero.py"
+    },
+    {
+      "path": "claasp/cipher_modules/models/sat/utils/utils.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "Instead of an in-process pycryptosat solver, the Z3Solver.incremental session gains check_sat_assuming(assumptions), deciding the loaded formula under named values that hold for one query only, in one z3 process.",
+      "evidence": ["tests/unit/drivers/solvers/test_z3.py"],
+      "v5_destination": "src/claasp/drivers/solvers/z3.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/models/milp/utils/milp_utils_test.py",
+      "develop_pr": 768,
+      "disposition": "already-covered",
+      "replacement_contract": "The GLPK infeasibility case is tested on the solution record that the v5 driver parses.",
+      "evidence": ["tests/unit/drivers/solvers/test_glpk__mip_solution.py"],
+      "v5_destination": "src/claasp/drivers/solvers/glpk.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_differential_model_test.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "Tests check that the incremental and per-pair differential sweeps agree and that pairs with only heavy trails are not reported.",
+      "evidence": ["tests/unit/analysis/test_impossible_zero.py"],
+      "v5_destination": "src/claasp/analysis/impossible_zero.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_linear_model_test.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "Tests check that the incremental and per-pair linear sweeps agree and that a mask pair with only heavy trails is not reported.",
+      "evidence": ["tests/unit/analysis/test_impossible_zero.py"],
+      "v5_destination": "src/claasp/analysis/impossible_zero.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/models/sat/utils/sat_model_utils_test.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "check_sat_assuming is tested for per-query assumptions, unknown or non-Boolean names and unrecognized statuses.",
+      "evidence": ["tests/unit/drivers/solvers/test_z3.py"],
+      "v5_destination": "src/claasp/drivers/solvers/z3.py"
+    },
+    {
+      "path": "tests/unit/cipher_test.py",
+      "develop_pr": 768,
+      "disposition": "ported",
+      "replacement_contract": "ToySpeck sweeps cover the weight-bound regression, agreement between the incremental and per-pair paths, limits and structural contradictions.",
+      "evidence": ["tests/unit/analysis/test_impossible_zero.py"],
+      "v5_destination": "src/claasp/analysis/impossible_zero.py"
+    }
+  ]
+}
