@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = next(
@@ -64,7 +65,7 @@ def test_every_review_workflow_job_rejects_unrelated_develop_prs():
     quality_jobs = _job_blocks(QUALITY)
     image_jobs = _job_blocks(RELEASE_IMAGE)
 
-    assert len(quality_jobs) == 14
+    assert len(quality_jobs) == 15
     assert "tensorflow-parity" in quality_jobs
     assert len(image_jobs) == 2
     assert all(REVIEW_CONDITION in block for block in quality_jobs.values())
@@ -104,3 +105,34 @@ def test_queue_rule_preserves_stack_ancestry_and_targets_only_claasp_v5():
     assert queue["type"] == "merge_queue"
     assert queue["parameters"]["merge_method"] == "MERGE"
     assert queue["parameters"]["grouping_strategy"] == "ALLGREEN"
+
+
+def test_sonarcloud_scans_pull_requests_with_ci_coverage():
+    job = _job_blocks(QUALITY)["sonarcloud"]
+    assert "needs: sage-free-tests" in job
+    assert "SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}" in job
+    scan_steps = re.findall(r"^      - name: .*\n        if: (.*)$", job, re.MULTILINE)
+    assert len(scan_steps) == 3
+    assert set(scan_steps) == {"github.event_name == 'pull_request' && env.SONAR_TOKEN != ''"}
+    tests = _job_blocks(QUALITY)["sage-free-tests"]
+    assert (
+        '-m "not external and not extended and not performance" --cov --cov-report=xml:coverage.xml'
+    ) in tests
+    assert "name: sonarcloud-coverage" in tests
+    assert "name: sonarcloud-coverage" in job
+
+
+def test_sonarcloud_configuration_targets_v5_sources():
+    properties = dict(
+        line.split("=", 1)
+        for line in (ROOT / "sonar-project.properties").read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    )
+    assert properties["sonar.projectKey"] == "Crypto-TII_claasp"
+    assert properties["sonar.sources"] == "src/claasp"
+    assert properties["sonar.tests"] == "tests"
+    assert properties["sonar.python.coverage.reportPaths"] == "coverage.xml"
+    coverage = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "coverage"
+    ]
+    assert coverage["run"] == {"relative_files": True, "source": ["src/claasp"]}
