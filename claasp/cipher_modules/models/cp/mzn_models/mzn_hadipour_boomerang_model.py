@@ -61,7 +61,7 @@ from claasp.cipher_modules.models.cp.minizinc_utils.mzn_sbox_switch_tables impor
 from claasp.cipher_modules.models.cp.minizinc_utils.mzn_ubct_predicates import (
     get_ubct_operations,
 )
-from claasp.cipher_modules.models.cp.mzn_model import MznModel
+from claasp.cipher_modules.models.cp.mzn_model import MznModel, set_solver_status
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model import (
     update_and_or_ddt_valid_probabilities,
 )
@@ -1700,7 +1700,7 @@ class MznHadipourBoomerangModel(MznModel):
                         f"Cannot fix unretained middle difference bits: {name}"
                     )
 
-    def _parse_boomerang_solution(self, solution, status, solver_name, statistics):
+    def _parse_boomerang_solution(self, solution, solver_name, statistics):
         components = {}
         weights = {}
         for line in solution.__dict__["_output_item"].splitlines():
@@ -1730,7 +1730,6 @@ class MznHadipourBoomerangModel(MznModel):
         )
         result.update(
             status="SATISFIABLE",
-            solver_status=str(status),
             upper_weight=weights[_UPPER_WEIGHT_LABEL],
             middle_weight=weights[_MIDDLE_WEIGHT_LABEL],
             lower_weight=weights[_LOWER_WEIGHT_LABEL],
@@ -1831,7 +1830,7 @@ class MznHadipourBoomerangModel(MznModel):
         )
         return GECODE if modular and self.middle_model == "local" else SOLVER_DEFAULT
 
-    def _solver_result(self, result, solver_name, multiple, intermediate):
+    def _solver_result(self, result, solver_name, multiple):
         if result.status == Status.ERROR:
             raise RuntimeError(f"MiniZinc solver {solver_name} reported ERROR")
         no_solution = result.solution is None or (
@@ -1852,20 +1851,16 @@ class MznHadipourBoomerangModel(MznModel):
                 {},
                 None,
             )
-            empty.update(status=status, solver_status=str(result.status))
-            return empty
+            empty["status"] = status
+            return set_solver_status(empty, result.status)
         solutions = (
             result.solution if isinstance(result.solution, list) else [result.solution]
         )
         parsed = [
-            self._parse_boomerang_solution(
-                solution, result.status, solver_name, result.statistics
-            )
+            self._parse_boomerang_solution(solution, solver_name, result.statistics)
             for solution in solutions
         ]
-        if intermediate:
-            for solution in parsed[:-1]:
-                solution["solver_status"] = str(Status.SATISFIED)
+        set_solver_status(parsed, result.status)
         return parsed if multiple else parsed[-1]
 
     def solve(
@@ -1947,9 +1942,7 @@ class MznHadipourBoomerangModel(MznModel):
             or intermediate_solutions_
             or (nr_solutions_ is not None and nr_solutions_ > 1)
         )
-        return self._solver_result(
-            result, solver_name, multiple, intermediate_solutions_
-        )
+        return self._solver_result(result, solver_name, multiple)
 
     def find_one_boomerang_trail(
         self,

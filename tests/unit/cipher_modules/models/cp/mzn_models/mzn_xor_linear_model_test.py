@@ -49,10 +49,12 @@ def test_find_all_xor_linear_trails_with_fixed_weight():
     trails = mzn.find_all_xor_linear_trails_with_fixed_weight(1, solve_external=False)
 
     assert len(trails) == 12
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
     trails = mzn.find_all_xor_linear_trails_with_fixed_weight(1, solver_name=CHUFFED, solve_external=False)
 
     assert len(trails) == 12
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
 
 def test_find_all_xor_linear_trails_with_weight_at_most():
@@ -61,10 +63,12 @@ def test_find_all_xor_linear_trails_with_weight_at_most():
     trails = mzn.find_all_xor_linear_trails_with_weight_at_most(0, 1, solve_external=False)
 
     assert len(trails) == 13
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
     trails = mzn.find_all_xor_linear_trails_with_weight_at_most(0, 1, solver_name=CHUFFED, solve_external=False)
 
     assert len(trails) == 13
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
 
 
 def test_find_lowest_weight_xor_linear_trail():

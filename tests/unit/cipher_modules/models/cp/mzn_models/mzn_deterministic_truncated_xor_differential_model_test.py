@@ -49,6 +49,7 @@ def test_find_all_deterministic_truncated_xor_differential_trails():
     )
 
     assert len(trails) == 4
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
     for trail in trails:
         assert str(trail["cipher"]) == "speck_p32_k64_o32_r3"
         assert trail["model_type"] == "deterministic_truncated_xor_differential"
@@ -59,6 +60,7 @@ def test_find_all_deterministic_truncated_xor_differential_trails():
     )
 
     assert len(trails) == 4
+    assert all(trail["solver_status"] == "ALL_SOLUTIONS" for trail in trails)
     for trail in trails:
         assert str(trail["cipher"]) == "speck_p32_k64_o32_r3"
         assert trail["model_type"] == "deterministic_truncated_xor_differential"

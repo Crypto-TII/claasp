@@ -21,7 +21,7 @@ from minizinc import Status
 from claasp.cipher_modules.graph_generator import split_cipher_graph_into_top_bottom
 from claasp.cipher_modules.models.cp.minizinc_utils.mzn_bct_predicates import get_bct_operations
 from claasp.cipher_modules.models.cp.minizinc_utils.utils import group_strings_by_pattern
-from claasp.cipher_modules.models.cp.mzn_model import MiniZincModelParts
+from claasp.cipher_modules.models.cp.mzn_model import MiniZincModelParts, set_solver_status
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_differential_model_arx_optimized import (
     MznXorDifferentialModelARXOptimized,
 )
@@ -264,7 +264,7 @@ class MznBoomerangModelARXOptimized(MznXorDifferentialModelARXOptimized):
                 parsed_solution["total_weight"] = solution_total_weight
                 parsed_solution = {**parsed_solution_non_linear, **parsed_result}
                 solutions.append(parsed_solution)
-            return solutions
+            return set_solver_status(solutions, result.status)
         else:
             parsed_result["total_weight"] = total_weight
             parsed_result["statistics"] = result.statistics
@@ -272,4 +272,4 @@ class MznBoomerangModelARXOptimized(MznXorDifferentialModelARXOptimized):
         parsed_result["statistics"]["flatTime"] = parsed_result["statistics"]["flatTime"].total_seconds()
         parsed_result["statistics"]["time"] = parsed_result["statistics"]["time"].total_seconds()
 
-        return parsed_result
+        return set_solver_status(parsed_result, result.status)

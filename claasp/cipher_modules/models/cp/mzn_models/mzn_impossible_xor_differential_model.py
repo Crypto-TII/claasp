@@ -18,7 +18,13 @@
 import subprocess
 import time
 
-from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, get_solver_status
+from claasp.cipher_modules.models.cp.mzn_model import (
+    SOLVE_SATISFY,
+    get_solver_output_status,
+    get_solver_status,
+    is_optimisation_model,
+    set_solver_status,
+)
 from claasp.cipher_modules.models.cp.mzn_models.mzn_deterministic_truncated_xor_differential_model import (
     MznDeterministicTruncatedXorDifferentialModel,
 )
@@ -1452,6 +1458,7 @@ class MznImpossibleXorDifferentialModel(MznDeterministicTruncatedXorDifferential
                     0,
                     solve_external,
                 )
+            set_solver_status(solutions, get_solver_output_status(solver_output, is_optimisation_model(model)))
             if model_type in [
                 "deterministic_truncated_one_solution",
                 "impossible_xor_differential_one_solution",

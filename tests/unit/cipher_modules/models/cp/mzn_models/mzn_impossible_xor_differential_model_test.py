@@ -59,6 +59,7 @@ def test_find_all_impossible_xor_differential_trails():
     )
 
     assert trail[0]["status"] == UNSATISFIABLE
+    assert trail[0]["solver_status"] == "UNSATISFIABLE"
 
 
 def test_find_lowest_complexity_impossible_xor_differential_trail():
