@@ -185,3 +185,76 @@ def test_simon32_round_lists_every_split_of_the_and_input_masks(backend):
     assert result.complete
     assert len(result.trails) == 4
     assert sum(trail.coefficient for trail in result.trails) == Fraction(1, 2**6)
+
+
+# Section 8.2, Table 7 row iii and Table 19: the second dominant characteristic,
+# of average probability 2^-27, of the 8-round Speck32 differential 1488 1008 ->
+# 850a 9520. Its deterministic trails give probability 2^-24 when 0600 . k2 = 0,
+# 1800 . k3 = 1 and 0a00 . k2 = 0, and zero for the other 7/8 of the keys.
+SPECK32_8_ROUNDS = (
+    0x14881008,
+    0x00214001,
+    0x0E010E04,
+    0x38000010,
+    0x00400000,
+    0x80008000,
+    0x81008102,
+    0x8000840A,
+    0x850A9520,
+)
+
+
+def _span(equations):
+    """Return the set of every GF(2) combination of ``(mask, value)`` equations."""
+    combinations = {(0, 0)}
+    for mask, value in equations:
+        combinations |= {(m ^ mask, v ^ value) for m, v in combinations}
+    return combinations
+
+
+def test_speck32_trail_basis_reproduces_the_weak_key_conditions_of_table_7(backend):
+    primitive, differences = _speck_without_key_schedule(SPECK32_8_ROUNDS, 32, 64)
+    secret = tuple(primitive.graph.secret_inputs)
+    basis = primitive.analysis.find_deterministic_xor_quasidifferential_trail_basis(
+        27, backend=backend, fixed_differences={**differences, **dict.fromkeys(secret, 0)}
+    )
+
+    def packed(round_key_masks):
+        # Round key k_i is the input round_key_{i-1}; the first one is most significant.
+        return sum(
+            mask << (16 * (len(secret) - number)) for number, mask in round_key_masks.items()
+        )
+
+    published = ((packed({2: 0x0600}), 0), (packed({3: 0x1800}), 1), (packed({2: 0x0A00}), 0))
+    assert (basis.dimension, basis.key_rank) == (3, 3)
+    assert _span(basis.key_equations) == _span(published)
+    assert basis.weak_key_fraction == Fraction(1, 8)
+    assert basis.probability_in_class == Fraction(1, 2**24)
+
+
+# Beyne, Neyt, Sajjad, "Differential Cryptanalysis of ARADI", ToSC 2026(3),
+# Example 2: the 2-round ARADI differential below, with its real key schedule,
+# has two characteristics: one of weight 8 and two deterministic trails, one of
+# weight 12 and eight. Its probability is 2^-7 + 2^-9 for 1/8 of the keys, 2^-7
+# for 3/8 and 0 for the other half. The S-box realization keeps the S-box QDT:
+# bit-level AND gates split deterministic trails into cancelling pairs.
+@pytest.mark.extended
+def test_aradi_weak_key_classes_match_example_2_of_beyne_neyt_sajjad():
+    from claasp.primitives import AradiSBox
+
+    analysis = AradiSBox(number_of_rounds=2).analysis.quasidifferential()
+    result = analysis.estimate_fixed_key_probability_distribution(
+        0x00000000800010000000000080001000,
+        0x82801140000000000080104000000000,
+        maximum_weight=12,
+        backend="sat" if shutil.which("kissat") else "smt",
+    )
+    assert sorted((basis.weight, basis.dimension, basis.key_rank) for basis in result.bases) == [
+        (8, 1, 1),
+        (12, 3, 3),
+    ]
+    assert result.distribution == {
+        Fraction(0): Fraction(1, 2),
+        Fraction(1, 2**7): Fraction(3, 8),
+        Fraction(1, 2**7) + Fraction(1, 2**9): Fraction(1, 8),
+    }

@@ -443,6 +443,66 @@ class Analysis:
             maximum_trails=maximum_trails, backend=backend, solver=solver, **constraints
         )
 
+    def find_deterministic_xor_quasidifferential_trail_basis(
+        self,
+        weight: int,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
+        """Find a basis of the deterministic signed trails of one characteristic.
+
+        The deterministic trails of a characteristic of weight ``weight`` form
+        a vector space; the basis and its key equations give the weak-key class
+        of the characteristic and its probability there. Lookup components
+        must be modelled as S-boxes: bit-level decompositions of an S-box
+        split its deterministic trails into cancelling pairs of higher weight.
+        See ``QuasidifferentialAnalysis.find_deterministic_trail_basis``.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySPN1
+            >>> basis = ToySPN1(number_of_rounds=2).analysis.find_deterministic_xor_quasidifferential_trail_basis(
+            ...     8, backend='sat', fixed_differences={'plaintext': 0x09, 'round_0_rotation': 0x3d},
+            ...     output_difference=0x29)
+            >>> (basis.dimension, basis.weak_key_fraction, basis.probability_in_class)
+            (3, Fraction(1, 8), Fraction(1, 32))
+        """
+        return self.quasidifferential().find_deterministic_trail_basis(
+            weight, backend=backend, solver=solver, **constraints
+        )
+
+    def find_key_independent_xor_differential(
+        self,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **options,
+    ):
+        """Search for an XOR differential whose probability is the same for every key.
+
+        Candidates are checked in order of increasing characteristic weight,
+        or as given in ``candidates``, by summing their signed trails per key
+        class; the search stops at the first key-independent differential of
+        nonzero probability. See
+        ``QuasidifferentialAnalysis.find_key_independent_differential`` for the
+        options and the meaning of a negative result.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySPN1
+            >>> search = ToySPN1(number_of_rounds=2).analysis.find_key_independent_xor_differential(
+            ...     backend='sat', maximum_candidates=1)
+            >>> (hex(search.found.input_difference), hex(search.found.output_difference))
+            ('0x1', '0x10')
+            >>> search.found.distribution
+            {Fraction(1, 16): Fraction(1, 1)}
+        """
+        return self.quasidifferential().find_key_independent_differential(
+            backend=backend, solver=solver, **options
+        )
+
     def solve(self, problem: AnalysisProblem, solver: object | None = None) -> AnalysisResult:
         """Solve a backend-neutral problem through a SAT adapter."""
 

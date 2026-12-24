@@ -4863,6 +4863,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.find_all_xor_linear_trails_with_weight_at_most"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_deterministic_xor_quasidifferential_trail_basis",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_deterministic_xor_quasidifferential_trail_basis"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_differential_contradiction_point",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -4915,6 +4921,12 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_xor_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_key_independent_xor_differential",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_key_independent_xor_differential"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_linear_contradiction_point",
@@ -7531,6 +7543,52 @@
       "qualified_name": "claasp.analysis.quasidifferential"
     },
     {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.average_probability",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.average_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.bases",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.bases"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.complete",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.distribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.distribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.to_terminal"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityResult",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "dataclass",
@@ -7625,6 +7683,45 @@
       "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityResult.trails"
     },
     {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.checked",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.checked"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.found",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.found"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.impossible_differentials",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.impossible_differentials"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.to_terminal"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "class",
@@ -7636,6 +7733,12 @@
       "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis",
       "kind": "constructor",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.check_differential_key_dependence",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.check_differential_key_dependence"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.enumerate_trails",
@@ -7650,6 +7753,24 @@
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.estimate_fixed_key_probability"
     },
     {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.estimate_fixed_key_probability_distribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.estimate_fixed_key_probability_distribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_deterministic_trail_basis",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_deterministic_trail_basis"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_key_independent_differential",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_key_independent_differential"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_lowest_weight_trail",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "method",
@@ -7660,6 +7781,12 @@
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "method",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_one_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.key_dependence_of_trails",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.key_dependence_of_trails"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.model",
@@ -7720,6 +7847,106 @@
       "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialEnumeration",
       "kind": "dataclass_field",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialEnumeration.trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.average_probability",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.average_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.complete",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.diagnostic",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.diagnostic"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.distribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.distribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.impossible",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.impossible"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.input_difference",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.input_difference"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_dependent",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_dependent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_independent",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_independent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask_rank",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.output_difference",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.output_difference"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.trails",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.trails"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrail",
@@ -7808,6 +8035,91 @@
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "property",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrail.weight"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.characteristic",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.characteristic"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.dimension",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.dimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_equations",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_equations"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_rank",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.probability_in_class",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.probability_in_class"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.solvable",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.solvable"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.trails",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weak_key_fraction",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weak_key_fraction"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weight",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weight"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.combine_deterministic_trail_bases",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.quasidifferential.combine_deterministic_trail_bases"
     },
     {
       "canonical_name": "claasp.analysis.statistical_datasets.random_statistical_dataset",
