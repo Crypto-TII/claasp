@@ -15,15 +15,15 @@
     "return-value": 1,
     "type-var": 2,
     "union-attr": 61,
-    "var-annotated": 113
+    "var-annotated": 112
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 612,
+    "src/claasp": 611,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 770,
+  "diagnostic_count": 769,
   "diagnostics": [
     {
       "code": "operator",
@@ -3678,13 +3678,6 @@
       "line": 282,
       "message": "Item \"None\" of \"Selection | None\" has no attribute \"array_type\"",
       "path": "src/claasp/representations/source/c.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 13,
-      "line": 241,
-      "message": "Need type annotation for \"following\" (hint: \"following: dict[<type>, <type>] = ...\")",
-      "path": "src/claasp/semantics/cryptanalysis/composed.py"
     },
     {
       "code": "type-var",

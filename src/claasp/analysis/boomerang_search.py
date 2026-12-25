@@ -6,7 +6,13 @@ from subprocess import TimeoutExpired
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp.drivers.solvers import Z3Solver
-from claasp.representations.constraints.sat.boomerang import ARXBoomerangTrail, BoomerangSATModel
+from claasp.representations.constraints.sat.boomerang import (
+    ARXBoomerangTrail,
+    BoomerangSATModel,
+    SBoxBoomerangSATModel,
+    SBoxBoomerangTrail,
+    has_sbox_switch_layer,
+)
 
 
 class BoomerangSearchStatus(str, Enum):
@@ -51,7 +57,7 @@ class BoomerangSearchResult(_PlotMixin):
     """
 
     status: BoomerangSearchStatus
-    trail: ARXBoomerangTrail | None = None
+    trail: ARXBoomerangTrail | SBoxBoomerangTrail | None = None
     is_optimal: bool = False
     diagnostic: str | None = None
 
@@ -75,14 +81,20 @@ def _search_status(status):
 
 
 class BoomerangAnalysis:
-    """Find checked upper/lower ARX characteristics with a large middle switch.
+    """Find checked upper/lower characteristics joined by a one-layer switch.
+
+    A switch layer of modular additions uses the restricted ARX large-switch
+    model (``BoomerangSATModel``). A full-state layer of bijective S-boxes
+    uses exact local BCT entries (``SBoxBoomerangSATModel``).
 
     EXAMPLES::
 
-        >>> from claasp.primitives import ToySpeck
+        >>> from claasp.primitives import ToySPN1, ToySpeck
         >>> analysis = BoomerangAnalysis(ToySpeck(3), switch_round=1)
         >>> analysis.model().switches
         ('modular_add_1_1',)
+        >>> BoomerangAnalysis(ToySPN1(number_of_rounds=2), switch_round=1).model().switches
+        ('round_1_sbox_0', 'round_1_sbox_1')
     """
 
     def __init__(
@@ -96,7 +108,12 @@ class BoomerangAnalysis:
 
     def model(self, *, input_difference=None, output_difference=None):
         """Build the restricted model without starting a solver."""
-        return BoomerangSATModel(
+        model_type = (
+            SBoxBoomerangSATModel
+            if has_sbox_switch_layer(self.primitive, self.switch_round, self.components)
+            else BoomerangSATModel
+        )
+        return model_type(
             self.primitive,
             switch_round=self.switch_round,
             components=self.components,
