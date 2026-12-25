@@ -2,11 +2,19 @@
 
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from subprocess import TimeoutExpired
 
 from claasp._result_presentation import ImpossiblePlotMixin as _ImpossiblePlotMixin
 from claasp._result_presentation import ImpossibleTerminalMixin as _ImpossibleTerminalMixin
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.representations.constraints.sat._optimization import (
+    BINARY,
+    FROM_ABOVE,
+    FROM_BELOW,
+    INCONCLUSIVE,
+    minimize_integer,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -402,6 +410,8 @@ def find_optimal_xor_differential_linear_trail(
     output_mask=None,
     solver=None,
     log_file=None,
+    strategy=BINARY,
+    timeout_seconds=None,
 ) -> XorDifferentialLinearSearchResult:
     """Optimize all valid partitions using exact integer probability products.
 
@@ -409,6 +419,13 @@ def find_optimal_xor_differential_linear_trail(
     Default execution uses the optional Kissat executable. No sampled or
     ``log_file`` appends exact probability-bound queries as JSON lines. No
     whole-primitive correlation is inferred from the characteristic score.
+
+    ``strategy`` is ``"binary"`` (bisect the score of each partition) or
+    ``"from_above"`` (find one characteristic, then ask for a strictly
+    better score until UNSAT), as in ``TrailSearchStrategy``; ``"from_below"``
+    is rejected because scores are not integral weights. ``timeout_seconds``
+    cuts off each query of the default solver: the first cut-off ends the
+    search with the best characteristic found and ``complete=False``.
 
     Requires Kissat; these examples run in its integration job. The score is
     P_D * C_L**2 for this characteristic model, not a measured whole-primitive
@@ -425,12 +442,23 @@ def find_optimal_xor_differential_linear_trail(
     from claasp.representations.constraints.sat import (
         WordDeterministicXorDifferentialLinearSATModel,
     )
-    from claasp.representations.constraints.smt._probability_encoding import (
-        _comparison_clauses,
-        _probability,
-    )
 
+    order = getattr(strategy, "value", strategy)
+    if order == FROM_BELOW:
+        raise NotImplementedError(
+            "the from_below strategy requires integral weights; use binary or from_above"
+        )
+    if order not in (BINARY, FROM_ABOVE):
+        raise ValueError(
+            f"unsupported trail-search strategy {strategy!r}; choose binary or from_above"
+        )
+    if solver is not None and timeout_seconds is not None:
+        raise ValueError(
+            "timeout_seconds configures the default solver; set the cut-off on the supplied solver"
+        )
     log = _SearchLog(log_file, primitive.family_name, "xor_differential_linear")
+    if order != BINARY:
+        log.context["strategy"] = order
     count = len(primitive.graph.rounds)
     for value in (prefix_rounds, middle_rounds):
         if value is not None and (type(value) is not int or value <= 0):
@@ -444,7 +472,8 @@ def find_optimal_xor_differential_linear_trail(
     )
     if not partitions:
         raise ValueError("the selected partition needs nonempty prefix, middle and suffix")
-    solver = KissatSolver() if solver is None else solver
+    solver = KissatSolver(timeout_seconds=timeout_seconds) if solver is None else solver
+    maximize = _bisect_score if order == BINARY else _ascend_score
     best, best_partition, best_score, attempted = None, None, None, []
     for prefix, middle, suffix in partitions:
         attempted.append((prefix, middle, suffix))
@@ -458,52 +487,102 @@ def find_optimal_xor_differential_linear_trail(
             input_difference=input_difference,
             output_mask=output_mask,
         )
-        formula, bits, denominator = _objective_formula(model)
-        lower, upper, witness = 0, denominator, None
-        while lower < upper:
-            threshold = (lower + upper + 1) // 2
-            extra: list[tuple[int, ...]] = []
-            for clause in _comparison_clauses(bits, threshold):
-                extra.extend((clause,) if clause else ((1,), (-1,)))
-            query = replace(
-                formula,
-                clauses=formula.clauses + tuple(extra),
-                provenance=formula.provenance + ("composed_probability_bound",) * len(extra),
-            )
-            run = solver.solve(query)
-            log.record(threshold, run, objective="probability_numerator_at_least")
-            if run.status is SatStatus.UNSATISFIABLE:
-                upper = threshold - 1
-                continue
-            if run.status is not SatStatus.SATISFIABLE:
-                return XorDifferentialLinearSearchResult(
-                    best, best_partition, best_score, tuple(attempted), False
-                )
-            if run.assignment is None or not query.is_satisfied(run.assignment):
-                raise RuntimeError("invalid composed optimization witness")
-            trail = model.decode_trail(run.assignment)
-            score = _probability(trail.differential.steps) * _probability(trail.linear.steps) ** 2
-            product = score * denominator
-            encoded = sum(
-                (
-                    int(bit)
-                    if isinstance(bit, bool)
-                    else int(bool(run.assignment[formula.variables[abs(bit) - 1]]) == (bit > 0))
-                )
-                << index
-                for index, bit in enumerate(bits)
-            )
-            if (
-                product.denominator != 1
-                or encoded != product.numerator
-                or not threshold <= encoded <= upper
-            ):
-                raise RuntimeError("composed objective disagrees with exact transition products")
-            lower, witness = encoded, trail
+        queries = _ScoreQueries(solver, model, log)
+        lower, witness, finished = maximize(queries.solve, queries.denominator)
         if witness is not None:
-            score = Fraction(lower, denominator)
+            score = Fraction(lower, queries.denominator)
             if best_score is None or score > best_score:
                 best, best_partition, best_score = witness, (prefix, middle, suffix), score
+        if not finished:
+            return XorDifferentialLinearSearchResult(
+                best, best_partition, best_score, tuple(attempted), False
+            )
     return XorDifferentialLinearSearchResult(
         best, best_partition, best_score, tuple(attempted), True
     )
+
+
+class _ScoreQueries:
+    """Checked score-at-least queries on one differential-linear partition."""
+
+    def __init__(self, solver, model, log):
+        self.solver, self.model, self.log = solver, model, log
+        self.formula, self.bits, self.denominator = _objective_formula(model)
+
+    def solve(self, threshold):
+        from claasp.representations.constraints.smt._probability_encoding import (
+            _comparison_clauses,
+            _probability,
+        )
+
+        extra: list[tuple[int, ...]] = []
+        for clause in _comparison_clauses(self.bits, threshold):
+            extra.extend((clause,) if clause else ((1,), (-1,)))
+        query = replace(
+            self.formula,
+            clauses=self.formula.clauses + tuple(extra),
+            provenance=self.formula.provenance + ("composed_probability_bound",) * len(extra),
+        )
+        try:
+            run = self.solver.solve(query)
+        except (TimeoutExpired, TimeoutError) as error:
+            self.log.record_cut_off(
+                threshold, getattr(error, "timeout", None), objective=_SCORE_OBJECTIVE
+            )
+            return INCONCLUSIVE
+        self.log.record(threshold, run, objective=_SCORE_OBJECTIVE)
+        if run.status is SatStatus.UNSATISFIABLE:
+            return None
+        if run.status is not SatStatus.SATISFIABLE:
+            return INCONCLUSIVE
+        if run.assignment is None or not query.is_satisfied(run.assignment):
+            raise RuntimeError("invalid composed optimization witness")
+        trail = self.model.decode_trail(run.assignment)
+        score = _probability(trail.differential.steps) * _probability(trail.linear.steps) ** 2
+        product = score * self.denominator
+        encoded = sum(
+            (
+                int(bit)
+                if isinstance(bit, bool)
+                else int(bool(run.assignment[self.formula.variables[abs(bit) - 1]]) == (bit > 0))
+            )
+            << index
+            for index, bit in enumerate(self.bits)
+        )
+        if product.denominator != 1 or encoded != product.numerator or encoded < threshold:
+            raise RuntimeError("composed objective disagrees with exact transition products")
+        return encoded, trail
+
+
+_SCORE_OBJECTIVE = "probability_numerator_at_least"
+
+
+def _bisect_score(solve, denominator):
+    lower, upper, witness = 0, denominator, None
+    while lower < upper:
+        threshold = (lower + upper + 1) // 2
+        found = solve(threshold)
+        if found is INCONCLUSIVE:
+            return lower, witness, False
+        if found is None:
+            upper = threshold - 1
+            continue
+        if found[0] > upper:
+            raise RuntimeError("composed objective disagrees with exact transition products")
+        lower, witness = found
+    return lower, witness, True
+
+
+def _ascend_score(solve, denominator):
+    # A score numerator n is the integral weight denominator - n: ascending
+    # scores is a descent from above in that weight.
+    def at_most(bound):
+        found = solve(1 if bound is None else denominator - bound)
+        if found is None or found is INCONCLUSIVE:
+            return found
+        return denominator - found[0], found[1]
+
+    outcome = minimize_integer(at_most, FROM_ABOVE, ceiling=denominator)
+    if outcome.weight is None:
+        return 0, None, not outcome.cut_off
+    return denominator - outcome.weight, outcome.witness, not outcome.cut_off

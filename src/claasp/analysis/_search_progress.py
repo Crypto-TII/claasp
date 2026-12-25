@@ -12,7 +12,7 @@ class _SearchLog:
         self.attempt = 0
         self.observations = []
 
-    def record(self, bound, result, *, objective="weight_at_most"):
+    def record(self, bound, result, *, objective="weight_at_most", weight=None):
         if self.path is None:
             return
         self.attempt += 1
@@ -25,6 +25,8 @@ class _SearchLog:
             "status": status,
             "runtime_seconds": result.runtime_seconds,
         }
+        if weight is not None:
+            record["weight"] = weight
         # Only UNSAT on a weight-at-most query proves a strict weight bound.
         if objective == "weight_at_most" and bound is not None and status == "unsatisfiable":
             record["proved_minimum_weight"] = bound + 1
@@ -37,5 +39,46 @@ class _SearchLog:
                 )
                 record["estimate_is_proof"] = False
             self.observations.append((bound, result.runtime_seconds))
+        self._write(record)
+
+    def record_cut_off(self, bound, timeout_seconds, *, objective="weight_at_most"):
+        """Log a query that a per-query time cut-off stopped without an answer."""
+        if self.path is None:
+            return
+        self.attempt += 1
+        self._write(
+            {
+                **self.context,
+                "attempt": self.attempt,
+                "objective": objective,
+                "bound": bound,
+                "status": "cut_off",
+                "runtime_seconds": timeout_seconds,
+            }
+        )
+
+    def conclude(self, outcome):
+        """Log why a weight minimization ended and the best weight it found."""
+        if self.path is None:
+            return
+        if outcome.cut_off:
+            reason = "cut_off"
+        elif outcome.proved:
+            reason = "proved_optimal"
+        else:
+            reason = "target_weight_reached"
+        self._write(
+            {
+                **self.context,
+                "event": "conclusion",
+                "reason": reason,
+                "weight": outcome.weight,
+                "proved_minimum_weight": outcome.lower,
+            }
+        )
+
+    def _write(self, record):
+        if self.path is None:
+            return
         with self.path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, sort_keys=True) + "\n")
