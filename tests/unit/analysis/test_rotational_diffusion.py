@@ -152,6 +152,11 @@ def test_candidate_direction_must_be_preserved():
         ({"seed": 1.5}, "seed"),
         ({"significance_level": 1.0}, "significance_level"),
         ({"significance_level": float("nan")}, "significance_level"),
+        ({"significance_level": float("inf")}, "significance_level"),
+        ({"significance_level": 0}, "significance_level"),
+        ({"significance_level": -0.5}, "significance_level"),
+        ({"significance_level": True}, "significance_level"),
+        ({"significance_level": False}, "significance_level"),
     ],
 )
 def test_invalid_arguments_are_rejected(options, match):

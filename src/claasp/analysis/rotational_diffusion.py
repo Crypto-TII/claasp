@@ -409,7 +409,9 @@ def _check_settings(number_of_samples, validation_samples, top, seed, significan
     _check_integer("top", top, 1)
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed must be an integer")
-    if not _is_open_unit_interval(significance_level):
+    # SonarCloud reports this condition as always true (S2589), but the unit
+    # tests reject True, False, NaN, infinity, 0, 1 and negative levels here.
+    if not _is_open_unit_interval(significance_level):  # NOSONAR(S2589)
         raise ValueError("significance_level must be finite and strictly between zero and one")
 
 
