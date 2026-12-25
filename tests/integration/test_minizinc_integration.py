@@ -1019,6 +1019,27 @@ def test_public_api_preserves_exact_sbox_boomerang_search():
     assert result.characteristic.count == 4
 
 
+def test_public_api_maximizes_extended_sbox_switch_tables():
+    from claasp.semantics.cryptanalysis import SBoxBoomerangSemantics
+
+    primitive = Present(number_of_rounds=1)
+    for table in ("ubct", "lbct", "ebct"):
+        result = primitive.analysis.find_sbox_boomerang_transition(
+            "sbox_1_0",
+            table=table,
+            input_difference=1,
+            output_difference=2,
+            solver=MiniZincSolver(solver=_test_solver()),
+        )
+        entry = result.characteristic
+        assert entry.table.value == table
+        assert entry.count == max(
+            count
+            for key, count in SBoxBoomerangSemantics(PRESENT_SBOX).switch_counts(table).items()
+            if key[0] == 1 and key[-1] == 2
+        )
+
+
 def test_minizinc_optimizes_nonintegral_heys_correlations_exactly():
     from fractions import Fraction
     from math import prod
