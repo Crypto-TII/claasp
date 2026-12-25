@@ -463,6 +463,17 @@ active transitions require an explicit finite ``maximum_active`` bound.
 .. automodule:: claasp.drivers.solvers.minizinc
    :members:
 
+Truncated differential-linear table
+-----------------------------------
+
+``WordTruncatedXorDifferentialLinearCPModel`` is a native MiniZinc model for
+ARX Word graphs: a probabilistic-truncated prefix, one layer of modular
+additions checked with their truncated differential-linear table, and an
+XOR-linear suffix with the exact modular-addition correlation constraints.
+``decode_trail`` rechecks every part in Python and returns a
+``TruncatedXorDifferentialLinearTrail``. The user guide's advanced
+differential-linear page describes the search formulation.
+
 Published SPECK32/64 differential–linear formulation
 ----------------------------------------------------
 

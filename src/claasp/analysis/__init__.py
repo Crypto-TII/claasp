@@ -82,6 +82,8 @@ from claasp.analysis.composed import (
 from claasp.analysis.composed_search import (
     ImpossibleCandidate,
     ImpossibleSearchResult,
+    TruncatedXorDifferentialLinearSearchResult,
+    XorDifferentialLinearFormulation,
     XorDifferentialLinearSearchResult,
     find_optimal_xor_differential_linear_trail,
     search_impossible_differentials,
@@ -382,6 +384,8 @@ __all__ = [
     "verify_impossible_differential",
     "verify_zero_correlation_linear_hull",
     "XorDifferentialLinearSearchResult",
+    "TruncatedXorDifferentialLinearSearchResult",
+    "XorDifferentialLinearFormulation",
     "search_impossible_differentials",
     "find_optimal_xor_differential_linear_trail",
     "AnalysisProblem",
