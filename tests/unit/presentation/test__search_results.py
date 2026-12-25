@@ -36,7 +36,7 @@ from claasp.representations.constraints.cp.trails import (
     SBoxBoomerangTrailResult,
 )
 from claasp.representations.constraints.milp.trails import WordwiseActivityResult
-from claasp.representations.constraints.sat.boomerang import ARXBoomerangTrail
+from claasp.representations.constraints.sat.boomerang import ARXBoomerangTrail, SBoxBoomerangTrail
 from claasp.representations.constraints.sat.partitioned_differential import (
     PartitionedDifferentialTrail,
 )
@@ -70,6 +70,7 @@ from claasp.semantics.cryptanalysis import (
     ImpossiblePropagationBoundary,
     ProbabilisticTruncatedModularAddTransition,
     ProbabilisticTruncatedTrail,
+    SBoxBoomerangSemantics,
     Trail,
     TrailKind,
     TrailStep,
@@ -187,6 +188,12 @@ def _fixtures():
         "minimax": MinimaxDifferentialResult("satisfiable", partitioned, True),
         "partitioned": partitioned,
         "boomerang": boomerang,
+        "sbox_switch_boomerang": SBoxBoomerangTrail(
+            differential,
+            differential,
+            (("sbox_1", SBoxBoomerangSemantics((0, 2, 3, 1)).connectivity(1, 2)),),
+            4,
+        ),
         "boomerang_search": BoomerangSearchResult(
             BoomerangSearchStatus.SATISFIABLE, boomerang, True
         ),

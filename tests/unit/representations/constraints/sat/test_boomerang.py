@@ -105,3 +105,51 @@ def test_outer_search_windows_are_explicit_and_serialized():
     ).model()
     formula = model.cnf_formula()
     assert any("n_window" in label for label in formula.provenance)
+
+
+def test_sbox_switch_layer_covers_the_state_and_excludes_zero_bct_entries():
+    from claasp.primitives import ToySPN1
+    from claasp.representations.constraints.sat.boomerang import SBoxBoomerangSATModel
+    from claasp.semantics.cryptanalysis import SBoxBoomerangSemantics
+
+    primitive = ToySPN1(number_of_rounds=2)
+    model = SBoxBoomerangSATModel(primitive, components=("round_1_sbox_0", "round_1_sbox_1"))
+    formula = model.cnf_formula(maximum_weight=3)
+    zero = sum(
+        1
+        for upper in range(8)
+        for lower in range(8)
+        if (upper, lower) not in SBoxBoomerangSemantics(model._semantics[0].table).switch_counts()
+    )
+    assert formula.provenance.count("bct_round_1_sbox_0") == zero
+    assert "nonzero_boomerang_output" in formula.provenance
+    all_false = dict.fromkeys(formula.variables, False)
+    with pytest.raises(ValueError, match="invalid boomerang SAT witness"):
+        model.decode(all_false)
+
+
+def test_sbox_switch_layer_rejects_unsupported_selections():
+    from claasp.primitives import ToySPN1
+    from claasp.representations.constraints.sat.boomerang import (
+        SBoxBoomerangSATModel,
+        has_sbox_switch_layer,
+    )
+
+    primitive = ToySPN1(number_of_rounds=2)
+    with pytest.raises(ValueError, match="not both"):
+        SBoxBoomerangSATModel(primitive, switch_round=1, components="round_1_sbox_0")
+    with pytest.raises(ValueError, match="zero-based round"):
+        SBoxBoomerangSATModel(primitive, switch_round=2)
+    with pytest.raises(ValueError, match="distinct S-box"):
+        SBoxBoomerangSATModel(primitive, components=("missing",))
+    with pytest.raises(NotImplementedError, match="bit-vector S-boxes"):
+        SBoxBoomerangSATModel(primitive, components=("round_1_key_add",))
+    with pytest.raises(NotImplementedError, match="full-state layer"):
+        SBoxBoomerangSATModel(primitive, components="round_1_sbox_0")
+    model = SBoxBoomerangSATModel(primitive, switch_round=1)
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        model.cnf_formula(maximum_weight=-1)
+    assert has_sbox_switch_layer(primitive, components="round_1_sbox_0")
+    assert not has_sbox_switch_layer(primitive, components="round_1_key_add")
+    assert not has_sbox_switch_layer(primitive, switch_round=5)
+    assert has_sbox_switch_layer(primitive)
