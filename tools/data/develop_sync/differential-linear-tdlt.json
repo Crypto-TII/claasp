@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+  "develop_prs": [795],
+  "records": [
+    {
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/usefulfunctions.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "The TDLT modular-addition predicate is generated from a carry-pair table derived in Python, with a residue prime whose products fit the 32-bit range of Gecode and Chuffed; TruncatedDifferentialLinearModularAddTransition.signed_sum computes the same entry exactly.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "src/claasp/representations/constraints/cp/truncated_differential_linear.py"
+    },
+    {
+      "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_differential_linear_model.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "find_optimal_xor_differential_linear_trail(formulation='truncated_differential_linear_table') minimizes a probabilistic-truncated prefix, a TDLT modular-addition middle and an XOR-linear suffix with MiniZinc; the partition is derived from prefix_rounds instead of component lists, and mask reads of prefix wires, nonzero middle and output masks and the weight differential + 2 * linear follow the develop model.",
+      "evidence": [
+        "tests/unit/analysis/test_composed_search.py",
+        "tests/unit/representations/constraints/cp/test_truncated_differential_linear.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "v5_destination": "src/claasp/analysis/composed_search.py"
+    },
+    {
+      "path": "claasp/components/intermediate_output_component.py",
+      "develop_pr": 795,
+      "disposition": "not-applicable",
+      "replacement_contract": "v5 graphs have no intermediate-output components; round boundaries are bindings resolved by selection_bit_sources, so the TDLT model needs no pass-through constraint for them.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "src/claasp/representations/constraints/cp/truncated_differential_linear.py"
+    },
+    {
+      "path": "claasp/components/modular_component.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "WordTruncatedXorDifferentialLinearCPModel emits the TDLT constraint for each middle ModularAdd, the probabilistic-truncated relation in the prefix and the exact linear correlation constraints in the suffix, and decode_trail rechecks each of them in Python.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "src/claasp/representations/constraints/cp/truncated_differential_linear.py"
+    },
+    {
+      "path": "claasp/components/rotate_component.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "Rotations are wiring in the prefix and suffix; the develop no-leak rule (no mask on an unknown difference) is applied once at every prefix wire read by a suffix mask instead of per middle rotation.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "src/claasp/representations/constraints/cp/truncated_differential_linear.py"
+    },
+    {
+      "path": "claasp/components/xor_component.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "XORs propagate truncated differences in the prefix and copy masks in the suffix, with the same no-leak rule at the prefix/suffix boundary; the develop string-constant refactor has no v5 counterpart.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "src/claasp/representations/constraints/cp/truncated_differential_linear.py"
+    },
+    {
+      "path": "docs/references.rst",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "The user guide and the model docstring cite the TDLT paper (IACR ePrint 2026/3319) inline, since the v5 guides have no bibliography page.",
+      "evidence": ["docs/advanced_differential_linear.rst"],
+      "v5_destination": "docs/advanced_differential_linear.rst"
+    },
+    {
+      "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_differential_linear_model_test.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "TDLT entries are checked against exhaustive fillings, decoding against tampered assignments, and the search on small ToySpeck instances with MiniZinc. The Speck48/96, Chaskey and SipHash paper trails pin every round state of develop's component partition; v5 derives a different partition and its unpinned searches do not finish within test budgets, so they are not reproduced.",
+      "evidence": [
+        "tests/unit/representations/constraints/cp/test_truncated_differential_linear.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "v5_destination": "tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"
+    },
+    {
+      "path": "tests/unit/components/intermediate_output_component_test.py",
+      "develop_pr": 795,
+      "disposition": "not-applicable",
+      "replacement_contract": "v5 has no intermediate-output component to test; round-boundary wiring is covered by the decoded-trail checks.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"
+    },
+    {
+      "path": "tests/unit/components/rotate_component_test.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "Rotation wiring and the no-leak rule are exercised through the decoded ToySpeck trail and its tampered variants.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"
+    },
+    {
+      "path": "tests/unit/components/xor_component_test.py",
+      "develop_pr": 795,
+      "disposition": "ported",
+      "replacement_contract": "Truncated XOR propagation and suffix mask branching are exercised through the decoded ToySpeck trail and its tampered variants.",
+      "evidence": ["tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"],
+      "v5_destination": "tests/unit/representations/constraints/cp/test_truncated_differential_linear.py"
+    }
+  ]
+}

@@ -1582,6 +1582,7 @@ class Analysis:
         output_mask=None,
         solver=None,
         log_file=None,
+        formulation="deterministic_truncated",
         strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
         timeout_seconds=None,
     ):
@@ -1595,6 +1596,16 @@ class Analysis:
         Requires Kissat; the integration job executes the examples below.
         The rational score P_D * C_L**2 is relative to the declared model,
         not an empirical whole-primitive correlation.
+
+        ``formulation="truncated_differential_linear_table"`` selects the
+        TDLT model (IACR ePrint 2026/3319): a probabilistic-truncated prefix of
+        ``prefix_rounds`` rounds, the first modular-addition layer of the next
+        round as middle, and an XOR-linear suffix. It requires MiniZinc
+        (default ``MiniZincSolver()``), rejects ``middle_rounds`` and
+        ``strategy`` (MiniZinc minimizes directly), passes ``timeout_seconds``
+        to the default MiniZinc solver, and returns a
+        ``TruncatedXorDifferentialLinearSearchResult`` whose weight is
+        ``differential + 2 * linear`` in bits.
 
         EXAMPLES::
 
@@ -1613,6 +1624,7 @@ class Analysis:
             output_mask=output_mask,
             solver=solver,
             log_file=log_file,
+            formulation=formulation,
             strategy=strategy,
             timeout_seconds=timeout_seconds,
         )
