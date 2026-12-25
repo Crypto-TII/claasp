@@ -1527,18 +1527,24 @@ class Analysis:
         maximum_weight=None,
         solver=None,
     ):
-        """Find one checked trail in the restricted ARX boomerang model.
+        """Find one checked trail joined by a one-layer boomerang switch.
 
-        Only the supported large-switch subset of modular-addition ARX
-        boomerangs is modeled. Weight is the sum of upper and lower trail
-        weights, excluding the middle switch; optimality is restricted to
-        this model. The default solver requires the ``z3`` executable.
+        A switch layer of modular additions uses the supported large-switch
+        subset of ARX boomerangs. A full-state layer of bijective S-boxes uses
+        exact local BCT entries; its trail also reports ``switch_weight`` and
+        ``total_weight = 2 * outer_weight + switch_weight``. The searched
+        weight is the sum of upper and lower trail weights, excluding the
+        middle switch; optimality is restricted to this model. The default
+        solver requires the ``z3`` executable.
 
         EXAMPLES::
 
-            >>> from claasp.primitives import ToySpeck
+            >>> from claasp.primitives import ToySPN1, ToySpeck
             >>> result = ToySpeck(3).analysis.find_one_boomerang_trail(switch_round=1)
             >>> result.trail is not None
+            True
+            >>> spn = ToySPN1(number_of_rounds=2).analysis.find_one_boomerang_trail(switch_round=1)
+            >>> all(entry.is_possible for _, entry in spn.trail.switches)
             True
         """
         from claasp.analysis.boomerang_search import BoomerangAnalysis
@@ -1568,19 +1574,24 @@ class Analysis:
         maximum_weight=None,
         solver=None,
     ):
-        """Minimize the outer trail weight in the restricted ARX boomerang model.
+        """Minimize the outer trail weight around a one-layer boomerang switch.
 
-        Only the supported large-switch subset of modular-addition ARX
-        boomerangs is modeled. Weight is the sum of upper and lower trail
-        weights, excluding the middle switch; optimality is restricted to
-        this model. The default solver requires the ``z3`` executable.
+        Modular-addition switch layers use the supported large-switch subset
+        of ARX boomerangs; full-state S-box layers use exact local BCT
+        entries. Weight is the sum of upper and lower trail weights,
+        excluding the middle switch; optimality is restricted to this model.
+        The default solver requires the ``z3`` executable.
 
         EXAMPLES::
 
-            >>> from claasp.primitives import ToySpeck
+            >>> from claasp.primitives import ToySPN1, ToySpeck
             >>> result = ToySpeck(3).analysis.find_lowest_weight_boomerang_trail(switch_round=1)
             >>> result.trail is not None
             True
+            >>> spn = ToySPN1(number_of_rounds=2).analysis.find_lowest_weight_boomerang_trail(
+            ...     switch_round=1)
+            >>> (spn.is_optimal, spn.trail.outer_weight, spn.trail.total_weight)
+            (True, 2.0, 4.0)
         """
         from claasp.analysis.boomerang_search import BoomerangAnalysis
 
@@ -1597,12 +1608,50 @@ class Analysis:
             solver=solver,
         )
 
-    def find_sbox_boomerang_transition(self, component, **options):
-        """Optimize or check an exact S-box boomerang-connectivity entry."""
+    def find_sbox_boomerang_transition(
+        self,
+        component,
+        *,
+        table="bct",
+        input_difference=None,
+        output_difference=None,
+        upper_output_difference=None,
+        lower_input_difference=None,
+        solver=None,
+    ):
+        """Optimize or check an exact S-box BCT, UBCT, LBCT or EBCT entry.
+
+        ``table`` selects the local switch table; the extended tables also
+        retain the upper output and/or lower input difference of the middle
+        S-box. The default solver requires the ``minizinc`` executable. See
+        :func:`claasp.analysis.find_sbox_boomerang_transition`.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Present
+            >>> from claasp.drivers.solvers import CPResult, CPStatus
+            >>> class TableSolver:
+            ...     def solve(self, model):
+            ...         values = {"input_difference": 1, "output_difference": 2, "quartet_count": 4}
+            ...         return CPResult(CPStatus.SATISFIED, values, 0.0, "table", "", "")
+            >>> result = Present(number_of_rounds=1).analysis.find_sbox_boomerang_transition(
+            ...     "sbox_1_0", input_difference=1, output_difference=2, solver=TableSolver())
+            >>> result.characteristic.weight
+            2.0
+        """
 
         from claasp.analysis.advanced_trails import find_sbox_boomerang_transition
 
-        return find_sbox_boomerang_transition(self.primitive, component, **options)
+        return find_sbox_boomerang_transition(
+            self.primitive,
+            component,
+            table=table,
+            input_difference=input_difference,
+            output_difference=output_difference,
+            upper_output_difference=upper_output_difference,
+            lower_input_difference=lower_input_difference,
+            solver=solver,
+        )
 
     def component(self, kind: str, *, index: int | None = None, bit_size: int | None = None):
         """Select one semantic group by operation name without computing properties.
