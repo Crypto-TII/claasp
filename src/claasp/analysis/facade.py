@@ -748,9 +748,10 @@ class Analysis:
             timeout_seconds=timeout_seconds,
         )
 
-    # The public v5 facade keeps flat keyword options, so only S107 is waived here.
-    def find_optimal_trail(  # NOSONAR(S107)
-        self,
+    # The public v5 facade keeps flat keyword options, so only S107 is waived
+    # here, on the line where SonarCloud reports the parameter list.
+    def find_optimal_trail(
+        self,  # NOSONAR(S107)
         kind: TrailKind | str = TrailKind.XOR_DIFFERENTIAL,
         *,
         backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
