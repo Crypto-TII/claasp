@@ -19,6 +19,7 @@ REPOSITORY = ROOT
 MANIFEST = ROOT / "tools" / "baselines" / "documentation_quality.json"
 PUBLIC_API = ROOT / "tools" / "baselines" / "public_api.json"
 TYPING = ROOT / "tools" / "baselines" / "typing.json"
+DERIVED_SECTIONS = frozenset({"documentation", "typing"})
 EXPECTED_SCOPE = ["src/claasp", "tests", "tools", "docs/conf.py"]
 EXPECTED_TYPING_BOUNDARIES = [
     "matplotlib",
@@ -56,6 +57,29 @@ def _load_tool(name: str):
     return module
 
 
+def derived_counts() -> dict[str, dict[str, int]]:
+    """Return the documentation and typing counts computed from their baselines.
+
+    The counts are a pure function of ``public_api.json``, ``typing.json`` and
+    the exported module list, so they are reported here rather than copied
+    into the manifest, where every API change would edit the same line.
+    """
+
+    public_api = json.loads(PUBLIC_API.read_text(encoding="utf-8"))
+    typing = json.loads(TYPING.read_text(encoding="utf-8"))
+    return {
+        "documentation": {
+            "example_exceptions": len(public_api["example_exceptions"]),
+            "public_api_entries": len(public_api["entries"]),
+            "public_modules": len(_load_tool("public_api_closure").public_modules()),
+        },
+        "typing": {
+            "diagnostics": typing["diagnostic_count"],
+            "inline_suppressions": len(typing["inline_suppression_exceptions"]),
+        },
+    }
+
+
 def validate_manifest(manifest: dict[str, object]) -> list[str]:
     """Return deterministic closure violations for one manifest value."""
 
@@ -75,23 +99,12 @@ def validate_manifest(manifest: dict[str, object]) -> list[str]:
             if not isinstance(item, str) or not (ROOT / item).resolve().exists():
                 errors.append(f"missing evidence path: {item!r}")
 
+    stored = sorted(DERIVED_SECTIONS & manifest.keys())
+    if stored:
+        errors.append(
+            f"counts are derived from the API and typing baselines; remove {', '.join(stored)}"
+        )
     public_api = json.loads(PUBLIC_API.read_text(encoding="utf-8"))
-    documentation = manifest.get("documentation")
-    expected_documentation = {
-        "example_exceptions": len(public_api["example_exceptions"]),
-        "public_api_entries": len(public_api["entries"]),
-        "public_modules": len(_load_tool("public_api_closure").public_modules()),
-    }
-    if documentation != expected_documentation:
-        errors.append("documentation counts are stale")
-
-    typing = json.loads(TYPING.read_text(encoding="utf-8"))
-    expected_typing = {
-        "diagnostics": typing["diagnostic_count"],
-        "inline_suppressions": len(typing["inline_suppression_exceptions"]),
-    }
-    if manifest.get("typing") != expected_typing:
-        errors.append("typing counts are stale")
 
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     extras = pyproject["project"]["optional-dependencies"]
@@ -149,8 +162,9 @@ def main(argv: list[str] | None = None) -> int:
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    documentation = manifest["documentation"]
-    typing = manifest["typing"]
+    counts = derived_counts()
+    documentation = counts["documentation"]
+    typing = counts["typing"]
     print(
         "documentation quality closure passes: "
         f"{documentation['public_api_entries']} API entries, "
