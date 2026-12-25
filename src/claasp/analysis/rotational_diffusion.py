@@ -410,7 +410,7 @@ def _check_settings(number_of_samples, validation_samples, top, seed, significan
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed must be an integer")
     # The chained comparison is false for NaN, both infinities, True and False.
-    if not 0 < significance_level < 1:
+    if not (0 < significance_level < 1):
         raise ValueError("significance_level must be finite and strictly between zero and one")
 
 
