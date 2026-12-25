@@ -73,6 +73,10 @@ data are explicit non-source artifacts rather than silent per-tool exclusions.
 The committed public-API and typing baselines make changes reviewable. The
 closure gates reject missing documentation, new typing diagnostics, duplicate
 entries, and stale baseline records rather than relying on broad exclusions.
+The documentation-quality manifest records only reviewed policy (scope,
+pinned versions and evidence); the API, module, example-exception and typing
+counts that ``documentation_quality_closure.py --check`` prints are derived
+from those baselines on each run, so they never need a hand edit.
 
 The dependency-free core-import boundary remains unchanged: quality and
 documentation collection must not import Sage, NumPy, pandas, Matplotlib,
