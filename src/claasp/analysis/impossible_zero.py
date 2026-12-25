@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from itertools import product
 from typing import TYPE_CHECKING, TextIO
 
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 
 if TYPE_CHECKING:
     from claasp.drivers.renderers.presentation import FigureArtifact
@@ -280,7 +280,7 @@ class _EndpointOracle:
         if run.status is SatStatus.UNSATISFIABLE:
             return self.record(source, target, True)
         if run.status is not SatStatus.SATISFIABLE:
-            raise RuntimeError("endpoint proof requires a completed SAT or UNSAT result")
+            raise SolverInconclusiveError("endpoint proof requires a completed SAT or UNSAT result")
         if run.assignment is None or not formula.is_satisfied(run.assignment):
             raise RuntimeError("solver returned an invalid endpoint witness")
         counterexample = self.model.decode_characteristic(run.assignment)
@@ -297,7 +297,7 @@ class _EndpointOracle:
         if status is SatStatus.UNSATISFIABLE:
             return True
         if status is not SatStatus.SATISFIABLE:
-            raise RuntimeError("endpoint proof requires a completed SAT or UNSAT result")
+            raise SolverInconclusiveError("endpoint proof requires a completed SAT or UNSAT result")
         return False
 
     def record(self, source, target, verified, counterexample=None):
@@ -419,16 +419,22 @@ def _find_pairs(
     oracle = _EndpointOracle(selected, active_input, rounds=rounds, linear=linear)
     with ExitStack() as stack:
         decide = _pair_decider(oracle, solver, stack)
-        proofs = []
-        examined = 0
-        for source, target in pairs:
-            examined += 1
-            if decide(source, target):
-                proofs.append(oracle.record(source, target, True))
-                if limit is not None and len(proofs) >= limit:
-                    complete = examined == count
-                    reason = "exhausted" if complete else "result limit"
-                    return EndpointSearchResult(tuple(proofs), examined, complete, reason)
+        return _sweep_pairs(oracle, decide, pairs, count, limit)
+
+
+def _sweep_pairs(oracle, decide, pairs, count, limit):
+    """Record the proved pairs in order, stopping once ``limit`` proofs are found."""
+    proofs = []
+    examined = 0
+    for source, target in pairs:
+        examined += 1
+        if not decide(source, target):
+            continue
+        proofs.append(oracle.record(source, target, True))
+        if limit is not None and len(proofs) >= limit:
+            complete = examined == count
+            reason = "exhausted" if complete else "result limit"
+            return EndpointSearchResult(tuple(proofs), examined, complete, reason)
     return EndpointSearchResult(tuple(proofs), examined, True, "exhausted")
 
 
@@ -897,7 +903,7 @@ def _linear_mask_supported(primitive, masks, output_mask, solver):
     )
     status = solver.solve(model.cnf_formula()).status
     if status not in (SatStatus.SATISFIABLE, SatStatus.UNSATISFIABLE):
-        raise RuntimeError("linear frontier search requires completed SAT queries")
+        raise SolverInconclusiveError("linear frontier search requires completed SAT queries")
     return status is SatStatus.SATISFIABLE
 
 

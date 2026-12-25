@@ -1,5 +1,6 @@
 import os
 import time
+from pathlib import Path
 
 from claasp.drivers.solvers.progress import (
     _CplexProgressParser,
@@ -171,3 +172,13 @@ def test_gurobi_improving_solutions_are_read_when_complete():
         for file_path in file_paths:
             if os.path.exists(file_path):
                 os.remove(file_path)
+
+
+def test_highs_improving_solutions_are_read_in_the_format_of_highs_1_16(tmp_path):
+    # HiGHS 1.16 ends the line with the number of nonzero variables with "sparse".
+    improving_solutions = _HighsImprovingSolutions(str(tmp_path / "highs"))
+    improving_solutions.solver_command_arguments()
+    Path(improving_solutions.file_path).write_text(
+        "Objective 9\n# Columns -3 sparse\nx 1 0\ny 1 1\nz 1 2\n", encoding="ascii"
+    )
+    assert improving_solutions.read_new_solutions() == [(9.0, "x 1 0\ny 1 1\nz 1 2")]

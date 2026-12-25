@@ -11,10 +11,13 @@ from threading import Thread
 from time import monotonic
 
 from claasp._catalogue_metadata import _entry
-from claasp.drivers.solvers import SatResult, SatStatus
+from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints.sat import CNFFormula
 from claasp.representations.constraints.smt.exporter import SMTLibExporter
 from claasp.representations.constraints.smt.formula import SMTFormula
+
+_SOLVER = "Z3"
 
 
 class Z3Solver:
@@ -64,7 +67,14 @@ class Z3Solver:
             session.close()
 
     def solve(self, formula: SMTFormula | CNFFormula) -> SatResult:
-        """Solve an SMT formula, accepting CNF at the shared facade boundary."""
+        """Solve an SMT formula, accepting CNF at the shared facade boundary.
+
+        Returns ``SATISFIABLE`` with a complete assignment, ``UNSATISFIABLE``,
+        or ``UNKNOWN`` when Z3 answers ``unknown`` or ``timeout``.
+        ``timeout_seconds`` is a wall-clock limit that raises
+        ``subprocess.TimeoutExpired``. A crash or an unreadable answer raises
+        ``SolverCrashedError``.
+        """
 
         formula = _as_smt(formula)
         executable = shutil.which(self.executable)
@@ -82,26 +92,39 @@ class Z3Solver:
                 check=False,
             )
             elapsed = monotonic() - start
-        # Z3 reports an error for the trailing get-value command after UNSAT;
-        # the preceding status is nevertheless a valid completed solve.
-        if completed.returncode != 0 and not completed.stdout.startswith("unsat"):
-            raise RuntimeError(f"Z3 failed: {completed.stderr.strip() or completed.stdout.strip()}")
-        status, assignment = self._parse_output(completed.stdout, formula.variables)
+        # Z3 reports an error for the trailing get-value command after UNSAT or
+        # UNKNOWN; the preceding status is nevertheless a valid answer.
+        first = completed.stdout.split("\n", 1)[0].strip()
+        if completed.returncode != 0 and first not in _WITHOUT_MODEL:
+            raise SolverCrashedError.from_process(_SOLVER, "failed", completed)
+        try:
+            status, assignment = self._parse_output(completed.stdout, formula.variables)
+        except SolverCrashedError as error:
+            raise SolverCrashedError.from_process(_SOLVER, error.reason, completed) from error
         return SatResult(status, assignment, elapsed, completed.stdout, completed.stderr)
 
     @staticmethod
     def _parse_output(text: str, variables: tuple[str, ...]):
         lines = text.splitlines()
         if not lines:
-            raise RuntimeError("Z3 returned an empty result")
-        if lines[0].strip() == "unsat":
-            return SatStatus.UNSATISFIABLE, None
-        if lines[0].strip() != "sat":
-            raise RuntimeError(f"unrecognized Z3 status {lines[0].strip()!r}")
+            raise SolverCrashedError(_SOLVER, "printed no answer")
+        first = lines[0].strip()
+        if first in _WITHOUT_MODEL:
+            return _WITHOUT_MODEL[first], None
+        if first != "sat":
+            raise SolverCrashedError(_SOLVER, f"answered {first!r} instead of a SAT status")
         pairs = dict(re.findall(r"\(([A-Za-z0-9_]+)\s+(true|false)\)", "\n".join(lines[1:])))
         if set(pairs) != set(variables):
-            raise RuntimeError("Z3 returned an incomplete assignment")
+            raise SolverCrashedError(_SOLVER, "printed an incomplete assignment")
         return SatStatus.SATISFIABLE, {name: int(pairs[name] == "true") for name in variables}
+
+
+# Z3 answers "unknown" when it stops before deciding and "timeout" at its own time limit.
+_WITHOUT_MODEL = {
+    "unsat": SatStatus.UNSATISFIABLE,
+    "unknown": SatStatus.UNKNOWN,
+    "timeout": SatStatus.UNKNOWN,
+}
 
 
 def _as_smt(formula: SMTFormula | CNFFormula) -> SMTFormula:
@@ -177,7 +200,12 @@ class _IncrementalZ3:
         return SatResult(status, assignment, monotonic() - start, raw, "".join(self.errors))
 
     def check_sat_assuming(self, assumptions):
-        """Decide the current formula with named values held for this query only."""
+        """Decide the current formula with named values held for this query only.
+
+        Returns ``SATISFIABLE``, ``UNSATISFIABLE``, or ``UNKNOWN`` when Z3
+        answers ``unknown`` or ``timeout``. An unreadable answer raises
+        ``SolverCrashedError``.
+        """
         known = set(self.formula.variables)
         literals = []
         for name, value in assumptions.items():
@@ -190,11 +218,11 @@ class _IncrementalZ3:
         text = self._prepare()
         text += f"(check-sat-assuming ({' '.join(literals)}))\n"
         status = self._exchange(text, start).strip()
-        if status == "unsat":
-            return SatStatus.UNSATISFIABLE
+        if status in _WITHOUT_MODEL:
+            return _WITHOUT_MODEL[status]
         if status == "sat":
             return SatStatus.SATISFIABLE
-        raise RuntimeError(f"unrecognized Z3 status {status!r}")
+        raise SolverCrashedError(_SOLVER, f"answered {status!r} instead of a SAT status")
 
     def _prepare(self):
         if self.prepared:
@@ -207,7 +235,7 @@ class _IncrementalZ3:
     def _exchange(self, text, start):
         self.stdin.write(text + '(echo "__claasp_end__")\n')
         self.stdin.flush()
-        output = []
+        output: list[str] = []
         while True:
             timeout = (
                 None
@@ -219,9 +247,12 @@ class _IncrementalZ3:
             except Empty as error:
                 raise subprocess.TimeoutExpired(self.process.args, self.timeout_seconds) from error
             if line is None:
-                raise RuntimeError(
-                    "Z3 incremental process ended without a complete result: "
-                    + "".join(self.errors)
+                raise SolverCrashedError(
+                    _SOLVER,
+                    "incremental process ended without a complete result",
+                    returncode=self.process.poll(),
+                    stdout="".join(output),
+                    stderr="".join(self.errors),
                 )
             if line.strip().strip('"') == "__claasp_end__":
                 break
