@@ -13869,6 +13869,24 @@
       "qualified_name": "claasp.drivers.solvers.ScipSolver"
     },
     {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.SolverCrashedError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.SolverError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverInconclusiveError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.SolverInconclusiveError"
+    },
+    {
       "canonical_name": "claasp.drivers.solvers.milp.SoplexSolver",
       "defined_in": "claasp.drivers.solvers.milp",
       "kind": "class",
@@ -13955,6 +13973,13 @@
       "qualified_name": "claasp.drivers.solvers.base.SatStatus.SATISFIABLE"
     },
     {
+      "canonical_name": "claasp.drivers.solvers.base.SatStatus.UNKNOWN",
+      "defined_in": "claasp.drivers.solvers.base",
+      "documented_by": "claasp.drivers.solvers.base.SatStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.drivers.solvers.base.SatStatus.UNKNOWN"
+    },
+    {
       "canonical_name": "claasp.drivers.solvers.base.SatStatus.UNSATISFIABLE",
       "defined_in": "claasp.drivers.solvers.base",
       "documented_by": "claasp.drivers.solvers.base.SatStatus",
@@ -14021,6 +14046,57 @@
       "documented_by": "claasp.drivers.solvers.dimacs.YicesSatSolver",
       "kind": "constructor",
       "qualified_name": "claasp.drivers.solvers.dimacs.YicesSatSolver.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "module",
+      "qualified_name": "claasp.drivers.solvers.errors"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverCrashedError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError.__init__",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "documented_by": "claasp.drivers.solvers.errors.SolverCrashedError",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverCrashedError.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError.from_process",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "method",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverCrashedError.from_process"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverError.__init__",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "documented_by": "claasp.drivers.solvers.errors.SolverError",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverError.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverInconclusiveError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverInconclusiveError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverInconclusiveError.__init__",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "documented_by": "claasp.drivers.solvers.errors.SolverInconclusiveError",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverInconclusiveError.__init__"
     },
     {
       "canonical_name": "claasp.drivers.solvers.glpk.GLPKSolver.__init__",
@@ -14496,6 +14572,19 @@
       "defined_in": "claasp.drivers.solvers.minizinc",
       "kind": "property",
       "qualified_name": "claasp.drivers.solvers.minizinc.CPResult.assignment"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.minizinc.CPResult.complete",
+      "defined_in": "claasp.drivers.solvers.minizinc",
+      "documented_by": "claasp.drivers.solvers.minizinc.CPResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.minizinc.CPResult.complete"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.minizinc.CPResult.is_optimal",
+      "defined_in": "claasp.drivers.solvers.minizinc",
+      "kind": "property",
+      "qualified_name": "claasp.drivers.solvers.minizinc.CPResult.is_optimal"
     },
     {
       "canonical_name": "claasp.drivers.solvers.minizinc.CPResult.is_satisfiable",

@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 from claasp.analysis.trail_search import _constraint_models, _solver_for_backend, _status
-from claasp.drivers.solvers import SatStatus
+from claasp.drivers.solvers import SatStatus, SolverInconclusiveError
 from claasp.representations.constraints import ConstraintModelApplication
 from claasp.representations.constraints.sat._boolean import _BooleanBuilder
 from claasp.representations.constraints.sat._optimization import maximize_integer
@@ -200,7 +200,9 @@ def find_direct_circle_characteristic(
         if status is SatStatus.UNSATISFIABLE:
             return None
         if status is not SatStatus.SATISFIABLE or result.assignment is None:
-            raise RuntimeError("solver did not complete direct circle characteristic optimization")
+            raise SolverInconclusiveError(
+                "solver did not complete direct circle characteristic optimization"
+            )
         if not bounded.is_satisfied(result.assignment):
             raise RuntimeError("solver returned an invalid circle characteristic witness")
         witness = model.decode_characteristic(result.assignment)

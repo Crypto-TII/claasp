@@ -9,10 +9,13 @@ from pathlib import Path
 from time import monotonic
 
 from claasp._catalogue_metadata import _entry
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints.sat.weighted_dimacs import (
     weighted_dimacs_cost,
     weighted_dimacs_variable_count,
 )
+
+_SOLVER = "MaxSAT solver"
 
 
 class MaxSATStatus(str, Enum):
@@ -146,7 +149,9 @@ class MaxSATSolver:
 
         Pass ``returncode=None`` when an external supervisor interrupts
         the call. A reported incumbent can then be returned as feasible,
-        while the caller records the reason the run stopped.
+        while the caller records the reason the run stopped. An unexpected
+        exit code, or one that disagrees with the reported status, raises
+        ``SolverCrashedError``.
 
         EXAMPLES::
 
@@ -159,7 +164,7 @@ class MaxSATSolver:
         if type(variables) is not int or variables < 0:
             raise ValueError("variables must be a nonnegative integer")
         status, objective, values = _read_output(stdout)
-        _check_exit_status(returncode, status, stderr or stdout)
+        _check_exit_status(returncode, status, stdout, stderr)
         assignment = _decode_assignment(values, variables, status)
         if status is MaxSATStatus.OPTIMAL and (
             objective is None or assignment is None or (variables > 0 and not assignment)
@@ -196,7 +201,9 @@ def _read_output(stdout: str) -> tuple[MaxSATStatus, int | None, list[str]]:
     return status, objective, values
 
 
-def _check_exit_status(returncode: int | None, status: MaxSATStatus, diagnostics: str) -> None:
+def _check_exit_status(
+    returncode: int | None, status: MaxSATStatus, stdout: str, stderr: str
+) -> None:
     if returncode in (None, 0):
         return
     expected = {
@@ -205,11 +212,17 @@ def _check_exit_status(returncode: int | None, status: MaxSATStatus, diagnostics
         30: MaxSATStatus.OPTIMAL,
     }.get(returncode)
     if expected is None:
-        raise RuntimeError(
-            f"MaxSAT solver failed with exit code {returncode}: {diagnostics.strip()}"
+        raise SolverCrashedError(
+            _SOLVER, "failed", returncode=returncode, stdout=stdout, stderr=stderr
         )
     if status is not expected:
-        raise RuntimeError("MaxSAT exit code and reported status disagree")
+        raise SolverCrashedError(
+            _SOLVER,
+            "exit code and reported status disagree",
+            returncode=returncode,
+            stdout=stdout,
+            stderr=stderr,
+        )
 
 
 def _decode_assignment(

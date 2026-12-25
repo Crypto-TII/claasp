@@ -11,7 +11,7 @@ from claasp.analysis._matsui import (
 )
 from claasp.analysis._trail_propagation import xor_differential_propagation
 from claasp.components import ModularAdd, Rotate
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.graph import Primitive
 from claasp.representations.constraints.sat import CNFFormula
 from claasp.semantics.cryptanalysis import (
@@ -60,7 +60,7 @@ def find_speck_xor_differential(
     if feasible.status is not SatStatus.SATISFIABLE:
         if feasible.status is SatStatus.UNSATISFIABLE:
             raise RuntimeError("no nonzero Speck XOR-differential trail exists")
-        raise RuntimeError("SAT solver did not complete the differential-trail search")
+        raise SolverInconclusiveError("SAT solver did not complete the differential-trail search")
     best_model = feasible_model
     best = feasible_model.decode_characteristic(feasible.assignment)
     upper_bound = int(best.total_weight)
@@ -82,7 +82,9 @@ def find_speck_xor_differential(
             lower_bound = candidate_bound + 1
             continue
         if solved.status is not SatStatus.SATISFIABLE:
-            raise RuntimeError("SAT solver did not complete the differential-trail search")
+            raise SolverInconclusiveError(
+                "SAT solver did not complete the differential-trail search"
+            )
         characteristic = model.decode_characteristic(solved.assignment)
         best_model, best = model, characteristic
         upper_bound = min(candidate_bound, int(characteristic.total_weight))

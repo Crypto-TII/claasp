@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from claasp.drivers.solvers import HighsSolver, MILPStatus
+from claasp.drivers.solvers import HighsSolver, MILPStatus, SatStatus
 from claasp.representations.constraints.milp import (
     LinearExpression,
     LinearVariable,
@@ -63,9 +63,11 @@ def test_boolean_constraints_return_checked_sat_results(clauses, satisfiable):
     result = HighsSolver().solve(formula)
     assert result.is_satisfiable == satisfiable
     if satisfiable:
-        assert result.assignment is not None and formula.is_satisfied(result.assignment)
+        assert result.assignment is not None
+        assert formula.is_satisfied(result.assignment)
     else:
-        assert result.status is SatStatus.UNSATISFIABLE and result.assignment is None
+        assert result.status is SatStatus.UNSATISFIABLE
+        assert result.assignment is None
 
 
 def test_boolean_timeout_without_witness_is_not_unsat(monkeypatch):
@@ -77,8 +79,9 @@ def test_boolean_timeout_without_witness_is_not_unsat(monkeypatch):
         lambda *args, **kwargs: SimpleNamespace(status=1, x=None, fun=None, message="time limit"),
     )
     formula = CNFFormula(("x",), ((1,),), ("clause",))
-    with pytest.raises(RuntimeError, match="unknown.*not proved"):
-        HighsSolver().solve(formula)
+    result = HighsSolver().solve(formula)
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
 
 
 def test_boolean_time_limit_with_checked_incumbent_proves_sat(monkeypatch):
@@ -91,7 +94,8 @@ def test_boolean_time_limit_with_checked_incumbent_proves_sat(monkeypatch):
     )
     formula = CNFFormula(("x",), ((1,),), ("clause",))
     result = HighsSolver().solve(formula)
-    assert result.is_satisfiable and result.assignment == {"x": 1}
+    assert result.is_satisfiable
+    assert result.assignment == {"x": 1}
 
 
 def test_fractional_boolean_incumbent_is_rejected_before_rounding(monkeypatch):
@@ -119,5 +123,6 @@ def test_empty_boolean_conjunction_has_the_empty_satisfying_assignment():
 
     formula = CNFFormula((), (), ())
     result = HighsSolver().solve(formula)
-    assert result.is_satisfiable and result.assignment == {}
+    assert result.is_satisfiable
+    assert result.assignment == {}
     assert formula.is_satisfied(result.assignment)

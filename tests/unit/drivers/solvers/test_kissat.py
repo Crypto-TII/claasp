@@ -1,6 +1,6 @@
 import pytest
 
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverCrashedError
 from claasp.representations.constraints.sat import CNFFormula
 
 
@@ -20,8 +20,10 @@ def test_kissat_result_parser_handles_unsatisfiable_result():
 
 
 def test_kissat_result_parser_rejects_malformed_or_incomplete_results():
-    with pytest.raises(RuntimeError, match="unrecognized"):
+    with pytest.raises(SolverCrashedError, match="status disagree"):
         KissatSolver.parse_dimacs_result("s UNKNOWN\n", returncode=10)
+    with pytest.raises(SolverCrashedError, match="no recognizable status"):
+        KissatSolver.parse_dimacs_result("c interrupted\n", returncode=0)
     with pytest.raises(RuntimeError, match="incomplete"):
         KissatSolver._named_assignment((1,), ("x", "y"))
     with pytest.raises(RuntimeError, match="status disagree"):
@@ -60,3 +62,31 @@ def test_kissat_parses_peak_memory_and_corrects_darwin_units():
     output = "c maximum-resident-set-size:       3732930560 bytes       3560 MB\n"
     assert KissatSolver._parse_peak_memory(output, "linux") == 3732930560
     assert KissatSolver._parse_peak_memory(output, "darwin") == 3645440
+
+
+def _fake_kissat(monkeypatch, returncode, stdout, stderr=""):
+    import subprocess
+
+    monkeypatch.setattr("claasp.drivers.solvers.kissat.shutil.which", lambda name: "/fake/kissat")
+    monkeypatch.setattr(
+        "claasp.drivers.solvers.kissat.subprocess.run",
+        lambda command, **kwargs: subprocess.CompletedProcess(command, returncode, stdout, stderr),
+    )
+
+
+def test_kissat_stopped_before_deciding_reports_unknown(monkeypatch):
+    _fake_kissat(monkeypatch, 0, "c limit reached\ns UNKNOWN\n")
+    result = KissatSolver().solve(CNFFormula(("x",), ((1,),), ("fixed",)))
+    assert result.status is SatStatus.UNKNOWN
+    assert result.assignment is None
+    assert not result.is_satisfiable
+
+
+def test_kissat_killed_by_a_signal_raises_a_crash_error(monkeypatch):
+    _fake_kissat(monkeypatch, -9, "c partial output", "out of memory")
+    solver = KissatSolver()
+    problem = CNFFormula(("x",), ((1,),), ("fixed",))
+    with pytest.raises(SolverCrashedError, match="Kissat failed \\(killed by SIGKILL\\)") as error:
+        solver.solve(problem)
+    assert error.value.returncode == -9
+    assert error.value.stderr == "out of memory"

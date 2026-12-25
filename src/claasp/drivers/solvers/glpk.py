@@ -10,11 +10,14 @@ from time import monotonic
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.drivers.solvers.milp_results import MILPResult, MILPStatus
 from claasp.drivers.solvers.progress import MILPProgressLog
 from claasp.representations.constraints.milp.exporter import LPExporter
 from claasp.representations.constraints.milp.model import MILPModel
 from claasp.representations.constraints.sat import CNFFormula
+
+_SOLVER = "GLPK"
 
 
 class GLPKSolver:
@@ -36,7 +39,15 @@ class GLPKSolver:
         self.progress_log = progress_log
 
     def solve(self, model: MILPModel | CNFFormula) -> MILPResult | SatResult:
-        """Optimize ``model`` and independently validate any returned witness."""
+        """Optimize ``model`` and independently validate any returned witness.
+
+        A ``MILPModel`` gives ``OPTIMAL``, ``FEASIBLE`` (a witness without an
+        optimality proof), ``INFEASIBLE``, or ``UNKNOWN`` when GLPK stops at
+        its time limit without a witness. A ``CNFFormula`` gives a
+        ``SatResult`` whose status is ``UNKNOWN`` in that last case, never
+        ``UNSATISFIABLE``. A crash or unreadable output raises
+        ``SolverCrashedError``.
+        """
 
         if isinstance(model, CNFFormula):
             from claasp.representations.constraints.milp.boolean import cnf_to_milp
@@ -44,7 +55,10 @@ class GLPKSolver:
             solved = self.solve(cnf_to_milp(model))
             assert isinstance(solved, MILPResult)
             if solved.status is MILPStatus.UNKNOWN:
-                raise RuntimeError("GLPK returned unknown; Boolean infeasibility is not proved")
+                # Infeasibility is not proved: report the undecided answer.
+                return SatResult(
+                    SatStatus.UNKNOWN, None, solved.runtime_seconds, solved.stdout, solved.stderr
+                )
             assignment = (
                 None
                 if solved.assignment is None
@@ -93,15 +107,16 @@ class GLPKSolver:
                 completed = self._run_with_progress(command)
             elapsed = monotonic() - start
             if completed.returncode != 0 or not result_path.exists():
-                raise RuntimeError(
-                    f"GLPK failed with exit code {completed.returncode}: "
-                    f"{completed.stderr.strip() or completed.stdout.strip()}"
+                reason = "failed" if completed.returncode != 0 else "wrote no solution file"
+                raise SolverCrashedError.from_process(_SOLVER, reason, completed)
+            try:
+                status, assignment, objective = self._parse_solution(
+                    result_path.read_text(encoding="ascii"),
+                    model,
+                    self._parse_column_names(mapping_path.read_text(encoding="ascii")),
                 )
-            status, assignment, objective = self._parse_solution(
-                result_path.read_text(encoding="ascii"),
-                model,
-                self._parse_column_names(mapping_path.read_text(encoding="ascii")),
-            )
+            except SolverCrashedError as error:
+                raise SolverCrashedError.from_process(_SOLVER, error.reason, completed) from error
         if assignment is not None:
             if not model.is_feasible(assignment):
                 raise RuntimeError("GLPK returned an assignment that is not feasible")
@@ -204,7 +219,9 @@ class GLPKSolver:
                     )
                     objective = float(fields[6])
                 else:
-                    raise RuntimeError(f"unsupported GLPK solution kind {fields[1]!r}")
+                    raise SolverCrashedError(
+                        _SOLVER, f"wrote an unsupported solution kind {fields[1]!r}"
+                    )
             elif fields[0] == "j":
                 # MIP: j column value. Basic LP: j column status primal dual.
                 values[int(fields[1])] = float(fields[2] if len(fields) == 3 else fields[3])
@@ -214,9 +231,11 @@ class GLPKSolver:
             return MILPStatus.INFEASIBLE, None, None
         statuses = {"o": MILPStatus.OPTIMAL, "f": MILPStatus.FEASIBLE}
         if status_code not in statuses:
-            raise RuntimeError(f"unrecognized GLPK solution status {status_code!r}")
+            raise SolverCrashedError(
+                _SOLVER, f"wrote an unrecognized solution status {status_code!r}"
+            )
         if set(values) != set(column_names):
-            raise RuntimeError("GLPK returned an incomplete assignment")
+            raise SolverCrashedError(_SOLVER, "wrote an incomplete assignment")
         assignment = {column_names[index]: value for index, value in values.items()}
         if set(assignment) != {variable.name for variable in model.variables}:
             raise RuntimeError("GLPK column map disagrees with model variables")
@@ -230,7 +249,7 @@ class GLPKSolver:
             if len(fields) == 4 and fields[:2] == ["n", "j"]:
                 names[int(fields[2])] = fields[3]
         if not names:
-            raise RuntimeError("GLPK did not emit a column-name map")
+            raise SolverCrashedError(_SOLVER, "did not write a column-name map")
         return names
 
 

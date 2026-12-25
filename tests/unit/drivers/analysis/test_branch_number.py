@@ -66,6 +66,21 @@ def test_minizinc_missing_executable_returns_typed_unavailable_result():
     assert result.diagnostic.code is DiagnosticCode.DRIVER_UNAVAILABLE
 
 
+def test_minizinc_best_so_far_is_never_reported_as_the_branch_number(monkeypatch):
+    from claasp.drivers.solvers import CPResult, CPStatus
+
+    driver = MiniZincBranchNumberDriver()
+    incumbent = {"input_bits": [0, 0, 0, 1], "output_bits": [1, 0, 0, 1]}
+    best_so_far = CPResult(CPStatus.SATISFIED, incumbent, 0.1, "gecode", "", "", complete=False)
+    monkeypatch.setattr(driver.solver, "solve", lambda model: best_so_far)
+
+    result = driver.analyze(_component(), _request())
+
+    assert result.claim is PropertyClaim.UNAVAILABLE
+    assert result.diagnostic is not None
+    assert "optimal" in result.diagnostic.message
+
+
 def test_word_compression_matches_exhaustive_independent_binary_matrix_weights():
     from itertools import product
 

@@ -9,6 +9,7 @@ from time import monotonic
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints.sat import CNFFormula
 from claasp.representations.constraints.smt.exporter import SMTLibExporter
 from claasp.representations.constraints.smt.formula import SMTFormula
@@ -28,7 +29,14 @@ class _SMTSolver:
         self.timeout_seconds = timeout_seconds
 
     def solve(self, formula: SMTFormula | CNFFormula) -> SatResult:
-        """Solve Boolean SMT or CNF and check the returned assignment."""
+        """Solve Boolean SMT or CNF and check the returned assignment.
+
+        Returns ``SATISFIABLE`` with a checked assignment, ``UNSATISFIABLE``,
+        or ``UNKNOWN`` when the solver answers ``unknown``.
+        ``timeout_seconds`` is a wall-clock limit that raises
+        ``subprocess.TimeoutExpired``. A crash, a nonzero exit code, or an
+        unreadable answer raises ``SolverCrashedError``.
+        """
 
         if isinstance(formula, CNFFormula):
             formula = SMTFormula.from_cnf(formula)
@@ -51,27 +59,30 @@ class _SMTSolver:
             elapsed = monotonic() - start
         lines = tuple(line.strip() for line in completed.stdout.splitlines() if line.strip())
         if completed.returncode != 0 or not lines:
-            raise RuntimeError(
-                f"{self.executable_name} failed: "
-                f"{completed.stderr.strip() or completed.stdout.strip()}"
-            )
-        if lines[0] == "unsat":
+            reason = "failed" if completed.returncode != 0 else "printed no answer"
+            raise SolverCrashedError.from_process(self.executable_name, reason, completed)
+        without_model = {"unsat": SatStatus.UNSATISFIABLE, "unknown": SatStatus.UNKNOWN}
+        if lines[0] in without_model:
             return SatResult(
-                SatStatus.UNSATISFIABLE, None, elapsed, completed.stdout, completed.stderr
+                without_model[lines[0]], None, elapsed, completed.stdout, completed.stderr
             )
         if lines[0] != "sat":
-            raise RuntimeError(
-                f"{self.executable_name} returned {lines[0]!r} instead of SAT status"
+            raise SolverCrashedError.from_process(
+                self.executable_name, f"answered {lines[0]!r} instead of a SAT status", completed
             )
         pairs = re.findall(r"\(([A-Za-z0-9_]+)\s+(true|false)\)", completed.stdout)
         values: dict[str, int] = {}
         for name, value in pairs:
             bit = int(value == "true")
             if name in values and values[name] != bit:
-                raise RuntimeError(f"{self.executable_name} returned a contradictory model")
+                raise SolverCrashedError.from_process(
+                    self.executable_name, "printed a contradictory model", completed
+                )
             values[name] = bit
         if set(values) != set(formula.variables):
-            raise RuntimeError(f"{self.executable_name} returned an incomplete model")
+            raise SolverCrashedError.from_process(
+                self.executable_name, "printed an incomplete model", completed
+            )
         if not formula.to_cnf().is_satisfied(values):
             raise RuntimeError(f"{self.executable_name} returned an invalid model")
         return SatResult(SatStatus.SATISFIABLE, values, elapsed, completed.stdout, completed.stderr)
