@@ -109,7 +109,12 @@ from claasp.analysis.datasets import (
     generate_random_dataset,
 )
 from claasp.analysis.division_property import DivisionPropertyPathSearch
-from claasp.analysis.facade import Analysis, AnalysisResult, TrailSearchBackend
+from claasp.analysis.facade import (
+    Analysis,
+    AnalysisResult,
+    TrailSearchBackend,
+    TrailSearchStrategy,
+)
 from claasp.analysis.impossible_zero import (
     ClusterSearchResult,
     EndpointProof,
@@ -370,6 +375,7 @@ __all__ = [
     "AnalysisProblem",
     "AnalysisResult",
     "TrailSearchBackend",
+    "TrailSearchStrategy",
     "AttackTarget",
     "AutoNDResult",
     "AvalancheDataset",
