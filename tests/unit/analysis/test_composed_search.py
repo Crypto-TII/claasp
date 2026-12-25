@@ -271,6 +271,8 @@ def test_tdlt_formulation_validates_before_solving():
         {"formulation": TDLT, "middle_rounds": 1},
         {"formulation": TDLT, "prefix_rounds": 3},
         {"formulation": TDLT, "prefix_rounds": True},
+        {"formulation": TDLT, "strategy": "from_above"},
+        {"formulation": TDLT, "solver": _FixedCPSolver(None), "timeout_seconds": 1},
     ):
         with pytest.raises(ValueError):
             primitive.analysis.find_optimal_xor_differential_linear_trail(**options)
@@ -285,3 +287,56 @@ def test_tdlt_prefix_scan_skips_rounds_without_a_middle_addition():
 
     with pytest.raises(ValueError, match="no round"):
         _tdlt_models(ToySpeck(3), None, None, None, NoMiddle)
+
+
+def test_differential_linear_strategy_and_cut_off_options():
+    from subprocess import TimeoutExpired
+
+    class TimeoutSolver:
+        def solve(self, formula):
+            raise TimeoutExpired("kissat", 2)
+
+    primitive = ToySpeck(3)
+    analysis = primitive.analysis
+    solver = TimeoutSolver()
+    with pytest.raises(NotImplementedError, match="integral weights"):
+        primitive.analysis.find_optimal_xor_differential_linear_trail(strategy="from_below")
+    with pytest.raises(ValueError, match="unsupported trail-search strategy"):
+        primitive.analysis.find_optimal_xor_differential_linear_trail(strategy="sideways")
+    with pytest.raises(ValueError, match="supplied solver"):
+        analysis.find_optimal_xor_differential_linear_trail(solver=solver, timeout_seconds=1)
+    for strategy in ("binary", "from_above"):
+        result = primitive.analysis.find_optimal_xor_differential_linear_trail(
+            solver=TimeoutSolver(), strategy=strategy, prefix_rounds=1, middle_rounds=1
+        )
+        assert not result.complete
+        assert not result.found
+
+
+def test_score_maximization_orders_agree_and_stop_at_a_cut_off():
+    from claasp.analysis.composed_search import _ascend_score, _bisect_score
+    from claasp.representations.constraints.sat._optimization import INCONCLUSIVE
+
+    def oracle(scores, cut_off_at=None):
+        calls = []
+
+        def solve(threshold):
+            calls.append(threshold)
+            if len(calls) == cut_off_at:
+                return INCONCLUSIVE
+            fitting = [score for score in scores if score >= threshold]
+            return (min(fitting), f"s{min(fitting)}") if fitting else None
+
+        return solve, calls
+
+    for maximize in (_bisect_score, _ascend_score):
+        assert maximize(oracle({2, 5, 7})[0], 8) == (7, "s7", True)
+        assert maximize(oracle(())[0], 8) == (0, None, True)
+    ascend, calls = oracle({2, 5, 7})
+    _ascend_score(ascend, 8)
+    assert calls == [1, 3, 6, 8]
+    assert _ascend_score(oracle({2, 5, 7}, cut_off_at=2)[0], 8) == (2, "s2", False)
+    assert _ascend_score(oracle({2}, cut_off_at=1)[0], 8) == (0, None, False)
+    assert _bisect_score(oracle({2, 5, 7}, cut_off_at=2)[0], 8) == (5, "s5", False)
+    with pytest.raises(RuntimeError, match="disagrees"):
+        _bisect_score(lambda threshold: (9, None), 8)
