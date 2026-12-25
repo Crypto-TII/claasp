@@ -1,0 +1,40 @@
+{
+ "schema_version": 1,
+ "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+ "develop_prs": [
+  737
+ ],
+ "records": [
+  {
+   "path": "claasp/cipher_modules/quadratic_feistel_boomerang.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "QuadraticFeistelBoomerangAnalysis.analyze returns a frozen QuadraticFeistelBoomerangResult with the exact retained-window probability, affine-system certificates, a replayable witness, and fixed-key or returning-quartet-free counts via middle_round_key= and exclude_returning=.",
+   "evidence": [
+    "tests/unit/analysis/test_quadratic_feistel_boomerang.py",
+    "docs/advanced_boomerang.rst"
+   ],
+   "v5_destination": "src/claasp/analysis/quadratic_feistel_boomerang.py"
+  },
+  {
+   "path": "claasp/cipher_modules/quadratic_feistel_fixed_key.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "The quadratic character-sum and Walsh-inversion fixed-middle-key counter is a private part of the same module, exposed through analyze(middle_round_key=..., max_overlap=...).",
+   "evidence": [
+    "tests/unit/analysis/test_quadratic_feistel_boomerang.py"
+   ],
+   "v5_destination": "src/claasp/analysis/quadratic_feistel_boomerang.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/quadratic_feistel_boomerang_test.py",
+   "develop_pr": 737,
+   "disposition": "ported",
+   "replacement_contract": "All two-bit windows are compared with complete cipher counts for uniform and fixed keys, with and without returning quartets, plus validation and certificate checks.",
+   "evidence": [
+    "tests/unit/analysis/test_quadratic_feistel_boomerang.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_quadratic_feistel_boomerang.py"
+  }
+ ]
+}
