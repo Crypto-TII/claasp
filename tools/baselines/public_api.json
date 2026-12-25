@@ -403,6 +403,12 @@
       "qualified_name": "claasp.analysis.ActiveSBoxResult"
     },
     {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.AffineSystemCertificate"
+    },
+    {
       "canonical_name": "claasp.analysis.monomial_workflows.AlgebraicDegreeResult",
       "defined_in": "claasp.analysis.monomial_workflows",
       "kind": "dataclass",
@@ -995,6 +1001,30 @@
       "defined_in": "claasp.analysis.component_properties",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.PropertyRequest"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "class",
+      "qualified_name": "claasp.analysis.QuadraticFeistelBoomerangAnalysis"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.QuadraticFeistelBoomerangResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.QuadraticFeistelKeyModel"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.QuadraticFeistelWitness"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis",
@@ -7662,6 +7692,281 @@
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
       "qualified_name": "claasp.analysis.propagate_two_word_speck_round"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.consistent",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.consistent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction_rows",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction_rows"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rows",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rows"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.solution",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.solution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.analyze",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.analyze"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.boundary",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.boundary"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.compatible",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.compatible"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.exclude_returning",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.exclude_returning"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.fiber_counts",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.fiber_counts"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.full_probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.full_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_independent",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_independent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_model",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_model"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_target",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_target"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.middle_round_key",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.middle_round_key"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.nonzero_word",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.nonzero_word"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.obstruction",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.obstruction"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.overlap_rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.overlap_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.returning_probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.returning_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.stacked_rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.stacked_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.system",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.system"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.systems",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.systems"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.to_terminal",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.uniform_middle_key_probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.uniform_middle_key_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.witness",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.witness"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.FIXED_MIDDLE_KEY",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.FIXED_MIDDLE_KEY"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.UNIFORM_MIDDLE_KEY",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.UNIFORM_MIDDLE_KEY"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_left",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_left"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_right",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_right"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.next_left",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.next_left"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.plaintext",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.plaintext"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.round_keys",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.round_keys"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential",

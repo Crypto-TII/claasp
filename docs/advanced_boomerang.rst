@@ -1,6 +1,39 @@
 Boomerang analysis: advanced
 ============================
 
+Quadratic Feistel windows
+-------------------------
+
+``QuadraticFeistelBoomerangAnalysis`` certifies an isolated three-round
+boomerang window of a XOR-Feistel network ``(L, R) -> (R xor f(L) xor k, L)``
+whose round function ``f`` has algebraic degree at most two. The window
+retains the upper transition ``(alpha, beta) -> (gamma, alpha)``, a middle
+round and the lower transition ``(c, d) -> (e, c)`` on both pairs. The
+quadratic polar identity reduces the event to three binary affine systems, so
+``analyze`` returns either an exact probability with a replayable
+``witness`` or an XOR contradiction certificate.
+
+``middle_round_key=None`` averages over a uniform middle key. An integer fixes
+it; the count then uses quadratic character sums, parameterized by the
+upper/lower derivative overlap and capped by ``max_overlap``.
+``exclude_returning=True`` removes returning two-point quartets exactly.
+Probabilities describe the isolated, unconditioned window and must not be
+multiplied across overlapping windows. For ``word_bits <= 10`` the degree of
+``f`` is verified; for wider words it is the caller's assumption.
+
+.. doctest::
+
+   >>> from claasp.analysis import QuadraticFeistelBoomerangAnalysis
+   >>> analysis = QuadraticFeistelBoomerangAnalysis(2, (0, 0, 0, 1))
+   >>> result = analysis.analyze(2, 0, 0, 2, 1, 0)
+   >>> result.probability, result.witness.round_keys
+   (Fraction(1, 8), (0, 1, 0))
+   >>> analysis.analyze(1, 0, 0, 2, 0, 0).system("joint").contradiction_rows()
+   ((0, 1),)
+   >>> fixed = analysis.analyze(0, 1, 1, 0, 1, 1, middle_round_key=3, exclude_returning=True)
+   >>> fixed.probability, fixed.returning_probability
+   (Fraction(1, 2), Fraction(1, 2))
+
 Local SPECK32/64 benchmark exports
 ----------------------------------
 
