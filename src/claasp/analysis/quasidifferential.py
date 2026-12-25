@@ -16,7 +16,7 @@ from types import MappingProxyType
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
 from claasp.analysis.facade import TrailSearchBackend
-from claasp.drivers.solvers import KissatSolver, SatStatus, Z3Solver
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError, Z3Solver
 from claasp.representations.constraints.sat.quasidifferential import (
     QuasidifferentialSATModel,
     _packed,
@@ -613,7 +613,7 @@ class KeyIndependentDifferentialSearch:
         )
 
 
-class _IncompleteSolve(RuntimeError):
+class _IncompleteSolve(SolverInconclusiveError):
     pass
 
 

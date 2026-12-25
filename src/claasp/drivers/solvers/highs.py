@@ -5,6 +5,7 @@ from typing import overload
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.drivers.solvers.milp_results import MILPResult, MILPStatus
 from claasp.representations.constraints.milp.model import (
     ConstraintSense,
@@ -45,7 +46,9 @@ class HighsSolver:
         Trail search supplies a CNF relation. Each clause is translated to
         an exact binary linear inequality before invoking HiGHS. A checked
         feasible witness establishes SAT, even when optimization was interrupted;
-        an interrupted run without a witness never establishes UNSAT.
+        an interrupted run without a witness gives ``SatStatus.UNKNOWN``
+        and never establishes UNSAT. A HiGHS failure, including an
+        unbounded relaxation, raises ``SolverCrashedError``.
 
         This example requires SciPy (install the ``analysis`` extra).
 
@@ -65,7 +68,10 @@ class HighsSolver:
 
             solved = self.solve(cnf_to_milp(model))
             if solved.status is MILPStatus.UNKNOWN:
-                raise RuntimeError("HiGHS returned unknown; Boolean infeasibility is not proved")
+                # Infeasibility is not proved: report the undecided answer.
+                return SatResult(
+                    SatStatus.UNKNOWN, None, solved.runtime_seconds, solved.stdout, solved.stderr
+                )
             assignment = (
                 None
                 if solved.assignment is None
@@ -126,7 +132,9 @@ class HighsSolver:
         if result.status == 2:
             return MILPResult(MILPStatus.INFEASIBLE, None, None, elapsed, result.message, "")
         if result.status not in (0, 1):
-            raise RuntimeError(f"HiGHS failed: {result.message}")
+            raise SolverCrashedError(
+                "HiGHS", f"failed with status {result.status}: {result.message}"
+            )
         if result.x is None:
             return MILPResult(MILPStatus.UNKNOWN, None, None, elapsed, result.message, "")
         assignment = {

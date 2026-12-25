@@ -1,6 +1,6 @@
 """Symbolic spatial-mask optimization with exact affine-key refinement."""
 
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.representations.constraints.sat._boolean import _BooleanBuilder, _negate
 from claasp.representations.constraints.sat.trails import _at_most
 
@@ -85,7 +85,7 @@ def search_subgroup(
             if solved.status is SatStatus.UNSATISFIABLE:
                 return None
             if solved.status is not SatStatus.SATISFIABLE or solved.assignment is None:
-                raise RuntimeError("solver did not complete the circle subgroup query")
+                raise SolverInconclusiveError("solver did not complete the circle subgroup query")
             if not formula.is_satisfied(solved.assignment):
                 raise RuntimeError("circle solver assignment failed CNF validation")
             visited += 1

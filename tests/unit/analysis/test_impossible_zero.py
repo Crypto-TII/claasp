@@ -5,7 +5,7 @@ from io import StringIO
 
 import pytest
 
-from claasp.drivers.solvers import KissatSolver, Z3Solver
+from claasp.drivers.solvers import KissatSolver, SolverInconclusiveError, Z3Solver
 from claasp.primitives import Identity, ToySpeck
 
 
@@ -248,7 +248,8 @@ def test_incremental_sweep_keeps_limits_and_structural_contradictions():
     complete = analysis.find_impossible_differentials(solver=Z3Solver())
     assert _found_pairs(complete) == {(a, b) for a in range(1, 4) for b in range(1, 4) if a != b}
     bounded = analysis.find_zero_correlation_linear_hulls(solver=Z3Solver(), limit=1)
-    assert len(bounded.proofs) == 1 and not bounded.complete
+    assert len(bounded.proofs) == 1
+    assert not bounded.complete
 
 
 class _Session:
@@ -270,9 +271,10 @@ class _IncrementalDriver:
 
 def test_incremental_sweep_requires_a_completed_status_and_falls_back_without_assumptions():
     analysis = ToySpeck(1).analysis
-    with pytest.raises(RuntimeError, match="completed SAT or UNSAT"):
+    undecided = _IncrementalDriver(_Session(None))
+    with pytest.raises(SolverInconclusiveError, match="completed SAT or UNSAT"):
         analysis.find_impossible_differentials(
-            input_candidates=(1,), output_candidates=(1,), solver=_IncrementalDriver(_Session(None))
+            input_candidates=(1,), output_candidates=(1,), solver=undecided
         )
 
     class _PerPairDriver(_IncrementalDriver):
@@ -286,3 +288,16 @@ def test_incremental_sweep_requires_a_completed_status_and_falls_back_without_as
         input_candidates=(1,), output_candidates=(1, 16)
     )
     assert _found_pairs(fallback) == _found_pairs(expected)
+
+
+def test_an_undecided_solver_never_proves_an_impossible_differential():
+    from claasp.drivers.solvers import SatResult, SatStatus
+
+    class Undecided:
+        def solve(self, formula):
+            return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+
+    analysis = Identity(2).analysis
+    solver = Undecided()
+    with pytest.raises(SolverInconclusiveError, match="completed SAT or UNSAT"):
+        analysis.verify_impossible_differential(1, 2, solver=solver)

@@ -253,6 +253,12 @@ claasp.drivers.solvers
 .. automodule:: claasp.drivers.solvers
    :no-index:
 
+claasp.drivers.solvers.errors
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.drivers.solvers.errors
+   :no-index:
+
 claasp.drivers.solvers.gurobi
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

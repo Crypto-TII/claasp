@@ -24,7 +24,7 @@ from claasp.components import (
     Shift,
     Xor,
 )
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.graph import as_selection
 from claasp.representations.constraints import (
     ConstraintBackend,
@@ -359,6 +359,10 @@ def optimize_word_characteristic(
     queries = _WeightQueries(selected_solver, initial_model, initial_formula, weights, bounds, log)
     outcome = search.run(queries.query, len(initial_model._shared._weight_names))
     if outcome.weight is None:
+        if queries.undecided:
+            raise SolverInconclusiveError(
+                "solver did not complete the search for a nonzero characteristic"
+            )
         raise search.no_trail_error(outcome, kind.value, primitive.family_name)
     _, best_formula, best = outcome.witness
     trail = _trail(primitive, kind, policy.nonzero_input, best)
@@ -493,6 +497,9 @@ class _WeightQueries:
         self.solver, self.model, self.formula = solver, model, formula
         self.weights, self.bounds, self.log = weights, bounds, log
         self.runtime, self.peak_memory = 0.0, None
+        # True when the last query ended because the solver answered UNKNOWN
+        # rather than because a time cut-off stopped it.
+        self.undecided = False
 
     def query(self, bound):
         from claasp.representations.constraints.sat._matsui_bounds import _bounded_formula
@@ -508,6 +515,7 @@ class _WeightQueries:
             result = self.solver.solve(formula)
         except _CUT_OFF_ERRORS as error:
             self.log.record_cut_off(bound, getattr(error, "timeout", None))
+            self.undecided = False
             return INCONCLUSIVE
         self.runtime += result.runtime_seconds
         measured = getattr(result, "peak_memory_bytes", None)
@@ -519,6 +527,7 @@ class _WeightQueries:
             return None
         if status is not SatStatus.SATISFIABLE:
             self.log.record(bound, result)
+            self.undecided = True
             return INCONCLUSIVE
         if not formula.is_satisfied(result.assignment):
             raise RuntimeError("solver returned an invalid bounded trail witness")
@@ -562,11 +571,8 @@ def _optimize_probability_characteristic(
         measured = getattr(solved, "peak_memory_bytes", None)
         if measured is not None:
             peak_memory = max(peak_memory or 0, measured)
-        status = _status(solved)
-        if status is SatStatus.UNSATISFIABLE:
+        if _decided(solved, "exact probability optimization") is SatStatus.UNSATISFIABLE:
             return None
-        if status is not SatStatus.SATISFIABLE:
-            raise RuntimeError("solver did not complete exact probability optimization")
         if not bounded.is_satisfied(solved.assignment):
             raise RuntimeError("solver returned an invalid probability-bound witness")
         characteristic = model.decode_characteristic(solved.assignment)
@@ -627,6 +633,14 @@ def _solver_for_backend(backend, timeout_seconds=None):
 
         return MiniZincSolver(timeout_seconds=timeout_seconds)
     raise ValueError(f"unsupported exact trail backend {backend!r}")
+
+
+def _decided(result, purpose):
+    """Return SATISFIABLE or UNSATISFIABLE, or raise when the solver did not decide."""
+    status = _status(result)
+    if status is None:
+        raise SolverInconclusiveError(f"solver did not complete {purpose}")
+    return status
 
 
 def _status(result):

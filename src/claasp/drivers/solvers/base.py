@@ -8,19 +8,28 @@ from enum import Enum
 class SatStatus(str, Enum):
     """Portable outcome of a SAT solver invocation.
 
+    ``UNKNOWN`` means that the solver stopped before deciding, for example at
+    its own time or conflict limit. It carries no assignment and is never a
+    proof of unsatisfiability; exact searches raise
+    ``SolverInconclusiveError`` when they receive it. The spelling matches
+    ``MILPStatus.UNKNOWN``, ``CPStatus.UNKNOWN`` and ``MaxSATStatus.UNKNOWN``.
+
     EXAMPLES::
 
         >>> tuple(member.value for member in SatStatus)
-        ('satisfiable', 'unsatisfiable')
+        ('satisfiable', 'unsatisfiable', 'unknown')
     """
 
     SATISFIABLE = "satisfiable"
     UNSATISFIABLE = "unsatisfiable"
+    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True, slots=True)
 class SatResult:
     """A SAT status and, when satisfiable, its named assignment.
+
+    ``assignment`` is ``None`` for ``UNSATISFIABLE`` and ``UNKNOWN``.
 
     EXAMPLES::
 

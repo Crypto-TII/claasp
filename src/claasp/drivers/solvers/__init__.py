@@ -9,6 +9,11 @@ from claasp.drivers.solvers.dimacs import (
     ParKissatSolver,
     YicesSatSolver,
 )
+from claasp.drivers.solvers.errors import (
+    SolverCrashedError,
+    SolverError,
+    SolverInconclusiveError,
+)
 from claasp.drivers.solvers.kissat import KissatSolver
 from claasp.drivers.solvers.maxsat import MaxSATResult, MaxSATSolver, MaxSATStatus
 from claasp.drivers.solvers.milp_results import MILPResult, MILPStatus
@@ -50,6 +55,9 @@ __all__ = [
     "SatResult",
     "SatStatus",
     "ScipSolver",
+    "SolverCrashedError",
+    "SolverError",
+    "SolverInconclusiveError",
     "SoplexSolver",
     "Z3Solver",
     "YicesSatSolver",
