@@ -409,9 +409,13 @@ def _check_settings(number_of_samples, validation_samples, top, seed, significan
     _check_integer("top", top, 1)
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed must be an integer")
-    # The chained comparison is false for NaN, both infinities, True and False.
-    if not (0 < significance_level < 1):
+    if not _is_open_unit_interval(significance_level):
         raise ValueError("significance_level must be finite and strictly between zero and one")
+
+
+def _is_open_unit_interval(value):
+    """Return whether ``0 < value < 1``; false for NaN, both infinities, True and False."""
+    return 0 < value < 1
 
 
 def _draw(random, primitive, count):
