@@ -523,7 +523,7 @@ class SpeckXorLinearSMTModel:
         self.output_mask = output_mask
         self.maximum_weight = maximum_weight
         self.fixed_weight = fixed_weight
-        self._states = ()
+        self._states: tuple[tuple[str, ...], ...] = ()
 
     def smt_formula(self):
         """Build deterministic Boolean constraints and sequential weight bounds."""
@@ -589,8 +589,10 @@ class SpeckXorLinearSMTModel:
                 add((indices[name], indices[complement]), "weight_complement")
                 add((-indices[name], -indices[complement]), "weight_complement")
             if self.fixed_weight > len(weights):
-                add((indices[weights[0]],), "impossible_fixed_weight")
-                add((-indices[weights[0]],), "impossible_fixed_weight")
+                # The model may have no weight bit at all: use a fresh variable.
+                impossible = indices[allocate("impossible_fixed_weight")]
+                add((impossible,), "impossible_fixed_weight")
+                add((-impossible,), "impossible_fixed_weight")
             else:
                 _at_most(
                     complements,
