@@ -23,6 +23,8 @@ from legacy CLAASP. Structure detection uses typed components; its Feistel
 round-copy test is sampled, as in legacy, and is not a proof of architecture.
 """
 
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from math import ceil
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
@@ -174,6 +176,155 @@ def feistel_division_property_trail(
     return _DivisionPropertyTrail(trail)
 
 
+@dataclass(frozen=True, slots=True)
+class DivisionHubInterval:
+    """The interval of hub masks shared by forward and backward division trails.
+
+    A hub ``H`` joins every forward endpoint ``f`` and backward start ``b``
+    when ``f`` is below ``H`` and ``H`` is below ``b`` bitwise. Such hubs form
+    the interval from ``least_hub`` to ``greatest_hub`` under bitwise
+    inclusion.
+
+    EXAMPLES::
+
+        >>> interval = DivisionHubInterval(0b001, 0b011, 3)
+        >>> interval.contains(0b011), interval.contains(0b100)
+        (True, False)
+        >>> interval.hub_count
+        2
+        >>> interval.to_terminal()
+        Hub interval on 3 bits: 001 to 011 (2 hubs)
+    """
+
+    least_hub: int
+    greatest_hub: int
+    bit_size: int
+
+    @property
+    def hub_count(self) -> int:
+        """Return the number of hub masks in the interval."""
+        return 1 << (self.greatest_hub & ~self.least_hub).bit_count()
+
+    def contains(self, hub: int) -> bool:
+        """Return whether ``hub`` joins every forward endpoint and backward start."""
+        return self.least_hub & ~hub == 0 and hub & ~self.greatest_hub == 0
+
+    def to_terminal(self, *, file=None) -> None:
+        """Print the least and greatest hubs as binary masks."""
+        print(
+            f"Hub interval on {self.bit_size} bits: {self.least_hub:0{self.bit_size}b} to "
+            f"{self.greatest_hub:0{self.bit_size}b} ({self.hub_count} hubs)",
+            file=file,
+        )
+
+
+def _check_bit_size(bit_size):
+    if not isinstance(bit_size, int) or isinstance(bit_size, bool) or bit_size <= 0:
+        raise ValueError("bit_size must be a positive integer")
+    return bit_size
+
+
+def _check_masks(masks, bit_size, name):
+    masks = tuple(masks)
+    if not masks:
+        raise ValueError(f"{name} must not be empty")
+    if any(
+        not isinstance(mask, int) or isinstance(mask, bool) or not 0 <= mask < 1 << bit_size
+        for mask in masks
+    ):
+        raise ValueError(f"{name} must contain {bit_size}-bit nonnegative integers")
+    return masks
+
+
+def find_relaxed_division_hub_interval(
+    forward_endpoints: Iterable[int], backward_starts: Iterable[int], *, bit_size: int
+) -> DivisionHubInterval | None:
+    """Find every hub mask between two division-trail frontiers.
+
+    The least hub is the bitwise OR of the forward endpoints and the greatest
+    is the bitwise AND of the backward starts. The interval is relaxed: it
+    checks only the bitwise meeting condition, so each trail and the junction
+    rule of the underlying division property must be checked separately, for
+    example with :func:`verify_relaxed_division_hub_junctions`.
+
+    Both frontiers are nonempty iterables of ``bit_size``-bit masks in one
+    common bit order. Return the interval, or ``None`` when no hub exists.
+    Raise ``ValueError`` for an empty frontier or a mask that does not fit
+    ``bit_size``. Ported from develop PR #748.
+
+    EXAMPLES::
+
+        >>> find_relaxed_division_hub_interval([0b001, 0b010], [0b111, 0b011], bit_size=3)
+        DivisionHubInterval(least_hub=3, greatest_hub=3, bit_size=3)
+        >>> find_relaxed_division_hub_interval([0b100], [0b011], bit_size=3) is None
+        True
+    """
+    bit_size = _check_bit_size(bit_size)
+    forward = _check_masks(forward_endpoints, bit_size, "forward_endpoints")
+    backward = _check_masks(backward_starts, bit_size, "backward_starts")
+    least = 0
+    for endpoint in forward:
+        least |= endpoint
+    greatest = (1 << bit_size) - 1
+    for start in backward:
+        greatest &= start
+    if least & ~greatest:
+        return None
+    return DivisionHubInterval(least, greatest, bit_size)
+
+
+def verify_relaxed_division_hub_junctions(
+    forward_endpoints: Iterable[int],
+    backward_starts: Iterable[int],
+    backward_first_outputs: Iterable[int],
+    *,
+    bit_size: int,
+    first_step_is_valid: Callable[[int, int], bool],
+) -> DivisionHubInterval | None:
+    """Check every cross-pair junction of a relaxed division-trail hub.
+
+    Each backward trail starts with an already found first-layer transition
+    from its start to its first output. Gluing requires that transition to be
+    valid from every forward endpoint, so ``first_step_is_valid(endpoint,
+    output)`` is called for every pair. The relation is checked directly
+    rather than assuming that the first layer is downward monotone. The rest
+    of each trail must be validated separately.
+
+    ``backward_first_outputs`` lists the first-layer outputs in the order of
+    ``backward_starts``. Return the hub interval when it is nonempty and every
+    junction is valid, otherwise ``None``. Raise ``TypeError`` when
+    ``first_step_is_valid`` is not callable and ``ValueError`` for invalid
+    masks or backward lists of different lengths. Ported from develop PR #748.
+
+    EXAMPLES::
+
+        >>> def below(input_mask, output_mask):
+        ...     return input_mask & ~output_mask == 0
+        >>> verify_relaxed_division_hub_junctions(
+        ...     [0b001], [0b011], [0b111], bit_size=3, first_step_is_valid=below
+        ... )
+        DivisionHubInterval(least_hub=1, greatest_hub=3, bit_size=3)
+        >>> verify_relaxed_division_hub_junctions(
+        ...     [0b001], [0b011], [0b010], bit_size=3, first_step_is_valid=below
+        ... ) is None
+        True
+    """
+    bit_size = _check_bit_size(bit_size)
+    if not callable(first_step_is_valid):
+        raise TypeError("first_step_is_valid must be callable")
+    forward = _check_masks(forward_endpoints, bit_size, "forward_endpoints")
+    backward = _check_masks(backward_starts, bit_size, "backward_starts")
+    outputs = _check_masks(backward_first_outputs, bit_size, "backward_first_outputs")
+    if len(backward) != len(outputs):
+        raise ValueError("backward_starts and backward_first_outputs must have the same length")
+    interval = find_relaxed_division_hub_interval(forward, backward, bit_size=bit_size)
+    if interval is None:
+        return None
+    if all(first_step_is_valid(endpoint, output) for endpoint in forward for output in outputs):
+        return interval
+    return None
+
+
 class _DivisionPropertyTrail(list, _TerminalMixin, _PlotMixin):
     """List-compatible retained division-property bounds at propagation steps.
 
@@ -280,6 +431,46 @@ class DivisionPropertyPathSearch:
             )
         return feistel_division_property_trail(
             **self.parameters, active_bits=input_division_property
+        )
+
+    def find_relaxed_division_hub_interval(
+        self,
+        forward_endpoints,
+        backward_starts,
+        *,
+        backward_first_outputs=None,
+        first_step_is_valid=None,
+    ):
+        """
+        Return the hub interval between division-trail frontiers of the state.
+
+        The masks have :attr:`state_bit_size` bits. Without junction data this
+        is :func:`find_relaxed_division_hub_interval`; with both
+        ``backward_first_outputs`` and ``first_step_is_valid`` it is
+        :func:`verify_relaxed_division_hub_junctions`.
+
+        EXAMPLES::
+
+            >>> from claasp.analysis.division_property import DivisionPropertyPathSearch
+            >>> from claasp.primitives import Present
+            >>> path_search = DivisionPropertyPathSearch(Present(number_of_rounds=2))
+            >>> path_search.find_relaxed_division_hub_interval([1, 2], [7]).hub_count
+            2
+        """
+        if (backward_first_outputs is None) != (first_step_is_valid is None):
+            raise ValueError(
+                "backward_first_outputs and first_step_is_valid must be given together"
+            )
+        if first_step_is_valid is None:
+            return find_relaxed_division_hub_interval(
+                forward_endpoints, backward_starts, bit_size=self.state_bit_size
+            )
+        return verify_relaxed_division_hub_junctions(
+            forward_endpoints,
+            backward_starts,
+            backward_first_outputs,
+            bit_size=self.state_bit_size,
+            first_step_is_valid=first_step_is_valid,
         )
 
     def find_number_of_balanced_rounds(self, input_division_property):
@@ -646,7 +837,10 @@ def _check_two_branch_structure(primitive, number_of_samples=3):
 
 
 __all__ = [
+    "DivisionHubInterval",
     "DivisionPropertyPathSearch",
+    "find_relaxed_division_hub_interval",
+    "verify_relaxed_division_hub_junctions",
     "spn_division_property_trail",
     "feistel_division_property_trail",
 ]

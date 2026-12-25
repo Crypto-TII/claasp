@@ -244,7 +244,8 @@ Scalable monomial reachability
 
 ``BooleanMonomialGraphMILPModel`` compiles the Boolean Word graph to a
 portable optimization model. It models fan-out as COPY and composes XOR,
-AND, rotation, concatenation, and constants. The objective maximizes the
+AND, rotation, concatenation, constants, and bit-vector lookups, each of which
+selects one of its exact monomial transitions. The objective maximizes the
 degree in a named input or a selected cube of its bit positions.
 
 .. doctest::

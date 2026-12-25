@@ -1139,8 +1139,11 @@ class Analysis:
 
         return DivisionPropertyPathSearch(self.primitive, structure, bijective_function)
 
-    def two_subset_division_property(self, *, key_schedule="original"):
+    def two_subset_division_property(self, *, key_schedule="original", exact_linear_layers=False):
         """Create a portable key-invariant two-subset division-property analysis.
+
+        ``exact_linear_layers=True`` applies the exact Zhang-Rijmen rule to
+        the linear layers of an SPN through lazy cuts.
 
         EXAMPLES::
 
@@ -1148,10 +1151,16 @@ class Analysis:
             >>> analysis = Present(number_of_rounds=1).analysis.two_subset_division_property()
             >>> len(analysis.primitive.graph.input_arrays)
             2
+            >>> Present(number_of_rounds=1).analysis.two_subset_division_property(
+            ...     exact_linear_layers=True
+            ... ).exact_linear_layers
+            True
         """
         from claasp.analysis.two_subset import TwoSubsetDivisionProperty
 
-        return TwoSubsetDivisionProperty(self.primitive, key_schedule=key_schedule)
+        return TwoSubsetDivisionProperty(
+            self.primitive, key_schedule=key_schedule, exact_linear_layers=exact_linear_layers
+        )
 
     def continuous_diffusion(
         self,
