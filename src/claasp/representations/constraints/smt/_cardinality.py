@@ -2,6 +2,13 @@
 
 
 def _at_most(names, bound, allocate, indices, add):
+    # Limits that need no counter: below 0 nothing is allowed, at least the
+    # number of names everything is, and 0 fixes every name to false.
+    if bound < 0:
+        impossible = indices[allocate("__weight_counter_impossible")]
+        add((impossible,), "weight_bound")
+        add((-impossible,), "weight_bound")
+        return
     if bound >= len(names):
         return
     if bound == 0:

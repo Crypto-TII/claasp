@@ -20,6 +20,15 @@ from claasp.representations.constraints.sat.encoding import (
 from claasp.semantics.cryptanalysis import TrailKind, TrailSearchResult
 
 
+def _selected_option(options, value, label):
+    """Return the member of the enum ``options`` named by ``value``, or explain the choices."""
+    try:
+        return options(value)
+    except (TypeError, ValueError) as error:
+        supported = ", ".join(item.value for item in options)
+        raise ValueError(f"unsupported {label} {value!r}; choose one of {supported}") from error
+
+
 class TrailSearchBackend(str, Enum):
     """High-level trail-search implementation selected by advanced callers.
 
@@ -40,6 +49,33 @@ class TrailSearchBackend(str, Enum):
     MILP = "milp"
     CP = "cp"
     DEPENDENCY_FREE = "dependency_free"
+
+
+class TrailSearchStrategy(str, Enum):
+    """Order in which an exact optimizer queries trail-weight bounds.
+
+    Every strategy returns the same optimum when it runs to completion; they
+    differ in what an interrupted search has established.
+
+    ``BINARY`` finds one trail and bisects between the proved lower bound and
+    the lightest trail found. ``FROM_BELOW`` queries weight bounds ``0, 1,
+    2, ...``: every UNSAT answer raises the proved lower bound, and the first
+    trail is optimal. ``FROM_ABOVE`` finds one trail and then asks for a
+    strictly lighter one until the solver proves none exists: every answer
+    lowers the upper bound, so a search stopped by ``timeout_seconds`` still
+    returns the lightest trail found.
+
+    EXAMPLES::
+
+        >>> [strategy.value for strategy in TrailSearchStrategy]
+        ['binary', 'from_below', 'from_above']
+        >>> TrailSearchStrategy("from_above") is TrailSearchStrategy.FROM_ABOVE
+        True
+    """
+
+    BINARY = "binary"
+    FROM_BELOW = "from_below"
+    FROM_ABOVE = "from_above"
 
 
 @dataclass(frozen=True, slots=True)
@@ -678,11 +714,26 @@ class Analysis:
         log_file=None,
         nonzero_input=None,
         fixed_input_differences=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find an exact minimum-weight XOR-differential characteristic.
 
-        ``matsui_bounds`` and ``log_file`` have the same meaning as in
-        :meth:`find_optimal_trail`.
+        ``matsui_bounds``, ``log_file``, ``strategy``, ``minimum_weight``,
+        ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` have
+        the same meaning as in :meth:`find_optimal_trail`. The following
+        example requires Kissat.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySpeck
+            >>> result = ToySpeck(3).analysis.find_lowest_weight_xor_differential_trail(
+            ...     strategy="from_above", timeout_seconds=60)
+            >>> result.trail.total_weight, result.is_optimal
+            (1.0, True)
         """
 
         return self.find_optimal_trail(
@@ -692,10 +743,17 @@ class Analysis:
             log_file=log_file,
             nonzero_input=nonzero_input,
             fixed_input_differences=fixed_input_differences,
+            strategy=strategy,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
+    # The public v5 facade keeps flat keyword options, so only S107 is waived
+    # here, on the line where SonarCloud reports the parameter list.
     def find_optimal_trail(
-        self,
+        self,  # NOSONAR(S107)
         kind: TrailKind | str = TrailKind.XOR_DIFFERENTIAL,
         *,
         backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
@@ -707,6 +765,11 @@ class Analysis:
         fixed_input_differences=None,
         fixed_input_masks=None,
         fixed_inputs=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find a proved optimum using graph capabilities.
 
@@ -715,8 +778,50 @@ class Analysis:
         setting. These are mathematical assumptions supplied by the caller;
         zero bounds are always safe. Integral SAT weights are required.
         ``log_file`` appends JSON lines with each queried objective, solver
-        status, runtime, and any proved strict lower bound. Fractional-weight
-        searches log exact probability numerators instead of rounded weights.
+        status, runtime, any proved strict lower bound and the weight of
+        each trail found, then one ``"event": "conclusion"`` line saying why
+        the search ended. Fractional-weight searches log exact probability
+        numerators instead of rounded weights.
+
+        Parameters:
+
+        strategy
+            A :class:`TrailSearchStrategy` or its value: the order of the
+            weight-bound queries. The default ``"binary"`` bisects;
+            ``"from_below"`` raises a proved lower bound until the first
+            trail; ``"from_above"`` keeps asking for a strictly lighter trail.
+        minimum_weight
+            A caller-certified lower bound on the optimum, like
+            ``matsui_bounds``: no lighter weight is queried.
+        maximum_weight
+            An upper bound for the first query. ``RuntimeError`` is raised
+            when no trail of at most this weight exists.
+        target_weight
+            Stop as soon as a trail of weight at most ``target_weight`` is
+            found; the result is then optimal only if its lower bound is met.
+        timeout_seconds
+            Cut-off of each solver query of the default solver. The first
+            query that a cut-off stops ends the search: the lightest trail
+            found is returned with ``lower_bound`` set to the proved lower
+            bound, so ``is_optimal`` is ``False`` unless they meet. With a
+            supplied ``solver``, set the cut-off on the solver itself, for
+            example ``KissatSolver(timeout_seconds=600)``: its time-outs have
+            the same effect.
+
+        Raises:
+
+        ValueError
+            An unknown strategy, a negative or non-integral weight limit,
+            ``minimum_weight > maximum_weight``, a non-positive
+            ``timeout_seconds``, or ``timeout_seconds`` with a supplied solver.
+        TimeoutError
+            The cut-off stopped a query before any trail was found.
+        NotImplementedError
+            A strategy, weight bound or ``timeout_seconds`` was requested for
+            fractional transition weights or the dependency-free backend.
+
+        A trail-search result has ``lower_bound == trail.total_weight``
+        exactly when it is proved optimal, whatever the strategy.
 
         EXAMPLES::
 
@@ -733,42 +838,25 @@ class Analysis:
             True
         """
 
-        try:
-            selected_kind = kind if isinstance(kind, TrailKind) else TrailKind(kind)
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailKind)
-            raise ValueError(
-                f"unsupported trail kind {kind!r}; choose one of {supported}"
-            ) from error
-        try:
-            selected_backend = (
-                backend if isinstance(backend, TrailSearchBackend) else TrailSearchBackend(backend)
-            )
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailSearchBackend)
-            raise ValueError(
-                f"unsupported trail-search backend {backend!r}; choose one of {supported}"
-            ) from error
+        selected_kind = _selected_option(TrailKind, kind, "trail kind")
+        selected_backend = _selected_option(TrailSearchBackend, backend, "trail-search backend")
+        selected_strategy = _selected_option(TrailSearchStrategy, strategy, "trail-search strategy")
 
         from claasp.analysis.constraints import _trail_constraints
 
         constraints = _trail_constraints(constraints, self.primitive)
-        if selected_backend is TrailSearchBackend.DEPENDENCY_FREE and (
-            matsui_bounds is not None or log_file is not None
-        ):
-            raise NotImplementedError("Matsui SAT bounds and search logs require a solver backend")
-        specialized = self._dependency_free_trail_search(selected_kind)
-        if constraints._items and selected_backend is TrailSearchBackend.DEPENDENCY_FREE:
-            raise NotImplementedError("constraints require a solver-backed trail backend")
+        customized = selected_strategy is not TrailSearchStrategy.BINARY or any(
+            item is not None
+            for item in (minimum_weight, maximum_weight, target_weight, timeout_seconds)
+        )
         if selected_backend is TrailSearchBackend.DEPENDENCY_FREE:
-            if solver is not None:
-                raise TypeError("dependency-free trail search cannot consume a custom solver")
-            if specialized is None:
-                raise NotImplementedError(
-                    f"primitive {self.primitive.family_name!r}, analysis {selected_kind.value!r}, "
-                    "backend 'dependency_free': no specialized exact implementation exists"
-                )
-            return specialized()
+            return self._dependency_free_optimum(
+                selected_kind,
+                solver=solver,
+                constraints=constraints,
+                customized=customized,
+                solver_options=(matsui_bounds, log_file),
+            )
         automatic = self._automatic_trail_search(selected_kind)
         if (
             selected_backend is TrailSearchBackend.AUTO
@@ -777,10 +865,14 @@ class Analysis:
             and not constraints._items
             and matsui_bounds is None
             and log_file is None
+            and not customized
         ):
             return automatic()
-        from claasp.analysis.trail_search import optimize_word_characteristic
+        from claasp.analysis.trail_search import _WeightSearch, optimize_word_characteristic
 
+        search = _WeightSearch.validated(
+            selected_strategy.value, minimum_weight, maximum_weight, target_weight, timeout_seconds
+        )
         return optimize_word_characteristic(
             self.primitive,
             selected_kind,
@@ -793,7 +885,28 @@ class Analysis:
             fixed_input_differences=fixed_input_differences,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
+            search=search,
         )
+
+    def _dependency_free_optimum(self, kind, *, solver, constraints, customized, solver_options):
+        """Run the specialized exact search after rejecting solver-only options."""
+        if customized:
+            raise NotImplementedError(
+                "search strategies, weight bounds and timeout_seconds require a solver backend"
+            )
+        if any(option is not None for option in solver_options):
+            raise NotImplementedError("Matsui SAT bounds and search logs require a solver backend")
+        specialized = self._dependency_free_trail_search(kind)
+        if constraints._items:
+            raise NotImplementedError("constraints require a solver-backed trail backend")
+        if solver is not None:
+            raise TypeError("dependency-free trail search cannot consume a custom solver")
+        if specialized is None:
+            raise NotImplementedError(
+                f"primitive {self.primitive.family_name!r}, analysis {kind.value!r}, "
+                "backend 'dependency_free': no specialized exact implementation exists"
+            )
+        return specialized()
 
     def _automatic_trail_search(self, kind):
         rounds = len(self.primitive.graph.rounds)
@@ -1471,8 +1584,15 @@ class Analysis:
         output_mask=None,
         solver=None,
         log_file=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        timeout_seconds=None,
     ):
         """Optimize the declared differential/truncated/linear characteristic model.
+
+        ``strategy`` and ``timeout_seconds`` follow :meth:`find_optimal_trail`,
+        except that ``"from_below"`` is rejected (scores are not integral
+        weights) and a cut-off returns the best characteristic found with
+        ``complete=False``.
 
         Requires Kissat; the integration job executes the examples below.
         The rational score P_D * C_L**2 is relative to the declared model,
@@ -1495,6 +1615,8 @@ class Analysis:
             output_mask=output_mask,
             solver=solver,
             log_file=log_file,
+            strategy=strategy,
+            timeout_seconds=timeout_seconds,
         )
 
     def find_impossible_xor_differential(
@@ -2446,14 +2568,20 @@ class Analysis:
         nonzero_input=None,
         fixed_input_masks=None,
         fixed_inputs=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find an exact minimum-weight XOR-linear characteristic.
 
         ``constraints`` combines solver-independent restrictions on any named
         input mask, component output mask, or the external output mask. Use
         ``fixed_inputs`` separately when concrete key values should be fixed.
-        ``matsui_bounds`` and ``log_file`` follow :meth:`find_optimal_trail`.
-        The following example requires Kissat.
+        ``matsui_bounds``, ``log_file``, ``strategy``, ``minimum_weight``,
+        ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` follow
+        :meth:`find_optimal_trail`. The following example requires Kissat.
 
         EXAMPLES::
 
@@ -2475,6 +2603,11 @@ class Analysis:
             nonzero_input=nonzero_input,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
+            strategy=strategy,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
     def _project(self, selection: Selection, assignment: Mapping[str, int]) -> tuple[int, ...]:

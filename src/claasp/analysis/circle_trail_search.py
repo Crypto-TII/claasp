@@ -255,14 +255,12 @@ def find_circle_characteristic(
         input_name=input_name,
         fixed_inputs=fixed_inputs,
     )
-    options = {}
+    fixed_input_differences = fixed_input_masks = None
     if input_pattern is not None:
-        value = input_pattern
         if kind is TrailKind.XOR_DIFFERENTIAL:
-            value = graph.input_basis.theta(value)
-        options[
-            "fixed_input_differences" if kind is TrailKind.XOR_DIFFERENTIAL else "fixed_input_masks"
-        ] = {input_name: value}
+            fixed_input_differences = {input_name: graph.input_basis.theta(input_pattern)}
+        else:
+            fixed_input_masks = {input_name: input_pattern}
     if output_pattern is not None:
         if kind is not TrailKind.XOR_DIFFERENTIAL:
             raise ValueError("an output_pattern constraint currently requires differential search")
@@ -275,7 +273,8 @@ def find_circle_characteristic(
             solver=solver,
             nonzero_input=input_name,
             output_difference=graph.output_basis.theta(output_pattern),
-            **options,
+            fixed_input_differences=fixed_input_differences,
+            fixed_input_masks=fixed_input_masks,
         )
     else:
         result = graph.primitive.analysis.find_optimal_trail(
@@ -283,7 +282,8 @@ def find_circle_characteristic(
             backend=backend,
             solver=solver,
             nonzero_input=input_name,
-            **options,
+            fixed_input_differences=fixed_input_differences,
+            fixed_input_masks=fixed_input_masks,
         )
     return CircleTrailSearchResult(graph, result)
 
