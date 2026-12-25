@@ -8,6 +8,7 @@ from claasp.components import (
     BitwiseNot,
     BitwiseOr,
     Constant,
+    IDEAMultiply,
     Identity,
     ModularAdd,
     ModularSubtract,
@@ -16,11 +17,131 @@ from claasp.components import (
     Rotate,
     SBox,
     Shift,
+    VariableRotate,
+    VariableShift,
     Xor,
 )
 from claasp.graph import GraphPropagation, as_selection
 from claasp.representations.constraints.polynomial import anf_from_truth_table
 from claasp.unit_types import Bit, Word
+
+
+def _xor_bits(gate, *bits):
+    """XOR the present bits; ``None`` stands for a structural zero."""
+    present = tuple(bit for bit in bits if bit is not None)
+    return gate("xor", present) if present else None
+
+
+def _and_bits(gate, *bits):
+    """AND the bits; a structural zero (``None``) makes the product zero."""
+    return None if any(bit is None for bit in bits) else gate("and", bits)
+
+
+_FULL_ADDER = (0, 1, 1, 2, 1, 2, 2, 3)  # (carry, sum) of a + b + c, MSB first
+
+
+def _ripple_add(gate, full_adder, left, right, carry):
+    """Add LSB-first bit lists and return the sums and the carry out.
+
+    Three present bits use one exact full-adder lookup, whose monomial
+    transitions are the rule ``a + b + c = s + 2 c'``; two bits use a half
+    adder.
+    """
+    sums = []
+    for a, b in zip(left, right):
+        present = tuple(bit for bit in (a, b, carry) if bit is not None)
+        if len(present) == 3:
+            carry, total = full_adder(present)
+        elif len(present) == 2:
+            carry, total = gate("and", present), gate("xor", present)
+        else:
+            carry, total = None, (present[0] if present else None)
+        sums.append(total)
+    return sums, carry
+
+
+def _stage_source(word, position, rotate):
+    """Return the bit moved to a stage output; a shift brings in a structural zero."""
+    if rotate:
+        return word[position % len(word)]
+    return word[position] if 0 <= position < len(word) else None
+
+
+def _variable_amount_bits(component, operands, width, gate):
+    """Lower a rotation or shift by a variable amount to conditional stages.
+
+    Stage ``i`` uses amount bit ``s_i`` (weight ``2**i``) and computes
+    ``z'_j = z_j + s_i z_j + s_i z_src(j)``, as in the exact monomial model of
+    develop PRs #743 and #756. A shift takes its amount modulo the width, which
+    is a bitwise truncation only for power-of-two widths.
+    """
+    value, amount = operands
+    rotate = isinstance(component, VariableRotate)
+    sign = 1 if component.direction == "left" else -1
+    if not rotate and 1 << len(amount) > width and width & (width - 1):
+        raise NotImplementedError(
+            "monomial variable shift needs a power-of-two width when the amount can reach it"
+        )
+    stages = []
+    for stage in range(len(amount)):
+        step = (1 << stage) % width if rotate else 1 << stage
+        if 0 < step < width:
+            stages.append((amount[len(amount) - 1 - stage], sign * step))
+    output = []
+    for start in range(0, len(value), width):
+        word = list(value[start : start + width])
+        for selector, offset in stages:
+            sources = [_stage_source(word, bit + offset, rotate) for bit in range(width)]
+            word = [
+                _xor_bits(
+                    gate, bit, _and_bits(gate, selector, bit), _and_bits(gate, selector, source)
+                )
+                for bit, source in zip(word, sources)
+            ]
+        output.extend(word)
+    return output
+
+
+def _idea_product(left, right, constant, gate, full_adder):
+    """Lower one IDEA product of two MSB-first words modulo ``2**n + 1``.
+
+    The word 0 stands for ``2**n``. With the full product ``lo + 2**n hi`` of
+    the ``n + 1``-digit operands, the result is ``(lo - hi + [lo < hi]) mod
+    2**n``, as in the exact monomial model of develop PR #787.
+    """
+    width = len(left)
+    one = constant(1)
+
+    def digits(word):
+        zero = _and_bits(gate, *(_xor_bits(gate, bit, one) for bit in word))
+        return list(reversed(word)) + [zero]
+
+    x, y = digits(left), digits(right)
+    product = [None] * (2 * width + 1)
+    for shift, y_bit in enumerate(y):
+        row = [None] * shift + [_and_bits(gate, x_bit, y_bit) for x_bit in x]
+        product, _ = _ripple_add(
+            gate, full_adder, product, row + [None] * (len(product) - len(row)), None
+        )
+    low, high = product[:width], product[width:]
+    not_high = [_xor_bits(gate, bit, one) for bit in high]
+    difference, carry = _ripple_add(gate, full_adder, low, not_high[:width], one)
+    borrow = _xor_bits(gate, _and_bits(gate, not_high[width], carry), one)
+    total, _ = _ripple_add(gate, full_adder, difference, [borrow] + [None] * (width - 1), None)
+    return [constant(0) if bit is None else bit for bit in reversed(total)]
+
+
+def _idea_multiply_bits(component, operands, width, constant, gate, full_adder):
+    """Lower an IDEA multiplication unit by unit, chaining its operands."""
+    if component.inverse_inputs:
+        raise NotImplementedError("monomial circuits do not invert IDEA operands")
+    output = []
+    for start in range(0, len(operands[0]), width):
+        word = list(operands[0][start : start + width])
+        for operand in operands[1:]:
+            word = _idea_product(word, operand[start : start + width], constant, gate, full_adder)
+        output.extend(word)
+    return output
 
 
 def _boolean_circuit(primitive):
@@ -62,6 +183,24 @@ def _boolean_circuit(primitive):
                 (Xor if kind == "xor" else BitwiseAnd)(tuple(operands))
             )
         return gates[key]
+
+    adders = {}
+
+    def full_adder(bits):
+        key = tuple(
+            (operand.source.source_id, operand.positions) for operand in map(as_selection, bits)
+        )
+        if key not in adders:
+            box = derived._builder.add_component(
+                BitVectorSBox(
+                    derived._builder.unpack_bits(derived._builder.join(*bits)),
+                    _FULL_ADDER,
+                    output_bit_size=2,
+                )
+            )
+            packed = derived._builder.pack_bits(box, 1)
+            adders[key] = (packed[0], packed[1])
+        return adders[key]
 
     def add_words(left, right, subtract=False):
         carry, output = constant(int(subtract)), []
@@ -113,6 +252,12 @@ def _boolean_circuit(primitive):
                         else (word[source] if 0 <= source < width else constant(0))
                     )
             output = tuple(shifted_output)
+        elif isinstance(component, (VariableRotate, VariableShift)):
+            output = tuple(_variable_amount_bits(component, operands, width, gate))
+        elif isinstance(component, IDEAMultiply):
+            output = tuple(
+                _idea_multiply_bits(component, operands, width, constant, gate, full_adder)
+            )
         elif isinstance(component, BitwiseNot):
             output = tuple(gate("xor", (bit, constant(1))) for bit in operands[0])
         elif isinstance(

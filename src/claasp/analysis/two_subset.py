@@ -4,6 +4,14 @@ This is the key-invariant two-subset property, distinct from exact
 monomial prediction. A feasible trail is inconclusive; infeasibility proves
 balance. Chaining additions of three or more operands is conservative,
 as in the legacy model. No Gurobi license or Sage runtime is needed.
+
+With ``exact_linear_layers=True`` the linear layers of an SPN follow the exact
+rule of Zhang and Rijmen (IET Information Security, 2019): a step ``a -> b``
+through a linear map ``L`` is valid exactly when ``wt(a) == wt(b)`` and the
+submatrix ``L[b, a]`` is invertible over GF(2). COPY and XOR also admit
+singular steps; each solve is followed by a check of every linear layer, and
+violated steps are cut off and the model is solved again (lazy cuts), so
+infeasibility still proves balance.
 """
 
 from collections import Counter
@@ -151,6 +159,149 @@ class _Builder:
             carry = next_carry
 
 
+def _mask_positions(mask):
+    """Return the positions of the set bits of ``mask``, least significant first."""
+    return [position for position in range(mask.bit_length()) if mask >> position & 1]
+
+
+def _gf2_dependency(vectors, chosen, restriction):
+    """Find chosen vectors that sum to zero on ``restriction`` over GF(2).
+
+    ``vectors`` are integers whose bit ``k`` is entry ``k``. Return ``None``
+    when the vectors selected by ``chosen`` are independent on
+    ``restriction``; otherwise return the dependent positions and the full
+    sum of those vectors, whose set bits all lie outside ``restriction``.
+    """
+    indices = _mask_positions(chosen)
+    pivots: dict[int, tuple[int, int]] = {}
+    for index_position, index in enumerate(indices):
+        vector, subset = vectors[index] & restriction, 1 << index_position
+        while vector:
+            pivot = vector.bit_length() - 1
+            if pivot not in pivots:
+                pivots[pivot] = (vector, subset)
+                break
+            vector, subset = vector ^ pivots[pivot][0], subset ^ pivots[pivot][1]
+        else:
+            dependent = [indices[position] for position in _mask_positions(subset)]
+            total = 0
+            for position in dependent:
+                total ^= vectors[position]
+            return dependent, total
+    return None
+
+
+def _zhang_rijmen_cuts(a, b, rows, columns):
+    """Return inequalities rejecting the step ``a -> b``, or ``[]`` for an exact step.
+
+    ``a`` is the mask leaving a substitution layer (the columns of ``L``) and
+    ``b`` the mask entering the next one (the rows of ``L``); ``rows`` and
+    ``columns`` store ``L`` as integers. A cut ``(a_plus, a_minus, b_plus,
+    b_minus, rhs)`` means ``sum(a[a_plus]) - sum(a[a_minus]) +
+    sum(b[b_plus]) - sum(b[b_minus]) >= rhs``; the rejected step violates it
+    and every exact step satisfies it.
+    """
+    every_a, every_b = list(range(len(columns))), list(range(len(rows)))
+    if a.bit_count() < b.bit_count():
+        return [(every_a, [], [], every_b, 0)]
+    if a.bit_count() > b.bit_count():
+        return [([], every_a, every_b, [], 0)]
+    cuts: list[tuple[list[int], list[int], list[int], list[int], int]] = []
+    dependency = _gf2_dependency(rows, b, a)
+    if dependency is not None:  # b is 1 on the rows: some bit of a in total is 1
+        dependent, total = dependency
+        cuts.append((_mask_positions(total), [], [], dependent, 1 - len(dependent)))
+    dependency = _gf2_dependency(columns, a, b)
+    if dependency is not None:  # a is 1 on the columns: some bit of b in total is 1
+        dependent, total = dependency
+        cuts.append(([], dependent, _mask_positions(total), [], 1 - len(dependent)))
+    return cuts
+
+
+class _ExactLinearLayers:
+    """Check SPN linear-layer steps of a two-subset solution and build lazy cuts."""
+
+    def __init__(self, primitive, structure, wires):
+        layers = structure.substitution_layers
+        targets = [layer.input_bits for layer in layers[1:]]
+        targets.append(primitive.graph.selection_bit_sources(primitive.graph.output))
+        self.layers = []
+        self.cut_count = 0
+        for layer, target, matrix in zip(layers, targets, structure.linear_layers):
+            rows = tuple(
+                sum(1 << column for column, entry in enumerate(row) if entry) for row in matrix
+            )
+            columns = tuple(
+                sum(1 << row for row in range(len(matrix)) if matrix[row][column])
+                for column in range(len(layer.output_bits))
+            )
+            self.layers.append(
+                (
+                    [wires[name][bit] for name, bit in layer.output_bits],
+                    [wires[name][bit] for name, bit in target],
+                    (rows, columns),
+                )
+            )
+
+    def cuts(self, assignment):
+        """Return the cuts violated by ``assignment``, applied to every layer with the same map."""
+
+        def mask(variables):
+            return sum(1 << k for k, name in enumerate(variables) if round(assignment[name]))
+
+        cuts: list[LinearConstraint] = []
+        for a_variables, b_variables, linear_map in self.layers:
+            for cut in _zhang_rijmen_cuts(mask(a_variables), mask(b_variables), *linear_map):
+                cuts.extend(
+                    self._constraint(cut, other_a, other_b)
+                    for other_a, other_b, other_map in self.layers
+                    if other_map == linear_map
+                )
+        return cuts
+
+    def _constraint(self, cut, a_variables, b_variables):
+        a_plus, a_minus, b_plus, b_minus, rhs = cut
+        coefficients: Counter[str] = Counter()
+        for variables, positions, sign in (
+            (a_variables, a_plus, 1),
+            (a_variables, a_minus, -1),
+            (b_variables, b_plus, 1),
+            (b_variables, b_minus, -1),
+        ):
+            for position in positions:
+                coefficients[variables[position]] += sign
+        self.cut_count += 1
+        return LinearConstraint(
+            LinearExpression.from_terms(dict(coefficients)),
+            ConstraintSense.GREATER_EQUAL,
+            rhs,
+            f"zhang_rijmen_cut{self.cut_count}",
+        )
+
+
+def _is_infeasible_with_cuts(solver, model, checker, cuts):
+    """Solve until infeasible or until a witness passes every linear-layer check.
+
+    Violated cuts are appended to ``cuts`` and kept for later solves.
+    """
+    from claasp.drivers.solvers import MILPStatus
+
+    while True:
+        solved = solver.solve(replace(model, constraints=model.constraints + tuple(cuts)))
+        if solved.status is MILPStatus.UNKNOWN:
+            raise RuntimeError("solver returned unknown; balance is not proved")
+        if solved.status is MILPStatus.INFEASIBLE:
+            return True
+        if checker is None:
+            return False
+        if solved.assignment is None:
+            raise RuntimeError("solver returned no witness to check against the linear layers")
+        new_cuts = checker.cuts(solved.assignment)
+        if not new_cuts:
+            return False
+        cuts.extend(new_cuts)
+
+
 def _unit_width(unit: UnitType) -> int:
     width = unit.encoded_bit_size
     if width is None:
@@ -193,6 +344,10 @@ class TwoSubsetDivisionProperty:
     This does not assert the stronger exact-monomial cancellation property.
     ``key_schedule="independent"`` retains independent round-key inputs;
     ``"removed"`` drops key injections only after checking that they are XORs.
+    ``exact_linear_layers=True`` applies the exact Zhang-Rijmen rule to the
+    linear layers of an SPN through lazy cuts; the part before the first
+    substitution layer keeps the COPY and XOR rules. It requires a structure
+    accepted by :class:`~claasp.analysis.spn_structure.SpnStructure`.
 
     EXAMPLES::
 
@@ -203,9 +358,11 @@ class TwoSubsetDivisionProperty:
         True
     """
 
-    def __init__(self, primitive, *, key_schedule="original"):
+    def __init__(self, primitive, *, key_schedule="original", exact_linear_layers=False):
         if key_schedule not in ("original", "independent", "removed"):
             raise ValueError("key_schedule must be original, independent, or removed")
+        if not isinstance(exact_linear_layers, bool):
+            raise TypeError("exact_linear_layers must be a bool")
         self.source_primitive = primitive
         self.key_schedule = key_schedule
         if key_schedule != "original":
@@ -225,6 +382,12 @@ class TwoSubsetDivisionProperty:
         ):
             raise TypeError("two-subset analysis requires canonical binary encodings")
         self.primitive = primitive
+        self.exact_linear_layers = exact_linear_layers
+        self._spn_structure = None
+        if exact_linear_layers:
+            from claasp.analysis.spn_structure import SpnStructure
+
+            self._spn_structure = SpnStructure(primitive)
 
     def milp_model(self, cube_positions, *, output_bit=0, variable_input="plaintext"):
         """Return a portable feasibility model for one output bit over an input cube.
@@ -285,8 +448,10 @@ class TwoSubsetDivisionProperty:
                 continue
             for bit, wire in enumerate(row):
                 build.row([(wire, 1)], int(name == variable_input and bit in cube))
-        return MILPModel(tuple(build.variables), tuple(build.constraints)), tuple(
-            output_constraints
+        return (
+            MILPModel(tuple(build.variables), tuple(build.constraints)),
+            tuple(output_constraints),
+            wires,
         )
 
     def is_balanced_over_cube_scan(
@@ -309,17 +474,23 @@ class TwoSubsetDivisionProperty:
         The last call requires the ``glpsol`` executable; the integration tests
         run this method against retained legacy and exhaustive local fixtures.
         """
-        from claasp.drivers.solvers import GLPKSolver, MILPStatus
+        from claasp.drivers.solvers import GLPKSolver
 
         selected = GLPKSolver() if solver is None else solver
         targets = tuple(output_bit_indices)
         if not targets:
             return {}
         results = {}
-        base, output_constraints = self._compile(
+        base, output_constraints, wires = self._compile(
             tuple(cube_positions), output_bit=targets[0], variable_input=variable_input
         )
+        checker = (
+            None
+            if self._spn_structure is None
+            else _ExactLinearLayers(self.primitive, self._spn_structure, wires)
+        )
         size = self.primitive.graph.output.array_type.encoded_bit_size
+        cuts: list[LinearConstraint] = []
         for bit in targets:
             if not isinstance(bit, int) or isinstance(bit, bool) or not 0 <= bit < size:
                 raise ValueError("output bit index must fit primitive output")
@@ -328,10 +499,9 @@ class TwoSubsetDivisionProperty:
                 constraints[constraint_index] = replace(
                     constraints[constraint_index], rhs=int(index == bit)
                 )
-            solved = selected.solve(replace(base, constraints=tuple(constraints)))
-            if solved.status is MILPStatus.UNKNOWN:
-                raise RuntimeError("solver returned unknown; balance is not proved")
-            results[bit] = solved.status is MILPStatus.INFEASIBLE
+            results[bit] = _is_infeasible_with_cuts(
+                selected, replace(base, constraints=tuple(constraints)), checker, cuts
+            )
         return results
 
     def is_balanced_at_specific_output_bit_over_cube(

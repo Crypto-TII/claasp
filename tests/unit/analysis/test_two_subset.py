@@ -95,3 +95,120 @@ def test_modular_key_injection_is_not_silently_dropped():
         ).key_schedule
         == "independent"
     )
+
+
+def _gf2_rank(vectors):
+    rank, rows = 0, list(vectors)
+    while rows:
+        pivot = rows.pop()
+        if pivot:
+            rank += 1
+            top = pivot.bit_length() - 1
+            rows = [row ^ pivot if row >> top & 1 else row for row in rows]
+    return rank
+
+
+def _cut_value(cut, a, b):
+    a_plus, a_minus, b_plus, b_minus, _ = cut
+    return (
+        sum(a >> k & 1 for k in a_plus)
+        - sum(a >> k & 1 for k in a_minus)
+        + sum(b >> k & 1 for k in b_plus)
+        - sum(b >> k & 1 for k in b_minus)
+    )
+
+
+@pytest.mark.parametrize(
+    "matrix",
+    [
+        [[1, 1, 0, 1, 0], [0, 1, 1, 0, 1], [1, 0, 1, 1, 0], [0, 1, 0, 1, 1], [1, 0, 1, 0, 1]],
+        [[1, 1, 0, 0, 0], [1, 1, 0, 0, 0], [0, 0, 1, 1, 0], [0, 1, 0, 1, 1], [1, 0, 1, 0, 1]],
+    ],
+    ids=["invertible", "singular"],
+)
+def test_zhang_rijmen_cuts_agree_with_the_submatrix_rank(matrix):
+    from claasp.analysis.two_subset import _mask_positions, _zhang_rijmen_cuts
+
+    rows = tuple(sum(entry << i for i, entry in enumerate(row)) for row in matrix)
+    columns = tuple(sum(matrix[j][i] << j for j in range(5)) for i in range(5))
+    steps = [(a, b) for a in range(32) for b in range(32)]
+    valid = {
+        (a, b)
+        for a, b in steps
+        if a.bit_count() == b.bit_count()
+        and _gf2_rank(rows[j] & a for j in _mask_positions(b)) == b.bit_count()
+    }
+    for a, b in steps:
+        cuts = _zhang_rijmen_cuts(a, b, rows, columns)
+        assert (cuts == []) == ((a, b) in valid)
+        for cut in cuts:
+            assert _cut_value(cut, a, b) < cut[-1]
+            assert all(_cut_value(cut, *step) >= cut[-1] for step in valid)
+
+
+def test_exact_linear_layers_require_a_boolean_option_and_an_spn():
+    from claasp.primitives import Simon
+
+    present = Present(number_of_rounds=1)
+    with pytest.raises(TypeError, match="bool"):
+        TwoSubsetDivisionProperty(present, exact_linear_layers=1)
+    simon = Simon(number_of_rounds=2)
+    with pytest.raises(ValueError):
+        TwoSubsetDivisionProperty(simon, exact_linear_layers=True)
+    analysis = Present(number_of_rounds=1).analysis.two_subset_division_property(
+        exact_linear_layers=True
+    )
+    assert analysis.exact_linear_layers
+    assert analysis.milp_model([0]).constraints
+
+
+def test_exact_linear_layers_cut_a_singular_step_and_solve_again():
+    from claasp.analysis.two_subset import _ExactLinearLayers
+
+    analysis = TwoSubsetDivisionProperty(Present(number_of_rounds=1), exact_linear_layers=True)
+    model, _, wires = analysis._compile((0,), output_bit=0, variable_input="plaintext")
+    checker = _ExactLinearLayers(analysis.primitive, analysis._spn_structure, wires)
+    (a_variables, b_variables, _), *_ = checker.layers
+    singular = {variable.name: 0 for variable in model.variables}
+    singular.update(dict.fromkeys(a_variables[:2] + b_variables[:1], 1))
+    exact = {variable.name: 0 for variable in model.variables}
+    models = []
+
+    class Scripted:
+        def solve(self, query):
+            models.append(query)
+            if len(models) == 1:
+                return SimpleNamespace(status=MILPStatus.OPTIMAL, assignment=singular)
+            if len(models) == 2:
+                return SimpleNamespace(status=MILPStatus.OPTIMAL, assignment=exact)
+            return SimpleNamespace(status=MILPStatus.INFEASIBLE, assignment=None)
+
+    assert analysis.is_balanced_over_cube_scan([0, 1], [0], solver=Scripted()) == {
+        0: False,
+        1: True,
+    }
+    cut_names = [c.name for c in models[1].constraints if c.name.startswith("zhang_rijmen")]
+    assert cut_names
+    assert not models[1].is_feasible(singular)
+    assert len(models[2].constraints) == len(models[1].constraints)
+
+
+def test_exact_linear_layers_need_a_witness_to_check():
+    class Witnessless:
+        def solve(self, query):
+            return SimpleNamespace(status=MILPStatus.FEASIBLE, assignment=None)
+
+    analysis = TwoSubsetDivisionProperty(Present(number_of_rounds=1), exact_linear_layers=True)
+    solver = Witnessless()
+    with pytest.raises(RuntimeError, match="no witness"):
+        analysis.is_balanced_over_cube_scan([0], [0], solver=solver)
+
+
+@pytest.mark.parametrize("name", ["VariableRotate", "VariableShift", "IDEAMultiply"])
+def test_components_without_a_two_subset_rule_are_rejected(name):
+    import claasp.primitives as primitives
+
+    analysis = TwoSubsetDivisionProperty(getattr(primitives, name)())
+    variable_input = next(iter(analysis.primitive.graph.input_arrays))
+    with pytest.raises(NotImplementedError, match="no two-subset division rule"):
+        analysis.milp_model([0], variable_input=variable_input)
