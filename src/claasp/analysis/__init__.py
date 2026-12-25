@@ -114,7 +114,12 @@ from claasp.analysis.division_property import (
     find_relaxed_division_hub_interval,
     verify_relaxed_division_hub_junctions,
 )
-from claasp.analysis.facade import Analysis, AnalysisResult, TrailSearchBackend
+from claasp.analysis.facade import (
+    Analysis,
+    AnalysisResult,
+    TrailSearchBackend,
+    TrailSearchStrategy,
+)
 from claasp.analysis.impossible_zero import (
     ClusterSearchResult,
     EndpointProof,
@@ -348,6 +353,7 @@ __all__ = [
     "AnalysisProblem",
     "AnalysisResult",
     "TrailSearchBackend",
+    "TrailSearchStrategy",
     "AttackTarget",
     "AutoNDResult",
     "AvalancheDataset",
