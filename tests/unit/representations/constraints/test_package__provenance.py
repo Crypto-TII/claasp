@@ -146,8 +146,8 @@ def test_every_public_constraint_model_declares_an_explicit_reference_status():
         assert declarations, f"{model.__name__} has no provenance declaration"
         records.extend(declarations)
 
-    assert len(models) == 149
-    assert len(records) == 153
+    assert len(models) == 150
+    assert len(records) == 154
     assert Counter(record.reference_status for record in records) == {
         ConstraintReferenceStatus.VERIFIED: 33,
         ConstraintReferenceStatus.NOT_APPLICABLE: 109,
