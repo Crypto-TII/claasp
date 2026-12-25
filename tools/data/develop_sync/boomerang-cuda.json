@@ -1,0 +1,194 @@
+{
+ "schema_version": 1,
+ "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+ "develop_prs": [
+  737,
+  750,
+  751,
+  752
+ ],
+ "records": [
+  {
+   "path": "claasp/cipher_modules/cuda_evaluator.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/cuda_quartet_kernel.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "docs/cuda_evaluator.md",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/cuda_evaluator_test.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "tests/unit/cipher_modules/cuda_cpu_test.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "tests/benchmark/cuda_evaluator_benchmark.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "tests/benchmark/cuda_evaluator_long_run.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/cuda_boomerang_counter.py",
+   "develop_pr": 750,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "claasp/cipher_modules/models/cuda_boomerang_counter.py",
+   "develop_pr": 751,
+   "disposition": "deferred",
+   "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ]
+  },
+  {
+   "path": "docs/cuda_evaluator.md",
+   "develop_pr": 752,
+   "disposition": "already-covered",
+   "replacement_contract": "The NumPy/optional-CuPy endpoint measurement interface documented here was ported for SPECK32/64 as measure_speck_boomerang(backend='numpy'|'cuda').",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/numpy_boomerang_counter.py",
+   "develop_pr": 752,
+   "disposition": "already-covered",
+   "replacement_contract": "measure_speck_boomerang counts fixed-key SPECK32/64 boomerang returns with NumPy and optional CuPy; generic primitives are counted exactly by BoomerangQuartetModel.count_projected.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/boomerang_measurement_evaluator_test.py",
+   "develop_pr": 752,
+   "disposition": "already-covered",
+   "replacement_contract": "NumPy SPECK counts are checked against scalar encryption and inversion.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/native_bitslice.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_speck_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/native_boomerang_counter.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_speck_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py",
+    "tests/integration/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/candidate_validation.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Every v5 solver result is decoded and independently rechecked by its typed model; boomerang candidates are certified exactly by BoomerangQuartetModel with retained bits and fixed inputs, and measured by measure_rectangle/measure_speck_boomerang.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/candidate_validation_test.py",
+   "develop_pr": 737,
+   "disposition": "already-covered",
+   "replacement_contract": "Quartet certification, retained-bit scope and measurement are tested for BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_boomerang_quartets.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/candidate_validation.py",
+   "develop_pr": 751,
+   "disposition": "already-covered",
+   "replacement_contract": "Every v5 solver result is decoded and independently rechecked by its typed model; boomerang candidates are certified exactly by BoomerangQuartetModel with retained bits and fixed inputs, and measured by measure_rectangle/measure_speck_boomerang.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/candidate_validation_test.py",
+   "develop_pr": 751,
+   "disposition": "already-covered",
+   "replacement_contract": "Quartet certification, retained-bit scope and measurement are tested for BoomerangQuartetModel.",
+   "evidence": [
+    "tests/unit/analysis/test_boomerang_quartets.py"
+   ],
+   "v5_destination": "tests/unit/analysis/test_boomerang_quartets.py"
+  }
+ ]
+}
