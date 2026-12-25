@@ -1187,6 +1187,78 @@ class Analysis:
             carry_order=carry_order,
         )
 
+    def rotational_diffusion(
+        self,
+        input_name: str | None = None,
+        number_of_samples: int = 1024,
+        *,
+        word_size: int | None = None,
+        rotations: tuple[int, ...] | None = None,
+        output_word_size: int | None = None,
+        seed: int = 0,
+        top: int = 10,
+        validation_samples: int = 1024,
+        significance_level: float = 0.01,
+        engine: str = "numpy",
+    ):
+        """Measure word-wise rotational output biases at published round outputs.
+
+        See :func:`claasp.analysis.rotational_diffusion`
+        for the statistics and the per-round distinguisher decision.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Keccak
+            >>> result = Keccak(number_of_rounds=2).analysis.rotational_diffusion(
+            ...     number_of_samples=32, rotations=(63,), top=1, validation_samples=32
+            ... )
+            >>> [item.distinguisher_found for item in result.rounds]
+            [True, True]
+        """
+        from claasp.analysis.rotational_diffusion import rotational_diffusion
+
+        return rotational_diffusion(
+            self.primitive,
+            input_name,
+            number_of_samples,
+            word_size=word_size,
+            rotations=rotations,
+            output_word_size=output_word_size,
+            seed=seed,
+            top=top,
+            validation_samples=validation_samples,
+            significance_level=significance_level,
+            engine=engine,
+        )
+
+    def verify_round_constant_invariant_resistance(
+        self,
+        *,
+        max_codimension: int = 24,
+        max_samples_factor: int = 40,
+        exhaustive_limit: int = 2**24,
+        seed: int = 0,
+    ):
+        """Check whether the round constants exclude invariants kept by every round.
+
+        See :func:`claasp.analysis.verify_round_constant_invariant_resistance`.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Skinny
+            >>> Skinny().analysis.verify_round_constant_invariant_resistance().is_proven
+            True
+        """
+        from claasp.analysis.invariants import verify_round_constant_invariant_resistance
+
+        return verify_round_constant_invariant_resistance(
+            self.primitive,
+            max_codimension=max_codimension,
+            max_samples_factor=max_samples_factor,
+            exhaustive_limit=exhaustive_limit,
+            seed=seed,
+        )
+
     def find_highest_correlation_continuous_differential(
         self,
         input_difference=1,
@@ -2748,6 +2820,18 @@ __catalogue__ = (
         required_components=(),
         primitives=(),
         restriction=None,
+    ),
+    _entry(
+        "analysis",
+        Analysis.rotational_diffusion,
+        name="rotational_diffusion",
+        kind="statistical",
+        evidence="empirical",
+        representations=("concrete_execution",),
+        drivers=("python_scalar",),
+        required_components=(),
+        primitives=(),
+        restriction="rotates the words of one input; other inputs are shared inside each pair",
     ),
     _entry(
         "analysis",

@@ -47,6 +47,7 @@ analysis guides for your own work.
    primitive_analysis
    component_analysis
    diffusion_and_randomness
+   invariant_attacks
    basic_algebraic_analysis
    basic_trail_search
    neural_distinguishers
