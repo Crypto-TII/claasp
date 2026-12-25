@@ -1219,6 +1219,12 @@
       "qualified_name": "claasp.analysis.TruncatedXorDifference"
     },
     {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.TruncatedXorDifferentialLinearSearchResult"
+    },
+    {
       "canonical_name": "claasp.analysis.two_subset.TwoSubsetDivisionProperty",
       "defined_in": "claasp.analysis.two_subset",
       "kind": "class",
@@ -1247,6 +1253,12 @@
       "defined_in": "claasp.analysis.composed",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.XorDifferentialLinearFixture"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.XorDifferentialLinearFormulation"
     },
     {
       "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearSearchResult",
@@ -4020,6 +4032,87 @@
       "documented_by": "claasp.analysis.composed_search.ImpossibleSearchResult",
       "kind": "method",
       "qualified_name": "claasp.analysis.composed_search.ImpossibleSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.__init__",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.attempted_prefix_rounds",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.attempted_prefix_rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.complete",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.found",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.found"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.prefix_rounds",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.prefix_rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.require_complete",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.require_complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.trail",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.weight",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.weight"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.DETERMINISTIC_TRUNCATED",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.DETERMINISTIC_TRUNCATED"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.TRUNCATED_DIFFERENTIAL_LINEAR_TABLE",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.TRUNCATED_DIFFERENTIAL_LINEAR_TABLE"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.__init__",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.__init__"
     },
     {
       "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearSearchResult.__init__",
@@ -27491,6 +27584,18 @@
       "qualified_name": "claasp.representations.constraints.cp.SpeckXorDifferentialCPModel"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.TruncatedDifferentialLinearModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.TruncatedXorDifferentialLinearTrail"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordDeterministicTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
@@ -27507,6 +27612,12 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.WordImpossibleCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.WordTruncatedXorDifferentialLinearCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel",
@@ -28717,6 +28828,170 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.WordwiseImpossibleCPModel.decode_trail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.__init__",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.component_id",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.component_id"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.is_possible",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.is_possible"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.left",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.left"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.output_mask",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.output_mask"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.right",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.right"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.signed_sum",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.signed_sum"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.__init__",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differences",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differences"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differential_scaled_weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differential_scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.input_difference",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.input_difference"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.linear_weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.linear_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.masks",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.masks"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.middle",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.middle"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.output_mask",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.output_mask"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.scaled_weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.to_terminal",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp",
