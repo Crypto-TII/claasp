@@ -203,7 +203,9 @@ status and statistical corroboration therefore remain distinct evidence.
 Exact bijective switches use ``SBoxBoomerangSemantics``, which evaluates the
 standard boomerang connectivity table definition exhaustively.
 ``SBoxBoomerangCPModel`` lowers all nonzero entries and their quartet counts;
-its decoder recomputes the selected entry independently.
+its decoder recomputes the selected entry independently. Its ``table`` option
+selects the BCT or the extended UBCT, LBCT and EBCT tables described in the
+user-guide boomerang chapter.
 
 .. doctest::
 

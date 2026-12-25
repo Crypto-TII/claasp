@@ -12,6 +12,7 @@ from claasp.representations.constraints import (
 from claasp.representations.constraints.cp.model import MiniZincModel
 from claasp.semantics import XOR_DIFFERENTIAL
 from claasp.semantics.cryptanalysis import (
+    BoomerangSwitchTable,
     PropagationProblem,
     SBoxBoomerangSemantics,
 )
@@ -103,7 +104,19 @@ class SBoxXorDifferentialCPModel:
 
 
 class SBoxBoomerangCPModel:
-    """Exact BCT table lowering for one bijective bit-vector S-box.
+    """Exact BCT, UBCT, LBCT or EBCT table lowering for one bijective S-box.
+
+    Parameters
+        ``table`` selects the local switch table (default ``"bct"``).
+        ``input_difference`` and ``output_difference`` optionally fix the
+        upper input and lower output difference; ``upper_output_difference``
+        (UBCT/EBCT) and ``lower_input_difference`` (LBCT/EBCT) fix the
+        retained middle differences.
+
+    Raises
+        ``TypeError`` for a non-S-box component and ``ValueError`` for an
+        unknown table, a difference outside the S-box width, or a fixed
+        difference that the selected table does not retain.
 
     EXAMPLES::
 
@@ -117,6 +130,13 @@ class SBoxBoomerangCPModel:
         ('constraint input_difference = 1;', 'constraint output_difference = 2;')
         >>> query.solve
         'solve maximize quartet_count;'
+        >>> extended = SBoxBoomerangCPModel(sbox, table="ebct", upper_output_difference=7)
+        >>> extended.cp_model().constraints[0]
+        'constraint table([input_difference, upper_output_difference, lower_input_difference, output_difference, quartet_count], ebct);'
+        >>> entry = extended.decode({"input_difference": 1, "upper_output_difference": 7,
+        ...     "lower_input_difference": 13, "output_difference": 2, "quartet_count": 4})
+        >>> (entry.table.value, entry.weight)
+        ('ebct', 2.0)
     """
 
     model_provenance = _verified_model(
@@ -130,55 +150,75 @@ class SBoxBoomerangCPModel:
     )
 
     def __init__(
-        self, component: BitVectorSBox, input_difference=None, output_difference=None
+        self,
+        component: BitVectorSBox,
+        input_difference=None,
+        output_difference=None,
+        *,
+        table="bct",
+        upper_output_difference=None,
+        lower_input_difference=None,
     ) -> None:
         if not isinstance(component, BitVectorSBox):
             raise TypeError("component must be a BitVectorSBox")
         semantics = SBoxBoomerangSemantics(component.table)
-        for name, value in (
-            ("input_difference", input_difference),
-            ("output_difference", output_difference),
-        ):
+        try:
+            selected = BoomerangSwitchTable(table)
+        except ValueError as error:
+            raise ValueError("table must be one of bct, ubct, lbct or ebct") from error
+        fixed = {
+            "input_difference": input_difference,
+            "upper_output_difference": upper_output_difference,
+            "lower_input_difference": lower_input_difference,
+            "output_difference": output_difference,
+        }
+        for name, value in fixed.items():
             if value is not None and (
                 not isinstance(value, int) or not 0 <= value < len(component.table)
             ):
                 raise ValueError(f"{name} must fit the S-box width")
         self.component = component
         self.semantics = semantics
+        self.table = selected
+        self.columns = tuple(
+            name
+            for name in fixed
+            if (name != "upper_output_difference" or selected.retains_upper_output)
+            and (name != "lower_input_difference" or selected.retains_lower_input)
+        )
+        unused = [
+            name for name, value in fixed.items() if value is not None and name not in self.columns
+        ]
+        if unused:
+            raise ValueError(f"{unused[0]} is not retained by the {selected.value} table")
+        self.fixed = {name: value for name, value in fixed.items() if value is not None}
         self.input_difference = input_difference
         self.output_difference = output_difference
 
     def cp_model(self) -> MiniZincModel:
-        """Lower every nonzero BCT entry with its exact quartet count."""
+        """Lower every nonzero table entry with its exact quartet count."""
 
-        rows = []
-        for source in range(len(self.component.table)):
-            for target in range(len(self.component.table)):
-                entry = self.semantics.connectivity(source, target)
-                if entry.is_possible:
-                    rows.append((source, target, entry.count))
-        flattened = ",".join(str(value) for row in rows for value in row)
+        rows = sorted(self.semantics.switch_counts(self.table.value).items())
+        flattened = ",".join(str(value) for key, count in rows for value in (*key, count))
         limit = len(self.component.table) - 1
+        name = self.table.value
+        width = len(self.columns) + 1
         declarations = (
-            f"array[0..{len(rows) - 1}, 1..3] of int: bct = "
-            f"array2d(0..{len(rows) - 1}, 1..3, [{flattened}]);",
-            f"var 0..{limit}: input_difference;",
-            f"var 0..{limit}: output_difference;",
+            f"array[0..{len(rows) - 1}, 1..{width}] of int: {name} = "
+            f"array2d(0..{len(rows) - 1}, 1..{width}, [{flattened}]);",
+            *(f"var 0..{limit}: {column};" for column in self.columns),
             f"var 1..{len(self.component.table)}: quartet_count;",
         )
         constraints = [
-            "constraint table([input_difference, output_difference, quartet_count], bct);"
+            f"constraint table([{', '.join(self.columns)}, quartet_count], {name});",
+            *(f"constraint {column} = {value};" for column, value in self.fixed.items()),
         ]
-        if self.input_difference is not None:
-            constraints.append(f"constraint input_difference = {self.input_difference};")
-        if self.output_difference is not None:
-            constraints.append(f"constraint output_difference = {self.output_difference};")
         return MiniZincModel(
             declarations,
             tuple(constraints),
             includes=('include "table.mzn";',),
             solve="solve maximize quartet_count;",
-            provenance=(f"exact exhaustive BCT for {self.component.component_id}",),
+            provenance=(f"exact exhaustive {name.upper()} for {self.component.component_id}",),
             constraint_models=(
                 ConstraintModelApplication(
                     self.model_provenance, (cast(str, self.component.component_id),)
@@ -187,13 +227,14 @@ class SBoxBoomerangCPModel:
         )
 
     def decode(self, assignment):
-        """Decode and independently recompute the selected BCT entry."""
+        """Decode and independently recompute the selected table entry."""
 
+        values = {column: int(assignment[column]) for column in self.columns}
         entry = self.semantics.connectivity(
-            int(assignment["input_difference"]), int(assignment["output_difference"])
+            values.pop("input_difference"), values.pop("output_difference"), **values
         )
         if entry.count != int(assignment["quartet_count"]):
-            raise ValueError("MiniZinc returned an invalid BCT count")
+            raise ValueError("MiniZinc returned an invalid boomerang table count")
         return entry
 
 
