@@ -107,12 +107,12 @@
     {
       "path": ".github/workflows/run-doctest.yaml",
       "review_group": "build_configuration",
-      "sha256": "645944c2e17ed300df539ef28660fafccf165d50ecd1e19d77fc50643e47771d"
+      "sha256": "583bf51c6f62629597a62dceddce2d612d2d8fd479321193acaa057bea3c73c9"
     },
     {
       "path": ".github/workflows/run-pytest-and-sonarcloud-scan.yaml",
       "review_group": "build_configuration",
-      "sha256": "ad704d83792d3519d945ab3fc5b0d0e0b19e2f9215114d5026e6b8bae9be2954"
+      "sha256": "e3d178473b8c2e308ef54a102bc390e7b6d2d6e49a60f1e56a80326c8eb5284c"
     },
     {
       "path": ".github/workflows/update-changelog.yaml",
@@ -122,7 +122,7 @@
     {
       "path": ".gitignore",
       "review_group": "build_configuration",
-      "sha256": "e1e34af641157d6566543096f8e65711ca92781e23dcdd5b99ab78b26aee6c4b"
+      "sha256": "7fcf48bd527e51eacd85ad8c7bd7a6b6c2f6b6140dd47988b3e85601beb5362c"
     },
     {
       "path": ".readthedocs.yaml",
@@ -138,7 +138,7 @@
     {
       "path": "Makefile",
       "review_group": "build_configuration",
-      "sha256": "79d47b8f9ae888492a890b629e7df1e96d75393ce550ddd41bf7751d96d7156c"
+      "sha256": "45674ffd79845767dc74da42ac5f4b8c39a357af822c40c3b720784e7226c0df"
     },
     {
       "path": "README.md",
@@ -324,7 +324,7 @@
     {
       "path": "docker/Dockerfile",
       "review_group": "build_configuration",
-      "sha256": "2c855fc01420cf7479aaf2d0a34c959c299eea7da3e3ba4c092834aa07c524a4"
+      "sha256": "1686db0ce38d781ad2f4d3b76f75bef3ed3f51217cfad9c16a64b99886d3dbf7"
     },
     {
       "path": "docker/README.md",
@@ -335,6 +335,11 @@
       "path": "docker/docker-compose.yml",
       "review_group": "build_configuration",
       "sha256": "91056ed4a730e509dbf9240de413be5f516abbaf94984762ed772fad643fa8f2"
+    },
+    {
+      "path": "docker/install_gecode.sh",
+      "review_group": "build_configuration",
+      "sha256": "8317272b9279d51e533d7d5b0ac4e066424b2e5d54fd3533ef99fd451c948f61"
     },
     {
       "path": "docker/tag-build.png",
@@ -370,6 +375,11 @@
       "path": "docs/USER_GUIDE.md",
       "review_group": "documentation",
       "sha256": "e20bf556ca970af60f060d6fb19ef6e149da6b6ffc9e66fa196e7698a6e48dd9"
+    },
+    {
+      "path": "docs/boomerang_switch_audit.md",
+      "review_group": "documentation",
+      "sha256": "77ce093ba57a2612112f0d64cf972ead6b590f86b5870a0317102694cc02e876"
     },
     {
       "path": "docs/build/html/.buildinfo",
@@ -2962,6 +2972,16 @@
       "sha256": "6fd9d225035152141bed2c4992e3e5ee12a1b101e9e300b3787f1dad6c0405ae"
     },
     {
+      "path": "docs/ciphers/block_ciphers/sand_block_cipher.rst",
+      "review_group": "documentation",
+      "sha256": "d52e5eae7c9b758f8e1c0efb2e980a5c71f6ebbda7c1b50e512ed9914be9461a"
+    },
+    {
+      "path": "docs/cuda_evaluator.md",
+      "review_group": "documentation",
+      "sha256": "04eafce0293a929be91c9f6047f5f21d443bdf87fb495dfbe1d1325124bb1c9d"
+    },
+    {
       "path": "docs/images/activate-on-save.png",
       "review_group": "documentation",
       "sha256": "ff7ea742a0033d495d1b5c8ef0e9219b01a1eb6196abb387a34a3df35491eeb6"
@@ -3009,7 +3029,7 @@
     {
       "path": "docs/references.rst",
       "review_group": "documentation",
-      "sha256": "ed599dad8a5a6e4047c613ab0d602cdc652e3b717292335c321b9eb701108b61"
+      "sha256": "397e914264ad72be6c9fd8103e7f989b9ef193945f8ccf117a2ba09aec469772"
     },
     {
       "path": "docs/theme/tii/layout.html",
@@ -9472,5 +9492,5 @@
     }
   ],
   "schema_version": 1,
-  "source_commit": "078f29ee9aae0f33a987520d6eab86c99c6eb4ed"
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c"
 }

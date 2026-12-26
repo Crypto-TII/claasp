@@ -23,6 +23,9 @@ def validate(root=ROOT):
     if review["source_commit"] != snapshot["source_commit"]:
         raise ValueError("disposition review uses a different legacy snapshot")
     hashes = {row["path"]: row["sha256"] for row in snapshot["python_files"]}
+    # A frozen path that develop renamed keeps the review of its last pinned content.
+    retirements = json.loads((root / "tools/data/legacy_retirements.json").read_text())
+    hashes.update({row["path"]: row["last_sha256"] for row in retirements["records"]})
     for path, row in records.items():
         if row["sha256"] != hashes[path]:
             raise ValueError(f"review is stale for changed legacy source: {path}")

@@ -1,0 +1,51 @@
+{
+  "records": [
+    {
+      "develop_pr": 784,
+      "evidence": [
+        "tests/unit/representations/constraints/cp/test_trails.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "last_sha256": "54d26f65590335df0e34c444bb9f7a37f7b0ad602e511e332537d8da59d288e5",
+      "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_semi_deterministic_truncated_xor_differential_model.py",
+      "renamed_to": "claasp/cipher_modules/models/cp/mzn_models/mzn_probabilistic_truncated_xor_differential_model.py",
+      "replacement_contract": "v5 already names the counter-based carry-cost model probabilistic truncated: SpeckProbabilisticTruncatedCPModel, ProbabilisticTruncatedModularAddCPModel, the MiniZinc predicate counter_based_probabilistic_truncated_modadd and the PROBABILISTIC_TRUNCATED_XOR semantic type. The facade entry point is now find_lowest_weight_probabilistic_truncated_xor_differential_trail."
+    },
+    {
+      "develop_pr": 784,
+      "evidence": [
+        "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+        "tests/unit/representations/constraints/sat/test_trails.py"
+      ],
+      "last_sha256": "4edb38359393f67dd40eb17ed9c723ce33f7ea8f8a79ca03172bf7fc96834d79",
+      "path": "claasp/cipher_modules/models/sat/sat_models/sat_semi_deterministic_truncated_xor_differential_model.py",
+      "renamed_to": "claasp/cipher_modules/models/sat/sat_models/sat_windowed_probabilistic_truncated_xor_differential_model.py",
+      "replacement_contract": "The look-ahead-window SAT model is now ModularAddWindowedProbabilisticTruncatedSATModel with Speck compositions SpeckWindowedProbabilisticTruncated{SAT,CP,MILP}Model and SpeckWindowedProbabilisticTruncatedTrail; no deprecated aliases, as elsewhere in v5."
+    },
+    {
+      "develop_pr": 784,
+      "evidence": [
+        "tests/unit/representations/constraints/cp/test_trails.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "last_sha256": "f6d91f68207032319532253202c12bd7720c7c1d27856eee6bf4c7fabcabe61a",
+      "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_semi_deterministic_truncated_xor_differential_model_test.py",
+      "renamed_to": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_probabilistic_truncated_xor_differential_model_test.py",
+      "replacement_contract": "The counter-based CP model tests already use the probabilistic truncated names; the facade test uses the renamed entry point."
+    },
+    {
+      "develop_pr": 784,
+      "evidence": [
+        "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+        "tests/unit/representations/constraints/sat/test_trails.py"
+      ],
+      "last_sha256": "ea9692462c881164f2c878559c592bf3a55ed909026da40742db92864e5b4604",
+      "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_semi_deterministic_xor_differential_model_test.py",
+      "renamed_to": "tests/unit/cipher_modules/models/sat/sat_models/sat_windowed_probabilistic_truncated_xor_differential_model_test.py",
+      "replacement_contract": "The windowed probabilistic truncated SAT tests are renamed with the classes."
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Frozen-inventory paths that develop renamed. The frozen v4 inventory keeps them; the renamed modules carry their own delta records.",
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c"
+}
