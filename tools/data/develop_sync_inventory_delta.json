@@ -22,7 +22,7 @@
       "kind": "source",
       "path": "claasp/cipher_modules/spn_structure.py",
       "scope": "Typed graph extraction with structural GF(2) composition and chi recognition; no Sage matrix/API compatibility.",
-      "sha256": "2a11beaebbd4c0f10935feb091e54973de66dd8200c17fc944eb8589eb9248ad",
+      "sha256": "0adb76c0576a1151be59d75fda32585a2741443112e88c0366e21864bedcbf79",
       "status": "ported-with-semantic-regressions",
       "v5_destination": "src/claasp/analysis/spn_structure.py"
     },
@@ -48,11 +48,1019 @@
       "kind": "test",
       "path": "tests/unit/cipher_modules/spn_structure_test.py",
       "scope": "Typed graph extraction with structural GF(2) composition and chi recognition; no Sage matrix/API compatibility.",
-      "sha256": "f36bdae4151243ea6a6a1fb55664c08ceace35758a50ee5b25a019d5d8eb54ee",
+      "sha256": "d665fb9053ef33d96bbb13507642f3f9ab491ae1c0041dbab7b1b98b9717fd33",
       "status": "ported-with-semantic-regressions",
       "v5_destination": "src/claasp/analysis/spn_structure.py"
+    },
+    {
+      "develop_prs": [
+        750
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/cuda_evaluator.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "9470592fdeb3eeb4466da50f9eec1f61baabd4b50e0f22000e45f1debb7f66a3"
+    },
+    {
+      "develop_prs": [
+        748
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_division_property__hubs.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/division_property_hub.py",
+      "replacement_contract": "find_relaxed_division_hub_interval and verify_relaxed_division_hub_junctions return a frozen DivisionHubInterval or None; DivisionPropertyPathSearch.find_relaxed_division_hub_interval applies them at the state width.",
+      "sha256": "56e934cd33bf44ff8f0989fc4f2e4a878795ecfd6154b8339d8e945b04e45a8d",
+      "v5_destination": "src/claasp/analysis/division_property.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tests/unit/analysis/test_trail_search.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/graph_normalization.py",
+      "replacement_contract": "v5 keeps a multi-operand ModularAdd as one typed component and exact trail backends reject arities they cannot model with TrailSearchCapabilityError instead of reassociating it, since chain weights are not that component's exact probability; authors can write an explicit binary chain.",
+      "sha256": "46f6d785e4f8f50d1921d14bbe90ddcdbfb677cefe695330fc823c6b4a9f3b5e"
+    },
+    {
+      "develop_prs": [
+        745
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_invariants.py",
+        "docs/basic_invariant_attacks.rst"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/invariant_tests.py",
+      "replacement_contract": "Primitive.analysis.verify_round_constant_invariant_resistance returns a typed InvariantResistanceResult with the BCLR17 dimension criterion (pure-Python GF(2) algebra) and the NumPy S-box coset check.",
+      "sha256": "44a1fb890e74c9f738f6a759b8228f93e47bdb0e1c30e0df5e18eaf4cab583ba",
+      "v5_destination": "src/claasp/analysis/invariants.py"
+    },
+    {
+      "develop_prs": [
+        737,
+        751
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/candidate_validation.py",
+      "replacement_contract": "Every v5 solver result is decoded and independently rechecked by its typed model; boomerang candidates are certified exactly by BoomerangQuartetModel with retained bits and fixed inputs, and measured by measure_rectangle/measure_speck_boomerang.",
+      "sha256": "5c3bc7fd80e0cd1c0fa0a24391c6e89f814e2a3e6da7cdeadd0c894d1ed8d9b0",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py",
+        "tests/unit/representations/constraints/sat/test_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_approx_logarithm_predicate.py",
+      "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+      "sha256": "9c467bd24b3cf6ea04ac89e19543a960e05038edfb6b71a3884c10ecd228574c",
+      "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_boomerang_value_constraints.py",
+      "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+      "sha256": "811f208c78d06fdfa8809c20d9e7f8d557b5516089b2b3b2fea68b6a246dcf8a",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/unit/semantics/cryptanalysis/test_composed.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_ebct_predicates.py",
+      "replacement_contract": "Modular-addition EBCT switches only arise for local middles of three or more rounds; v5 has no multi-round local-middle ARX model yet, and its exact alternative is the four-execution BoomerangQuartetModel. S-box EBCT entries are ported.",
+      "sha256": "fbe699bda86b2e41e04b260e790e0be971b8e228b9e03910433a0210c1bbd862"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py",
+        "tests/unit/representations/constraints/sat/test_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_bct_predicate.py",
+      "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+      "sha256": "06a54ab8862b794fa789e5c62bb82e4870676c26aad3c095820b96fb846bfc4b",
+      "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/unit/semantics/cryptanalysis/test_composed.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_ebct_predicate.py",
+      "replacement_contract": "Modular-addition EBCT switches only arise for local middles of three or more rounds; v5 has no multi-round local-middle ARX model yet, and its exact alternative is the four-execution BoomerangQuartetModel. S-box EBCT entries are ported.",
+      "sha256": "5358821ec7065198b794244469ebb97d7f0f41ec54f09796538873858c53674c"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py",
+        "tests/unit/representations/constraints/sat/test_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_lbct_predicate.py",
+      "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+      "sha256": "d0a5d9570820152c26237ec9cd14c6833655072ac2c3e2ce5431db1ca1e5d66c",
+      "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py",
+        "tests/unit/representations/constraints/sat/test_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_evaluation_ubct_predicate.py",
+      "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+      "sha256": "5b2303339f7e4f81580e4dbbb98e1ec637c6a0e2a092c8e7efb852605f571c25",
+      "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py",
+        "tests/unit/representations/constraints/sat/test_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_lbct_predicates.py",
+      "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+      "sha256": "c5b7a2276c943d44acd94b699a1aac8344ecb129130d6a3360e478be44c2878f",
+      "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/semantics/cryptanalysis/test_composed.py",
+        "tests/unit/representations/constraints/cp/components/test_sbox.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_sbox_switch_tables.py",
+      "replacement_contract": "SBoxBoomerangSemantics.switch_counts and connectivity count exact BCT, UBCT, LBCT and EBCT entries; SBoxBoomerangCPModel(table=...) lowers each table and find_sbox_boomerang_transition(table=...) optimizes or checks one entry.",
+      "sha256": "453bceb36df7ef78905719830a296fa9dcdbc4b42962b7be052b74fae51e6cbe",
+      "v5_destination": "src/claasp/semantics/cryptanalysis/composed.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py",
+        "tests/unit/representations/constraints/sat/test_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/minizinc_utils/mzn_ubct_predicates.py",
+      "replacement_contract": "The modular-addition switch connectivity, its probability evaluation and the capped approximate-log weight are retained in the bundled SPECK local Hadipour MiniZinc models assembled from a85365fa; the large-switch table is also the SAT BoomerangSATModel switch and exact counts come from ModularAddBoomerangAutomaton.",
+      "sha256": "e03787821a22b0901998b5296197c875645ca4f7c99001838970769d34e16800",
+      "v5_destination": "src/claasp/representations/constraints/speck_local_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737,
+        751,
+        752,
+        753,
+        797
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/test_boomerang.py",
+        "tests/integration/test_boomerang_search.py",
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py",
+        "tests/unit/analysis/test_boomerang_search.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model.py",
+      "replacement_contract": "find_one_boomerang_trail and find_lowest_weight_boomerang_trail now also join exact S-box trails through one full-state BCT layer (SBoxBoomerangSATModel) and report the 2*outer+switch characteristic weight; the ARX large-switch model and the bundled local SPECK models cover modular additions, BoomerangQuartetModel covers the exact four-execution middle. Generic multi-round local middles and AND switches are not ported.",
+      "sha256": "1aeec6a56fa0d579be37081e5d7e0ee4a538eabbd725919aa39a1d484aaecbb8",
+      "v5_destination": "src/claasp/representations/constraints/sat/boomerang.py"
+    },
+    {
+      "develop_prs": [
+        784
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/representations/constraints/cp/test_trails.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cp/mzn_models/mzn_probabilistic_truncated_xor_differential_model.py",
+      "replacement_contract": "v5 already names the counter-based carry-cost model probabilistic truncated: SpeckProbabilisticTruncatedCPModel, ProbabilisticTruncatedModularAddCPModel, the MiniZinc predicate counter_based_probabilistic_truncated_modadd and the PROBABILISTIC_TRUNCATED_XOR semantic type. The facade entry point is now find_lowest_weight_probabilistic_truncated_xor_differential_trail.",
+      "sha256": "cec75efbcbb1ff47e3743d7461db3e8cdfd0ce6fc0c954acff3a93ebf53a2793",
+      "v5_destination": "src/claasp/representations/constraints/cp/trails.py"
+    },
+    {
+      "develop_prs": [
+        750,
+        751
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cuda_boomerang_counter.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "08fd036e81287c8e779c6cbeaf413a96d3b4ae9f141c4f36a72afe380f1ff976"
+    },
+    {
+      "develop_prs": [
+        750
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/cuda_quartet_kernel.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "48bff42d217738085c68862e96f4118439934460180d73144f5e1270c891c308"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/native_bitslice.py",
+      "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_speck_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
+      "sha256": "911a250dbd16e61a6ebb21c16b23b64aacdab1e91dfbbfe1a4c27ac22edbee6f",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/native_boomerang_counter.py",
+      "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_speck_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
+      "sha256": "ae8bf877934999f4160dd065d7ff6e70fb3296bcbfe0854b29fd5db2acce0adb",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        752
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/numpy_boomerang_counter.py",
+      "replacement_contract": "measure_speck_boomerang counts fixed-key SPECK32/64 boomerang returns with NumPy and optional CuPy; generic primitives are counted exactly by BoomerangQuartetModel.count_projected.",
+      "sha256": "7146a1c5295a61e527551fe62fcccca0a418f4801866e99dd833bdf1b59e2acb",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        753
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/rectangle_validation.py",
+      "replacement_contract": "measure_rectangle measures the independent-pair rectangle event and BoomerangQuartetModel.count_projected(rectangle=True) counts it exactly.",
+      "sha256": "5e583174017ae11e766fde3493900119dad2ef033b3ad7b2f60fd8bdf8797ff2",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737,
+        751
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/sat/sat_models/sat_boomerang_quartet_model.py",
+      "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+      "sha256": "50bf02082d90635e70375738a97e7b12d2c39b0b017e583611d266c7f33808ca",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        784
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+        "tests/unit/representations/constraints/sat/test_trails.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/sat/sat_models/sat_windowed_probabilistic_truncated_xor_differential_model.py",
+      "replacement_contract": "The look-ahead-window SAT model is now ModularAddWindowedProbabilisticTruncatedSATModel with Speck compositions SpeckWindowedProbabilisticTruncated{SAT,CP,MILP}Model and SpeckWindowedProbabilisticTruncatedTrail; no deprecated aliases, as elsewhere in v5.",
+      "sha256": "481c85dbfa38d0a0ea85a1fbf002fb2b4f9456cc56d1a716d2186192bce3465a",
+      "v5_destination": "src/claasp/representations/constraints/sat/components/windowed_probabilistic_truncated.py"
+    },
+    {
+      "develop_prs": [
+        793,
+        800
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_quasidifferential.py",
+        "tests/integration/test_quasidifferential_published_results.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model.py",
+      "replacement_contract": "The v5 quasidifferential model is already one CNF formula; backend='sat' on find_one/find_lowest_weight/enumerate_xor_quasidifferential_trails and estimate_fixed_key_probability solves it with Kissat, backend='smt' or 'auto' with Z3, and solver= overrides either.",
+      "sha256": "de403013c9866f09f6bb0e872eb3eb0221dba4bc5d0a7835f517502e856f49a8",
+      "v5_destination": "src/claasp/analysis/quasidifferential.py"
+    },
+    {
+      "develop_prs": [
+        736,
+        775,
+        778,
+        799
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/test__optimization.py",
+        "tests/unit/analysis/test_trail_search__strategies.py",
+        "tests/unit/analysis/test_trail_search.py",
+        "tests/integration/test_trail_query_facade.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/sat/sat_trail_search_model.py",
+      "replacement_contract": "Search from above, from below and down to a weight are minimize_integer orders and limits (strategy, minimum_weight, maximum_weight, target_weight) used by the optimizer; per-query cut-offs end the descent with the best trail and its proved lower bound.",
+      "sha256": "d955e8dc418997de4abcf6665e0c05dd3527632fe0dc467d0e4914f0a03757be",
+      "v5_destination": "src/claasp/representations/constraints/sat/_optimization.py"
+    },
+    {
+      "develop_prs": [
+        793
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/test_quasidifferential.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/sat/utils/quasidifferential_utils.py",
+      "replacement_contract": "Lookup QDTs are encoded exactly in CNF by selector clauses over the signed table rows, with an independent per-component coefficient check, so no espresso-minimised clauses are needed.",
+      "sha256": "50076218a33b9175fae9157beda0f24b327ddaf16b58f301df8bc11d11d85e7b",
+      "v5_destination": "src/claasp/representations/constraints/sat/quasidifferential.py"
+    },
+    {
+      "develop_prs": [
+        770,
+        775
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/drivers/solvers/test_errors.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/solver_errors.py",
+      "replacement_contract": "claasp.drivers.solvers exports SolverError (a RuntimeError), SolverCrashedError (with from_process and the retained exit code and output) and SolverInconclusiveError, shared by the SAT, SMT, MILP, CP and MaxSAT drivers.",
+      "sha256": "8e212351f560cc4236f58b6ca88b7b7f95e0aec0af3037c5f3930b376cd785cc",
+      "v5_destination": "src/claasp/drivers/solvers/errors.py"
+    },
+    {
+      "develop_prs": [
+        793,
+        800
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_quasidifferential.py",
+        "tests/integration/test_quasidifferential_search.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/models/xor_quasidifferential.py",
+      "replacement_contract": "key_dependence_of_trails, check_differential_key_dependence and find_key_independent_differential (facade find_key_independent_xor_differential) classify the exact signed sums per key class; differential scope enumerates every characteristic at once, and candidates are listed by increasing characteristic weight under a single key with distinct ends.",
+      "sha256": "df5ad830367d2e27dfd57ce0e4ebf313480e6701e8f1b522bc30b31cc47ffa0f",
+      "v5_destination": "src/claasp/analysis/quasidifferential.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_quadratic_feistel_boomerang.py",
+        "docs/advanced_boomerang.rst"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/quadratic_feistel_boomerang.py",
+      "replacement_contract": "QuadraticFeistelBoomerangAnalysis.analyze returns a frozen QuadraticFeistelBoomerangResult with the exact retained-window probability, affine-system certificates, a replayable witness, and fixed-key or returning-quartet-free counts via middle_round_key= and exclude_returning=.",
+      "sha256": "a189988dfb76e7f2fa3d602a9c1076284920421135b889c952da2d5d7aec517c",
+      "v5_destination": "src/claasp/analysis/quadratic_feistel_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_quadratic_feistel_boomerang.py"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/quadratic_feistel_fixed_key.py",
+      "replacement_contract": "The quadratic character-sum and Walsh-inversion fixed-middle-key counter is a private part of the same module, exposed through analyze(middle_round_key=..., max_overlap=...).",
+      "sha256": "43060f04dcc8664d06cec625d2d5f52d6c316fa46990ffc75a91d7f4f4538953",
+      "v5_destination": "src/claasp/analysis/quadratic_feistel_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        764
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_rotational_diffusion.py",
+        "tests/unit/drivers/renderers/test_presentation.py",
+        "docs/basic_rotational_diffusion.rst"
+      ],
+      "kind": "source",
+      "path": "claasp/cipher_modules/rotational_diffusion_tests.py",
+      "replacement_contract": "Primitive.analysis.rotational_diffusion measures word-wise rotational biases at every published round output and returns a frozen RotationalDiffusionResult; the develop single-output and round-stopping tests become one per-round measurement with validation and first_round_without_distinguisher.",
+      "sha256": "34c91c6666135ba9f3844b7813cba4a6ec6ce990f54587d4a0d0115a12a577a4",
+      "v5_destination": "src/claasp/analysis/rotational_diffusion.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/primitives/block_ciphers/test_sand.py"
+      ],
+      "kind": "source",
+      "path": "claasp/ciphers/block_ciphers/sand_block_cipher.py",
+      "replacement_contract": "Sand is a typed word primitive for SAND-64/128 and SAND-128/128 with the master-key schedule in the graph, nibble-plane AND/XOR round functions, published round keys and round states, and reduced rounds without the final branch swap.",
+      "sha256": "8c4eeb3e644531e1b191220d09b918368f5ec7c5d4979ede0b45654fd2497873",
+      "v5_destination": "src/claasp/primitives/block_ciphers/sand.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/primitives/permutations/test_siphash.py"
+      ],
+      "kind": "source",
+      "path": "claasp/ciphers/permutations/siphash_permutation.py",
+      "replacement_contract": "SipHashPermutation iterates SipRound on the 256-bit state with typed modular addition, rotation and XOR components, one published round output per SipRound, and an exact inverse.",
+      "sha256": "e0479806b137aa1421ee5dd77cb6c13dad97dfada50199d0e42fba42cd185b4e",
+      "v5_destination": "src/claasp/primitives/permutations/siphash.py"
+    },
+    {
+      "develop_prs": [
+        793
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tests/integration/test_quasidifferential_published_results.py"
+      ],
+      "kind": "test",
+      "path": "tests/benchmark/conftest.py",
+      "replacement_contract": "Develop's benchmark solver selection; v5 parametrises its quasidifferential checks over backend='sat' and backend='smt' directly.",
+      "sha256": "ac18763c6ada9122a96440c6a2da825a7928ef29b9729442bd7735a7a26c2cc2"
+    },
+    {
+      "develop_prs": [
+        750
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/benchmark/cuda_evaluator_benchmark.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "bca643a6ef22295606e50496a3a1dd1b91f6926545a824cf88e980154e060c37"
+    },
+    {
+      "develop_prs": [
+        750
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/benchmark/cuda_evaluator_long_run.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "aab2f64dab0bcafe05f87be0c5f6d914c62cf27f0609d7518147570d85b44a7d"
+    },
+    {
+      "develop_prs": [
+        784
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tools/benchmark_sat_windowed_probabilistic_differential_linear.py"
+      ],
+      "kind": "test",
+      "path": "tests/benchmark/sat_differential_linear_model_test.py",
+      "replacement_contract": "Legacy ChaCha benchmark; the v5 windowed differential-linear composition supports Speck and is benchmarked by tools/benchmark_sat_windowed_probabilistic_differential_linear.py.",
+      "sha256": "a2722d53dcfb2f523002b1a7d652c1fdafc128ddcdb367adc77b756a3931227c"
+    },
+    {
+      "develop_prs": [
+        793
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tests/integration/test_quasidifferential_published_results.py"
+      ],
+      "kind": "test",
+      "path": "tests/benchmark/sat_xor_quasidifferential_model_test.py",
+      "replacement_contract": "Minutes-long ARADI 5-round, RECTANGLE 14-round and Speck64 15-round basis benchmarks; the Speck32 8-round basis (Table 7 row iii) and ARADI 2-round distribution regressions cover the same code path.",
+      "sha256": "19238bfacc4865a52690d69a726f8a2aadae29de578f1ec8366cb6ee5332be08"
+    },
+    {
+      "develop_prs": [
+        791,
+        793
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tests/integration/test_quasidifferential_published_results.py"
+      ],
+      "kind": "test",
+      "path": "tests/benchmark/smt_xor_quasidifferential_model_test.py",
+      "replacement_contract": "The 5-round ARADI basis benchmark takes minutes; v5 keeps the 2-round ARADI Example 2 as an extended regression instead and does not ship benchmarks under tests.",
+      "sha256": "eb3357fb655bf8e597f41a8c178581966634f5b369035860b142a6418775a403"
+    },
+    {
+      "develop_prs": [
+        745
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_invariants.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/conftest.py",
+      "replacement_contract": "The reference S-box layer evaluation becomes a pure-Python helper in the invariant tests, used to check the coset enumeration by brute force.",
+      "sha256": "bbbc428d4367b22ee4bbeee04797b5a447f473c725a6d338daaec2019966af18",
+      "v5_destination": "tests/unit/analysis/test_invariants.py"
+    },
+    {
+      "develop_prs": [
+        750
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/cuda_cpu_test.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "8d6f8a052541fb08059d1a87c69d38a5bcdd74c81b86ccf361f66cbed13a58c0"
+    },
+    {
+      "develop_prs": [
+        750
+      ],
+      "disposition": "deferred",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/cuda_evaluator_test.py",
+      "replacement_contract": "Deferred: a generic CUDA backend needs the NumPy sample evaluator (representations/execution/_numpy.py) parameterised over an array module and a vectorized inverse-graph evaluation before CuPy can be an optional drop-in; until then v5 offers exact four-execution counting (BoomerangQuartetModel), scalar measure_rectangle, and the NumPy/optional-CuPy SPECK endpoint measurement from #763. No GPU is available in CI to validate a generated kernel.",
+      "sha256": "9d760a1a9e39d4cb4b482b2dac8445a29bbad99d5342671c7fb7494c03abea8b"
+    },
+    {
+      "develop_prs": [
+        748
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_division_property__hubs.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/division_property_hub_test.py",
+      "replacement_contract": "The develop cases are kept and extended with an exhaustive comparison against all meeting masks on 3 bits.",
+      "sha256": "c46847f4d7f9f8d0955d298d3245f4ffcf189c3e95464cdfe16f2bff0ff1550c",
+      "v5_destination": "src/claasp/analysis/division_property.py"
+    },
+    {
+      "develop_prs": [
+        764
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tests/unit/analysis/test_rotational_diffusion.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/evaluator_test.py",
+      "replacement_contract": "Tests the develop compile-once evaluator, which has no v5 counterpart; the NumPy and scalar engines of rotational diffusion are checked against each other instead.",
+      "sha256": "ab62d8c3b96c17fe551a210fd4c349fa90b1b89f8ac17aa535f1c1082fb99681"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "tests/unit/analysis/test_trail_search.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/graph_normalization_test.py",
+      "replacement_contract": "See graph_normalization.py: v5 rejects multi-operand additions in exact trail backends.",
+      "sha256": "8774bbd83884c4e4dc6ba9a22a8f90f2fdd3fc15ed879ad550c7c280763ac5b6"
+    },
+    {
+      "develop_prs": [
+        745
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_invariants.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/invariant_tests_test.py",
+      "replacement_contract": "Skinny-64-64, Midori-64 and Keccak-f[100] (extended) match BCLR17; toy SPNs cover the dimension criterion, the coset-check statuses, skipped transitions and the rejections.",
+      "sha256": "c33fd56241df3e90f7995d1397cfff0194a98be5d353e4d6a0c3127896e42320",
+      "v5_destination": "tests/unit/analysis/test_invariants.py"
+    },
+    {
+      "develop_prs": [
+        744
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/inverse_speck_round_test.py",
+      "replacement_contract": "The develop regression shape (two 4-bit words, rotate, add, rotate, XOR, one and two rounds) is exhaustively inverted in scalar and transposed batch evaluation.",
+      "sha256": "6589b61dd84213ad69f79d19c4d9ddc7511a3457c0bf41af872850567fcf64b1",
+      "v5_destination": "tests/unit/transformations/test_inversion.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/inverse_wiring_test.py",
+      "replacement_contract": "Reordered/repeated known XOR operand bits, the triangular data-dependent variable rotation in both directions, and the four-round RC5 inverse are exhaustively or randomly checked.",
+      "sha256": "8dc57d16a7817f8d5d20c754b95fbb2d4e7f0676f81995bfa757d0629a803995",
+      "v5_destination": "tests/unit/transformations/test_inversion.py"
+    },
+    {
+      "develop_prs": [
+        752
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/boomerang_measurement_evaluator_test.py",
+      "replacement_contract": "NumPy SPECK counts are checked against scalar encryption and inversion.",
+      "sha256": "b5329a07cacd08d658545a1fed25d58f35a628eb950bc82c696576f915c31920",
+      "v5_destination": "tests/unit/analysis/test_boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737,
+        751
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/candidate_validation_test.py",
+      "replacement_contract": "Quartet certification, retained-bit scope and measurement are tested for BoomerangQuartetModel.",
+      "sha256": "4da4850ae3f7440435f54c2a08784f43f3494f1d3b870e70f8b686f16459eb90",
+      "v5_destination": "tests/unit/analysis/test_boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/integration/test_speck_local_boomerang_exports.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/cp/minizinc_utils/mzn_approx_logarithm_predicate_test.py",
+      "replacement_contract": "The capped secant approximation is exercised through the bundled local SPECK model exports.",
+      "sha256": "46c49ea58b2e5b2a5afff9bd19db67334dc78ac555eba543ad48abc0d2c9ca16",
+      "v5_destination": "tests/integration/test_speck_local_boomerang_exports.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/semantics/cryptanalysis/test_composed.py",
+        "tests/unit/representations/constraints/cp/components/test_sbox.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/cp/minizinc_utils/mzn_sbox_switch_tables_test.py",
+      "replacement_contract": "The four tables are checked against an independent four-execution quartet enumeration and the CP lowering rejects unretained differences.",
+      "sha256": "ad864e1cd38da205ac70d4cbcdf0f677234232831a782c95f44b8c007cf86667",
+      "v5_destination": "tests/unit/semantics/cryptanalysis/test_composed.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/test_boomerang.py",
+        "tests/integration/test_boomerang_search.py",
+        "tests/unit/analysis/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_boomerang_joint_middle_test.py",
+      "replacement_contract": "S-box switch searches, trail checking and the exact four-execution middle are tested on toy primitives.",
+      "sha256": "ab4c6593b74af47c860081a5b4b78c394e2b3943b440e380291b11ffea57008d",
+      "v5_destination": "tests/integration/test_boomerang_search.py"
+    },
+    {
+      "develop_prs": [
+        737,
+        751
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_boomerang_value_constraints_test.py",
+      "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+      "sha256": "7b5276674b7624ab1666a84c4504325a6e63678737172bfb4e422225172b1ef1",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        737,
+        753,
+        797
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/test_boomerang.py",
+        "tests/integration/test_boomerang_search.py",
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/unit/analysis/test_boomerang_search.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_hadipour_boomerang_model_test.py",
+      "replacement_contract": "S-box switch searches, trail checking and the exact four-execution middle are tested on toy primitives.",
+      "sha256": "4239b9be0947ed27f5dac0862c74518f8c30ababbd3fce6bda2d7a94479da7b6",
+      "v5_destination": "tests/integration/test_boomerang_search.py"
+    },
+    {
+      "develop_prs": [
+        784
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/representations/constraints/cp/test_trails.py",
+        "tests/integration/test_minizinc_integration.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/cp/mzn_models/mzn_probabilistic_truncated_xor_differential_model_test.py",
+      "replacement_contract": "The counter-based CP model tests already use the probabilistic truncated names; the facade test uses the renamed entry point.",
+      "sha256": "363efd295ec438a864a3d56e1b409617e6d44d54807861444c9796d1624fa7e9",
+      "v5_destination": "tests/integration/test_minizinc_integration.py"
+    },
+    {
+      "develop_prs": [
+        781
+      ],
+      "disposition": "not-applicable",
+      "evidence": [
+        "src/claasp/representations/constraints/milp/components/sbox_inequalities.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/milp/utils/generate_inequalities_for_large_sboxes_test.py",
+      "replacement_contract": "Tests atomic pickle writes of the legacy on-disk inequality cache, which v5 does not have.",
+      "sha256": "bc1fd4b7d845ac079ac0583733f31d661d5a6f8d44031c21471ed84832b0cdc2"
+    },
+    {
+      "develop_prs": [
+        737,
+        751
+      ],
+      "disposition": "already-covered",
+      "evidence": [
+        "tests/unit/analysis/test_boomerang_quartets.py",
+        "tests/integration/test_boomerang_quartets.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_boomerang_quartet_model_test.py",
+      "replacement_contract": "Exact four-execution quartet certification with shared fixed non-data inputs, retained bits, first-plaintext scope and returning-quartet exclusion is BoomerangQuartetModel.",
+      "sha256": "52bcb8cfce5a8424b458b8e9224b7f650861550e41a0e1c1216e309bbfa23f30",
+      "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
+    },
+    {
+      "develop_prs": [
+        784
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+        "tests/unit/representations/constraints/sat/test_trails.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_windowed_probabilistic_truncated_xor_differential_model_test.py",
+      "replacement_contract": "The windowed probabilistic truncated SAT tests are renamed with the classes.",
+      "sha256": "1264ccca270d4b04e85c1da84057b8e0032e3b97debae8266e534e7234eb1ca1",
+      "v5_destination": "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py"
+    },
+    {
+      "develop_prs": [
+        793,
+        800
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_quasidifferential.py",
+        "tests/integration/test_quasidifferential_published_results.py",
+        "tests/integration/test_quasidifferential_search.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/sat/sat_models/sat_xor_quasidifferential_model_test.py",
+      "replacement_contract": "Backend selection, solver override and the published Beyne-Rijmen trails are tested on the SAT backend; SAT/SMT agreement holds by construction since both solve the same CNF model.",
+      "sha256": "5e87c32a32bd0c41d46d40c27a07e7da6f0cd7f2d123065553ad7fde3684184d",
+      "v5_destination": "tests/unit/analysis/test_quasidifferential.py"
+    },
+    {
+      "develop_prs": [
+        736,
+        784
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/representations/constraints/sat/test__optimization.py",
+        "tests/unit/analysis/test_trail_search__strategies.py",
+        "tests/unit/representations/constraints/sat/components/test_windowed_probabilistic_truncated.py",
+        "tests/unit/representations/constraints/sat/test_trails.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/models/sat/sat_trail_search_model_test.py",
+      "replacement_contract": "Search from above, from below and down to a weight are minimize_integer orders and limits (strategy, minimum_weight, maximum_weight, target_weight) used by the optimizer; per-query cut-offs end the descent with the best trail and its proved lower bound.",
+      "sha256": "a9b0832390942ccd810705c6b1f2a6e00579f9c6f5dfb2c3066d2eda26e20810",
+      "v5_destination": "src/claasp/representations/constraints/sat/_optimization.py"
+    },
+    {
+      "develop_prs": [
+        781,
+        788,
+        789,
+        791,
+        793,
+        799
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/fixtures/analysis/published_trail_weights.json",
+        "tests/integration/test_published_trail_weights.py",
+        "tests/integration/test_quasidifferential_published_results.py",
+        "tests/integration/test_trail_query_facade.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/published_results.py",
+      "replacement_contract": "The published best differential and linear weight tables of Speck32/48, Simon32, PRESENT, RECTANGLE and SKINNY-64 become a backend-neutral JSON fixture with citations shared by all solver tests; the round-by-round published trails stay out because no v5 MILP or CP check proves them within seconds.",
+      "sha256": "e2a1da5875e34d92098c2b2760b7247aebd76c2625b2dd5ab10b0c9b511880a2",
+      "v5_destination": "tests/fixtures/analysis/published_trail_weights.json"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_quadratic_feistel_boomerang.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/quadratic_feistel_boomerang_test.py",
+      "replacement_contract": "All two-bit windows are compared with complete cipher counts for uniform and fixed keys, with and without returning quartets, plus validation and certificate checks.",
+      "sha256": "56d641f6394dc665cce01abc1fbaef3587eb9a08056bec60b2a6d47d119929c4",
+      "v5_destination": "tests/unit/analysis/test_quadratic_feistel_boomerang.py"
+    },
+    {
+      "develop_prs": [
+        764
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/analysis/test_rotational_diffusion.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/cipher_modules/rotational_diffusion_tests_test.py",
+      "replacement_contract": "Alignment, statistics, deterministic seeding, validation, round decisions and argument validation are tested on toy word graphs and Keccak-f[100].",
+      "sha256": "9412a276c971fe76a8a9118f4f14b12a61afab2e132d9e894e0c8c6bd51d840e",
+      "v5_destination": "tests/unit/analysis/test_rotational_diffusion.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/primitives/block_ciphers/test_sand.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/ciphers/block_ciphers/sand_block_cipher_test.py",
+      "replacement_contract": "The published appendix A vectors, the appendix B scalar oracle, exact inversion, scalar/batch parity and parameter validation are tested; the MiniZinc boomerang check belongs to the boomerang port.",
+      "sha256": "214c8d3f76c51d7ea498296e31f195d8205686f0565c2a8c7b958c2f93d4b887",
+      "v5_destination": "tests/unit/primitives/block_ciphers/test_sand.py"
+    },
+    {
+      "develop_prs": [
+        737
+      ],
+      "disposition": "ported",
+      "evidence": [
+        "tests/unit/primitives/permutations/test_siphash.py"
+      ],
+      "kind": "test",
+      "path": "tests/unit/ciphers/permutations/siphash_permutation_test.py",
+      "replacement_contract": "An independent SipRound transcription checks evaluation and inversion for one and two rounds, and invalid round counts are rejected.",
+      "sha256": "14b7c099550c06c6b71370daf3c479bb830e7083a3f657d534e7c635dff1e5e3",
+      "v5_destination": "tests/unit/primitives/permutations/test_siphash.py"
     }
   ],
   "schema_version": 1,
-  "source_commit": "078f29ee9aae0f33a987520d6eab86c99c6eb4ed"
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c"
 }

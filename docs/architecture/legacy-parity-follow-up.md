@@ -1,12 +1,12 @@
 # Legacy-to-v5 parity follow-up
 
-Pinned legacy: `078f29ee9aae0f33a987520d6eab86c99c6eb4ed` (`develop`). Updated 15 November 2026.
+Pinned legacy: `57b823965e83b42eb0d04e7fef0d6c032152566c` (`develop`). Updated 26 December 2026.
 
 This table records scoped replacement contracts and executable evidence. It is not an exhaustive equivalence proof. The reviewed user guide and external tutorials are unchanged. PRs are stacked; review each PR against its immediate parent.
 
 | ID | Capability | Follow-up and evidence | PR |
 | --- | --- | --- | --- |
-| C01 | Inventory completeness | 614 tracked Python files, 604 core inventory entries (581 frozen + 23 explicit deltas), 10 tooling files and 1,667 resources accounted for. Pinned-source drift fails CI. [`evidence`](../../tools/legacy_parity_gate.py) | [#701](https://github.com/Crypto-TII/claasp/pull/701) |
+| C01 | Inventory completeness | 678 tracked Python files, 668 core inventory entries (577 frozen + 91 explicit deltas; 4 frozen paths develop renamed are retired), 10 tooling files and 1,671 resources accounted for. Pinned-source drift fails CI. [`evidence`](../../tools/legacy_parity_gate.py) | [#701](https://github.com/Crypto-TII/claasp/pull/701) |
 | C02 | Scalar primitive evaluation — fixed vectors | 364 current-legacy scalar vectors retained as executable fixtures across 94 constructors. This is fixed-vector coverage, not exhaustive input equivalence. [`evidence`](../../tests/unit/primitives/test_package__current_legacy_vectors.py) | [#701](https://github.com/Crypto-TII/claasp/pull/701) |
 | C03 | Blowfish | Standalone typed Blowfish restored, including key/block validation and known-answer vectors. [`evidence`](../../tests/unit/primitives/test_package__missing_legacy_primitives.py) | [#689](https://github.com/Crypto-TII/claasp/pull/689) |
 | C04 | CRAX | Standalone typed CRAX restored with known-answer vectors. [`evidence`](../../tests/unit/primitives/test_package__missing_legacy_primitives.py) | [#689](https://github.com/Crypto-TII/claasp/pull/689) |
@@ -51,7 +51,7 @@ This table records scoped replacement contracts and executable evidence. It is n
 
 ## Validation boundaries
 
-The committed manifests cover 614 Python files, 207 superseded modules, eight architecture replacements, 149 constructor contracts and 1,667 resources. Numerical fixtures and solver witnesses are separate from source/resource hash guards. The capability matrix labels construction separately from solving.
+The committed manifests cover 678 Python files, 207 superseded modules, eight architecture replacements, 149 constructor contracts and 1,671 resources. Numerical fixtures and solver witnesses are separate from source/resource hash guards. The capability matrix labels construction separately from solving.
 
 Local validation: the default run passed 2,495 tests and exposed one stale CI job-count assertion. After updating that assertion, its rerun and all five routing checks pass. Another 115 changed-path checks (including the five new GLPK status cases), all 1,039 source doctests, static-quality gates and the warning-free developer HTML build pass. Required PR CI is still pending; these are draft PRs. TensorFlow numerical architecture checks require the dedicated Linux CI job; the local macOS native runtime is unavailable. Large licensed solver performance is not certified by portable small-instance tests.
 
@@ -95,3 +95,48 @@ MiniZinc queries compile for CP-SAT and agree with the trivial threshold
 reference on the tested endpoint pairs. These checks cover acceptance and
 small threshold correctness. They do not measure performance or establish
 support for the real-valued local boomerang formulation.
+
+## Develop synchronization, 26 December 2026
+
+The pin advances from `078f29ee` to `57b82396`. All 202 paths changed by the
+40 develop PRs merged in between are reviewed, once for each develop PR that
+changed them, in `tools/data/develop_sync_review.json` (370 records). The
+snapshot was refreshed with `tools/legacy_snapshot.py`, which rebuilds records
+only for added or changed develop paths and keeps the reviewed records of
+unchanged files.
+
+| Develop PRs | V5 coverage | V5 PR |
+| --- | --- | --- |
+| #785 | Native NIST STS speed-ups and parallel test families (`max_workers`). | [#801](https://github.com/Crypto-TII/claasp/pull/801) |
+| #737 (primitives) | SAND block ciphers and the SipRound permutation. | [#802](https://github.com/Crypto-TII/claasp/pull/802) |
+| #784, #799 | Windowed probabilistic truncated models named as in develop. | [#803](https://github.com/Crypto-TII/claasp/pull/803) |
+| #765, #788, #789, #791, #793, #800 | SAT or SMT quasidifferential trail search, deterministic trail bases and key-independent differentials. | [#804](https://github.com/Crypto-TII/claasp/pull/804), [#816](https://github.com/Crypto-TII/claasp/pull/816) |
+| #737, #750–#753 | Boomerang search through S-box switch layers and extended switch tables. | [#805](https://github.com/Crypto-TII/claasp/pull/805) |
+| #768 | Impossible-differential and zero-correlation sweeps on one model. | [#806](https://github.com/Crypto-TII/claasp/pull/806) |
+| #780, #781, #783 | MILP and CP trail searches checked against published best weights. | [#807](https://github.com/Crypto-TII/claasp/pull/807) |
+| #736, #769, #778 | Trail search from above, with a time cut-off for each solver query. | [#809](https://github.com/Crypto-TII/claasp/pull/809) |
+| #795 | Differential-linear search with the truncated differential-linear table. | [#810](https://github.com/Crypto-TII/claasp/pull/810) |
+| #749, #770, #771, #773, #775, #796, #797 | One solver outcome vocabulary: decided, `UNKNOWN` or `SolverCrashedError`. | [#811](https://github.com/Crypto-TII/claasp/pull/811) |
+| #743, #748, #755, #756, #787 | Monomial prediction for variable rotations, shifts and IDEA products; exact linear layers and hub intervals for division properties. | [#812](https://github.com/Crypto-TII/claasp/pull/812) |
+| #745, #764 | Rotational diffusion and round-constant invariant analyses. | [#813](https://github.com/Crypto-TII/claasp/pull/813) |
+| #737, #744 | BLAKE2 round states and latin-dance input positions. | [#814](https://github.com/Crypto-TII/claasp/pull/814) |
+| #737 (quadratic Feistel) | Exact quadratic Feistel boomerang windows. | [#815](https://github.com/Crypto-TII/claasp/pull/815) |
+| #740, #742, #790 | Not applicable: a Sage import path, a native build-job argument for the Sage image, and develop CI triggers. The v5 monomial lowering does not use Sage, the v5 image compiles no solvers, and the v5 workflow already ignores pull request edits. | — |
+
+Deferred, with the reason recorded in the review:
+
+* The generic CUDA evaluator, boomerang counter and quartet kernel (#750,
+  #751), with their tests, benchmarks and guide. A v5 CUDA backend needs the
+  NumPy sample evaluator parameterised over an array module first.
+* Modular-addition EBCT predicates (#737). They arise only for local middles
+  of three or more rounds, and v5 has no multi-round local-middle ARX model yet.
+* Raising the solver versions pinned by the v5 release image (#796). That
+  needs its own release-image review.
+
+Develop renamed four frozen-inventory modules (the semi-deterministic
+truncated models and their tests, #784). The frozen v4 inventory is unchanged;
+`tools/data/legacy_retirements.json` records each old path with its
+successor, and the parity gate removes retired paths from the expected
+inventory. All 68 newly added develop modules have explicit delta records.
+Deferred and not-applicable modules have no v5 destination; their delta
+records carry the written reason instead.

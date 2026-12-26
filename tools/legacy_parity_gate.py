@@ -4,6 +4,8 @@ The frozen v4 inventory stays unchanged. This gate covers source discovery and
 explicit delta evidence; it does not turn file existence into semantic parity.
 Use --legacy-root with a checkout of develop to detect newly added or changed
 legacy files. An intentional snapshot update requires reviewing their behavior.
+Frozen paths that develop renamed are listed, with their successors, in
+``tools/data/legacy_retirements.json``.
 """
 
 from __future__ import annotations
@@ -17,6 +19,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "tools/data/legacy_current_snapshot.json"
+
+
+# Delta dispositions that need no v5 destination file.
+UNPORTED = frozenset({"deferred", "not-applicable"})
+
+
+def _retired(root, snapshot, baseline, current):
+    """Frozen-inventory paths that develop renamed, each with a reviewed successor."""
+    data = json.loads((root / "tools/data/legacy_retirements.json").read_text())
+    if data["source_commit"] != snapshot["source_commit"]:
+        raise ValueError("retirements use a different legacy snapshot")
+    retired = set()
+    for item in data["records"]:
+        name = item["path"]
+        if name in retired or name not in baseline or name in current:
+            raise ValueError(f"retirement must name a frozen path develop removed: {name}")
+        if item["renamed_to"] not in current:
+            raise ValueError(f"retired path has no current successor: {name}")
+        evidence = item["evidence"]
+        if not item["replacement_contract"] or not evidence:
+            raise ValueError(f"retirement has no reviewed contract: {name}")
+        if any(not (root / test).is_file() for test in evidence):
+            raise ValueError(f"retirement evidence is missing: {name}")
+        retired.add(name)
+    return retired
 
 
 def validate(root=ROOT, legacy_root=None):
@@ -46,12 +73,20 @@ def validate(root=ROOT, legacy_root=None):
             evidence = item.get("evidence") or item.get("tests")
             if not evidence or any(not (root / test).is_file() for test in evidence):
                 raise ValueError(f"delta has no executable evidence: {name}")
-            if not (root / item["v5_destination"]).is_file():
+            destination = item.get("v5_destination")
+            if destination is None:
+                # Deferred and not-applicable develop modules have no v5 file;
+                # their written contract says why.
+                if item.get("disposition") not in UNPORTED or not item.get("replacement_contract"):
+                    raise ValueError(f"delta destination is missing: {name}")
+            elif not (root / destination).is_file():
                 raise ValueError(f"delta destination is missing: {name}")
             deltas[name] = item
-    if core != baseline | set(deltas):
+    retired = _retired(root, snapshot, baseline, current)
+    expected = (baseline - retired) | set(deltas)
+    if core != expected:
         raise ValueError(
-            f"inventory mismatch: missing={sorted(core - baseline - set(deltas))}; obsolete={sorted((baseline | set(deltas)) - core)}"
+            f"inventory mismatch: missing={sorted(core - expected)}; obsolete={sorted(expected - core)}"
         )
     if legacy_root is not None:
         legacy_root = Path(legacy_root)
@@ -80,6 +115,7 @@ def validate(root=ROOT, legacy_root=None):
         "python_files": len(current),
         "core_inventory_files": len(core),
         "delta_files": len(deltas),
+        "retired_files": len(retired),
         "resources": len(snapshot["resources"]),
         "scope": "provenance and delta evidence only; no blanket semantic-parity claim",
     }
