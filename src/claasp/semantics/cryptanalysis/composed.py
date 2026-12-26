@@ -1,6 +1,8 @@
 """Representation-independent contracts for composed cryptanalytic attacks."""
 
 from dataclasses import dataclass
+from enum import Enum
+from functools import cache
 from math import log2
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
@@ -9,24 +11,87 @@ from claasp.semantics.cryptanalysis.trails import Trail, TrailKind, XorDifferenc
 from claasp.semantics.cryptanalysis.truncated import ProbabilisticTruncatedTrail
 
 
+class BoomerangSwitchTable(str, Enum):
+    """Name the local S-box boomerang switch table by its retained differences.
+
+    ``bct`` retains the upper input and lower output differences. ``ubct``
+    also retains the upper output, ``lbct`` the lower input, and ``ebct``
+    both. The extended tables join the middle S-boxes of multi-round middles.
+
+    Provenance
+        BCT: Cid et al., EUROCRYPT 2018, doi:10.1007/978-3-319-78375-8_22.
+        UBCT and LBCT: Wang and Peyrin, ToSC 2019(3),
+        doi:10.13154/tosc.v2019.i3.142-169. EBCT: Delaune, Derbez and
+        Vavrille, ToSC 2020(4), doi:10.46586/tosc.v2020.i4.104-129.
+
+    EXAMPLES::
+
+        >>> tuple(member.value for member in BoomerangSwitchTable)
+        ('bct', 'ubct', 'lbct', 'ebct')
+    """
+
+    BCT = "bct"
+    UBCT = "ubct"
+    LBCT = "lbct"
+    EBCT = "ebct"
+
+    @property
+    def retains_upper_output(self) -> bool:
+        """Return whether entries fix the upper output difference.
+
+        EXAMPLES::
+
+            >>> BoomerangSwitchTable.UBCT.retains_upper_output
+            True
+        """
+        return self in (BoomerangSwitchTable.UBCT, BoomerangSwitchTable.EBCT)
+
+    @property
+    def retains_lower_input(self) -> bool:
+        """Return whether entries fix the lower input difference.
+
+        EXAMPLES::
+
+            >>> BoomerangSwitchTable.LBCT.retains_lower_input
+            True
+        """
+        return self in (BoomerangSwitchTable.LBCT, BoomerangSwitchTable.EBCT)
+
+
 @dataclass(frozen=True, slots=True)
 class BoomerangConnectivity:
-    """One exact BCT entry for a bijective finite lookup table.
+    """One exact BCT, UBCT, LBCT or EBCT entry for a bijective lookup table.
+
+    ``input_difference`` is the upper input and ``output_difference`` the
+    lower output difference. The optional upper output and lower input
+    differences select the extended tables; ``table`` names the result.
 
     EXAMPLES::
 
         >>> from claasp.semantics.cryptanalysis import BoomerangConnectivity, XorDifference
         >>> entry = BoomerangConnectivity(XorDifference(1, 2), XorDifference(2, 2), 2)
-        >>> (entry.is_possible, entry.weight)
-        (True, 1.0)
+        >>> (entry.is_possible, entry.weight, entry.table.value)
+        (True, 1.0, 'bct')
     """
 
     input_difference: XorDifference
     output_difference: XorDifference
     count: int
+    upper_output_difference: XorDifference | None = None
+    lower_input_difference: XorDifference | None = None
 
     def __post_init__(self) -> None:
-        if self.input_difference.width != self.output_difference.width:
+        widths = {
+            item.width
+            for item in (
+                self.input_difference,
+                self.output_difference,
+                self.upper_output_difference,
+                self.lower_input_difference,
+            )
+            if item is not None
+        }
+        if len(widths) != 1:
             raise ValueError("BCT differences must have equal widths")
         size = 1 << self.input_difference.width
         if (
@@ -37,18 +102,65 @@ class BoomerangConnectivity:
             raise ValueError("BCT count must lie between zero and the table size")
 
     @property
+    def table(self) -> BoomerangSwitchTable:
+        """Return the switch table selected by the retained differences.
+
+        EXAMPLES::
+
+            >>> from claasp.semantics.cryptanalysis import BoomerangConnectivity, XorDifference
+            >>> d = XorDifference(1, 2)
+            >>> BoomerangConnectivity(d, d, 2, upper_output_difference=d).table.value
+            'ubct'
+        """
+        upper = self.upper_output_difference is not None
+        lower = self.lower_input_difference is not None
+        if upper and lower:
+            return BoomerangSwitchTable.EBCT
+        if upper:
+            return BoomerangSwitchTable.UBCT
+        return BoomerangSwitchTable.LBCT if lower else BoomerangSwitchTable.BCT
+
+    @property
     def is_possible(self) -> bool:
         """Return whether at least one boomerang quartet exists."""
         return self.count > 0
 
     @property
     def weight(self) -> float:
-        """Return the negative binary logarithm of the BCT probability."""
+        """Return the negative binary logarithm of the local switch probability."""
         return (
             float("inf")
             if not self.count
             else -log2(self.count / (1 << self.input_difference.width))
         )
+
+
+@cache
+def _switch_counts(table: tuple[int, ...]) -> dict[str, dict[tuple[int, ...], int]]:
+    """Project every valid local quartet of ``table`` into all four tables."""
+    size = len(table)
+    inverse = [0] * size
+    for source, target in enumerate(table):
+        inverse[target] = source
+    counts: dict[str, dict[tuple[int, ...], int]] = {
+        member.value: {} for member in BoomerangSwitchTable
+    }
+    for upper_input in range(size):
+        for lower_output in range(size):
+            for source in range(size):
+                first, second = table[source], table[source ^ upper_input]
+                third = inverse[first ^ lower_output]
+                if third ^ inverse[second ^ lower_output] != upper_input:
+                    continue
+                upper_output, lower_input = first ^ second, source ^ third
+                for name, key in (
+                    ("bct", (upper_input, lower_output)),
+                    ("ubct", (upper_input, upper_output, lower_output)),
+                    ("lbct", (upper_input, lower_input, lower_output)),
+                    ("ebct", (upper_input, upper_output, lower_input, lower_output)),
+                ):
+                    counts[name][key] = counts[name].get(key, 0) + 1
+    return counts
 
 
 class SBoxBoomerangSemantics:
@@ -72,32 +184,95 @@ class SBoxBoomerangSemantics:
             inverse[target] = source
         self.inverse = tuple(inverse)
 
-    def connectivity(self, input_difference: int, output_difference: int) -> BoomerangConnectivity:
-        """Return the exact BCT count by exhaustive evaluation.
+    def connectivity(
+        self,
+        input_difference: int,
+        output_difference: int,
+        *,
+        upper_output_difference: int | None = None,
+        lower_input_difference: int | None = None,
+    ) -> BoomerangConnectivity:
+        """Return the exact BCT, UBCT, LBCT or EBCT count by exhaustive evaluation.
+
+        Parameters
+            ``input_difference`` and ``output_difference`` are the upper input
+            and lower output differences. Supplying ``upper_output_difference``
+            and/or ``lower_input_difference`` counts only the quartets whose
+            first upper pair and first lower pair have those differences.
+
+        Raises
+            ``ValueError`` when a difference does not fit the S-box width.
 
         EXAMPLES::
 
             >>> from claasp.semantics.cryptanalysis import SBoxBoomerangSemantics
-            >>> SBoxBoomerangSemantics((0, 1)).connectivity(1, 1).is_possible
+            >>> semantics = SBoxBoomerangSemantics((0, 1))
+            >>> semantics.connectivity(1, 1).is_possible
             True
+            >>> semantics.connectivity(1, 1, upper_output_difference=1).table.value
+            'ubct'
         """
 
         size = len(self.table)
-        if not 0 <= input_difference < size or not 0 <= output_difference < size:
-            raise ValueError("BCT differences must fit the S-box width")
-        count = sum(
-            (
-                self.inverse[self.table[source] ^ output_difference]
-                ^ self.inverse[self.table[source ^ input_difference] ^ output_difference]
-            )
-            == input_difference
-            for source in range(size)
+        values = (
+            input_difference,
+            output_difference,
+            upper_output_difference,
+            lower_input_difference,
         )
-        return BoomerangConnectivity(
+        if any(value is not None and not 0 <= value < size for value in values):
+            raise ValueError("BCT differences must fit the S-box width")
+        entry = BoomerangConnectivity(
             XorDifference(input_difference, self.width),
             XorDifference(output_difference, self.width),
-            count,
+            0,
+            None
+            if upper_output_difference is None
+            else XorDifference(upper_output_difference, self.width),
+            None
+            if lower_input_difference is None
+            else XorDifference(lower_input_difference, self.width),
         )
+        count = 0
+        for source in range(size):
+            first, second = self.table[source], self.table[source ^ input_difference]
+            third = self.inverse[first ^ output_difference]
+            if (
+                third ^ self.inverse[second ^ output_difference] == input_difference
+                and upper_output_difference in (None, first ^ second)
+                and lower_input_difference in (None, source ^ third)
+            ):
+                count += 1
+        return BoomerangConnectivity(
+            entry.input_difference,
+            entry.output_difference,
+            count,
+            entry.upper_output_difference,
+            entry.lower_input_difference,
+        )
+
+    def switch_counts(self, table="bct") -> dict[tuple[int, ...], int]:
+        """Return every nonzero entry of one local switch table.
+
+        Keys are ordered upper input, upper output (UBCT/EBCT), lower input
+        (LBCT/EBCT) and lower output difference. Values are quartet counts;
+        divide by the S-box size for the local probability.
+
+        Raises
+            ``ValueError`` for an unknown table name.
+
+        EXAMPLES::
+
+            >>> from claasp.semantics.cryptanalysis import SBoxBoomerangSemantics
+            >>> present = (12, 5, 6, 11, 9, 0, 10, 13, 3, 14, 15, 8, 4, 7, 1, 2)
+            >>> SBoxBoomerangSemantics(present).switch_counts("bct")[1, 5]
+            16
+            >>> semantics = SBoxBoomerangSemantics(present)
+            >>> sum(semantics.switch_counts("ebct").values()) == sum(semantics.switch_counts().values())
+            True
+        """
+
+        return dict(_switch_counts(self.table)[BoomerangSwitchTable(table).value])
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,7 +413,7 @@ class ModularAddBoomerangAutomaton:
             dr = (delta_right >> bit) & 1
             no = (nabla_output >> bit) & 1
             nr = (nabla_right >> bit) & 1
-            following = {}
+            following: dict[tuple[int, int, int, int], int] = {}
             for (carry, paired_carry, borrow, paired_borrow), paths in states.items():
                 for left_bit in (0, 1):
                     for right_bit in (0, 1):

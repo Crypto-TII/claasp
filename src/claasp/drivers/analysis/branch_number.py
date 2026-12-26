@@ -218,11 +218,7 @@ class MiniZincBranchNumberDriver:
                 return unavailable_result(
                     request, provenance, DiagnosticCode.DRIVER_UNAVAILABLE, str(error)
                 )
-            if (
-                not solved.is_satisfied
-                or solved.values is None
-                or "==========" not in solved.stdout
-            ):
+            if not solved.is_optimal or solved.values is None:
                 return unavailable_result(
                     request,
                     provenance,

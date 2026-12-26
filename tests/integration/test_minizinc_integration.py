@@ -35,13 +35,13 @@ from claasp.representations.constraints.cp import (
     SpeckContinuousMaskOptimizationCPModel,
     SpeckImpossibleCPModel,
     SpeckProbabilisticTruncatedCPModel,
-    SpeckSemiDeterministicTruncatedCPModel,
     SpeckTruncatedCPModel,
+    SpeckWindowedProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
     WordImpossibleCPModel,
-    WordSemiDeterministicXorDifferentialLinearCPModel,
+    WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
     WordwiseDifferenceCPModel,
     WordwiseImpossibleCPModel,
@@ -362,8 +362,8 @@ def test_minizinc_preserves_deterministic_differential_linear_composition():
     assert trail.linear.output_mask != 0
 
 
-def test_minizinc_preserves_semi_deterministic_differential_linear_composition():
-    model = WordSemiDeterministicXorDifferentialLinearCPModel(
+def test_minizinc_preserves_windowed_probabilistic_differential_linear_composition():
+    model = WordWindowedProbabilisticXorDifferentialLinearCPModel(
         Speck(number_of_rounds=3),
         prefix_rounds=1,
         middle_rounds=1,
@@ -378,9 +378,9 @@ def test_minizinc_preserves_semi_deterministic_differential_linear_composition()
     assert trail.middle_weight >= 0
 
 
-def test_minizinc_preserves_semi_deterministic_truncated_speck_trail():
+def test_minizinc_preserves_windowed_probabilistic_truncated_speck_trail():
     output_pattern = "???????????????1???????????????1"
-    model = SpeckSemiDeterministicTruncatedCPModel(
+    model = SpeckWindowedProbabilisticTruncatedCPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         output_pattern,
@@ -822,7 +822,7 @@ def test_minizinc_preserves_legacy_speck_probabilistic_truncated_trails(
         PropagationProblem(
             primitive,
             PROBABILISTIC_TRUNCATED_XOR,
-            provenance=("legacy semi-deterministic Speck fixture",),
+            provenance=("legacy probabilistic truncated Speck fixture",),
         ),
         TruncatedXorDifference.parse(input_pattern),
         TruncatedXorDifference.parse(output_pattern),
@@ -996,7 +996,7 @@ def test_public_api_preserves_simon_impossible_search_fixture():
 
 def test_public_api_preserves_probabilistic_truncated_speck_fixture():
     primitive = Speck(number_of_rounds=2)
-    result = primitive.analysis.find_probabilistic_truncated_xor_differential(
+    result = primitive.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
         solver=MiniZincSolver(solver=_test_solver(), timeout_seconds=60),
@@ -1017,6 +1017,27 @@ def test_public_api_preserves_exact_sbox_boomerang_search():
 
     assert result.independently_valid
     assert result.characteristic.count == 4
+
+
+def test_public_api_maximizes_extended_sbox_switch_tables():
+    from claasp.semantics.cryptanalysis import SBoxBoomerangSemantics
+
+    primitive = Present(number_of_rounds=1)
+    for table in ("ubct", "lbct", "ebct"):
+        result = primitive.analysis.find_sbox_boomerang_transition(
+            "sbox_1_0",
+            table=table,
+            input_difference=1,
+            output_difference=2,
+            solver=MiniZincSolver(solver=_test_solver()),
+        )
+        entry = result.characteristic
+        assert entry.table.value == table
+        assert entry.count == max(
+            count
+            for key, count in SBoxBoomerangSemantics(PRESENT_SBOX).switch_counts(table).items()
+            if key[0] == 1 and key[-1] == 2
+        )
 
 
 def test_minizinc_optimizes_nonintegral_heys_correlations_exactly():
@@ -1053,3 +1074,23 @@ def test_minizinc_direct_linear_wrapper_enforces_output_mask():
             assert trail.output_mask == mask and model.check_characteristic(trail)
         else:
             assert solved.status is CPStatus.UNSATISFIABLE
+
+
+def test_minizinc_tdlt_search_decodes_a_checked_optimum():
+    from fractions import Fraction
+
+    result = ToySpeck(4).analysis.find_optimal_xor_differential_linear_trail(
+        prefix_rounds=1, output_mask=0x11, formulation="truncated_differential_linear_table"
+    )
+    assert result.require_complete().weight == Fraction(2)
+    (middle,) = result.trail.middle
+    assert middle.component_id == "modular_add_1_1"
+    assert middle.is_possible
+
+
+def test_minizinc_tdlt_search_tries_every_prefix():
+    result = ToySpeck(3).analysis.find_optimal_xor_differential_linear_trail(
+        formulation="truncated_differential_linear_table"
+    )
+    assert result.require_complete().attempted_prefix_rounds == (1, 2)
+    assert result.weight == 0

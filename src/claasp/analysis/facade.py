@@ -9,7 +9,7 @@ from claasp._catalogue_metadata import _entry
 from claasp.analysis.boolean import lower_boolean_problem
 from claasp.analysis.constraints import FixedValue
 from claasp.analysis.problem import AnalysisProblem
-from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.graph import Primitive, Selection
 from claasp.provenance import DriverIdentity, DriverKind, ResultProvenance
 from claasp.representations.constraints.sat.cnf import CNFFormula
@@ -18,6 +18,15 @@ from claasp.representations.constraints.sat.encoding import (
     resolved_selection_variable_names,
 )
 from claasp.semantics.cryptanalysis import TrailKind, TrailSearchResult
+
+
+def _selected_option(options, value, label):
+    """Return the member of the enum ``options`` named by ``value``, or explain the choices."""
+    try:
+        return options(value)
+    except (TypeError, ValueError) as error:
+        supported = ", ".join(item.value for item in options)
+        raise ValueError(f"unsupported {label} {value!r}; choose one of {supported}") from error
 
 
 class TrailSearchBackend(str, Enum):
@@ -40,6 +49,33 @@ class TrailSearchBackend(str, Enum):
     MILP = "milp"
     CP = "cp"
     DEPENDENCY_FREE = "dependency_free"
+
+
+class TrailSearchStrategy(str, Enum):
+    """Order in which an exact optimizer queries trail-weight bounds.
+
+    Every strategy returns the same optimum when it runs to completion; they
+    differ in what an interrupted search has established.
+
+    ``BINARY`` finds one trail and bisects between the proved lower bound and
+    the lightest trail found. ``FROM_BELOW`` queries weight bounds ``0, 1,
+    2, ...``: every UNSAT answer raises the proved lower bound, and the first
+    trail is optimal. ``FROM_ABOVE`` finds one trail and then asks for a
+    strictly lighter one until the solver proves none exists: every answer
+    lowers the upper bound, so a search stopped by ``timeout_seconds`` still
+    returns the lightest trail found.
+
+    EXAMPLES::
+
+        >>> [strategy.value for strategy in TrailSearchStrategy]
+        ['binary', 'from_below', 'from_above']
+        >>> TrailSearchStrategy("from_above") is TrailSearchStrategy.FROM_ABOVE
+        True
+    """
+
+    BINARY = "binary"
+    FROM_BELOW = "from_below"
+    FROM_ABOVE = "from_above"
 
 
 @dataclass(frozen=True, slots=True)
@@ -348,13 +384,160 @@ class Analysis:
 
         return QuasidifferentialAnalysis(self.primitive)
 
-    def find_lowest_weight_xor_quasidifferential_trail(self, **constraints):
+    def find_one_xor_quasidifferential_trail(
+        self,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
+        """Find one checked signed trail without optimizing its coefficient.
+
+        Returns ``None`` only after a proved infeasible query. ``backend='sat'``
+        solves the CNF model with Kissat; ``'smt'`` and ``'auto'`` use Z3. An
+        explicit ``solver`` overrides the backend default. Other keyword options
+        are those of
+        ``QuasidifferentialSATModel`` (``claasp.representations.constraints.sat.quasidifferential``).
+        The examples require the ``kissat`` executable on PATH.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Speck
+            >>> trail = Speck(number_of_rounds=1).analysis.find_one_xor_quasidifferential_trail(
+            ...     backend='sat')
+            >>> trail.coefficient != 0
+            True
+            >>> Speck(number_of_rounds=1).analysis.find_one_xor_quasidifferential_trail(backend='cp')
+            Traceback (most recent call last):
+            ...
+            ValueError: unsupported quasidifferential backend 'cp'; choose one of 'auto', 'sat', 'smt'
+        """
+        return self.quasidifferential().find_one_trail(
+            backend=backend, solver=solver, **constraints
+        )
+
+    def find_lowest_weight_xor_quasidifferential_trail(
+        self,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
         """Find a signed trail with maximum absolute coefficient.
 
         Solver witnesses and the exact product of local coefficients are checked;
         a negative coefficient is retained, rather than interpreted as a probability.
+        ``backend='sat'`` solves the CNF model with Kissat; ``'smt'`` and
+        ``'auto'`` use Z3. An explicit ``solver`` overrides the backend default.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Speck
+            >>> trail = Speck(number_of_rounds=2).analysis.find_lowest_weight_xor_quasidifferential_trail(
+            ...     backend='sat')
+            >>> (trail.is_optimal, trail.weight)
+            (True, 1.0)
+            >>> Speck(number_of_rounds=2).analysis.find_lowest_weight_xor_quasidifferential_trail(
+            ...     backend='milp')
+            Traceback (most recent call last):
+            ...
+            ValueError: unsupported quasidifferential backend 'milp'; choose one of 'auto', 'sat', 'smt'
         """
-        return self.quasidifferential().find_lowest_weight_trail(**constraints)
+        return self.quasidifferential().find_lowest_weight_trail(
+            backend=backend, solver=solver, **constraints
+        )
+
+    def enumerate_xor_quasidifferential_trails(
+        self,
+        *,
+        maximum_trails: int = 10000,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
+        """Enumerate distinct signed trails, with an explicit completeness verdict.
+
+        Trails differing only in a mask, including the mask of one read of a
+        forked wire, are distinct. A result cut short by ``maximum_trails`` or
+        by an incomplete solver answer has ``complete=False``. ``backend`` and
+        ``solver`` are as in :meth:`find_one_xor_quasidifferential_trail`.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Simon
+            >>> result = Simon(number_of_rounds=1).analysis.enumerate_xor_quasidifferential_trails(
+            ...     backend='sat', fixed_differences={'plaintext': 0x08A80000},
+            ...     output_difference=0x23A008A8, nonzero_input=False)
+            >>> (result.complete, len(result.trails))
+            (True, 4)
+            >>> Simon(number_of_rounds=1).analysis.enumerate_xor_quasidifferential_trails(maximum_trails=0)
+            Traceback (most recent call last):
+            ...
+            ValueError: maximum_trails must be positive
+        """
+        return self.quasidifferential().enumerate_trails(
+            maximum_trails=maximum_trails, backend=backend, solver=solver, **constraints
+        )
+
+    def find_deterministic_xor_quasidifferential_trail_basis(
+        self,
+        weight: int,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **constraints,
+    ):
+        """Find a basis of the deterministic signed trails of one characteristic.
+
+        The deterministic trails of a characteristic of weight ``weight`` form
+        a vector space; the basis and its key equations give the weak-key class
+        of the characteristic and its probability there. Lookup components
+        must be modelled as S-boxes: bit-level decompositions of an S-box
+        split its deterministic trails into cancelling pairs of higher weight.
+        See ``QuasidifferentialAnalysis.find_deterministic_trail_basis``.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySPN1
+            >>> basis = ToySPN1(number_of_rounds=2).analysis.find_deterministic_xor_quasidifferential_trail_basis(
+            ...     8, backend='sat', fixed_differences={'plaintext': 0x09, 'round_0_rotation': 0x3d},
+            ...     output_difference=0x29)
+            >>> (basis.dimension, basis.weak_key_fraction, basis.probability_in_class)
+            (3, Fraction(1, 8), Fraction(1, 32))
+        """
+        return self.quasidifferential().find_deterministic_trail_basis(
+            weight, backend=backend, solver=solver, **constraints
+        )
+
+    def find_key_independent_xor_differential(
+        self,
+        *,
+        backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
+        solver: object | None = None,
+        **options,
+    ):
+        """Search for an XOR differential whose probability is the same for every key.
+
+        Candidates are checked in order of increasing characteristic weight,
+        or as given in ``candidates``, by summing their signed trails per key
+        class; the search stops at the first key-independent differential of
+        nonzero probability. See
+        ``QuasidifferentialAnalysis.find_key_independent_differential`` for the
+        options and the meaning of a negative result.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySPN1
+            >>> search = ToySPN1(number_of_rounds=2).analysis.find_key_independent_xor_differential(
+            ...     backend='sat', maximum_candidates=1)
+            >>> (hex(search.found.input_difference), hex(search.found.output_difference))
+            ('0x1', '0x10')
+            >>> search.found.distribution
+            {Fraction(1, 16): Fraction(1, 1)}
+        """
+        return self.quasidifferential().find_key_independent_differential(
+            backend=backend, solver=solver, **options
+        )
 
     def solve(self, problem: AnalysisProblem, solver: object | None = None) -> AnalysisResult:
         """Solve a backend-neutral problem through a SAT adapter."""
@@ -391,7 +574,7 @@ class Analysis:
         selected_solver = KissatSolver() if solver is None else solver
         if not hasattr(selected_solver, "solve"):
             raise TypeError("solver must provide a solve(formula) method")
-        results = []
+        results: list[AnalysisResult] = []
         projected_names = tuple(
             name
             for selection in problem.projections.values()
@@ -425,7 +608,9 @@ class Analysis:
                 units = self._project(selection, solved.assignment)
                 projected[name] = self.primitive._encode_boundary(units, selection.array_type)
         if getattr(solved.status, "value", None) == "unknown":
-            raise RuntimeError("solver returned unknown; no analysis result can be projected")
+            raise SolverInconclusiveError(
+                "solver returned unknown; no analysis result can be projected"
+            )
         status = SatStatus.SATISFIABLE if solved.is_satisfiable else SatStatus.UNSATISFIABLE
         return AnalysisResult(
             status,
@@ -529,11 +714,26 @@ class Analysis:
         log_file=None,
         nonzero_input=None,
         fixed_input_differences=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find an exact minimum-weight XOR-differential characteristic.
 
-        ``matsui_bounds`` and ``log_file`` have the same meaning as in
-        :meth:`find_optimal_trail`.
+        ``matsui_bounds``, ``log_file``, ``strategy``, ``minimum_weight``,
+        ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` have
+        the same meaning as in :meth:`find_optimal_trail`. The following
+        example requires Kissat.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import ToySpeck
+            >>> result = ToySpeck(3).analysis.find_lowest_weight_xor_differential_trail(
+            ...     strategy="from_above", timeout_seconds=60)
+            >>> result.trail.total_weight, result.is_optimal
+            (1.0, True)
         """
 
         return self.find_optimal_trail(
@@ -543,10 +743,17 @@ class Analysis:
             log_file=log_file,
             nonzero_input=nonzero_input,
             fixed_input_differences=fixed_input_differences,
+            strategy=strategy,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
+    # The public v5 facade keeps flat keyword options, so only S107 is waived
+    # here, on the line where SonarCloud reports the parameter list.
     def find_optimal_trail(
-        self,
+        self,  # NOSONAR(S107)
         kind: TrailKind | str = TrailKind.XOR_DIFFERENTIAL,
         *,
         backend: TrailSearchBackend | str = TrailSearchBackend.AUTO,
@@ -558,6 +765,11 @@ class Analysis:
         fixed_input_differences=None,
         fixed_input_masks=None,
         fixed_inputs=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find a proved optimum using graph capabilities.
 
@@ -566,8 +778,50 @@ class Analysis:
         setting. These are mathematical assumptions supplied by the caller;
         zero bounds are always safe. Integral SAT weights are required.
         ``log_file`` appends JSON lines with each queried objective, solver
-        status, runtime, and any proved strict lower bound. Fractional-weight
-        searches log exact probability numerators instead of rounded weights.
+        status, runtime, any proved strict lower bound and the weight of
+        each trail found, then one ``"event": "conclusion"`` line saying why
+        the search ended. Fractional-weight searches log exact probability
+        numerators instead of rounded weights.
+
+        Parameters:
+
+        strategy
+            A :class:`TrailSearchStrategy` or its value: the order of the
+            weight-bound queries. The default ``"binary"`` bisects;
+            ``"from_below"`` raises a proved lower bound until the first
+            trail; ``"from_above"`` keeps asking for a strictly lighter trail.
+        minimum_weight
+            A caller-certified lower bound on the optimum, like
+            ``matsui_bounds``: no lighter weight is queried.
+        maximum_weight
+            An upper bound for the first query. ``RuntimeError`` is raised
+            when no trail of at most this weight exists.
+        target_weight
+            Stop as soon as a trail of weight at most ``target_weight`` is
+            found; the result is then optimal only if its lower bound is met.
+        timeout_seconds
+            Cut-off of each solver query of the default solver. The first
+            query that a cut-off stops ends the search: the lightest trail
+            found is returned with ``lower_bound`` set to the proved lower
+            bound, so ``is_optimal`` is ``False`` unless they meet. With a
+            supplied ``solver``, set the cut-off on the solver itself, for
+            example ``KissatSolver(timeout_seconds=600)``: its time-outs have
+            the same effect.
+
+        Raises:
+
+        ValueError
+            An unknown strategy, a negative or non-integral weight limit,
+            ``minimum_weight > maximum_weight``, a non-positive
+            ``timeout_seconds``, or ``timeout_seconds`` with a supplied solver.
+        TimeoutError
+            The cut-off stopped a query before any trail was found.
+        NotImplementedError
+            A strategy, weight bound or ``timeout_seconds`` was requested for
+            fractional transition weights or the dependency-free backend.
+
+        A trail-search result has ``lower_bound == trail.total_weight``
+        exactly when it is proved optimal, whatever the strategy.
 
         EXAMPLES::
 
@@ -584,42 +838,25 @@ class Analysis:
             True
         """
 
-        try:
-            selected_kind = kind if isinstance(kind, TrailKind) else TrailKind(kind)
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailKind)
-            raise ValueError(
-                f"unsupported trail kind {kind!r}; choose one of {supported}"
-            ) from error
-        try:
-            selected_backend = (
-                backend if isinstance(backend, TrailSearchBackend) else TrailSearchBackend(backend)
-            )
-        except (TypeError, ValueError) as error:
-            supported = ", ".join(item.value for item in TrailSearchBackend)
-            raise ValueError(
-                f"unsupported trail-search backend {backend!r}; choose one of {supported}"
-            ) from error
+        selected_kind = _selected_option(TrailKind, kind, "trail kind")
+        selected_backend = _selected_option(TrailSearchBackend, backend, "trail-search backend")
+        selected_strategy = _selected_option(TrailSearchStrategy, strategy, "trail-search strategy")
 
         from claasp.analysis.constraints import _trail_constraints
 
         constraints = _trail_constraints(constraints, self.primitive)
-        if selected_backend is TrailSearchBackend.DEPENDENCY_FREE and (
-            matsui_bounds is not None or log_file is not None
-        ):
-            raise NotImplementedError("Matsui SAT bounds and search logs require a solver backend")
-        specialized = self._dependency_free_trail_search(selected_kind)
-        if constraints._items and selected_backend is TrailSearchBackend.DEPENDENCY_FREE:
-            raise NotImplementedError("constraints require a solver-backed trail backend")
+        customized = selected_strategy is not TrailSearchStrategy.BINARY or any(
+            item is not None
+            for item in (minimum_weight, maximum_weight, target_weight, timeout_seconds)
+        )
         if selected_backend is TrailSearchBackend.DEPENDENCY_FREE:
-            if solver is not None:
-                raise TypeError("dependency-free trail search cannot consume a custom solver")
-            if specialized is None:
-                raise NotImplementedError(
-                    f"primitive {self.primitive.family_name!r}, analysis {selected_kind.value!r}, "
-                    "backend 'dependency_free': no specialized exact implementation exists"
-                )
-            return specialized()
+            return self._dependency_free_optimum(
+                selected_kind,
+                solver=solver,
+                constraints=constraints,
+                customized=customized,
+                solver_options=(matsui_bounds, log_file),
+            )
         automatic = self._automatic_trail_search(selected_kind)
         if (
             selected_backend is TrailSearchBackend.AUTO
@@ -628,10 +865,14 @@ class Analysis:
             and not constraints._items
             and matsui_bounds is None
             and log_file is None
+            and not customized
         ):
             return automatic()
-        from claasp.analysis.trail_search import optimize_word_characteristic
+        from claasp.analysis.trail_search import _WeightSearch, optimize_word_characteristic
 
+        search = _WeightSearch.validated(
+            selected_strategy.value, minimum_weight, maximum_weight, target_weight, timeout_seconds
+        )
         return optimize_word_characteristic(
             self.primitive,
             selected_kind,
@@ -644,7 +885,28 @@ class Analysis:
             fixed_input_differences=fixed_input_differences,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
+            search=search,
         )
+
+    def _dependency_free_optimum(self, kind, *, solver, constraints, customized, solver_options):
+        """Run the specialized exact search after rejecting solver-only options."""
+        if customized:
+            raise NotImplementedError(
+                "search strategies, weight bounds and timeout_seconds require a solver backend"
+            )
+        if any(option is not None for option in solver_options):
+            raise NotImplementedError("Matsui SAT bounds and search logs require a solver backend")
+        specialized = self._dependency_free_trail_search(kind)
+        if constraints._items:
+            raise NotImplementedError("constraints require a solver-backed trail backend")
+        if solver is not None:
+            raise TypeError("dependency-free trail search cannot consume a custom solver")
+        if specialized is None:
+            raise NotImplementedError(
+                f"primitive {self.primitive.family_name!r}, analysis {kind.value!r}, "
+                "backend 'dependency_free': no specialized exact implementation exists"
+            )
+        return specialized()
 
     def _automatic_trail_search(self, kind):
         rounds = len(self.primitive.graph.rounds)
@@ -877,8 +1139,11 @@ class Analysis:
 
         return DivisionPropertyPathSearch(self.primitive, structure, bijective_function)
 
-    def two_subset_division_property(self, *, key_schedule="original"):
+    def two_subset_division_property(self, *, key_schedule="original", exact_linear_layers=False):
         """Create a portable key-invariant two-subset division-property analysis.
+
+        ``exact_linear_layers=True`` applies the exact Zhang-Rijmen rule to
+        the linear layers of an SPN through lazy cuts.
 
         EXAMPLES::
 
@@ -886,10 +1151,16 @@ class Analysis:
             >>> analysis = Present(number_of_rounds=1).analysis.two_subset_division_property()
             >>> len(analysis.primitive.graph.input_arrays)
             2
+            >>> Present(number_of_rounds=1).analysis.two_subset_division_property(
+            ...     exact_linear_layers=True
+            ... ).exact_linear_layers
+            True
         """
         from claasp.analysis.two_subset import TwoSubsetDivisionProperty
 
-        return TwoSubsetDivisionProperty(self.primitive, key_schedule=key_schedule)
+        return TwoSubsetDivisionProperty(
+            self.primitive, key_schedule=key_schedule, exact_linear_layers=exact_linear_layers
+        )
 
     def continuous_diffusion(
         self,
@@ -914,6 +1185,78 @@ class Analysis:
             precision=precision,
             sampling=sampling,
             carry_order=carry_order,
+        )
+
+    def rotational_diffusion(
+        self,
+        input_name: str | None = None,
+        number_of_samples: int = 1024,
+        *,
+        word_size: int | None = None,
+        rotations: tuple[int, ...] | None = None,
+        output_word_size: int | None = None,
+        seed: int = 0,
+        top: int = 10,
+        validation_samples: int = 1024,
+        significance_level: float = 0.01,
+        engine: str = "numpy",
+    ):
+        """Measure word-wise rotational output biases at published round outputs.
+
+        See :func:`claasp.analysis.rotational_diffusion`
+        for the statistics and the per-round distinguisher decision.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Keccak
+            >>> result = Keccak(number_of_rounds=2).analysis.rotational_diffusion(
+            ...     number_of_samples=32, rotations=(63,), top=1, validation_samples=32
+            ... )
+            >>> [item.distinguisher_found for item in result.rounds]
+            [True, True]
+        """
+        from claasp.analysis.rotational_diffusion import rotational_diffusion
+
+        return rotational_diffusion(
+            self.primitive,
+            input_name,
+            number_of_samples,
+            word_size=word_size,
+            rotations=rotations,
+            output_word_size=output_word_size,
+            seed=seed,
+            top=top,
+            validation_samples=validation_samples,
+            significance_level=significance_level,
+            engine=engine,
+        )
+
+    def verify_round_constant_invariant_resistance(
+        self,
+        *,
+        max_codimension: int = 24,
+        max_samples_factor: int = 40,
+        exhaustive_limit: int = 2**24,
+        seed: int = 0,
+    ):
+        """Check whether the round constants exclude invariants kept by every round.
+
+        See :func:`claasp.analysis.verify_round_constant_invariant_resistance`.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Skinny
+            >>> Skinny().analysis.verify_round_constant_invariant_resistance().is_proven
+            True
+        """
+        from claasp.analysis.invariants import verify_round_constant_invariant_resistance
+
+        return verify_round_constant_invariant_resistance(
+            self.primitive,
+            max_codimension=max_codimension,
+            max_samples_factor=max_samples_factor,
+            exhaustive_limit=exhaustive_limit,
+            seed=seed,
         )
 
     def find_highest_correlation_continuous_differential(
@@ -1018,16 +1361,16 @@ class Analysis:
 
         return propagate_truncated_xor_difference(self.primitive, input_pattern)
 
-    def find_probabilistic_truncated_xor_differential(
+    def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
         self, input_pattern, output_pattern, *, solver=None
     ):
         """Optimize a supported counter-based truncated characteristic."""
 
         from claasp.analysis.advanced_trails import (
-            find_probabilistic_truncated_xor_differential,
+            find_lowest_weight_probabilistic_truncated_xor_differential_trail,
         )
 
-        return find_probabilistic_truncated_xor_differential(
+        return find_lowest_weight_probabilistic_truncated_xor_differential_trail(
             self.primitive, input_pattern, output_pattern, solver=solver
         )
 
@@ -1322,12 +1665,30 @@ class Analysis:
         output_mask=None,
         solver=None,
         log_file=None,
+        formulation="deterministic_truncated",
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        timeout_seconds=None,
     ):
         """Optimize the declared differential/truncated/linear characteristic model.
+
+        ``strategy`` and ``timeout_seconds`` follow :meth:`find_optimal_trail`,
+        except that ``"from_below"`` is rejected (scores are not integral
+        weights) and a cut-off returns the best characteristic found with
+        ``complete=False``.
 
         Requires Kissat; the integration job executes the examples below.
         The rational score P_D * C_L**2 is relative to the declared model,
         not an empirical whole-primitive correlation.
+
+        ``formulation="truncated_differential_linear_table"`` selects the
+        TDLT model (IACR ePrint 2026/3319): a probabilistic-truncated prefix of
+        ``prefix_rounds`` rounds, the first modular-addition layer of the next
+        round as middle, and an XOR-linear suffix. It requires MiniZinc
+        (default ``MiniZincSolver()``), rejects ``middle_rounds`` and
+        ``strategy`` (MiniZinc minimizes directly), passes ``timeout_seconds``
+        to the default MiniZinc solver, and returns a
+        ``TruncatedXorDifferentialLinearSearchResult`` whose weight is
+        ``differential + 2 * linear`` in bits.
 
         EXAMPLES::
 
@@ -1346,6 +1707,9 @@ class Analysis:
             output_mask=output_mask,
             solver=solver,
             log_file=log_file,
+            formulation=formulation,
+            strategy=strategy,
+            timeout_seconds=timeout_seconds,
         )
 
     def find_impossible_xor_differential(
@@ -1380,18 +1744,24 @@ class Analysis:
         maximum_weight=None,
         solver=None,
     ):
-        """Find one checked trail in the restricted ARX boomerang model.
+        """Find one checked trail joined by a one-layer boomerang switch.
 
-        Only the supported large-switch subset of modular-addition ARX
-        boomerangs is modeled. Weight is the sum of upper and lower trail
-        weights, excluding the middle switch; optimality is restricted to
-        this model. The default solver requires the ``z3`` executable.
+        A switch layer of modular additions uses the supported large-switch
+        subset of ARX boomerangs. A full-state layer of bijective S-boxes uses
+        exact local BCT entries; its trail also reports ``switch_weight`` and
+        ``total_weight = 2 * outer_weight + switch_weight``. The searched
+        weight is the sum of upper and lower trail weights, excluding the
+        middle switch; optimality is restricted to this model. The default
+        solver requires the ``z3`` executable.
 
         EXAMPLES::
 
-            >>> from claasp.primitives import ToySpeck
+            >>> from claasp.primitives import ToySPN1, ToySpeck
             >>> result = ToySpeck(3).analysis.find_one_boomerang_trail(switch_round=1)
             >>> result.trail is not None
+            True
+            >>> spn = ToySPN1(number_of_rounds=2).analysis.find_one_boomerang_trail(switch_round=1)
+            >>> all(entry.is_possible for _, entry in spn.trail.switches)
             True
         """
         from claasp.analysis.boomerang_search import BoomerangAnalysis
@@ -1421,19 +1791,24 @@ class Analysis:
         maximum_weight=None,
         solver=None,
     ):
-        """Minimize the outer trail weight in the restricted ARX boomerang model.
+        """Minimize the outer trail weight around a one-layer boomerang switch.
 
-        Only the supported large-switch subset of modular-addition ARX
-        boomerangs is modeled. Weight is the sum of upper and lower trail
-        weights, excluding the middle switch; optimality is restricted to
-        this model. The default solver requires the ``z3`` executable.
+        Modular-addition switch layers use the supported large-switch subset
+        of ARX boomerangs; full-state S-box layers use exact local BCT
+        entries. Weight is the sum of upper and lower trail weights,
+        excluding the middle switch; optimality is restricted to this model.
+        The default solver requires the ``z3`` executable.
 
         EXAMPLES::
 
-            >>> from claasp.primitives import ToySpeck
+            >>> from claasp.primitives import ToySPN1, ToySpeck
             >>> result = ToySpeck(3).analysis.find_lowest_weight_boomerang_trail(switch_round=1)
             >>> result.trail is not None
             True
+            >>> spn = ToySPN1(number_of_rounds=2).analysis.find_lowest_weight_boomerang_trail(
+            ...     switch_round=1)
+            >>> (spn.is_optimal, spn.trail.outer_weight, spn.trail.total_weight)
+            (True, 2.0, 4.0)
         """
         from claasp.analysis.boomerang_search import BoomerangAnalysis
 
@@ -1450,12 +1825,50 @@ class Analysis:
             solver=solver,
         )
 
-    def find_sbox_boomerang_transition(self, component, **options):
-        """Optimize or check an exact S-box boomerang-connectivity entry."""
+    def find_sbox_boomerang_transition(
+        self,
+        component,
+        *,
+        table="bct",
+        input_difference=None,
+        output_difference=None,
+        upper_output_difference=None,
+        lower_input_difference=None,
+        solver=None,
+    ):
+        """Optimize or check an exact S-box BCT, UBCT, LBCT or EBCT entry.
+
+        ``table`` selects the local switch table; the extended tables also
+        retain the upper output and/or lower input difference of the middle
+        S-box. The default solver requires the ``minizinc`` executable. See
+        :func:`claasp.analysis.find_sbox_boomerang_transition`.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Present
+            >>> from claasp.drivers.solvers import CPResult, CPStatus
+            >>> class TableSolver:
+            ...     def solve(self, model):
+            ...         values = {"input_difference": 1, "output_difference": 2, "quartet_count": 4}
+            ...         return CPResult(CPStatus.SATISFIED, values, 0.0, "table", "", "")
+            >>> result = Present(number_of_rounds=1).analysis.find_sbox_boomerang_transition(
+            ...     "sbox_1_0", input_difference=1, output_difference=2, solver=TableSolver())
+            >>> result.characteristic.weight
+            2.0
+        """
 
         from claasp.analysis.advanced_trails import find_sbox_boomerang_transition
 
-        return find_sbox_boomerang_transition(self.primitive, component, **options)
+        return find_sbox_boomerang_transition(
+            self.primitive,
+            component,
+            table=table,
+            input_difference=input_difference,
+            output_difference=output_difference,
+            upper_output_difference=upper_output_difference,
+            lower_input_difference=lower_input_difference,
+            solver=solver,
+        )
 
     def component(self, kind: str, *, index: int | None = None, bit_size: int | None = None):
         """Select one semantic group by operation name without computing properties.
@@ -2248,14 +2661,20 @@ class Analysis:
         nonzero_input=None,
         fixed_input_masks=None,
         fixed_inputs=None,
+        strategy: TrailSearchStrategy | str = TrailSearchStrategy.BINARY,
+        minimum_weight=None,
+        maximum_weight=None,
+        target_weight=None,
+        timeout_seconds=None,
     ) -> TrailSearchResult:
         """Find an exact minimum-weight XOR-linear characteristic.
 
         ``constraints`` combines solver-independent restrictions on any named
         input mask, component output mask, or the external output mask. Use
         ``fixed_inputs`` separately when concrete key values should be fixed.
-        ``matsui_bounds`` and ``log_file`` follow :meth:`find_optimal_trail`.
-        The following example requires Kissat.
+        ``matsui_bounds``, ``log_file``, ``strategy``, ``minimum_weight``,
+        ``maximum_weight``, ``target_weight`` and ``timeout_seconds`` follow
+        :meth:`find_optimal_trail`. The following example requires Kissat.
 
         EXAMPLES::
 
@@ -2277,6 +2696,11 @@ class Analysis:
             nonzero_input=nonzero_input,
             fixed_input_masks=fixed_input_masks,
             fixed_inputs=fixed_inputs,
+            strategy=strategy,
+            minimum_weight=minimum_weight,
+            maximum_weight=maximum_weight,
+            target_weight=target_weight,
+            timeout_seconds=timeout_seconds,
         )
 
     def _project(self, selection: Selection, assignment: Mapping[str, int]) -> tuple[int, ...]:
@@ -2396,6 +2820,18 @@ __catalogue__ = (
         required_components=(),
         primitives=(),
         restriction=None,
+    ),
+    _entry(
+        "analysis",
+        Analysis.rotational_diffusion,
+        name="rotational_diffusion",
+        kind="statistical",
+        evidence="empirical",
+        representations=("concrete_execution",),
+        drivers=("python_scalar",),
+        required_components=(),
+        primitives=(),
+        restriction="rotates the words of one input; other inputs are shared inside each pair",
     ),
     _entry(
         "analysis",

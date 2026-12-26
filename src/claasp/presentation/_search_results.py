@@ -87,7 +87,10 @@ def _view(result: Any) -> _View:
         QuasidifferentialTrail,
     )
     from claasp.analysis.wordwise_activity import ActiveSBoxResult
-    from claasp.representations.constraints.sat.boomerang import ARXBoomerangTrail
+    from claasp.representations.constraints.sat.boomerang import (
+        ARXBoomerangTrail,
+        SBoxBoomerangTrail,
+    )
     from claasp.representations.constraints.sat.partitioned_differential import (
         PartitionedDifferentialTrail,
     )
@@ -95,12 +98,12 @@ def _view(result: Any) -> _View:
         AutomaticWordImpossibleSATResult,
         SharedDifferencePairedSATTrail,
         SharedDifferencePairedXorDifferentialLinearSATTrail,
-        SpeckSemiDeterministicTruncatedTrail,
+        SpeckWindowedProbabilisticTruncatedTrail,
         WordDeterministicTruncatedCharacteristic,
         WordDeterministicTruncatedEnumeration,
         WordDeterministicXorDifferentialLinearSATTrail,
         WordImpossibleSATTrail,
-        WordSemiDeterministicXorDifferentialLinearSATTrail,
+        WordWindowedProbabilisticXorDifferentialLinearSATTrail,
         WordwiseDeterministicTruncatedCharacteristic,
         WordwiseImpossibleSATTrail,
     )
@@ -263,7 +266,7 @@ def _view(result: Any) -> _View:
             ),
             view.panels,
         )
-    if isinstance(result, (ProbabilisticTruncatedTrail, SpeckSemiDeterministicTruncatedTrail)):
+    if isinstance(result, (ProbabilisticTruncatedTrail, SpeckWindowedProbabilisticTruncatedTrail)):
         return _View(
             "Truncated model characteristic",
             (
@@ -296,7 +299,7 @@ def _view(result: Any) -> _View:
         result,
         (
             WordDeterministicXorDifferentialLinearSATTrail,
-            WordSemiDeterministicXorDifferentialLinearSATTrail,
+            WordWindowedProbabilisticXorDifferentialLinearSATTrail,
         ),
     ):
         panels = (
@@ -307,7 +310,7 @@ def _view(result: Any) -> _View:
                 "Objective weight (bits)",
             ),
         )
-        if isinstance(result, WordSemiDeterministicXorDifferentialLinearSATTrail):
+        if isinstance(result, WordWindowedProbabilisticXorDifferentialLinearSATTrail):
             panels += (
                 _bars(
                     "Separate middle estimate",
@@ -351,7 +354,7 @@ def _view(result: Any) -> _View:
         status = getattr(result.status, "value", result.status)
         witness = _view(result.trail) if result.trail is not None else _View("")
         return _View(
-            "Restricted ARX boomerang search"
+            "Restricted boomerang search"
             if isinstance(result, BoomerangSearchResult)
             else "Minimax differential search",
             (
@@ -374,6 +377,27 @@ def _view(result: Any) -> _View:
                     "Key and data path weights",
                     ("key schedule", "data path"),
                     (result.key_schedule_weight, result.data_path_weight),
+                    "Weight (bits)",
+                ),
+            ),
+        )
+    if isinstance(result, SBoxBoomerangTrail):
+        return _View(
+            "Local S-box boomerang characteristic",
+            (
+                result.scope,
+                f"model complete: {result.model_complete}",
+                f"total weight 2 * outer + switch: {result.total_weight}",
+            ),
+            (
+                _bars(
+                    "Characteristic weights",
+                    ("upper", "lower", "switch"),
+                    (
+                        _total_weight(result.upper),
+                        _total_weight(result.lower),
+                        result.switch_weight,
+                    ),
                     "Weight (bits)",
                 ),
             ),

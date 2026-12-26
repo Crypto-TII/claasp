@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+  "develop_prs": [
+    737,
+    744
+  ],
+  "records": [
+    {
+      "path": ".github/workflows/run-pytest-and-sonarcloud-scan.yaml",
+      "develop_pr": 744,
+      "disposition": "not-applicable",
+      "replacement_contract": "The legacy Sage test workflow is not used by claasp-v5; v5 runs its own quality and test workflows.",
+      "evidence": [
+        ".github/workflows/claasp-quality.yaml"
+      ]
+    },
+    {
+      "path": "claasp/cipher_modules/generic_functions_vectorized_byte.py",
+      "develop_pr": 744,
+      "disposition": "not-applicable",
+      "replacement_contract": "The uint8 mask fix concerns legacy packed-byte matrices; v5 batch evaluation runs typed units, and a 4-bit-word Speck-shaped inverse is checked in transposed batch evaluation.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ]
+    },
+    {
+      "path": "claasp/cipher_modules/inverse_cipher.py",
+      "develop_pr": 744,
+      "disposition": "already-covered",
+      "replacement_contract": "v5 graph inversion recovers round-output wires used as known XOR or modular-addition operands; a keyless Speck-shaped ARX permutation inverts exactly for every input.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "v5_destination": "src/claasp/transformations/inversion.py"
+    },
+    {
+      "path": "tests/unit/cipher_modules/generic_functions_vectorized_byte_test.py",
+      "develop_pr": 744,
+      "disposition": "not-applicable",
+      "replacement_contract": "Packed-byte selection is a legacy evaluator detail; batch parity of small-word inverses is tested instead.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ]
+    },
+    {
+      "path": "tests/unit/cipher_modules/inverse_speck_round_test.py",
+      "develop_pr": 744,
+      "disposition": "ported",
+      "replacement_contract": "The develop regression shape (two 4-bit words, rotate, add, rotate, XOR, one and two rounds) is exhaustively inverted in scalar and transposed batch evaluation.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "v5_destination": "tests/unit/transformations/test_inversion.py"
+    },
+    {
+      "path": "claasp/cipher.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Stalled inversion already raises TransformationError, a ValueError subclass; typed graphs are immutable, so the partial-cipher deepcopy and in-place add_prefix/remove_prefix namespacing do not apply.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py",
+        "src/claasp/transformations/contracts.py"
+      ]
+    },
+    {
+      "path": "claasp/cipher_modules/code_generator.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "v5 has no generated vectorized code; scalar, batch and transposed batch evaluators execute VariableRotate natively and agree on RC5.",
+      "evidence": [
+        "tests/unit/representations/execution/test_batch.py"
+      ],
+      "v5_destination": "src/claasp/representations/execution"
+    },
+    {
+      "path": "claasp/cipher_modules/generic_functions_vectorized_bit.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Bit-vector variable rotation is provided by the typed batch evaluators; RC5 batch and scalar results agree.",
+      "evidence": [
+        "tests/unit/representations/execution/test_batch.py"
+      ],
+      "v5_destination": "src/claasp/representations/execution"
+    },
+    {
+      "path": "claasp/cipher_modules/generic_functions_vectorized_byte.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Byte-vector variable rotation and the selection/addition clean-ups concern legacy packed matrices; typed batch evaluation of data-dependent rotations matches scalar evaluation.",
+      "evidence": [
+        "tests/unit/representations/execution/test_batch.py"
+      ],
+      "v5_destination": "src/claasp/representations/execution"
+    },
+    {
+      "path": "claasp/cipher_modules/graph_normalization.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "v5 keeps a multi-operand ModularAdd as one typed component and exact trail backends reject arities they cannot model with TrailSearchCapabilityError instead of reassociating it, since chain weights are not that component's exact probability; authors can write an explicit binary chain.",
+      "evidence": [
+        "tests/unit/analysis/test_trail_search.py"
+      ]
+    },
+    {
+      "path": "claasp/cipher_modules/inverse_cipher.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "v5 inversion keeps the requested order of reordered and repeated known-operand bits, inverts variable rotations whose amount is recovered first, and inverts RC5 from the known rotation amounts.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "v5_destination": "src/claasp/transformations/inversion.py"
+    },
+    {
+      "path": "claasp/ciphers/block_ciphers/rc5_block_cipher.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "The v5 RC5 graph already publishes every intermediate ARX state and the final state.",
+      "evidence": [
+        "tests/unit/primitives/test_package__native_round_observations.py",
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "v5_destination": "src/claasp/primitives/block_ciphers/rc5.py"
+    },
+    {
+      "path": "claasp/ciphers/hash_functions/blake2_hash_function.py",
+      "develop_pr": 737,
+      "disposition": "ported",
+      "replacement_contract": "Blake2CompressionFunction now publishes a state boundary after every round, so round slices recompose the function.",
+      "evidence": [
+        "tests/unit/primitives/functions/test_blake2.py"
+      ],
+      "v5_destination": "src/claasp/primitives/functions/blake2.py"
+    },
+    {
+      "path": "claasp/ciphers/permutations/util.py",
+      "develop_pr": 737,
+      "disposition": "ported",
+      "replacement_contract": "The latin-dance helpers read any input-backed state word, and round boundaries of untouched words, from that word's own bit positions rather than from the first word.",
+      "evidence": [
+        "tests/unit/primitives/permutations/test_forro.py"
+      ],
+      "v5_destination": "src/claasp/graph/bit_builder.py"
+    },
+    {
+      "path": "claasp/components/cipher_output_component.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Legacy MiniZinc boomerang-arm hook on a string-wired component; v5 boomerang models are built in src/claasp/representations/constraints from typed components and are ported with the boomerang work.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "claasp/components/constant_component.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "v5 constants store typed integer units, so there is no string constant format to parse in MiniZinc generation.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "claasp/components/modular_component.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Legacy MiniZinc boomerang-arm hook on a string-wired component; v5 boomerang models are built in src/claasp/representations/constraints from typed components and are ported with the boomerang work.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "claasp/components/multi_input_non_linear_logical_operator_component.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Legacy MiniZinc boomerang-arm hook on a string-wired component; v5 boomerang models are built in src/claasp/representations/constraints from typed components and are ported with the boomerang work.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "claasp/components/or_component.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "BitwiseOr is lowered to exact Boolean MiniZinc constraints by the generic lowerer, and backend parity proves the truth table.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ],
+      "v5_destination": "src/claasp/representations/constraints/cp/lowering.py"
+    },
+    {
+      "path": "claasp/components/rotate_component.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "The typed Rotate reduces its amount modulo the word width at construction, so every encoding uses the normalized permutation; the boomerang hook is not applicable.",
+      "evidence": [
+        "tests/unit/components/word/test_package__arithmetic.py"
+      ],
+      "v5_destination": "src/claasp/components/word/rotate.py"
+    },
+    {
+      "path": "claasp/components/variable_rotate_component.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "VariableRotate has exact value semantics in the Boolean MiniZinc lowering and the batch evaluators; backend parity and batch tests cover both.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py",
+        "tests/unit/representations/execution/test_batch.py"
+      ],
+      "v5_destination": "src/claasp/components/word/variable_rotate.py"
+    },
+    {
+      "path": "claasp/components/xor_component.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Legacy MiniZinc boomerang-arm hook on a string-wired component; v5 boomerang models are built in src/claasp/representations/constraints from typed components and are ported with the boomerang work.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "claasp/editor.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Typed round slices keep tweak and key inputs that later rounds use, and boundaries are typed selections, so bits cannot be silently dropped.",
+      "evidence": [
+        "tests/unit/transformations/test_slicing.py"
+      ],
+      "v5_destination": "src/claasp/transformations/slicing.py"
+    },
+    {
+      "path": "claasp/round.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "In-place component-ID prefixing does not apply to immutable typed graphs.",
+      "evidence": [
+        "src/claasp/graph/primitive.py"
+      ]
+    },
+    {
+      "path": "claasp/rounds.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "In-place component-ID prefixing does not apply to immutable typed graphs.",
+      "evidence": [
+        "src/claasp/graph/primitive.py"
+      ]
+    },
+    {
+      "path": "tests/unit/cipher_modules/generic_functions_vectorized_byte_test.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Packed-byte selection is a legacy evaluator detail; typed batch parity is tested instead.",
+      "evidence": [
+        "tests/unit/representations/execution/test_batch.py"
+      ]
+    },
+    {
+      "path": "tests/unit/cipher_modules/graph_normalization_test.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "See graph_normalization.py: v5 rejects multi-operand additions in exact trail backends.",
+      "evidence": [
+        "tests/unit/analysis/test_trail_search.py"
+      ]
+    },
+    {
+      "path": "tests/unit/cipher_modules/inverse_wiring_test.py",
+      "develop_pr": 737,
+      "disposition": "ported",
+      "replacement_contract": "Reordered/repeated known XOR operand bits, the triangular data-dependent variable rotation in both directions, and the four-round RC5 inverse are exhaustively or randomly checked.",
+      "evidence": [
+        "tests/unit/transformations/test_inversion.py"
+      ],
+      "v5_destination": "tests/unit/transformations/test_inversion.py"
+    },
+    {
+      "path": "tests/unit/ciphers/block_ciphers/rc5_block_cipher_test.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Published RC5 round boundaries are checked by the round-observation suite; the MiniZinc boomerang build belongs to the boomerang port.",
+      "evidence": [
+        "tests/unit/primitives/test_package__native_round_observations.py"
+      ]
+    },
+    {
+      "path": "tests/unit/ciphers/permutations/chacha_permutation_test.py",
+      "develop_pr": 737,
+      "disposition": "ported",
+      "replacement_contract": "The first half-half ChaCha stage leaves the eight untouched words in place.",
+      "evidence": [
+        "tests/unit/primitives/permutations/test_chacha.py"
+      ],
+      "v5_destination": "tests/unit/primitives/permutations/test_chacha.py"
+    },
+    {
+      "path": "tests/unit/components/constant_component_test.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Typed constants have no string encoding to parse.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "tests/unit/components/multi_input_non_linear_logical_operator_component_test.py",
+      "develop_pr": 737,
+      "disposition": "not-applicable",
+      "replacement_contract": "Legacy MiniZinc boomerang-arm hook on a string-wired component; v5 boomerang models are built in src/claasp/representations/constraints from typed components and are ported with the boomerang work.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "tests/unit/components/or_component_test.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Exact OR constraints are proved by backend parity.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py"
+      ]
+    },
+    {
+      "path": "tests/unit/components/variable_rotate_component_test.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Exact variable-rotation values are proved by backend parity and batch evaluation tests.",
+      "evidence": [
+        "tests/integration/test_component_backend_parity.py",
+        "tests/unit/representations/execution/test_batch.py"
+      ]
+    },
+    {
+      "path": "tests/unit/editor_test.py",
+      "develop_pr": 737,
+      "disposition": "already-covered",
+      "replacement_contract": "Threefish round slices keep the tweak input and recompose the cipher.",
+      "evidence": [
+        "tests/unit/transformations/test_slicing.py"
+      ]
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 """Endpoint certificates and bounded searches for both zero phenomena."""
 
+from contextlib import contextmanager
 from io import StringIO
 
 import pytest
 
+from claasp.drivers.solvers import KissatSolver, SolverInconclusiveError, Z3Solver
 from claasp.primitives import Identity, ToySpeck
 
 
@@ -207,3 +209,95 @@ def test_saved_result_reports_preserve_the_endpoint_and_trace_evidence():
             assert artifact.kind == kind
         finally:
             pyplot.close(artifact.figure)
+
+
+def _found_pairs(result):
+    return {(proof.input_pattern, proof.output_pattern) for proof in result.proofs}
+
+
+def test_sweep_counts_trails_heavier_than_the_input_width():
+    # On four ToySpeck rounds, 1 -> 16 (differential) and 64 -> 8 (linear) have
+    # trails, but none of weight at most 8, the plaintext width.
+    analysis = ToySpeck(4).analysis
+    differentials = analysis.find_impossible_differentials(
+        input_candidates=(1,), output_candidates=(1, 16), solver=Z3Solver()
+    )
+    hulls = analysis.find_zero_correlation_linear_hulls(
+        input_candidates=(64,), output_candidates=(1, 8), solver=Z3Solver()
+    )
+    assert _found_pairs(differentials) == {(1, 1)}
+    assert _found_pairs(hulls) == {(64, 1)}
+    assert not analysis.verify_impossible_differential(1, 16).verified
+
+
+@pytest.mark.parametrize(
+    "method", ("find_impossible_differentials", "find_zero_correlation_linear_hulls")
+)
+def test_incremental_and_per_pair_sweeps_agree(method):
+    search = getattr(ToySpeck(3).analysis, method)
+    domain = {"input_candidates": (1, 128), "output_candidates": (1, 2, 4, 8, 16, 32)}
+    incremental = search(solver=Z3Solver(), **domain).require_complete()
+    per_pair = search(**domain).require_complete()
+    assert incremental.examined_pairs == per_pair.examined_pairs == 12
+    assert _found_pairs(incremental) == _found_pairs(per_pair)
+    assert all(proof.verified and proof.rounds == 3 for proof in incremental.proofs)
+
+
+def test_incremental_sweep_keeps_limits_and_structural_contradictions():
+    analysis = Identity(2).analysis
+    complete = analysis.find_impossible_differentials(solver=Z3Solver())
+    assert _found_pairs(complete) == {(a, b) for a in range(1, 4) for b in range(1, 4) if a != b}
+    bounded = analysis.find_zero_correlation_linear_hulls(solver=Z3Solver(), limit=1)
+    assert len(bounded.proofs) == 1
+    assert not bounded.complete
+
+
+class _Session:
+    def __init__(self, status):
+        self.status = status
+
+    def check_sat_assuming(self, assumptions):
+        return self.status
+
+
+class _IncrementalDriver:
+    def __init__(self, session):
+        self.session = session
+
+    @contextmanager
+    def incremental(self, formula):
+        yield self.session
+
+
+def test_incremental_sweep_requires_a_completed_status_and_falls_back_without_assumptions():
+    analysis = ToySpeck(1).analysis
+    undecided = _IncrementalDriver(_Session(None))
+    with pytest.raises(SolverInconclusiveError, match="completed SAT or UNSAT"):
+        analysis.find_impossible_differentials(
+            input_candidates=(1,), output_candidates=(1,), solver=undecided
+        )
+
+    class _PerPairDriver(_IncrementalDriver):
+        def solve(self, formula):
+            return KissatSolver().solve(formula)
+
+    fallback = analysis.find_impossible_differentials(
+        input_candidates=(1,), output_candidates=(1, 16), solver=_PerPairDriver(object())
+    )
+    expected = analysis.find_impossible_differentials(
+        input_candidates=(1,), output_candidates=(1, 16)
+    )
+    assert _found_pairs(fallback) == _found_pairs(expected)
+
+
+def test_an_undecided_solver_never_proves_an_impossible_differential():
+    from claasp.drivers.solvers import SatResult, SatStatus
+
+    class Undecided:
+        def solve(self, formula):
+            return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+
+    analysis = Identity(2).analysis
+    solver = Undecided()
+    with pytest.raises(SolverInconclusiveError, match="completed SAT or UNSAT"):
+        analysis.verify_impossible_differential(1, 2, solver=solver)

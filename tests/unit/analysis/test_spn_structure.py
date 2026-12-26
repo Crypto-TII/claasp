@@ -163,3 +163,50 @@ def test_vector_sbox_distinguishes_state_units_from_key_units(state_units):
         structure = SpnStructure(primitive)
         assert len(structure.substitution_layers[0].sboxes) == 1
         assert structure.linear_layers == (((1, 0), (0, 1)),)
+
+
+def _keyed_fixture(*, key_sbox=False):
+    """One 4-bit S-box round, then ``NOT(x) + rotl(k, 1) + 0101`` before a second S-box."""
+    from claasp.components import BitwiseNot, Constant, Rotate, SBox
+    from claasp.unit_types import Word
+
+    word = UnitArrayType(Word(4), (1,))
+    primitive = Primitive("keyed_spn", {"plaintext": word, "key": word})
+    build = primitive._builder
+    build.add_round()
+    table = (12, 5, 6, 11, 9, 0, 10, 13, 3, 14, 15, 8, 4, 7, 1, 2)
+    state = build.add_component(SBox(primitive.graph.input("plaintext"), table))
+    round_key = build.add_component(Rotate(primitive.graph.input("key"), 1, "left"))
+    if key_sbox:
+        round_key = build.add_component(SBox(round_key, table))
+    state = build.add_component(BitwiseNot(state))
+    state = build.add_component(Xor((state, round_key)))
+    state = build.add_component(Xor((state, build.add_component(Constant(word, (5,))))))
+    build.add_round()
+    build.set_output(build.add_component(SBox(state, table)))
+    return primitive
+
+
+def test_affine_parts_compose_round_keys_constants_and_complements():
+    structure = SpnStructure(_keyed_fixture())
+    first, last = structure.affine_parts
+    identity = tuple(tuple(int(i == j) for i in range(4)) for j in range(4))
+    assert first.linear == identity == structure.linear_layers[0]
+    assert first.key == tuple(tuple(int(i == (j + 1) % 4) for i in range(4)) for j in range(4))
+    assert first.constant == (1, 0, 1, 0)  # NOT gives 1111, the constant 0101
+    assert (last.linear, last.key, last.constant) == (identity, ((0,) * 4,) * 4, (0,) * 4)
+    attribute = "constant"
+    with pytest.raises(FrozenInstanceError):
+        setattr(first, attribute, ())
+
+
+def test_affine_parts_need_an_affine_key_schedule():
+    keyed = SpnStructure(_keyed_fixture(key_sbox=True))
+    with pytest.raises(ValueError, match="not affine over GF"):
+        _ = keyed.affine_parts
+    present = SpnStructure(Present(number_of_rounds=2))
+    with pytest.raises(ValueError, match="key_sbox_1: BitVectorSBox is not affine"):
+        _ = present.affine_parts
+    keccak = SpnStructure(Keccak(number_of_rounds=2, word_size=4))
+    assert [part.linear for part in keccak.affine_parts] == list(keccak.linear_layers)
+    assert all(not part.key[0] for part in keccak.affine_parts)  # a permutation has no key

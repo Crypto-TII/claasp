@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark portable and recovered probabilistic-truncated Speck SAT assembly."""
+"""Compare portable and legacy-window probabilistic truncated SAT addition."""
 
 from __future__ import annotations
 
@@ -13,10 +13,9 @@ from statistics import median
 from time import monotonic
 
 from claasp.drivers.solvers import CryptoMiniSatSolver, KissatSolver, MinisatSolver, SatStatus
-from claasp.primitives import Speck
 from claasp.representations.constraints.sat import (
-    SpeckProbabilisticTruncatedSATModel,
-    SpeckSemiDeterministicTruncatedSATModel,
+    ModularAddWindowedProbabilisticTruncatedSATModel,
+    ProbabilisticTruncatedModularAddSATModel,
 )
 
 
@@ -42,15 +41,15 @@ def _solver_version(solver):
 
 def _model(strategy):
     model_type = (
-        SpeckProbabilisticTruncatedSATModel
-        if strategy == "portable_counter"
-        else SpeckSemiDeterministicTruncatedSATModel
+        ProbabilisticTruncatedModularAddSATModel
+        if strategy == "counter_based"
+        else ModularAddWindowedProbabilisticTruncatedSATModel
     )
     return model_type(
-        Speck(number_of_rounds=2),
-        "00000000011111001110000000000000",
-        "???????????????1???????????????1",
-        maximum_scaled_weight=100,
+        16,
+        left_pattern="0" * 15 + "1",
+        right_pattern="0" * 16,
+        output_pattern="0" * 15 + "1",
     )
 
 
@@ -66,12 +65,14 @@ def _benchmark(strategy, solver_name, repeats):
     solver = _solver(solver_name)
     results = [solver.solve(formula) for _ in range(repeats)]
     if any(result.status is not SatStatus.SATISFIABLE for result in results):
-        raise RuntimeError(f"{strategy}/{solver_name} did not solve the shared trail")
+        raise RuntimeError(f"{solver_name} did not solve {strategy}")
     for result in results:
         if result.assignment is None or not formula.is_satisfied(result.assignment):
-            raise RuntimeError(f"{strategy}/{solver_name} returned an invalid assignment")
-        if model.decode_trail(result.assignment).scaled_weight != 100:
-            raise RuntimeError(f"{strategy}/{solver_name} returned an invalid bounded trail")
+            raise RuntimeError(f"{solver_name} returned an invalid assignment")
+        transition = model.decode_transition(result.assignment)
+        scaled_weight = transition.scaled_weight if strategy == "counter_based" else transition[3]
+        if scaled_weight != 100:
+            raise RuntimeError(f"{solver_name} returned the wrong {strategy} weight")
     peak_memory = tuple(
         result.peak_memory_bytes for result in results if result.peak_memory_bytes is not None
     )
@@ -87,7 +88,7 @@ def _benchmark(strategy, solver_name, repeats):
         "solver_seconds_median": median(result.runtime_seconds for result in results),
         "solver_status": SatStatus.SATISFIABLE.value,
         "assignment_valid": True,
-        "trail_valid": True,
+        "transition_valid": True,
         "peak_memory_bytes_median": median(peak_memory) if peak_memory else None,
         "peak_memory_status": "measured" if peak_memory else "not_reported",
     }
@@ -103,14 +104,13 @@ def main() -> None:
     payload = {
         "schema_version": 1,
         "workload": {
-            "description": "Speck32/64-2 trail with scaled weight at most 100",
+            "description": "16-bit modular addition 0001 + 0000 -> 0001 at scaled weight 100",
             "timeout_seconds": 30,
-            "comparison": "same graph, boundaries, objective, solver, settings, and host",
         },
         "environment": {"platform": platform.platform(), "python": sys.version.split()[0]},
         "results": [
             _benchmark(strategy, solver, arguments.repeats)
-            for strategy in ("portable_counter", "recovered_windows")
+            for strategy in ("counter_based", "legacy_window")
             for solver in ("minisat", "kissat", "cryptominisat")
         ],
     }

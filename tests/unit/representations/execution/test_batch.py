@@ -118,3 +118,25 @@ def test_transposed_backend_matches_scalar_for_binary_word_graphs(factory):
         scalar.evaluate(primitive, {name: values[i] for name, values in samples.items()}).output
         for i in range(3)
     )
+
+
+@pytest.mark.parametrize("evaluator", (BatchEvaluator, TransposedBatchEvaluator))
+def test_data_dependent_rotations_match_scalar_evaluation(evaluator):
+    from claasp.primitives import RC5
+
+    primitive = RC5(number_of_rounds=2, word_size=8, key_size=32)
+    random_source = Random(20261224)
+    samples = {
+        name: tuple(
+            tuple(random_source.randrange(256) for _ in range(unit_array.array_type.unit_count))
+            for _ in range(4)
+        )
+        for name, unit_array in primitive.graph.input_arrays.items()
+    }
+
+    assert evaluator().evaluate(primitive, samples).outputs == tuple(
+        ScalarEvaluator()
+        .evaluate(primitive, {name: values[index] for name, values in samples.items()})
+        .output
+        for index in range(4)
+    )

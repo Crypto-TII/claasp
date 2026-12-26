@@ -14,6 +14,7 @@ from claasp.semantics.cryptanalysis.circle_components import CircleComponentRela
 from claasp.semantics.cryptanalysis.composed import (
     BoomerangConnectivity,
     BoomerangSwitchBoundary,
+    BoomerangSwitchTable,
     BoomerangTrail,
     ModularAddBoomerangAutomaton,
     ModularAddBoomerangConnectivity,
@@ -100,6 +101,7 @@ __all__ = [
     "BitwiseOrSemantics",
     "BoomerangConnectivity",
     "BoomerangSwitchBoundary",
+    "BoomerangSwitchTable",
     "BoomerangTrail",
     "ComponentMonomialSemantics",
     "ComponentSemanticsBinding",

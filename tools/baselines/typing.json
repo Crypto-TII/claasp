@@ -1,7 +1,7 @@
 {
   "counts_by_code": {
     "arg-type": 99,
-    "assignment": 69,
+    "assignment": 68,
     "attr-defined": 141,
     "call-arg": 7,
     "call-overload": 80,
@@ -14,16 +14,16 @@
     "operator": 69,
     "return-value": 1,
     "type-var": 2,
-    "union-attr": 66,
-    "var-annotated": 115
+    "union-attr": 61,
+    "var-annotated": 112
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 620,
+    "src/claasp": 611,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 778,
+  "diagnostic_count": 769,
   "diagnostics": [
     {
       "code": "operator",
@@ -101,13 +101,6 @@
       "line": 86,
       "message": "Unsupported operand types for >> (\"tuple[int, ...]\" and \"int\")",
       "path": "src/claasp/analysis/cube.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 9,
-      "line": 394,
-      "message": "Need type annotation for \"results\" (hint: \"results: list[<type>] = ...\")",
-      "path": "src/claasp/analysis/facade.py"
     },
     {
       "code": "union-attr",
@@ -231,58 +224,16 @@
     {
       "code": "arg-type",
       "column": 79,
-      "line": 77,
+      "line": 93,
       "message": "Argument 1 to \"is_satisfied\" of \"CNFFormula\" has incompatible type \"dict[str, int] | None\"; expected \"Mapping[str, int | bool]\"",
       "path": "src/claasp/drivers/solvers/minisat.py"
     },
     {
       "code": "misc",
       "column": 19,
-      "line": 75,
+      "line": 106,
       "message": "Value expression in dictionary comprehension has incompatible type \"object\"; expected type \"int\"",
       "path": "src/claasp/drivers/solvers/minizinc.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 22,
-      "line": 119,
-      "message": "Need type annotation for \"lines\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 21,
-      "line": 135,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"__iter__\" (not iterable)",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 21,
-      "line": 140,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"__iter__\" (not iterable)",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 9,
-      "line": 174,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"write\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 9,
-      "line": 175,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"flush\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 13,
-      "line": 211,
-      "message": "Item \"None\" of \"IO[Any] | None\" has no attribute \"close\"",
-      "path": "src/claasp/drivers/solvers/z3.py"
     },
     {
       "code": "arg-type",
@@ -329,126 +280,126 @@
     {
       "code": "list-item",
       "column": 23,
-      "line": 287,
+      "line": 291,
       "message": "List item 0 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "list-item",
       "column": 27,
-      "line": 287,
+      "line": 291,
       "message": "List item 1 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "list-item",
       "column": 31,
-      "line": 287,
+      "line": 291,
       "message": "List item 2 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "list-item",
       "column": 35,
-      "line": 287,
+      "line": 291,
       "message": "List item 3 has incompatible type \"list[Never]\"; expected \"str\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "union-attr",
       "column": 16,
-      "line": 380,
+      "line": 384,
       "message": "Item \"Selection\" of \"UnitArray | Selection\" has no attribute \"select_all\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 24,
-      "line": 419,
+      "line": 423,
       "message": "Incompatible types in assignment (expression has type \"tuple[Selection, ...]\", variable has type \"tuple[Selection, Selection]\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 21,
-      "line": 423,
+      "line": 427,
       "message": "Incompatible types in assignment (expression has type \"tuple[UnitArray, ...]\", variable has type \"tuple[UnitArray]\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 61,
-      "line": 429,
+      "line": 433,
       "message": "Argument 1 to \"BitwiseAnd\" has incompatible type \"tuple[UnitArray]\"; expected \"Iterable[Selection]\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 19,
-      "line": 451,
+      "line": 455,
       "message": "Incompatible types in assignment (expression has type \"type[VariableRotate] | type[VariableShift]\", variable has type \"type[Rotate] | type[Shift]\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 31,
-      "line": 455,
+      "line": 459,
       "message": "Argument 2 to \"Rotate\" has incompatible type \"UnitArray\"; expected \"int\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 31,
-      "line": 455,
+      "line": 459,
       "message": "Argument 2 to \"Shift\" has incompatible type \"UnitArray\"; expected \"int\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 22,
-      "line": 661,
+      "line": 665,
       "message": "Incompatible types in assignment (expression has type \"UnitArray\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "var-annotated",
       "column": 13,
-      "line": 686,
+      "line": 690,
       "message": "Need type annotation for \"outputs\" (hint: \"outputs: list[<type>] = ...\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 32,
-      "line": 696,
+      "line": 700,
       "message": "Incompatible types in assignment (expression has type \"UnitArray\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "arg-type",
       "column": 37,
-      "line": 699,
+      "line": 703,
       "message": "Argument 1 to \"BitwiseAnd\" has incompatible type \"tuple[UnitArray, ...]\"; expected \"Iterable[Selection]\"",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 36,
-      "line": 709,
+      "line": 713,
       "message": "Incompatible types in assignment (expression has type \"UnitArray\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 21,
-      "line": 720,
+      "line": 724,
       "message": "Incompatible types in assignment (expression has type \"UnitArray | Selection\", variable has type \"Selection\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
     {
       "code": "assignment",
       "column": 18,
-      "line": 721,
+      "line": 725,
       "message": "Incompatible types in assignment (expression has type \"Selection\", variable has type \"UnitArray\")",
       "path": "src/claasp/graph/bit_builder.py"
     },
@@ -3080,28 +3031,28 @@
     {
       "code": "var-annotated",
       "column": 9,
-      "line": 47,
+      "line": 48,
       "message": "Need type annotation for \"terms\" (hint: \"terms: dict[<type>, <type>] = ...\")",
       "path": "src/claasp/representations/constraints/milp/lowering.py"
     },
     {
       "code": "arg-type",
       "column": 44,
-      "line": 265,
+      "line": 273,
       "message": "Argument 1 to \"range\" has incompatible type \"int | None\"; expected \"SupportsIndex\"",
       "path": "src/claasp/representations/constraints/milp/lowering.py"
     },
     {
       "code": "operator",
       "column": 31,
-      "line": 266,
+      "line": 274,
       "message": "Unsupported operand types for * (\"int\" and \"None\")",
       "path": "src/claasp/representations/constraints/milp/lowering.py"
     },
     {
       "code": "operator",
       "column": 47,
-      "line": 267,
+      "line": 275,
       "message": "Unsupported operand types for - (\"None\" and \"int\")",
       "path": "src/claasp/representations/constraints/milp/lowering.py"
     },
@@ -3341,13 +3292,6 @@
       "column": 53,
       "line": 430,
       "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
-      "path": "src/claasp/representations/constraints/smt/trails.py"
-    },
-    {
-      "code": "assignment",
-      "column": 24,
-      "line": 602,
-      "message": "Incompatible types in assignment (expression has type \"tuple[tuple[Any, ...], ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/smt/trails.py"
     },
     {
@@ -3734,13 +3678,6 @@
       "line": 282,
       "message": "Item \"None\" of \"Selection | None\" has no attribute \"array_type\"",
       "path": "src/claasp/representations/source/c.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 13,
-      "line": 241,
-      "message": "Need type annotation for \"following\" (hint: \"following: dict[<type>, <type>] = ...\")",
-      "path": "src/claasp/semantics/cryptanalysis/composed.py"
     },
     {
       "code": "type-var",
@@ -5075,21 +5012,21 @@
     {
       "code": "dict-item",
       "column": 16,
-      "line": 138,
+      "line": 149,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection | Sequence[UnitArray | Selection]\"",
       "path": "tests/unit/transformations/test_inversion.py"
     },
     {
       "code": "dict-item",
       "column": 16,
-      "line": 159,
+      "line": 170,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection | Sequence[UnitArray | Selection]\"",
       "path": "tests/unit/transformations/test_inversion.py"
     },
     {
       "code": "dict-item",
       "column": 20,
-      "line": 231,
+      "line": 242,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection | Sequence[UnitArray | Selection]\"",
       "path": "tests/unit/transformations/test_inversion.py"
     },

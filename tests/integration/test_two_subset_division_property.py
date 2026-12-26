@@ -95,3 +95,50 @@ def test_legacy_keccak100_three_round_cube():
     assert not analysis.is_balanced_at_all_output_bits_over_cube(
         range(7), solver=GLPKSolver(timeout_seconds=120)
     )
+
+
+def _toy_spn(rounds):
+    from claasp.components import BitVectorSBox, LinearMap
+    from claasp.unit_types import Bit
+
+    matrix = (
+        (1, 0, 1, 0, 0, 1),
+        (0, 1, 1, 0, 1, 1),
+        (1, 1, 0, 1, 0, 1),
+        (1, 0, 1, 1, 0, 1),
+        (0, 0, 1, 1, 1, 0),
+        (1, 0, 1, 1, 0, 0),
+    )
+    primitive = Primitive("toy_spn", {"plaintext": UnitArrayType(Bit(), (6,))})
+    state = primitive.graph.input("plaintext")
+    for _ in range(rounds):
+        primitive._builder.add_round()
+        boxes = [
+            primitive._builder.add_component(
+                BitVectorSBox(state[3 * index : 3 * index + 3], (0, 1, 3, 6, 7, 4, 5, 2))
+            )
+            for index in range(2)
+        ]
+        state = primitive._builder.add_component(LinearMap(primitive._builder.join(*boxes), matrix))
+    primitive._builder.set_output(state)
+    return primitive
+
+
+def test_exact_linear_layers_prove_a_bit_that_copy_and_xor_cannot():
+    primitive = _toy_spn(2)
+    cube = (0, 1, 4, 5)
+    relaxed = TwoSubsetDivisionProperty(primitive).is_balanced_over_cube_scan(range(6), cube)
+    exact = TwoSubsetDivisionProperty(
+        primitive, exact_linear_layers=True
+    ).is_balanced_over_cube_scan(range(6), cube)
+    assert not any(relaxed.values())
+    assert [bit for bit, balanced in exact.items() if balanced] == [4]
+    # independent check: the cube sum of every claimed bit is zero for each constant
+    for constant in range(4):
+        total = 0
+        for point in range(16):
+            value = constant << 2
+            for index, position in enumerate(cube):
+                value |= (point >> (3 - index) & 1) << (5 - position)
+            total ^= primitive.evaluate(plaintext=value)
+        assert all(not total >> (5 - bit) & 1 for bit, balanced in exact.items() if balanced)

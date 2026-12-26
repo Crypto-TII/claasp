@@ -257,6 +257,17 @@
     },
     {
       "drivers": [],
+      "entry_point": "Primitive.analysis.enumerate_xor_quasidifferential_trails",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "enumerate_xor_quasidifferential_trails",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
+      "drivers": [],
       "entry_point": "Primitive.analysis.find_all_xor_differential_trails_with_weight_at_most",
       "evidence": "unspecified",
       "kind": "analysis",
@@ -272,6 +283,17 @@
       "evidence": "unspecified",
       "kind": "analysis",
       "name": "find_all_xor_linear_trails_with_weight_at_most",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
+      "drivers": [],
+      "entry_point": "Primitive.analysis.find_deterministic_xor_quasidifferential_trail_basis",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "find_deterministic_xor_quasidifferential_trail_basis",
       "primitives": [],
       "representations": [],
       "required_components": [],
@@ -503,6 +525,17 @@
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
+      "drivers": [],
+      "entry_point": "Primitive.analysis.find_key_independent_xor_differential",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "find_key_independent_xor_differential",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
       "drivers": [
         "cadical",
         "coin_bc",
@@ -637,6 +670,17 @@
       "evidence": "unspecified",
       "kind": "analysis",
       "name": "find_lowest_weight_circle_linear_trail",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
+      "drivers": [],
+      "entry_point": "Primitive.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "find_lowest_weight_probabilistic_truncated_xor_differential_trail",
       "primitives": [],
       "representations": [],
       "required_components": [],
@@ -827,6 +871,17 @@
       "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
+      "drivers": [],
+      "entry_point": "Primitive.analysis.find_one_xor_quasidifferential_trail",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "find_one_xor_quasidifferential_trail",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
+    },
+    {
       "drivers": [
         "cadical",
         "coin_bc",
@@ -865,17 +920,6 @@
       "evidence": "unspecified",
       "kind": "analysis",
       "name": "find_optimal_xor_differential_linear_trail",
-      "primitives": [],
-      "representations": [],
-      "required_components": [],
-      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
-    },
-    {
-      "drivers": [],
-      "entry_point": "Primitive.analysis.find_probabilistic_truncated_xor_differential",
-      "evidence": "unspecified",
-      "kind": "analysis",
-      "name": "find_probabilistic_truncated_xor_differential",
       "primitives": [],
       "representations": [],
       "required_components": [],
@@ -1235,6 +1279,21 @@
       "restriction": null
     },
     {
+      "drivers": [
+        "python_scalar"
+      ],
+      "entry_point": "Primitive.analysis.rotational_diffusion",
+      "evidence": "empirical",
+      "kind": "statistical",
+      "name": "rotational_diffusion",
+      "primitives": [],
+      "representations": [
+        "concrete_execution"
+      ],
+      "required_components": [],
+      "restriction": "rotates the words of one input; other inputs are shared inside each pair"
+    },
+    {
       "drivers": [],
       "entry_point": "Primitive.analysis.run_autond",
       "evidence": "unspecified",
@@ -1374,6 +1433,17 @@
       ],
       "required_components": [],
       "restriction": "finite endpoint domains and exact support or deterministic truncated SAT certificates; see method documentation"
+    },
+    {
+      "drivers": [],
+      "entry_point": "Primitive.analysis.verify_round_constant_invariant_resistance",
+      "evidence": "unspecified",
+      "kind": "analysis",
+      "name": "verify_round_constant_invariant_resistance",
+      "primitives": [],
+      "representations": [],
+      "required_components": [],
+      "restriction": "See the method documentation for parameter and backend applicability; catalogue compatibility is not declared."
     },
     {
       "drivers": [
@@ -6329,6 +6399,85 @@
       ],
       "tags": [
         "arx",
+        "block_ciphers"
+      ]
+    },
+    {
+      "authenticity": "canonical",
+      "bijectivity_obligation": true,
+      "category": "block_ciphers",
+      "classification_basis": "reviewed fixed-length interface classification (M10.9b)",
+      "components": [
+        "BitwiseAnd",
+        "Constant",
+        "Xor"
+      ],
+      "domains": [
+        "Word"
+      ],
+      "family": "sand",
+      "fixed_evidence": [
+        "tests/unit/primitives/block_ciphers/test_sand.py"
+      ],
+      "input_roles": [
+        "plaintext",
+        "key"
+      ],
+      "inputs": [
+        {
+          "name": "plaintext",
+          "role": "plaintext",
+          "visibility": "public"
+        },
+        {
+          "name": "key",
+          "role": "key",
+          "visibility": "secret"
+        }
+      ],
+      "kind": "block_cipher",
+      "labels": [],
+      "legacy_source": null,
+      "module": "claasp.primitives.block_ciphers.sand",
+      "name": "Sand",
+      "official_instances_from": "Sand",
+      "official_name": "Sand",
+      "parameter_sets": [
+        {
+          "name": "standard-1",
+          "values": {
+            "block_bit_size": 64,
+            "key_bit_size": 128,
+            "number_of_rounds": 48
+          }
+        },
+        {
+          "name": "standard-2",
+          "values": {
+            "block_bit_size": 128,
+            "key_bit_size": 128,
+            "number_of_rounds": 54
+          }
+        }
+      ],
+      "realizations": [
+        {
+          "capabilities": [
+            "batch_evaluation",
+            "scalar_evaluation"
+          ],
+          "maturity": "stable",
+          "name": "default",
+          "priority": 0,
+          "provenance": [
+            "native CLAASP v5 source"
+          ],
+          "structure": [
+            "typed_graph"
+          ]
+        }
+      ],
+      "tags": [
         "block_ciphers"
       ]
     },
@@ -11313,6 +11462,71 @@
               "top"
             ],
             "word_size": 32
+          }
+        }
+      ],
+      "realizations": [
+        {
+          "capabilities": [
+            "batch_evaluation",
+            "scalar_evaluation"
+          ],
+          "maturity": "stable",
+          "name": "default",
+          "priority": 0,
+          "provenance": [
+            "native CLAASP v5 source"
+          ],
+          "structure": [
+            "typed_graph"
+          ]
+        }
+      ],
+      "tags": [
+        "arx",
+        "permutations",
+        "purearx"
+      ]
+    },
+    {
+      "authenticity": "canonical",
+      "bijectivity_obligation": true,
+      "category": "permutations",
+      "classification_basis": "reviewed fixed-length interface classification (M10.9b)",
+      "components": [
+        "ModularAdd",
+        "Rotate",
+        "Xor"
+      ],
+      "domains": [
+        "Word"
+      ],
+      "family": "siphash",
+      "fixed_evidence": [
+        "tests/unit/primitives/permutations/test_siphash.py"
+      ],
+      "input_roles": [
+        "state"
+      ],
+      "inputs": [
+        {
+          "name": "state",
+          "role": "state",
+          "visibility": "public"
+        }
+      ],
+      "kind": "permutation",
+      "labels": [],
+      "legacy_source": null,
+      "module": "claasp.primitives.permutations.siphash",
+      "name": "SipHashPermutation",
+      "official_instances_from": "SipHashPermutation",
+      "official_name": "SipHashPermutation",
+      "parameter_sets": [
+        {
+          "name": "default",
+          "values": {
+            "number_of_rounds": 4
           }
         }
       ],

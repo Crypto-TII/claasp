@@ -12,12 +12,12 @@ from claasp.primitives import Speck, ToySpeck
 from claasp.representations.constraints.sat import (
     ImpossibleBoundarySATModel,
     ModularAddDeterministicTruncatedSATModel,
-    ModularAddSemiDeterministicTruncatedSATModel,
+    ModularAddWindowedProbabilisticTruncatedSATModel,
     ModularSubtractDeterministicTruncatedSATModel,
     ProbabilisticTruncatedModularAddSATModel,
     SpeckImpossibleSATModel,
     SpeckProbabilisticTruncatedSATModel,
-    SpeckSemiDeterministicTruncatedSATModel,
+    SpeckWindowedProbabilisticTruncatedSATModel,
     TruncatedToXorLinearSATModel,
     WordDeterministicTruncatedNativeXorSATModel,
     WordDeterministicTruncatedSATModel,
@@ -160,8 +160,8 @@ def test_probabilistic_truncated_modadd_preserves_counter_based_cost(solver_type
 
 
 @pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver, CryptoMiniSatSolver))
-def test_semi_deterministic_modadd_preserves_legacy_weight_code(solver_type):
-    model = ModularAddSemiDeterministicTruncatedSATModel(
+def test_windowed_probabilistic_truncated_modadd_preserves_legacy_weight_code(solver_type):
+    model = ModularAddWindowedProbabilisticTruncatedSATModel(
         4, left_pattern="0001", right_pattern="0000", output_pattern="0001"
     )
     result = solver_type(timeout_seconds=10).solve(model.cnf_formula())
@@ -258,8 +258,8 @@ def test_speck_probabilistic_sat_preserves_minimum_cp_fixture(solver_type):
 
 
 @pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver, CryptoMiniSatSolver))
-def test_speck_semi_deterministic_sat_preserves_shared_fixture(solver_type):
-    model = SpeckSemiDeterministicTruncatedSATModel(
+def test_speck_windowed_probabilistic_truncated_sat_preserves_shared_fixture(solver_type):
+    model = SpeckWindowedProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",

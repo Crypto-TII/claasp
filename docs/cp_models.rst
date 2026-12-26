@@ -103,6 +103,14 @@ MiniZinc and Gecode installed:
    assert result.is_satisfied
    assert result.values["x"] == 2
 
+For an optimization model, ``result.values`` is the last solution MiniZinc
+printed. ``result.complete`` is true only when MiniZinc finished its search
+(it printed ``==========`` or proved that there is no solution), and
+``result.is_optimal`` is true only for a complete ``SATISFIED`` result. A
+best solution found so far therefore never looks like a proved optimum.
+``=====UNSATorUNBOUNDED=====`` is read as ``UNSATISFIABLE``; MiniZinc errors,
+nonzero exit codes and output without a status raise ``SolverCrashedError``.
+
 ``MiniZincSolver.solve_all`` requests every satisfying assignment. Its result
 sets ``complete=True`` only after MiniZinc emits an exhaustive terminal marker;
 an unknown or interrupted run cannot support an exact solution count.
@@ -195,7 +203,9 @@ status and statistical corroboration therefore remain distinct evidence.
 Exact bijective switches use ``SBoxBoomerangSemantics``, which evaluates the
 standard boomerang connectivity table definition exhaustively.
 ``SBoxBoomerangCPModel`` lowers all nonzero entries and their quartet counts;
-its decoder recomputes the selected entry independently.
+its decoder recomputes the selected entry independently. Its ``table`` option
+selects the BCT or the extended UBCT, LBCT and EBCT tables described in the
+user-guide boomerang chapter.
 
 .. doctest::
 
@@ -326,6 +336,22 @@ the exact legacy two-round output
 each addition and graph boundary independently. Wordwise propagation remains
 the next separate checkpoint.
 
+The analysis facade runs this model as
+``primitive.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
+input_pattern, output_pattern, solver=...)``, which minimizes the scaled weight
+and returns the checked ``ProbabilisticTruncatedTrail``. CLAASP develop calls
+the same counter-based model the probabilistic truncated model. The
+look-ahead-window model is the separate windowed probabilistic truncated model,
+``SpeckWindowedProbabilisticTruncatedCPModel``.
+
+.. doctest::
+
+   >>> from claasp.primitives import Speck
+   >>> callable(
+   ...     Speck(number_of_rounds=2).analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail
+   ... )
+   True
+
 Wordwise truncated values
 -------------------------
 
@@ -444,6 +470,17 @@ active transitions require an explicit finite ``maximum_active`` bound.
 
 .. automodule:: claasp.drivers.solvers.minizinc
    :members:
+
+Truncated differential-linear table
+-----------------------------------
+
+``WordTruncatedXorDifferentialLinearCPModel`` is a native MiniZinc model for
+ARX Word graphs: a probabilistic-truncated prefix, one layer of modular
+additions checked with their truncated differential-linear table, and an
+XOR-linear suffix with the exact modular-addition correlation constraints.
+``decode_trail`` rechecks every part in Python and returns a
+``TruncatedXorDifferentialLinearTrail``. The user guide's advanced
+differential-linear page describes the search formulation.
 
 Published SPECK32/64 differential–linear formulation
 ----------------------------------------------------

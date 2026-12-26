@@ -6,7 +6,7 @@ from claasp.analysis.advanced_trails import (
     CPCharacteristicResult,
     TruncatedPropagationResult,
     find_impossible_xor_differential,
-    find_probabilistic_truncated_xor_differential,
+    find_lowest_weight_probabilistic_truncated_xor_differential_trail,
     find_sbox_boomerang_transition,
     propagate_truncated_xor_difference,
 )
@@ -82,6 +82,8 @@ from claasp.analysis.composed import (
 from claasp.analysis.composed_search import (
     ImpossibleCandidate,
     ImpossibleSearchResult,
+    TruncatedXorDifferentialLinearSearchResult,
+    XorDifferentialLinearFormulation,
     XorDifferentialLinearSearchResult,
     find_optimal_xor_differential_linear_trail,
     search_impossible_differentials,
@@ -108,8 +110,18 @@ from claasp.analysis.datasets import (
     generate_avalanche_dataset,
     generate_random_dataset,
 )
-from claasp.analysis.division_property import DivisionPropertyPathSearch
-from claasp.analysis.facade import Analysis, AnalysisResult, TrailSearchBackend
+from claasp.analysis.division_property import (
+    DivisionHubInterval,
+    DivisionPropertyPathSearch,
+    find_relaxed_division_hub_interval,
+    verify_relaxed_division_hub_junctions,
+)
+from claasp.analysis.facade import (
+    Analysis,
+    AnalysisResult,
+    TrailSearchBackend,
+    TrailSearchStrategy,
+)
 from claasp.analysis.impossible_zero import (
     ClusterSearchResult,
     EndpointProof,
@@ -138,6 +150,13 @@ from claasp.analysis.impossible_zero import (
     find_zero_correlation_linear_trails,
     verify_impossible_differential,
     verify_zero_correlation_linear_hull,
+)
+from claasp.analysis.invariants import (
+    CosetCheckResult,
+    CosetCheckStatus,
+    InvariantResistanceResult,
+    InvariantResistanceVerdict,
+    verify_round_constant_invariant_resistance,
 )
 from claasp.analysis.legacy_evidence import (
     LegacyBoundedXorDifferentialCluster,
@@ -196,13 +215,32 @@ from claasp.analysis.neural_workflows import (
     train_staged_neural_distinguisher,
 )
 from claasp.analysis.problem import AnalysisProblem, MinimizeWeight
+from claasp.analysis.quadratic_feistel_boomerang import (
+    AffineSystemCertificate,
+    QuadraticFeistelBoomerangAnalysis,
+    QuadraticFeistelBoomerangResult,
+    QuadraticFeistelKeyModel,
+    QuadraticFeistelWitness,
+)
 from claasp.analysis.quasidifferential import (
     FixedKeyProbabilityResult,
     QuasidifferentialAnalysis,
     QuasidifferentialEnumeration,
     QuasidifferentialTrail,
 )
-from claasp.analysis.spn_structure import SpnStructure, SubstitutionBox, SubstitutionLayer
+from claasp.analysis.rotational_diffusion import (
+    RotationalBitStatistic,
+    RotationalCandidate,
+    RotationalDiffusionResult,
+    RotationalRoundResult,
+    rotational_diffusion,
+)
+from claasp.analysis.spn_structure import (
+    AffinePart,
+    SpnStructure,
+    SubstitutionBox,
+    SubstitutionLayer,
+)
 from claasp.analysis.statistical import (
     StatisticalCampaignResult,
     StatisticalRoundResult,
@@ -264,6 +302,7 @@ def __getattr__(name):
 
 __all__ = [
     "CircleComponentTrailSearchResult",
+    "AffinePart",
     "SpnStructure",
     "SubstitutionBox",
     "SubstitutionLayer",
@@ -275,6 +314,11 @@ __all__ = [
     "BoomerangAnalysis",
     "BoomerangSearchResult",
     "BoomerangSearchStatus",
+    "AffineSystemCertificate",
+    "QuadraticFeistelBoomerangAnalysis",
+    "QuadraticFeistelBoomerangResult",
+    "QuadraticFeistelKeyModel",
+    "QuadraticFeistelWitness",
     "ContinuousDifferentialAnalysis",
     "ContinuousCorrelationResult",
     "CircleDifferentialAnalysis",
@@ -293,11 +337,24 @@ __all__ = [
     "QuasidifferentialTrail",
     "QuasidifferentialEnumeration",
     "FixedKeyProbabilityResult",
+    "DivisionHubInterval",
     "DivisionPropertyPathSearch",
+    "find_relaxed_division_hub_interval",
+    "verify_relaxed_division_hub_junctions",
     "TwoSubsetDivisionProperty",
     "two_subset_transition_table",
     "ContinuousDiffusionResult",
     "continuous_diffusion",
+    "RotationalBitStatistic",
+    "RotationalCandidate",
+    "RotationalDiffusionResult",
+    "RotationalRoundResult",
+    "rotational_diffusion",
+    "CosetCheckResult",
+    "CosetCheckStatus",
+    "InvariantResistanceResult",
+    "InvariantResistanceVerdict",
+    "verify_round_constant_invariant_resistance",
     "Analysis",
     "ANFResult",
     "AlgebraicDegreeResult",
@@ -335,11 +392,14 @@ __all__ = [
     "verify_impossible_differential",
     "verify_zero_correlation_linear_hull",
     "XorDifferentialLinearSearchResult",
+    "TruncatedXorDifferentialLinearSearchResult",
+    "XorDifferentialLinearFormulation",
     "search_impossible_differentials",
     "find_optimal_xor_differential_linear_trail",
     "AnalysisProblem",
     "AnalysisResult",
     "TrailSearchBackend",
+    "TrailSearchStrategy",
     "AttackTarget",
     "AutoNDResult",
     "AvalancheDataset",
@@ -450,7 +510,7 @@ __all__ = [
     "find_circle_characteristic",
     "circle_coordinate_graph",
     "find_impossible_xor_differential",
-    "find_probabilistic_truncated_xor_differential",
+    "find_lowest_weight_probabilistic_truncated_xor_differential_trail",
     "find_sbox_boomerang_transition",
     "high_density_dataset",
     "low_density_dataset",

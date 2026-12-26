@@ -142,14 +142,14 @@ def propagate_truncated_xor_difference(primitive, input_pattern):
     return TruncatedPropagationResult(tuple(boundaries), primitive.family_name)
 
 
-def find_probabilistic_truncated_xor_differential(
+def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
     primitive, input_pattern, output_pattern, *, solver=None
 ):
     """Optimize the migrated counter-based Speck truncated model.
 
     EXAMPLES::
 
-        >>> callable(find_probabilistic_truncated_xor_differential)
+        >>> callable(find_lowest_weight_probabilistic_truncated_xor_differential_trail)
         True
     """
 
@@ -232,16 +232,47 @@ def find_sbox_boomerang_transition(
     primitive,
     component,
     *,
+    table="bct",
     input_difference=None,
     output_difference=None,
+    upper_output_difference=None,
+    lower_input_difference=None,
     solver=None,
 ):
-    """Maximize or check an exact BCT entry for a graph S-box.
+    """Maximize or check an exact BCT, UBCT, LBCT or EBCT entry for a graph S-box.
+
+    Parameters
+        ``component`` is a ``BitVectorSBox`` of ``primitive`` or its ID.
+        ``table`` selects the local switch table. The differences optionally
+        fix the upper input, lower output, upper output (UBCT/EBCT) and lower
+        input (LBCT/EBCT); unfixed differences are chosen to maximize the
+        quartet count.
+
+    Returns
+        A ``CPCharacteristicResult`` whose characteristic is the independently
+        recomputed ``BoomerangConnectivity`` entry.
+
+    Raises
+        ``NotImplementedError`` for a component that is not a bijective
+        bit-vector S-box, ``ValueError`` for invalid differences, and
+        ``RuntimeError`` when the solver finds no entry.
+
+    Optional dependencies
+        The default solver runs the ``minizinc`` executable.
 
     EXAMPLES::
 
-        >>> callable(find_sbox_boomerang_transition)
-        True
+        >>> from claasp.primitives import Present
+        >>> class TableSolver:
+        ...     def solve(self, model):
+        ...         from claasp.drivers.solvers import CPResult, CPStatus
+        ...         values = {"input_difference": 1, "upper_output_difference": 7,
+        ...             "output_difference": 2, "quartet_count": 4}
+        ...         return CPResult(CPStatus.SATISFIED, values, 0.0, "table", "", "")
+        >>> result = find_sbox_boomerang_transition(Present(number_of_rounds=1), "sbox_1_0",
+        ...     table="ubct", input_difference=1, output_difference=2, solver=TableSolver())
+        >>> (result.characteristic.table.value, result.characteristic.count)
+        ('ubct', 4)
     """
 
     from claasp.components import BitVectorSBox
@@ -254,14 +285,21 @@ def find_sbox_boomerang_transition(
             f"component {selected.component_id!r} ({type(selected).__name__}) is not a "
             "bijective bit-vector S-box"
         )
-    model = SBoxBoomerangCPModel(selected, input_difference, output_difference)
+    model = SBoxBoomerangCPModel(
+        selected,
+        input_difference,
+        output_difference,
+        table=table,
+        upper_output_difference=upper_output_difference,
+        lower_input_difference=lower_input_difference,
+    )
     cp_model = model.cp_model()
     solved = _solver(solver).solve(cp_model)
     if solved.status is not CPStatus.SATISFIED or solved.assignment is None:
         raise RuntimeError(f"S-box boomerang CP search returned {solved.status.value}")
     entry = model.decode(solved.assignment)
     if not isinstance(entry, BoomerangConnectivity) or not entry.is_possible:
-        raise ValueError("decoded BCT transition failed independent validation")
+        raise ValueError("decoded boomerang table entry failed independent validation")
     return CPCharacteristicResult(entry, solved.runtime_seconds, solved.solver, cp_model.provenance)
 
 

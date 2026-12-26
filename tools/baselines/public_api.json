@@ -403,6 +403,18 @@
       "qualified_name": "claasp.analysis.ActiveSBoxResult"
     },
     {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart",
+      "defined_in": "claasp.analysis.spn_structure",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.AffinePart"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.AffineSystemCertificate"
+    },
+    {
       "canonical_name": "claasp.analysis.monomial_workflows.AlgebraicDegreeResult",
       "defined_in": "claasp.analysis.monomial_workflows",
       "kind": "dataclass",
@@ -679,6 +691,18 @@
       "qualified_name": "claasp.analysis.ContinuousDiffusionResult"
     },
     {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.CosetCheckResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.CosetCheckStatus"
+    },
+    {
       "canonical_name": "claasp.analysis.cube.CubeSumResult",
       "defined_in": "claasp.analysis.cube",
       "kind": "dataclass",
@@ -707,6 +731,12 @@
       "defined_in": "claasp.analysis.statistical_results",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.DieharderReport"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.DivisionHubInterval"
     },
     {
       "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch",
@@ -785,6 +815,18 @@
       "defined_in": "claasp.analysis.composed_search",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.ImpossibleSearchResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.InvariantResistanceResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.InvariantResistanceVerdict"
     },
     {
       "canonical_name": "claasp.analysis.legacy_evidence.LegacyBoundedXorDifferentialCluster",
@@ -997,6 +1039,30 @@
       "qualified_name": "claasp.analysis.PropertyRequest"
     },
     {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "class",
+      "qualified_name": "claasp.analysis.QuadraticFeistelBoomerangAnalysis"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.QuadraticFeistelBoomerangResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.QuadraticFeistelKeyModel"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.QuadraticFeistelWitness"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "class",
@@ -1013,6 +1079,30 @@
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.QuasidifferentialTrail"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalBitStatistic"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalCandidate"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalDiffusionResult"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.RotationalRoundResult"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.trails.SBoxTransitionSemantics",
@@ -1141,6 +1231,12 @@
       "qualified_name": "claasp.analysis.TrailSearchResult"
     },
     {
+      "canonical_name": "claasp.analysis.facade.TrailSearchStrategy",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.TrailSearchStrategy"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.trails.TrailStep",
       "defined_in": "claasp.semantics.cryptanalysis.trails",
       "kind": "dataclass",
@@ -1183,6 +1279,12 @@
       "qualified_name": "claasp.analysis.TruncatedXorDifference"
     },
     {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.TruncatedXorDifferentialLinearSearchResult"
+    },
+    {
       "canonical_name": "claasp.analysis.two_subset.TwoSubsetDivisionProperty",
       "defined_in": "claasp.analysis.two_subset",
       "kind": "class",
@@ -1211,6 +1313,12 @@
       "defined_in": "claasp.analysis.composed",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.XorDifferentialLinearFixture"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "enum",
+      "qualified_name": "claasp.analysis.XorDifferentialLinearFormulation"
     },
     {
       "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearSearchResult",
@@ -3986,6 +4094,87 @@
       "qualified_name": "claasp.analysis.composed_search.ImpossibleSearchResult.to_terminal"
     },
     {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.__init__",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.attempted_prefix_rounds",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.attempted_prefix_rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.complete",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.found",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.found"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.prefix_rounds",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.prefix_rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.require_complete",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.require_complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.to_terminal",
+      "defined_in": "claasp.analysis.composed_search",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.trail",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.weight",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.composed_search.TruncatedXorDifferentialLinearSearchResult.weight"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.DETERMINISTIC_TRUNCATED",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.DETERMINISTIC_TRUNCATED"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.TRUNCATED_DIFFERENTIAL_LINEAR_TABLE",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.TRUNCATED_DIFFERENTIAL_LINEAR_TABLE"
+    },
+    {
+      "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.__init__",
+      "defined_in": "claasp.analysis.composed_search",
+      "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearFormulation",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.composed_search.XorDifferentialLinearFormulation.__init__"
+    },
+    {
       "canonical_name": "claasp.analysis.composed_search.XorDifferentialLinearSearchResult.__init__",
       "defined_in": "claasp.analysis.composed_search",
       "documented_by": "claasp.analysis.composed_search.XorDifferentialLinearSearchResult",
@@ -4639,6 +4828,58 @@
       "qualified_name": "claasp.analysis.division_property"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.__init__",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.bit_size",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.bit_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.contains",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.contains"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.greatest_hub",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.greatest_hub"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.hub_count",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.hub_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.least_hub",
+      "defined_in": "claasp.analysis.division_property",
+      "documented_by": "claasp.analysis.division_property.DivisionHubInterval",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.least_hub"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.DivisionHubInterval.to_terminal",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.division_property.DivisionHubInterval.to_terminal"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch",
       "defined_in": "claasp.analysis.division_property",
       "kind": "class",
@@ -4676,6 +4917,12 @@
       "qualified_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.find_number_of_balanced_rounds"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.find_relaxed_division_hub_interval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.find_relaxed_division_hub_interval"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.DivisionPropertyPathSearch.optimal_input",
       "defined_in": "claasp.analysis.division_property",
       "kind": "method",
@@ -4706,10 +4953,22 @@
       "qualified_name": "claasp.analysis.division_property.feistel_division_property_trail"
     },
     {
+      "canonical_name": "claasp.analysis.division_property.find_relaxed_division_hub_interval",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.division_property.find_relaxed_division_hub_interval"
+    },
+    {
       "canonical_name": "claasp.analysis.division_property.spn_division_property_trail",
       "defined_in": "claasp.analysis.division_property",
       "kind": "function",
       "qualified_name": "claasp.analysis.division_property.spn_division_property_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.verify_relaxed_division_hub_junctions",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.division_property.verify_relaxed_division_hub_junctions"
     },
     {
       "canonical_name": "claasp.analysis.monomial.enumerate_optimal_monomial_parity",
@@ -4845,6 +5104,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.enumerate_xor_linear_trails"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.enumerate_xor_quasidifferential_trails",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.enumerate_xor_quasidifferential_trails"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_all_xor_differential_trails_with_weight_at_most",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -4855,6 +5120,12 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_all_xor_linear_trails_with_weight_at_most"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_deterministic_xor_quasidifferential_trail_basis",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_deterministic_xor_quasidifferential_trail_basis"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_differential_contradiction_point",
@@ -4911,6 +5182,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.find_impossible_xor_differential"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_key_independent_xor_differential",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_key_independent_xor_differential"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_linear_contradiction_point",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -4951,6 +5228,12 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_lowest_weight_circle_linear_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_lowest_weight_xor_differential_trail",
@@ -5019,6 +5302,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.find_one_xor_linear_trail_with_fixed_weight"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.find_one_xor_quasidifferential_trail",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.find_one_xor_quasidifferential_trail"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.find_optimal_trail",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -5029,12 +5318,6 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.find_optimal_xor_differential_linear_trail"
-    },
-    {
-      "canonical_name": "claasp.analysis.facade.Analysis.find_probabilistic_truncated_xor_differential",
-      "defined_in": "claasp.analysis.facade",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.facade.Analysis.find_probabilistic_truncated_xor_differential"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.find_sbox_boomerang_transition",
@@ -5127,6 +5410,12 @@
       "qualified_name": "claasp.analysis.facade.Analysis.recover_input"
     },
     {
+      "canonical_name": "claasp.analysis.facade.Analysis.rotational_diffusion",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.rotational_diffusion"
+    },
+    {
       "canonical_name": "claasp.analysis.facade.Analysis.run_autond",
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
@@ -5179,6 +5468,12 @@
       "defined_in": "claasp.analysis.facade",
       "kind": "method",
       "qualified_name": "claasp.analysis.facade.Analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.Analysis.verify_round_constant_invariant_resistance",
+      "defined_in": "claasp.analysis.facade",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.facade.Analysis.verify_round_constant_invariant_resistance"
     },
     {
       "canonical_name": "claasp.analysis.facade.Analysis.verify_zero_correlation_linear_hull",
@@ -5311,6 +5606,34 @@
       "qualified_name": "claasp.analysis.facade.TrailSearchBackend.__init__"
     },
     {
+      "canonical_name": "claasp.analysis.facade.TrailSearchStrategy.BINARY",
+      "defined_in": "claasp.analysis.facade",
+      "documented_by": "claasp.analysis.facade.TrailSearchStrategy",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.facade.TrailSearchStrategy.BINARY"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.TrailSearchStrategy.FROM_ABOVE",
+      "defined_in": "claasp.analysis.facade",
+      "documented_by": "claasp.analysis.facade.TrailSearchStrategy",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.facade.TrailSearchStrategy.FROM_ABOVE"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.TrailSearchStrategy.FROM_BELOW",
+      "defined_in": "claasp.analysis.facade",
+      "documented_by": "claasp.analysis.facade.TrailSearchStrategy",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.facade.TrailSearchStrategy.FROM_BELOW"
+    },
+    {
+      "canonical_name": "claasp.analysis.facade.TrailSearchStrategy.__init__",
+      "defined_in": "claasp.analysis.facade",
+      "documented_by": "claasp.analysis.facade.TrailSearchStrategy",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.facade.TrailSearchStrategy.__init__"
+    },
+    {
       "canonical_name": "claasp.analysis.monomial_workflows.find_algebraic_degree",
       "defined_in": "claasp.analysis.monomial_workflows",
       "kind": "function",
@@ -5389,6 +5712,12 @@
       "qualified_name": "claasp.analysis.find_longest_zero_correlation_linear_hull"
     },
     {
+      "canonical_name": "claasp.analysis.advanced_trails.find_lowest_weight_probabilistic_truncated_xor_differential_trail",
+      "defined_in": "claasp.analysis.advanced_trails",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail"
+    },
+    {
       "canonical_name": "claasp.analysis.impossible_zero.find_multidimensional_zero_correlation_basis",
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "function",
@@ -5401,10 +5730,10 @@
       "qualified_name": "claasp.analysis.find_optimal_xor_differential_linear_trail"
     },
     {
-      "canonical_name": "claasp.analysis.advanced_trails.find_probabilistic_truncated_xor_differential",
-      "defined_in": "claasp.analysis.advanced_trails",
+      "canonical_name": "claasp.analysis.division_property.find_relaxed_division_hub_interval",
+      "defined_in": "claasp.analysis.division_property",
       "kind": "function",
-      "qualified_name": "claasp.analysis.find_probabilistic_truncated_xor_differential"
+      "qualified_name": "claasp.analysis.find_relaxed_division_hub_interval"
     },
     {
       "canonical_name": "claasp.analysis.advanced_trails.find_sbox_boomerang_transition",
@@ -5980,6 +6309,221 @@
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "method",
       "qualified_name": "claasp.analysis.impossible_zero.ZeroCorrelationBasis.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.codimension",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.codimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.cosets_hit",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.cosets_hit"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.round_number",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.round_number"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.samples",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.samples"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckResult.status",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckResult.status"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.INCOMPLETE",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.INCOMPLETE"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.NOT_PROVEN",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.NOT_PROVEN"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.PROVEN",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.PROVEN"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.SKIPPED",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.SKIPPED"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.CosetCheckStatus.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.CosetCheckStatus",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.CosetCheckStatus.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension_per_transition",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.closure_dimension_per_transition"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.coset_check",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.coset_check"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.exhaustive_limit",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.exhaustive_limit"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.is_proven",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.is_proven"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.linear_invariant_in_every_layer",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.linear_invariant_in_every_layer"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.max_codimension",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.max_codimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.max_samples_factor",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.max_samples_factor"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.method",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.method"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.primitive_family",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.primitive_family"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.seed",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.seed"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.state_size",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.state_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.to_terminal",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.transitions_skipped",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.transitions_skipped"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceResult.verdict",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceResult.verdict"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.NOT_PROVEN",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.NOT_PROVEN"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_COSET_CHECK",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_COSET_CHECK"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_DIMENSION_CRITERION",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.PROVEN_DIMENSION_CRITERION"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.InvariantResistanceVerdict.__init__",
+      "defined_in": "claasp.analysis.invariants",
+      "documented_by": "claasp.analysis.invariants.InvariantResistanceVerdict",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.invariants.InvariantResistanceVerdict.__init__"
     },
     {
       "canonical_name": "claasp.analysis.legacy_evidence.LegacyBoundedXorDifferentialCluster.__init__",
@@ -7513,10 +8057,331 @@
       "qualified_name": "claasp.analysis.propagate_two_word_speck_round"
     },
     {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.consistent",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.consistent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction_rows",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.contradiction_rows"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rows",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.rows"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.solution",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.solution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.analyze",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangAnalysis.analyze"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.boundary",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.boundary"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.compatible",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.compatible"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.exclude_returning",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.exclude_returning"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.fiber_counts",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.fiber_counts"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.full_probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.full_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_independent",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_independent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_model",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_model"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_target",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.key_target"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.middle_round_key",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.middle_round_key"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.nonzero_word",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.nonzero_word"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.obstruction",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.obstruction"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.overlap_rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.overlap_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.returning_probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.returning_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.stacked_rank",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.stacked_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.system",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.system"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.systems",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.systems"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.to_terminal",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.uniform_middle_key_probability",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.uniform_middle_key_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.witness",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelBoomerangResult.witness"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.FIXED_MIDDLE_KEY",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.FIXED_MIDDLE_KEY"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.UNIFORM_MIDDLE_KEY",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "kind": "enum_member",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.UNIFORM_MIDDLE_KEY"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelKeyModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.__init__",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_left",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_left"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_right",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.middle_right"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.next_left",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.next_left"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.plaintext",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.plaintext"
+    },
+    {
+      "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.round_keys",
+      "defined_in": "claasp.analysis.quadratic_feistel_boomerang",
+      "documented_by": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quadratic_feistel_boomerang.QuadraticFeistelWitness.round_keys"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "module",
       "qualified_name": "claasp.analysis.quasidifferential"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.average_probability",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.average_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.bases",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.bases"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.complete",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.distribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.distribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityDistribution.to_terminal"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityResult",
@@ -7613,6 +8478,45 @@
       "qualified_name": "claasp.analysis.quasidifferential.FixedKeyProbabilityResult.trails"
     },
     {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.checked",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.checked"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.found",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.found"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.impossible_differentials",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.impossible_differentials"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.KeyIndependentDifferentialSearch.to_terminal"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "class",
@@ -7624,6 +8528,12 @@
       "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis",
       "kind": "constructor",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.check_differential_key_dependence",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.check_differential_key_dependence"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.enumerate_trails",
@@ -7638,6 +8548,24 @@
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.estimate_fixed_key_probability"
     },
     {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.estimate_fixed_key_probability_distribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.estimate_fixed_key_probability_distribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_deterministic_trail_basis",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_deterministic_trail_basis"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_key_independent_differential",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_key_independent_differential"
+    },
+    {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_lowest_weight_trail",
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "method",
@@ -7648,6 +8576,12 @@
       "defined_in": "claasp.analysis.quasidifferential",
       "kind": "method",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.find_one_trail"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.key_dependence_of_trails",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.key_dependence_of_trails"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialAnalysis.model",
@@ -7708,6 +8642,106 @@
       "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialEnumeration",
       "kind": "dataclass_field",
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialEnumeration.trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.average_probability",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.average_probability"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.complete",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.complete"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.diagnostic",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.diagnostic"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.distribution",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.distribution"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.impossible",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.impossible"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.input_difference",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.input_difference"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_dependent",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_dependent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_independent",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_independent"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask_rank",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.key_mask_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.output_difference",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.output_difference"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.trails",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialKeyDependence.trails"
     },
     {
       "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrail",
@@ -7798,6 +8832,91 @@
       "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrail.weight"
     },
     {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "dataclass",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.__init__",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.characteristic",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.characteristic"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.dimension",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.dimension"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_equations",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_equations"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_rank",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.key_rank"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.probability_in_class",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.probability_in_class"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.solvable",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.solvable"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.to_terminal",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.trails",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.trails"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weak_key_fraction",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weak_key_fraction"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weight",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "documented_by": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.quasidifferential.QuasidifferentialTrailBasis.weight"
+    },
+    {
+      "canonical_name": "claasp.analysis.quasidifferential.combine_deterministic_trail_bases",
+      "defined_in": "claasp.analysis.quasidifferential",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.quasidifferential.combine_deterministic_trail_bases"
+    },
+    {
       "canonical_name": "claasp.analysis.statistical_datasets.random_statistical_dataset",
       "defined_in": "claasp.analysis.statistical_datasets",
       "kind": "function",
@@ -7808,6 +8927,293 @@
       "defined_in": "claasp.analysis.monomial_workflows",
       "kind": "function",
       "qualified_name": "claasp.analysis.recover_superpoly"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.rotational_diffusion",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.rotational_diffusion"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.bias",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.bias"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.confidence_interval",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.confidence_interval"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.corrected_p_value",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.corrected_p_value"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.disagreement_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.disagreement_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.frequency",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.frequency"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.hypotheses",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.hypotheses"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.p_value",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.p_value"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.sample_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalBitStatistic",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.sample_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.z_score",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalBitStatistic.z_score"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.discovery",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.discovery"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.output_bit",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.output_bit"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.partner_output_bit",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.partner_output_bit"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.qualifies",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.qualifies"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.rotation",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.rotation"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.round_number",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.round_number"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.validation",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalCandidate",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalCandidate.validation"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.claim_kind",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.claim_kind"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.first_round_without_distinguisher",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.first_round_without_distinguisher"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.input_name",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.input_name"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.max_absolute_biases",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.max_absolute_biases"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.method",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.method"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.output_word_size",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.output_word_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.plot",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.plot"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.primitive_family",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.primitive_family"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rotations",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rotations"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.round_numbers",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.round_numbers"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rounds",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.rounds"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.sample_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.sample_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.seed",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.seed"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.significance_level",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.significance_level"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.to_terminal",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.validation_sample_count",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.validation_sample_count"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.word_size",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalDiffusionResult.word_size"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.__init__",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.best",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "kind": "property",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.best"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.candidates",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.candidates"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.distinguisher_found",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.distinguisher_found"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.round_number",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.round_number"
+    },
+    {
+      "canonical_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.tested_pairs",
+      "defined_in": "claasp.analysis.rotational_diffusion",
+      "documented_by": "claasp.analysis.rotational_diffusion.RotationalRoundResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.rotational_diffusion.RotationalRoundResult.tested_pairs"
     },
     {
       "canonical_name": "claasp.analysis.neural.round_component_ids",
@@ -7868,6 +9274,34 @@
       "defined_in": "claasp.analysis.composed",
       "kind": "function",
       "qualified_name": "claasp.analysis.speck32_xor_differential_linear_legacy_fixture"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.__init__",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.constant",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.constant"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.key",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.key"
+    },
+    {
+      "canonical_name": "claasp.analysis.spn_structure.AffinePart.linear",
+      "defined_in": "claasp.analysis.spn_structure",
+      "documented_by": "claasp.analysis.spn_structure.AffinePart",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.analysis.spn_structure.AffinePart.linear"
     },
     {
       "canonical_name": "claasp.analysis.spn_structure.SpnStructure.__init__",
@@ -8843,6 +10277,18 @@
       "defined_in": "claasp.analysis.impossible_zero",
       "kind": "function",
       "qualified_name": "claasp.analysis.verify_impossible_differential"
+    },
+    {
+      "canonical_name": "claasp.analysis.division_property.verify_relaxed_division_hub_junctions",
+      "defined_in": "claasp.analysis.division_property",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.verify_relaxed_division_hub_junctions"
+    },
+    {
+      "canonical_name": "claasp.analysis.invariants.verify_round_constant_invariant_resistance",
+      "defined_in": "claasp.analysis.invariants",
+      "kind": "function",
+      "qualified_name": "claasp.analysis.verify_round_constant_invariant_resistance"
     },
     {
       "canonical_name": "claasp.analysis.impossible_zero.verify_zero_correlation_linear_hull",
@@ -12511,6 +13957,24 @@
       "qualified_name": "claasp.drivers.solvers.ScipSolver"
     },
     {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.SolverCrashedError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.SolverError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverInconclusiveError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.SolverInconclusiveError"
+    },
+    {
       "canonical_name": "claasp.drivers.solvers.milp.SoplexSolver",
       "defined_in": "claasp.drivers.solvers.milp",
       "kind": "class",
@@ -12597,6 +14061,13 @@
       "qualified_name": "claasp.drivers.solvers.base.SatStatus.SATISFIABLE"
     },
     {
+      "canonical_name": "claasp.drivers.solvers.base.SatStatus.UNKNOWN",
+      "defined_in": "claasp.drivers.solvers.base",
+      "documented_by": "claasp.drivers.solvers.base.SatStatus",
+      "kind": "enum_member",
+      "qualified_name": "claasp.drivers.solvers.base.SatStatus.UNKNOWN"
+    },
+    {
       "canonical_name": "claasp.drivers.solvers.base.SatStatus.UNSATISFIABLE",
       "defined_in": "claasp.drivers.solvers.base",
       "documented_by": "claasp.drivers.solvers.base.SatStatus",
@@ -12663,6 +14134,57 @@
       "documented_by": "claasp.drivers.solvers.dimacs.YicesSatSolver",
       "kind": "constructor",
       "qualified_name": "claasp.drivers.solvers.dimacs.YicesSatSolver.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "module",
+      "qualified_name": "claasp.drivers.solvers.errors"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverCrashedError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError.__init__",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "documented_by": "claasp.drivers.solvers.errors.SolverCrashedError",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverCrashedError.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverCrashedError.from_process",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "method",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverCrashedError.from_process"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverError.__init__",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "documented_by": "claasp.drivers.solvers.errors.SolverError",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverError.__init__"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverInconclusiveError",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "kind": "class",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverInconclusiveError"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.errors.SolverInconclusiveError.__init__",
+      "defined_in": "claasp.drivers.solvers.errors",
+      "documented_by": "claasp.drivers.solvers.errors.SolverInconclusiveError",
+      "kind": "constructor",
+      "qualified_name": "claasp.drivers.solvers.errors.SolverInconclusiveError.__init__"
     },
     {
       "canonical_name": "claasp.drivers.solvers.glpk.GLPKSolver.__init__",
@@ -13138,6 +14660,19 @@
       "defined_in": "claasp.drivers.solvers.minizinc",
       "kind": "property",
       "qualified_name": "claasp.drivers.solvers.minizinc.CPResult.assignment"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.minizinc.CPResult.complete",
+      "defined_in": "claasp.drivers.solvers.minizinc",
+      "documented_by": "claasp.drivers.solvers.minizinc.CPResult",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.drivers.solvers.minizinc.CPResult.complete"
+    },
+    {
+      "canonical_name": "claasp.drivers.solvers.minizinc.CPResult.is_optimal",
+      "defined_in": "claasp.drivers.solvers.minizinc",
+      "kind": "property",
+      "qualified_name": "claasp.drivers.solvers.minizinc.CPResult.is_optimal"
     },
     {
       "canonical_name": "claasp.drivers.solvers.minizinc.CPResult.is_satisfiable",
@@ -14384,6 +15919,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -14449,6 +15985,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -14556,6 +16093,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -14621,6 +16159,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -14728,6 +16267,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -14793,6 +16333,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -14900,6 +16441,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -14965,6 +16507,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -15072,6 +16615,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -15137,6 +16681,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -15244,6 +16789,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -15309,6 +16855,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -15416,6 +16963,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -15481,6 +17029,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -15588,6 +17137,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -15653,6 +17203,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -15760,6 +17311,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -15825,6 +17377,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -15932,6 +17485,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -15997,6 +17551,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -16104,6 +17659,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -16169,6 +17725,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -16276,6 +17833,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -16341,6 +17899,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -16448,6 +18007,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -16513,6 +18073,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -16620,6 +18181,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -16685,6 +18247,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -16792,6 +18355,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -16857,6 +18421,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -16964,6 +18529,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -17029,6 +18595,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -17136,6 +18703,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -17201,6 +18769,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -17308,6 +18877,7 @@
         "claasp.primitives.block_ciphers.rectangle.Rectangle",
         "claasp.primitives.block_ciphers.rijndael.Rijndael",
         "claasp.primitives.block_ciphers.saecham.Saecham",
+        "claasp.primitives.block_ciphers.sand.Sand",
         "claasp.primitives.block_ciphers.serpent.Serpent",
         "claasp.primitives.block_ciphers.simeck.primitive.Simeck",
         "claasp.primitives.block_ciphers.simeck.sbox.SimeckSbox",
@@ -17373,6 +18943,7 @@
         "claasp.primitives.permutations.photon.Photon",
         "claasp.primitives.permutations.poseidon.primitive.Poseidon",
         "claasp.primitives.permutations.salsa.SalsaPermutation",
+        "claasp.primitives.permutations.siphash.SipHashPermutation",
         "claasp.primitives.permutations.sparkle.Sparkle",
         "claasp.primitives.permutations.speckey.Speckey",
         "claasp.primitives.permutations.spongent_pi.fsr.SpongentPiFSR",
@@ -20173,6 +21744,12 @@
       "qualified_name": "claasp.primitives.SalsaPermutation"
     },
     {
+      "canonical_name": "claasp.primitives.block_ciphers.sand.Sand",
+      "defined_in": "claasp.primitives.block_ciphers.sand",
+      "kind": "class",
+      "qualified_name": "claasp.primitives.Sand"
+    },
+    {
       "canonical_name": "claasp.primitives.block_ciphers.serpent.Serpent",
       "defined_in": "claasp.primitives.block_ciphers.serpent",
       "kind": "class",
@@ -20207,6 +21784,12 @@
       "defined_in": "claasp.primitives.block_ciphers.simon.sbox",
       "kind": "class",
       "qualified_name": "claasp.primitives.SimonSbox"
+    },
+    {
+      "canonical_name": "claasp.primitives.permutations.siphash.SipHashPermutation",
+      "defined_in": "claasp.primitives.permutations.siphash",
+      "kind": "class",
+      "qualified_name": "claasp.primitives.SipHashPermutation"
     },
     {
       "canonical_name": "claasp.primitives.block_functions.siphash.SiphashMAC",
@@ -20777,6 +22360,12 @@
       "defined_in": "claasp.primitives.block_ciphers.saecham",
       "kind": "class",
       "qualified_name": "claasp.primitives.block_ciphers.Saecham"
+    },
+    {
+      "canonical_name": "claasp.primitives.block_ciphers.sand.Sand",
+      "defined_in": "claasp.primitives.block_ciphers.sand",
+      "kind": "class",
+      "qualified_name": "claasp.primitives.block_ciphers.Sand"
     },
     {
       "canonical_name": "claasp.primitives.block_ciphers.serpent.Serpent",
@@ -21939,6 +23528,25 @@
       "documented_by": "claasp.primitives.block_ciphers.saecham.Saecham",
       "kind": "constructor",
       "qualified_name": "claasp.primitives.block_ciphers.saecham.Saecham.__init__"
+    },
+    {
+      "canonical_name": "claasp.primitives.block_ciphers.sand",
+      "defined_in": "claasp.primitives.block_ciphers.sand",
+      "kind": "module",
+      "qualified_name": "claasp.primitives.block_ciphers.sand"
+    },
+    {
+      "canonical_name": "claasp.primitives.block_ciphers.sand.Sand",
+      "defined_in": "claasp.primitives.block_ciphers.sand",
+      "kind": "class",
+      "qualified_name": "claasp.primitives.block_ciphers.sand.Sand"
+    },
+    {
+      "canonical_name": "claasp.primitives.block_ciphers.sand.Sand.__init__",
+      "defined_in": "claasp.primitives.block_ciphers.sand",
+      "documented_by": "claasp.primitives.block_ciphers.sand.Sand",
+      "kind": "constructor",
+      "qualified_name": "claasp.primitives.block_ciphers.sand.Sand.__init__"
     },
     {
       "canonical_name": "claasp.primitives.block_ciphers.serpent.Serpent.__init__",
@@ -23268,6 +24876,12 @@
       "qualified_name": "claasp.primitives.permutations.SalsaPermutation"
     },
     {
+      "canonical_name": "claasp.primitives.permutations.siphash.SipHashPermutation",
+      "defined_in": "claasp.primitives.permutations.siphash",
+      "kind": "class",
+      "qualified_name": "claasp.primitives.permutations.SipHashPermutation"
+    },
+    {
       "canonical_name": "claasp.primitives.permutations.sparkle.Sparkle",
       "defined_in": "claasp.primitives.permutations.sparkle",
       "kind": "class",
@@ -24119,6 +25733,25 @@
       "documented_by": "claasp.primitives.permutations.salsa.SalsaPermutation",
       "kind": "constructor",
       "qualified_name": "claasp.primitives.permutations.salsa.SalsaPermutation.__init__"
+    },
+    {
+      "canonical_name": "claasp.primitives.permutations.siphash",
+      "defined_in": "claasp.primitives.permutations.siphash",
+      "kind": "module",
+      "qualified_name": "claasp.primitives.permutations.siphash"
+    },
+    {
+      "canonical_name": "claasp.primitives.permutations.siphash.SipHashPermutation",
+      "defined_in": "claasp.primitives.permutations.siphash",
+      "kind": "class",
+      "qualified_name": "claasp.primitives.permutations.siphash.SipHashPermutation"
+    },
+    {
+      "canonical_name": "claasp.primitives.permutations.siphash.SipHashPermutation.__init__",
+      "defined_in": "claasp.primitives.permutations.siphash",
+      "documented_by": "claasp.primitives.permutations.siphash.SipHashPermutation",
+      "kind": "constructor",
+      "qualified_name": "claasp.primitives.permutations.siphash.SipHashPermutation.__init__"
     },
     {
       "canonical_name": "claasp.primitives.permutations.sparkle.Sparkle.__init__",
@@ -26623,22 +28256,34 @@
       "qualified_name": "claasp.representations.constraints.cp.SpeckProbabilisticTruncatedCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.SpeckSemiDeterministicTruncatedCPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.SpeckTruncatedCPModel"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.SpeckWindowedProbabilisticTruncatedCPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.SpeckXorDifferentialCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.TruncatedDifferentialLinearModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.TruncatedXorDifferentialLinearTrail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordDeterministicTruncatedCPModel",
@@ -26659,10 +28304,16 @@
       "qualified_name": "claasp.representations.constraints.cp.WordImpossibleCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel",
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.WordTruncatedXorDifferentialLinearCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.WordSemiDeterministicXorDifferentialLinearCPModel"
+      "qualified_name": "claasp.representations.constraints.cp.WordWindowedProbabilisticXorDifferentialLinearCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordXorDifferentialCPModel",
@@ -27611,25 +29262,6 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckProbabilisticTruncatedCPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckSemiDeterministicTruncatedCPModel.decode_trail"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel",
@@ -27647,6 +29279,25 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckTruncatedCPModel.decode_output"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.__init__",
@@ -27737,23 +29388,23 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.WordImpossibleCPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel",
+      "documented_by": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.cp_model",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.cp_model",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.cp_model"
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.cp_model"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.WordSemiDeterministicXorDifferentialLinearCPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordXorDifferentialCPModel.__init__",
@@ -27867,6 +29518,170 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.WordwiseImpossibleCPModel.decode_trail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.__init__",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.component_id",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.component_id"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.is_possible",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.is_possible"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.left",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.left"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.output_mask",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.output_mask"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.right",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.right"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.signed_sum",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition.signed_sum"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.__init__",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differences",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differences"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differential_scaled_weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.differential_scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.input_difference",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.input_difference"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.linear_weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.linear_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.masks",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.masks"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.middle",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.middle"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.output_mask",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.output_mask"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.scaled_weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.to_terminal",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.weight",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedXorDifferentialLinearTrail.weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "documented_by": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.truncated_differential_linear.WordTruncatedXorDifferentialLinearCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp",
@@ -28133,10 +29948,10 @@
       "qualified_name": "claasp.representations.constraints.milp.SpeckImpossibleMILPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.SpeckSemiDeterministicTruncatedMILPModel"
+      "qualified_name": "claasp.representations.constraints.milp.SpeckWindowedProbabilisticTruncatedMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.model.VariableKind",
@@ -28163,10 +29978,10 @@
       "qualified_name": "claasp.representations.constraints.milp.WordImpossibleMILPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.WordSemiDeterministicXorDifferentialLinearMILPModel"
+      "qualified_name": "claasp.representations.constraints.milp.WordWindowedProbabilisticXorDifferentialLinearMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordXorDifferentialMILPModel",
@@ -29760,23 +31575,23 @@
       "qualified_name": "claasp.representations.constraints.milp.trails.SpeckImpossibleMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel",
+      "documented_by": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.milp_model",
+      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckSemiDeterministicTruncatedMILPModel.milp_model"
+      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordDeterministicTruncatedMILPModel.__init__",
@@ -29848,23 +31663,23 @@
       "qualified_name": "claasp.representations.constraints.milp.trails.WordImpossibleMILPModel.milp_model"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel",
+      "documented_by": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.milp_model",
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.milp_model",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.WordSemiDeterministicXorDifferentialLinearMILPModel.milp_model"
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordXorDifferentialMILPModel.__init__",
@@ -30672,10 +32487,10 @@
       "qualified_name": "claasp.representations.constraints.sat.ModularAddNativeXorSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.ModularAddSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.ModularAddWindowedProbabilisticTruncatedSATModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.modular_add.ModularAddXorDifferentialSATModel",
@@ -30750,6 +32565,18 @@
       "qualified_name": "claasp.representations.constraints.sat.QuasidifferentialSATModel"
     },
     {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.SBoxBoomerangSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.SBoxBoomerangTrail"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.sat.components.sbox.SBoxFunctionalSATModel",
       "defined_in": "claasp.representations.constraints.sat.components.sbox",
       "kind": "class",
@@ -30772,12 +32599,6 @@
       "defined_in": "claasp.representations.constraints.sat.components.sbox",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.sat.SBoxXorLinearSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.SemiDeterministicModularAddTransition"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.SharedDifferencePairedSATTrail",
@@ -30822,16 +32643,16 @@
       "qualified_name": "claasp.representations.constraints.sat.SpeckProbabilisticTruncatedSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.SpeckWindowedProbabilisticTruncatedSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckSemiDeterministicTruncatedTrail"
+      "qualified_name": "claasp.representations.constraints.sat.SpeckWindowedProbabilisticTruncatedTrail"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.xor_differential_linear.TruncatedToXorLinearSATModel",
@@ -30844,6 +32665,12 @@
       "defined_in": "claasp.representations.constraints.sat.components.wiring",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.sat.VariableWiringFunctionalSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.WindowedProbabilisticTruncatedModularAddTransition"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.wiring.WiringFunctionalSATModel",
@@ -30900,16 +32727,16 @@
       "qualified_name": "claasp.representations.constraints.sat.WordImpossibleSATTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.WordSemiDeterministicXorDifferentialLinearSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.WordWindowedProbabilisticXorDifferentialLinearSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.WordSemiDeterministicXorDifferentialLinearSATTrail"
+      "qualified_name": "claasp.representations.constraints.sat.WordWindowedProbabilisticXorDifferentialLinearSATTrail"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordXorDifferentialNativeXorSATModel",
@@ -31051,6 +32878,99 @@
       "defined_in": "claasp.representations.constraints.sat.boomerang",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.boomerang.BoomerangSATModel.decode"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.decode",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangSATModel.decode"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.__init__",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.lower",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.lower"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.model_complete",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.model_complete"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.outer_weight",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.outer_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.plot"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.scope",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.scope"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switch_weight",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switch_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switches",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.switches"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.to_terminal",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.total_weight",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.total_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.upper",
+      "defined_in": "claasp.representations.constraints.sat.boomerang",
+      "documented_by": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.boomerang.SBoxBoomerangTrail.upper"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.circle",
@@ -31276,10 +33196,10 @@
       "qualified_name": "claasp.representations.constraints.sat.components.ModularAddNativeXorSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.components.ModularAddSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.components.ModularAddWindowedProbabilisticTruncatedSATModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.modular_add.ModularAddXorDifferentialSATModel",
@@ -31767,37 +33687,6 @@
       "qualified_name": "claasp.representations.constraints.sat.components.sbox.SBoxXorLinearSATModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "module",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.__init__",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "documented_by": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.cnf_formula",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.cnf_formula"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.decode_transition",
-      "defined_in": "claasp.representations.constraints.sat.components.semi_deterministic",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.components.semi_deterministic.ModularAddSemiDeterministicTruncatedSATModel.decode_transition"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.components.truncated",
       "defined_in": "claasp.representations.constraints.sat.components.truncated",
       "kind": "module",
@@ -31852,6 +33741,37 @@
       "defined_in": "claasp.representations.constraints.sat.components.truncated",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.components.truncated.ProbabilisticTruncatedModularAddSATModel.decode_transition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "module",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "documented_by": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.decode_transition",
+      "defined_in": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.components.windowed_probabilistic_truncated.ModularAddWindowedProbabilisticTruncatedSATModel.decode_transition"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.wiring",
@@ -32442,53 +34362,6 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.NWindowSATStrategy.window_size"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.__init__",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.left",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.left"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.output",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.output"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.right",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.right"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.scaled_weight",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.scaled_weight"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.weight",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SemiDeterministicModularAddTransition.weight"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.trails.SharedDifferencePairedSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
@@ -32668,7 +34541,7 @@
       "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.cnf_formula",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "inherited_by": [
-        "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel"
+        "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
       ],
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.cnf_formula"
@@ -32677,89 +34550,136 @@
       "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.decode_trail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "inherited_by": [
-        "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel"
+        "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
       ],
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.decode_trail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedSATModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.input_pattern",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.input_pattern",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.input_pattern"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.input_pattern"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.output_pattern",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.output_pattern",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.output_pattern"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.output_pattern"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.plot",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.plot",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.plot"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.plot"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.scaled_weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.scaled_weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.scaled_weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.scaled_weight"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.to_terminal",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.to_terminal",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.to_terminal"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.to_terminal"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.transitions",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.transitions",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.transitions"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.transitions"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckSemiDeterministicTruncatedTrail.weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.__init__",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.left",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.left"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.output",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.output"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.right",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.right"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.scaled_weight",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.weight",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.weight"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordDeterministicTruncatedCharacteristic",
@@ -33109,89 +35029,89 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.to_terminal"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.cnf_formula",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.cnf_formula",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.cnf_formula"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.cnf_formula"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.decode_trail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.__init__",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.__init__",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.__init__"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.differential",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.differential",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.differential"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.differential"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.legacy_objective_weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.legacy_objective_weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.legacy_objective_weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.legacy_objective_weight"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.linear",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.linear",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.linear"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.linear"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle",
       "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle_weight",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle_weight",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.middle_weight"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.middle_weight"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.plot",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.plot",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.plot"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.plot"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.to_terminal",
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.to_terminal",
       "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.WordSemiDeterministicXorDifferentialLinearSATTrail.to_terminal"
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATTrail.to_terminal"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordXorDifferentialNativeXorSATModel",
@@ -35009,6 +36929,12 @@
       "qualified_name": "claasp.semantics.BoomerangSwitchBoundary"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "enum",
+      "qualified_name": "claasp.semantics.BoomerangSwitchTable"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangTrail",
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "kind": "dataclass",
@@ -35352,6 +37278,12 @@
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "kind": "dataclass",
       "qualified_name": "claasp.semantics.cryptanalysis.BoomerangSwitchBoundary"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "enum",
+      "qualified_name": "claasp.semantics.cryptanalysis.BoomerangSwitchTable"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangTrail",
@@ -36379,11 +38311,31 @@
       "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.is_possible"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.lower_input_difference",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.lower_input_difference"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.output_difference",
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity",
       "kind": "dataclass_field",
       "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.output_difference"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.table",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "property",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.table"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.upper_output_difference",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.upper_output_difference"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangConnectivity.weight",
@@ -36432,6 +38384,53 @@
       "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchBoundary",
       "kind": "dataclass_field",
       "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchBoundary.weight"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.BCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.BCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.EBCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.EBCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.LBCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.LBCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.UBCT",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "enum_member",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.UBCT"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.__init__",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "documented_by": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable",
+      "kind": "constructor",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.__init__"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_lower_input",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "property",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_lower_input"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_upper_output",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "property",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.BoomerangSwitchTable.retains_upper_output"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.BoomerangTrail.__init__",
@@ -36573,6 +38572,12 @@
       "defined_in": "claasp.semantics.cryptanalysis.composed",
       "kind": "method",
       "qualified_name": "claasp.semantics.cryptanalysis.composed.SBoxBoomerangSemantics.connectivity"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.composed.SBoxBoomerangSemantics.switch_counts",
+      "defined_in": "claasp.semantics.cryptanalysis.composed",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.composed.SBoxBoomerangSemantics.switch_counts"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.composed.XorDifferentialLinearTrail.__init__",

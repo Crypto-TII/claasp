@@ -194,6 +194,99 @@ or masks according to single-key/single-tweak semantics.  Use
 ``fixed_inputs`` to override that policy.  Ambiguous multi-input functions
 require an explicit active input.
 
+Search strategies and time cut-offs
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The solver-backed optimizer asks the solver whether a trail of weight at most
+``w`` exists, for a sequence of bounds ``w``. ``strategy=`` chooses that
+sequence; every strategy returns the same optimum when it runs to the end:
+
+* ``"binary"`` (the default) finds one trail and bisects between the proved
+  lower bound and the lightest trail found.
+* ``"from_below"`` tries ``w = 0, 1, 2, ...``. Each UNSAT answer proves a
+  higher lower bound, and the first trail found is optimal.
+* ``"from_above"`` finds one trail and then asks for a strictly lighter one
+  until the solver proves that none exists. Each answer is a lighter trail,
+  so a search stopped early still has a good trail.
+
+The values are those of ``claasp.analysis.TrailSearchStrategy``.
+``timeout_seconds=`` cuts off each solver query after that many seconds. The
+first cut-off ends the search: the lightest trail found is returned, and
+``result.lower_bound`` keeps the lower bound proved so far, so
+``result.is_optimal`` is false unless both meet. A cut-off before any trail
+was found raises ``TimeoutError``. Three weight limits bound the queries:
+``maximum_weight`` bounds the first query (``RuntimeError`` when no trail is
+that light), ``minimum_weight`` is a caller-certified lower bound, like
+``matsui_bounds``, and ``target_weight`` stops the search as soon as a trail
+of at most that weight is found. With ``log_file``, each query is logged with
+the weight of the trail it found, a cut-off query with status ``"cut_off"``,
+and a final ``"event": "conclusion"`` line says why the search ended.
+
+.. doctest::
+
+   >>> from claasp.analysis import TrailSearchStrategy
+   >>> from claasp.primitives import ToySpeck
+   >>> result = ToySpeck(3).analysis.find_lowest_weight_xor_differential_trail(
+   ...     strategy=TrailSearchStrategy.FROM_ABOVE, timeout_seconds=60)
+   >>> (result.trail.total_weight, result.lower_bound, result.is_optimal)
+   (1.0, 1.0, True)
+
+The same options are accepted by ``find_optimal_trail()`` and
+``find_lowest_weight_xor_linear_trail()``. They require integral transition
+weights: a primitive whose S-box gives fractional weights rejects them with
+``NotImplementedError``. ``find_optimal_xor_differential_linear_trail()``
+accepts ``strategy="binary"`` or ``"from_above"`` and ``timeout_seconds``; a
+cut-off returns the best characteristic found with ``complete=False``.
+
+When a solver gives no answer
+-----------------------------
+
+Every solver driver reports one of three outcomes, with the same spelling for
+SAT, SMT, MILP, CP and MaxSAT solvers:
+
+* a decided answer, such as ``SatStatus.SATISFIABLE``,
+  ``SatStatus.UNSATISFIABLE``, ``MILPStatus.OPTIMAL`` or
+  ``MILPStatus.INFEASIBLE``;
+* ``UNKNOWN`` (``SatStatus.UNKNOWN``, ``MILPStatus.UNKNOWN``,
+  ``CPStatus.UNKNOWN`` or ``MaxSATStatus.UNKNOWN``) when the solver stopped
+  before deciding, for example at its own time or conflict limit. It is never
+  read as "no solution";
+* ``SolverCrashedError`` when the solver crashed, was killed, or printed
+  nothing that can be read. Its first message line names the solver and the
+  reason, for example ``Kissat failed (killed by SIGKILL)``, and the error
+  keeps the exit code and the captured output.
+
+A search that needs an exact answer, such as ``find_optimal_trail``, a
+lowest-weight search, an enumeration or an impossibility proof, raises
+``SolverInconclusiveError`` when a solver answers ``UNKNOWN`` instead of
+returning a result that could be wrong. The weight-bounded trail searches,
+which accept ``strategy=``, treat an ``UNKNOWN`` answer like a time cut-off:
+they return the lightest trail found with ``is_optimal`` false, and raise
+``SolverInconclusiveError`` only when no trail was found. All these errors
+derive from ``SolverError``, a ``RuntimeError``:
+
+.. doctest::
+
+   >>> from claasp.drivers.solvers import SatResult, SatStatus, SolverInconclusiveError
+   >>> from claasp.primitives import ToySpeck
+   >>> class StoppedSolver:
+   ...     def solve(self, formula):
+   ...         return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+   >>> try:
+   ...     ToySpeck(2).analysis.find_optimal_trail(backend="sat", solver=StoppedSolver())
+   ... except SolverInconclusiveError as error:
+   ...     print(error)
+   solver did not complete the search for a nonzero characteristic
+
+``timeout_seconds`` on a command-line driver is a wall-clock limit: when it
+expires the solver process is stopped and ``subprocess.TimeoutExpired`` is
+raised. Searches that keep a best-so-far result, such as the boomerang and
+minimax searches, catch it and return status ``unknown`` with
+``is_optimal=False`` and a diagnostic saying why the minimum is not proved.
+A search never reports an unproved bound as optimal; for CP optimization,
+``CPResult.is_optimal`` is true only when MiniZinc finished its search, and
+``CPResult.complete`` tells a proved optimum from a best solution so far.
+
 ARX trail search
 ----------------
 

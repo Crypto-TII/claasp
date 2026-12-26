@@ -27,19 +27,27 @@ def test_committed_documentation_quality_authority_is_closed():
     assert closure.validate_manifest(manifest) == []
 
 
-def test_closure_rejects_stale_scope_versions_counts_and_evidence():
+def test_closure_rejects_stale_scope_versions_stored_counts_and_evidence():
     manifest = json.loads(closure.MANIFEST.read_text(encoding="utf-8"))
     malformed = dict(manifest)
     malformed["quality_scope"] = ["src/claasp"]
     malformed["versions"] = {"ruff": "latest"}
     malformed["documentation"] = {"public_api_entries": 1}
-    malformed["typing"] = {"diagnostics": 0, "inline_suppressions": 1}
     malformed["evidence"] = ["missing", "missing"]
 
     errors = closure.validate_manifest(malformed)
 
     assert any("scope" in error for error in errors)
     assert any("versions" in error for error in errors)
-    assert any("documentation counts" in error for error in errors)
-    assert any("typing counts" in error for error in errors)
+    assert any("remove documentation" in error for error in errors)
     assert any("unique and sorted" in error for error in errors)
+
+
+def test_counts_are_derived_from_the_api_and_typing_baselines():
+    public_api = json.loads(closure.PUBLIC_API.read_text(encoding="utf-8"))
+    typing = json.loads(closure.TYPING.read_text(encoding="utf-8"))
+
+    counts = closure.derived_counts()
+
+    assert counts["documentation"]["public_api_entries"] == len(public_api["entries"])
+    assert counts["typing"]["diagnostics"] == typing["diagnostic_count"]

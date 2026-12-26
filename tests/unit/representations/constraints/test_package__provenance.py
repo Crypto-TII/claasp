@@ -36,8 +36,8 @@ from claasp.representations.constraints.cp.trails import (
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     SpeckProbabilisticTruncatedCPModel,
-    SpeckSemiDeterministicTruncatedCPModel,
-    WordSemiDeterministicXorDifferentialLinearCPModel,
+    SpeckWindowedProbabilisticTruncatedCPModel,
+    WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
 )
 from claasp.representations.constraints.milp.components import (
@@ -71,15 +71,15 @@ from claasp.representations.constraints.milp.queries import (
 )
 from claasp.representations.constraints.milp.trails import (
     PresentMonomialTrailMILPModel,
-    SpeckSemiDeterministicTruncatedMILPModel,
-    WordSemiDeterministicXorDifferentialLinearMILPModel,
+    SpeckWindowedProbabilisticTruncatedMILPModel,
+    WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseDeterministicTruncatedMILPModel,
 )
 from claasp.representations.constraints.sat import BooleanCNFModel
 from claasp.representations.constraints.sat.components import (
     ModularAddFunctionalSATModel,
     ModularAddNWindowSATModel,
-    ModularAddSemiDeterministicTruncatedSATModel,
+    ModularAddWindowedProbabilisticTruncatedSATModel,
     ModularAddXorDifferentialSATModel,
     ModularAddXorLinearSATModel,
     ProbabilisticTruncatedModularAddSATModel,
@@ -89,9 +89,9 @@ from claasp.representations.constraints.sat.components import (
     XorDifferentialToTruncatedSATModel,
 )
 from claasp.representations.constraints.sat.trails import (
-    SpeckSemiDeterministicTruncatedSATModel,
+    SpeckWindowedProbabilisticTruncatedSATModel,
     WordDeterministicXorDifferentialLinearSATModel,
-    WordSemiDeterministicXorDifferentialLinearSATModel,
+    WordWindowedProbabilisticXorDifferentialLinearSATModel,
     WordwiseDeterministicTruncatedSATModel,
 )
 from claasp.representations.constraints.smt.components import (
@@ -146,12 +146,12 @@ def test_every_public_constraint_model_declares_an_explicit_reference_status():
         assert declarations, f"{model.__name__} has no provenance declaration"
         records.extend(declarations)
 
-    assert len(models) == 148
-    assert len(records) == 152
+    assert len(models) == 150
+    assert len(records) == 154
     assert Counter(record.reference_status for record in records) == {
-        ConstraintReferenceStatus.VERIFIED: 32,
+        ConstraintReferenceStatus.VERIFIED: 33,
         ConstraintReferenceStatus.NOT_APPLICABLE: 109,
-        ConstraintReferenceStatus.TO_BE_DETERMINED: 11,
+        ConstraintReferenceStatus.TO_BE_DETERMINED: 12,
     }
     assert all(isinstance(record, ConstraintModelProvenance) for record in records)
     assert all(isinstance(record.reference_status, ConstraintReferenceStatus) for record in records)
@@ -175,7 +175,7 @@ def test_direct_and_audited_modular_add_models_declare_their_reference_status():
     for probabilistic_model in (
         ProbabilisticTruncatedModularAddCPModel,
         ProbabilisticTruncatedModularAddSATModel,
-        ModularAddSemiDeterministicTruncatedSATModel,
+        ModularAddWindowedProbabilisticTruncatedSATModel,
         SpeckProbabilisticTruncatedCPModel,
     ):
         assert probabilistic_model.model_provenance.reference_status is (
@@ -279,17 +279,17 @@ def test_differential_linear_connectors_and_direct_composition_are_not_literatur
         assert model.model_provenance.reference_status is (ConstraintReferenceStatus.NOT_APPLICABLE)
 
 
-def test_semi_deterministic_wrappers_are_direct_while_the_local_relation_stays_tbd():
-    assert ModularAddSemiDeterministicTruncatedSATModel.model_provenance.reference_status is (
+def test_windowed_probabilistic_truncated_wrappers_are_direct_while_the_local_relation_stays_tbd():
+    assert ModularAddWindowedProbabilisticTruncatedSATModel.model_provenance.reference_status is (
         ConstraintReferenceStatus.TO_BE_DETERMINED
     )
     for model in (
-        SpeckSemiDeterministicTruncatedSATModel,
-        SpeckSemiDeterministicTruncatedCPModel,
-        SpeckSemiDeterministicTruncatedMILPModel,
-        WordSemiDeterministicXorDifferentialLinearSATModel,
-        WordSemiDeterministicXorDifferentialLinearCPModel,
-        WordSemiDeterministicXorDifferentialLinearMILPModel,
+        SpeckWindowedProbabilisticTruncatedSATModel,
+        SpeckWindowedProbabilisticTruncatedCPModel,
+        SpeckWindowedProbabilisticTruncatedMILPModel,
+        WordWindowedProbabilisticXorDifferentialLinearSATModel,
+        WordWindowedProbabilisticXorDifferentialLinearCPModel,
+        WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     ):
         assert model.model_provenance.reference_status is (ConstraintReferenceStatus.NOT_APPLICABLE)
 

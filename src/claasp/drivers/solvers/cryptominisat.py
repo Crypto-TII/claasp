@@ -9,11 +9,22 @@ from time import monotonic
 
 from claasp._catalogue_metadata import _entry
 from claasp.drivers.solvers.base import SatResult, SatStatus
+from claasp.drivers.solvers.errors import SolverCrashedError
 from claasp.representations.constraints.sat.exporters import (
     CryptoMiniSatDimacsExporter,
     DimacsExporter,
 )
 from claasp.representations.constraints.sat.model import CNFFormula, NativeXorCNFFormula
+
+_SOLVER = "CryptoMiniSat"
+# CryptoMiniSat exits with 15 and prints "s INDETERMINATE" when it stops at a limit.
+_EXIT_STATUSES = {10: SatStatus.SATISFIABLE, 15: SatStatus.UNKNOWN, 20: SatStatus.UNSATISFIABLE}
+_STATUS_LINES = {
+    "s SATISFIABLE": SatStatus.SATISFIABLE,
+    "s UNSATISFIABLE": SatStatus.UNSATISFIABLE,
+    "s INDETERMINATE": SatStatus.UNKNOWN,
+    "s UNKNOWN": SatStatus.UNKNOWN,
+}
 
 
 class CryptoMiniSatSolver:
@@ -46,7 +57,17 @@ class CryptoMiniSatSolver:
         formula: CNFFormula,
         assumptions: Mapping[str, int | bool] | None = None,
     ) -> SatResult:
-        """Solve ``formula`` with optional named unit assumptions."""
+        """Solve ``formula`` with optional named unit assumptions.
+
+        Returns ``SATISFIABLE`` with a checked assignment, ``UNSATISFIABLE``,
+        or ``UNKNOWN`` when CryptoMiniSat stops before deciding
+        (``s INDETERMINATE``, exit code 15). ``timeout_seconds`` is a
+        wall-clock limit: when it expires the process is stopped and
+        ``subprocess.TimeoutExpired`` is raised.
+
+        Raises ``SolverCrashedError`` when CryptoMiniSat crashed, was
+        killed, or printed no readable answer.
+        """
 
         if not isinstance(formula, CNFFormula):
             raise TypeError("formula must be a CNFFormula")
@@ -69,17 +90,17 @@ class CryptoMiniSatSolver:
                 check=False,
             )
             elapsed = monotonic() - start
-            if completed.returncode not in (10, 20):
-                raise RuntimeError(
-                    f"CryptoMiniSat failed with exit code {completed.returncode}: "
-                    f"{completed.stderr.strip() or completed.stdout.strip()}"
-                )
-            status, assignment = self._parse_result(completed.stdout, augmented.variables)
-            expected_status = (
-                SatStatus.SATISFIABLE if completed.returncode == 10 else SatStatus.UNSATISFIABLE
-            )
+            expected_status = _EXIT_STATUSES.get(completed.returncode)
+            if expected_status is None:
+                raise SolverCrashedError.from_process(_SOLVER, "failed", completed)
+            try:
+                status, assignment = self._parse_result(completed.stdout, augmented.variables)
+            except SolverCrashedError as error:
+                raise SolverCrashedError.from_process(_SOLVER, error.reason, completed) from error
             if status is not expected_status:
-                raise RuntimeError("CryptoMiniSat exit code and result status disagree")
+                raise SolverCrashedError.from_process(
+                    _SOLVER, "exit code and result status disagree", completed
+                )
             if status is SatStatus.SATISFIABLE:
                 if assignment is None or not augmented.is_satisfied(assignment):
                     raise RuntimeError(
@@ -149,10 +170,11 @@ class CryptoMiniSatSolver:
     ) -> tuple[SatStatus, dict[str, int] | None]:
         lines = tuple(line.strip() for line in text.splitlines() if line.strip())
         statuses = tuple(line for line in lines if line.startswith("s "))
-        if statuses == ("s UNSATISFIABLE",):
-            return SatStatus.UNSATISFIABLE, None
-        if statuses != ("s SATISFIABLE",):
-            raise RuntimeError("CryptoMiniSat returned an unrecognized or missing status")
+        if len(statuses) != 1 or statuses[0] not in _STATUS_LINES:
+            raise SolverCrashedError(_SOLVER, "printed an unrecognized or missing status")
+        status = _STATUS_LINES[statuses[0]]
+        if status is not SatStatus.SATISFIABLE:
+            return status, None
         literals = [
             int(token)
             for line in lines
@@ -161,11 +183,11 @@ class CryptoMiniSatSolver:
             if token != "0"
         ]
         if any(abs(literal) > len(variables) for literal in literals):
-            raise RuntimeError("CryptoMiniSat assignment refers to an unknown variable")
+            raise SolverCrashedError(_SOLVER, "printed an assignment to an unknown variable")
         assignment_by_index = {abs(literal): int(literal > 0) for literal in literals}
         expected = set(range(1, len(variables) + 1))
         if set(assignment_by_index) != expected:
-            raise RuntimeError("CryptoMiniSat returned an incomplete assignment")
+            raise SolverCrashedError(_SOLVER, "printed an incomplete assignment")
         return SatStatus.SATISFIABLE, {
             name: assignment_by_index[index] for index, name in enumerate(variables, 1)
         }

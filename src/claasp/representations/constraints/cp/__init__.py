@@ -45,8 +45,11 @@ __all__ = [
     "ContinuousMaskOptimizationResult",
     "SpeckImpossibleCPModel",
     "SpeckProbabilisticTruncatedCPModel",
-    "SpeckSemiDeterministicTruncatedCPModel",
+    "SpeckWindowedProbabilisticTruncatedCPModel",
     "SpeckTruncatedCPModel",
+    "TruncatedDifferentialLinearModularAddTransition",
+    "TruncatedXorDifferentialLinearTrail",
+    "WordTruncatedXorDifferentialLinearCPModel",
     "WordwiseDifferenceCPModel",
     "WordwiseDeterministicTruncatedCPModel",
     "WordwiseImpossibleCPModel",
@@ -55,7 +58,7 @@ __all__ = [
     "WordXorDifferentialCPModel",
     "WordXorLinearCPModel",
     "WordImpossibleCPModel",
-    "WordSemiDeterministicXorDifferentialLinearCPModel",
+    "WordWindowedProbabilisticXorDifferentialLinearCPModel",
 ]
 
 
@@ -113,7 +116,7 @@ def __getattr__(name: str):
         "SpeckContinuousMaskOptimizationCPModel",
         "ContinuousMaskOptimizationResult",
         "SpeckProbabilisticTruncatedCPModel",
-        "SpeckSemiDeterministicTruncatedCPModel",
+        "SpeckWindowedProbabilisticTruncatedCPModel",
         "SpeckTruncatedCPModel",
         "WordwiseDifferenceCPModel",
         "WordwiseDeterministicTruncatedCPModel",
@@ -123,11 +126,19 @@ def __getattr__(name: str):
         "WordXorDifferentialCPModel",
         "WordXorLinearCPModel",
         "WordImpossibleCPModel",
-        "WordSemiDeterministicXorDifferentialLinearCPModel",
+        "WordWindowedProbabilisticXorDifferentialLinearCPModel",
     }:
         from claasp.representations.constraints.cp import trails
 
         return getattr(trails, name)
+    if name in {
+        "TruncatedDifferentialLinearModularAddTransition",
+        "TruncatedXorDifferentialLinearTrail",
+        "WordTruncatedXorDifferentialLinearCPModel",
+    }:
+        from claasp.representations.constraints.cp import truncated_differential_linear
+
+        return getattr(truncated_differential_linear, name)
     if name == "SBoxXorDifferentialCPModel":
         from claasp.representations.constraints.cp.components import (
             SBoxXorDifferentialCPModel,

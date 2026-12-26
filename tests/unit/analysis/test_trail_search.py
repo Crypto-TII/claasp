@@ -248,3 +248,61 @@ def test_round_evidence_preserves_sparse_publications_and_final_output_order():
         (0xA2, 8),
         (0xA3, 8),
     ]
+
+
+class _UndecidedSolver:
+    def solve(self, formula):
+        from claasp.drivers.solvers import SatResult, SatStatus
+
+        return SatResult(SatStatus.UNKNOWN, None, 0.0, "s UNKNOWN", "")
+
+
+def test_an_undecided_first_query_is_not_read_as_no_characteristic():
+    from claasp.drivers.solvers import SolverInconclusiveError
+    from claasp.primitives import ToySpeck
+
+    analysis = ToySpeck(2).analysis
+    solver = _UndecidedSolver()
+    with pytest.raises(SolverInconclusiveError, match="nonzero characteristic"):
+        analysis.find_optimal_trail(backend="sat", solver=solver)
+
+
+class _StopsAfterFirstAnswer:
+    """Kissat for the first query, then UNKNOWN for every bounded query."""
+
+    def __init__(self):
+        from claasp.drivers.solvers import KissatSolver
+
+        self.solver, self.calls = KissatSolver(), 0
+
+    def solve(self, formula):
+        self.calls += 1
+        if self.calls == 1:
+            return self.solver.solve(formula)
+        return _UndecidedSolver().solve(formula)
+
+
+@pytest.mark.external
+def test_an_undecided_bounded_query_keeps_the_trail_found_but_not_its_optimality():
+    from claasp.primitives import ToySpeck
+
+    result = ToySpeck(3).analysis.find_optimal_trail(backend="sat", solver=_StopsAfterFirstAnswer())
+    assert result.trail is not None
+    assert not result.is_optimal
+
+
+def test_multi_operand_modular_addition_is_rejected_instead_of_reassociated():
+    from claasp import Primitive, UnitArrayType
+    from claasp.analysis.trail_search import TrailSearchCapabilityError
+    from claasp.components import ModularAdd
+    from claasp.unit_types import Word
+
+    primitive = Primitive("three_operand_addition", {"state": UnitArrayType(Word(4), (3,))})
+    state = primitive.graph.input("state")
+    primitive._builder.add_round()
+    primitive._builder.set_output(
+        primitive._builder.add_component(ModularAdd((state[0], state[1], state[2])))
+    )
+
+    with pytest.raises(TrailSearchCapabilityError, match="arity 3"):
+        require_word_sat_capability(primitive, TrailKind.XOR_DIFFERENTIAL)

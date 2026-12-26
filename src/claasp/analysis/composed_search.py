@@ -1,12 +1,22 @@
 """Automatic searches over declared impossible and differential-linear models."""
 
 from dataclasses import dataclass, replace
+from enum import Enum
 from fractions import Fraction
+from subprocess import TimeoutExpired
+from typing import Any
 
 from claasp._result_presentation import ImpossiblePlotMixin as _ImpossiblePlotMixin
 from claasp._result_presentation import ImpossibleTerminalMixin as _ImpossibleTerminalMixin
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp.drivers.solvers import KissatSolver, SatStatus
+from claasp.representations.constraints.sat._optimization import (
+    BINARY,
+    FROM_ABOVE,
+    FROM_BELOW,
+    INCONCLUSIVE,
+    minimize_integer,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,6 +354,76 @@ class XorDifferentialLinearSearchResult(_PlotMixin):
         print(f"model optimization complete: {self.complete}", file=file)
 
 
+class XorDifferentialLinearFormulation(str, Enum):
+    """Characteristic model searched by the differential-linear optimizer.
+
+    ``DETERMINISTIC_TRUNCATED`` composes an exact XOR-differential prefix, a
+    deterministic-truncated middle and an XOR-linear suffix, solved exactly
+    with SAT. ``TRUNCATED_DIFFERENTIAL_LINEAR_TABLE`` composes a
+    probabilistic-truncated prefix, one layer of modular additions checked
+    with their truncated differential-linear table (TDLT), and an XOR-linear
+    suffix, solved with MiniZinc.
+
+    EXAMPLES::
+
+        >>> XorDifferentialLinearFormulation("truncated_differential_linear_table").name
+        'TRUNCATED_DIFFERENTIAL_LINEAR_TABLE'
+    """
+
+    DETERMINISTIC_TRUNCATED = "deterministic_truncated"
+    TRUNCATED_DIFFERENTIAL_LINEAR_TABLE = "truncated_differential_linear_table"
+
+
+@dataclass(frozen=True, slots=True)
+class TruncatedXorDifferentialLinearSearchResult:
+    """Minimum TDLT characteristic weight over the attempted prefix lengths.
+
+    ``weight`` is ``differential + 2 * linear`` in bits for the returned
+    ``TruncatedXorDifferentialLinearTrail``: the prefix uses legacy
+    probabilistic-truncated fixed-point costs and the middle adds no weight.
+    It is a model objective, not a measured correlation.
+
+    EXAMPLES::
+
+        >>> from io import StringIO
+        >>> result = TruncatedXorDifferentialLinearSearchResult(None, None, None, (1, 2), True)
+        >>> result.found, result.require_complete().complete
+        (False, True)
+        >>> stream = StringIO()
+        >>> result.to_terminal(file=stream)
+        >>> "attempted prefix rounds: (1, 2)" in stream.getvalue()
+        True
+    """
+
+    trail: Any
+    prefix_rounds: int | None
+    weight: Fraction | None
+    attempted_prefix_rounds: tuple[int, ...]
+    complete: bool
+
+    @property
+    def found(self) -> bool:
+        """Return whether a checked characteristic was found."""
+        return self.trail is not None
+
+    def require_complete(self) -> "TruncatedXorDifferentialLinearSearchResult":
+        """Reject an unfinished search before claiming model optimality."""
+        if not self.complete:
+            raise RuntimeError("truncated differential-linear optimization is incomplete")
+        return self
+
+    def to_terminal(self, *, file=None):
+        """Print the selected prefix length, the model weight and completeness."""
+        print("Truncated differential-linear characteristic search", file=file)
+        print(f"prefix rounds: {self.prefix_rounds}", file=file)
+        print(f"attempted prefix rounds: {self.attempted_prefix_rounds}", file=file)
+        weight = None if self.weight is None else float(self.weight)
+        print(f"weight: {weight}", file=file)
+        print(f"model optimization complete: {self.complete}", file=file)
+        if self.trail is not None:
+            self.trail.to_terminal(file=file)
+
+
 def _objective_formula(model):
     from claasp.representations.constraints.sat import CNFFormula
     from claasp.representations.constraints.smt._probability_encoding import (
@@ -402,13 +482,30 @@ def find_optimal_xor_differential_linear_trail(
     output_mask=None,
     solver=None,
     log_file=None,
-) -> XorDifferentialLinearSearchResult:
+    formulation=XorDifferentialLinearFormulation.DETERMINISTIC_TRUNCATED,
+    strategy=BINARY,
+    timeout_seconds=None,
+) -> XorDifferentialLinearSearchResult | TruncatedXorDifferentialLinearSearchResult:
     """Optimize all valid partitions using exact integer probability products.
 
     Specify prefix_rounds/middle_rounds to restrict the declared model search.
     Default execution uses the optional Kissat executable. No sampled or
     ``log_file`` appends exact probability-bound queries as JSON lines. No
     whole-primitive correlation is inferred from the characteristic score.
+
+    ``formulation="truncated_differential_linear_table"`` instead minimizes
+    the TDLT objective with MiniZinc (default ``MiniZincSolver()``) and
+    returns a ``TruncatedXorDifferentialLinearSearchResult``. Its middle is
+    the first modular-addition layer of round ``prefix_rounds``, so
+    ``middle_rounds`` and ``strategy`` must be omitted; ``timeout_seconds``
+    stops MiniZinc and returns the best trail found with ``complete=False``.
+
+    ``strategy`` is ``"binary"`` (bisect the score of each partition) or
+    ``"from_above"`` (find one characteristic, then ask for a strictly
+    better score until UNSAT), as in ``TrailSearchStrategy``; ``"from_below"``
+    is rejected because scores are not integral weights. ``timeout_seconds``
+    cuts off each query of the default solver: the first cut-off ends the
+    search with the best characteristic found and ``complete=False``.
 
     Requires Kissat; these examples run in its integration job. The score is
     P_D * C_L**2 for this characteristic model, not a measured whole-primitive
@@ -421,16 +518,48 @@ def find_optimal_xor_differential_linear_trail(
         >>> result.partition, result.score  # doctest: +SKIP
         ((1, 1, 1), Fraction(1, 1))
     """
+    try:
+        selected = XorDifferentialLinearFormulation(formulation)
+    except ValueError as error:
+        supported = ", ".join(item.value for item in XorDifferentialLinearFormulation)
+        raise ValueError(
+            f"unsupported differential-linear formulation {formulation!r}; choose one of {supported}"
+        ) from error
+    if solver is not None and timeout_seconds is not None:
+        raise ValueError(
+            "timeout_seconds configures the default solver; set the cut-off on the supplied solver"
+        )
+    if selected is XorDifferentialLinearFormulation.TRUNCATED_DIFFERENTIAL_LINEAR_TABLE:
+        if middle_rounds is not None:
+            raise ValueError("the TDLT middle is one modular-addition layer; omit middle_rounds")
+        if getattr(strategy, "value", strategy) != BINARY:
+            raise ValueError("MiniZinc minimizes the TDLT objective directly; omit strategy")
+        return _find_optimal_truncated_xor_differential_linear_trail(
+            primitive,
+            prefix_rounds=prefix_rounds,
+            input_difference=input_difference,
+            output_mask=output_mask,
+            solver=solver,
+            log_file=log_file,
+            timeout_seconds=timeout_seconds,
+        )
     from claasp.analysis._search_progress import _SearchLog
     from claasp.representations.constraints.sat import (
         WordDeterministicXorDifferentialLinearSATModel,
     )
-    from claasp.representations.constraints.smt._probability_encoding import (
-        _comparison_clauses,
-        _probability,
-    )
 
+    order = getattr(strategy, "value", strategy)
+    if order == FROM_BELOW:
+        raise NotImplementedError(
+            "the from_below strategy requires integral weights; use binary or from_above"
+        )
+    if order not in (BINARY, FROM_ABOVE):
+        raise ValueError(
+            f"unsupported trail-search strategy {strategy!r}; choose binary or from_above"
+        )
     log = _SearchLog(log_file, primitive.family_name, "xor_differential_linear")
+    if order != BINARY:
+        log.context["strategy"] = order
     count = len(primitive.graph.rounds)
     for value in (prefix_rounds, middle_rounds):
         if value is not None and (type(value) is not int or value <= 0):
@@ -444,7 +573,8 @@ def find_optimal_xor_differential_linear_trail(
     )
     if not partitions:
         raise ValueError("the selected partition needs nonempty prefix, middle and suffix")
-    solver = KissatSolver() if solver is None else solver
+    solver = KissatSolver(timeout_seconds=timeout_seconds) if solver is None else solver
+    maximize = _bisect_score if order == BINARY else _ascend_score
     best, best_partition, best_score, attempted = None, None, None, []
     for prefix, middle, suffix in partitions:
         attempted.append((prefix, middle, suffix))
@@ -458,52 +588,182 @@ def find_optimal_xor_differential_linear_trail(
             input_difference=input_difference,
             output_mask=output_mask,
         )
-        formula, bits, denominator = _objective_formula(model)
-        lower, upper, witness = 0, denominator, None
-        while lower < upper:
-            threshold = (lower + upper + 1) // 2
-            extra: list[tuple[int, ...]] = []
-            for clause in _comparison_clauses(bits, threshold):
-                extra.extend((clause,) if clause else ((1,), (-1,)))
-            query = replace(
-                formula,
-                clauses=formula.clauses + tuple(extra),
-                provenance=formula.provenance + ("composed_probability_bound",) * len(extra),
-            )
-            run = solver.solve(query)
-            log.record(threshold, run, objective="probability_numerator_at_least")
-            if run.status is SatStatus.UNSATISFIABLE:
-                upper = threshold - 1
-                continue
-            if run.status is not SatStatus.SATISFIABLE:
-                return XorDifferentialLinearSearchResult(
-                    best, best_partition, best_score, tuple(attempted), False
-                )
-            if run.assignment is None or not query.is_satisfied(run.assignment):
-                raise RuntimeError("invalid composed optimization witness")
-            trail = model.decode_trail(run.assignment)
-            score = _probability(trail.differential.steps) * _probability(trail.linear.steps) ** 2
-            product = score * denominator
-            encoded = sum(
-                (
-                    int(bit)
-                    if isinstance(bit, bool)
-                    else int(bool(run.assignment[formula.variables[abs(bit) - 1]]) == (bit > 0))
-                )
-                << index
-                for index, bit in enumerate(bits)
-            )
-            if (
-                product.denominator != 1
-                or encoded != product.numerator
-                or not threshold <= encoded <= upper
-            ):
-                raise RuntimeError("composed objective disagrees with exact transition products")
-            lower, witness = encoded, trail
+        queries = _ScoreQueries(solver, model, log)
+        lower, witness, finished = maximize(queries.solve, queries.denominator)
         if witness is not None:
-            score = Fraction(lower, denominator)
+            score = Fraction(lower, queries.denominator)
             if best_score is None or score > best_score:
                 best, best_partition, best_score = witness, (prefix, middle, suffix), score
+        if not finished:
+            return XorDifferentialLinearSearchResult(
+                best, best_partition, best_score, tuple(attempted), False
+            )
     return XorDifferentialLinearSearchResult(
         best, best_partition, best_score, tuple(attempted), True
     )
+
+
+def _find_optimal_truncated_xor_differential_linear_trail(
+    primitive, *, prefix_rounds, input_difference, output_mask, solver, log_file, timeout_seconds
+) -> TruncatedXorDifferentialLinearSearchResult:
+    from claasp.analysis._search_progress import _SearchLog
+    from claasp.drivers.solvers.minizinc import CPStatus, MiniZincSolver
+    from claasp.representations.constraints.cp.truncated_differential_linear import (
+        WordTruncatedXorDifferentialLinearCPModel,
+    )
+
+    models = _tdlt_models(
+        primitive,
+        prefix_rounds,
+        input_difference,
+        output_mask,
+        WordTruncatedXorDifferentialLinearCPModel,
+    )
+    solver = MiniZincSolver(timeout_seconds=timeout_seconds) if solver is None else solver
+    log = _SearchLog(log_file, primitive.family_name, "xor_differential_linear")
+    best, best_prefix, attempted = None, None, []
+    for model in models:
+        attempted.append(model.prefix_rounds)
+        log.context["prefix_rounds"] = model.prefix_rounds
+        try:
+            run = solver.solve(model.cp_model())
+        except TimeoutExpired:
+            return _tdlt_result(best, best_prefix, attempted, False)
+        log.record(None, run, objective="minimum_scaled_weight")
+        if run.status is CPStatus.UNSATISFIABLE:
+            continue
+        if run.status is not CPStatus.SATISFIED or run.values is None:
+            return _tdlt_result(best, best_prefix, attempted, False)
+        trail = model.decode_trail(run.values)
+        if best is None or trail.scaled_weight < best.scaled_weight:
+            best, best_prefix = trail, model.prefix_rounds
+        if "==========" not in (line.strip() for line in run.stdout.splitlines()):
+            return _tdlt_result(best, best_prefix, attempted, False)
+    return _tdlt_result(best, best_prefix, attempted, True)
+
+
+def _tdlt_models(primitive, prefix_rounds, input_difference, output_mask, model_type):
+    count = len(primitive.graph.rounds)
+    if prefix_rounds is not None and (
+        type(prefix_rounds) is not int or not 1 <= prefix_rounds < count
+    ):
+        raise ValueError("prefix_rounds must leave a nonempty prefix and a later round")
+    if prefix_rounds is not None:
+        return [
+            model_type(
+                primitive,
+                prefix_rounds=prefix_rounds,
+                input_difference=input_difference,
+                output_mask=output_mask,
+            )
+        ]
+    models = []
+    for candidate in range(1, count):
+        try:
+            models.append(
+                model_type(
+                    primitive,
+                    prefix_rounds=candidate,
+                    input_difference=input_difference,
+                    output_mask=output_mask,
+                )
+            )
+        except ValueError:
+            # Without an explicit prefix, rounds lacking a middle addition are skipped.
+            continue
+    if not models:
+        raise ValueError("no round has a plaintext-dependent modular addition after a prefix")
+    return models
+
+
+def _tdlt_result(trail, prefix, attempted, complete):
+    weight = None if trail is None else trail.weight
+    return TruncatedXorDifferentialLinearSearchResult(
+        trail, prefix, weight, tuple(attempted), complete
+    )
+
+
+class _ScoreQueries:
+    """Checked score-at-least queries on one differential-linear partition."""
+
+    def __init__(self, solver, model, log):
+        self.solver, self.model, self.log = solver, model, log
+        self.formula, self.bits, self.denominator = _objective_formula(model)
+
+    def solve(self, threshold):
+        from claasp.representations.constraints.smt._probability_encoding import (
+            _comparison_clauses,
+            _probability,
+        )
+
+        extra: list[tuple[int, ...]] = []
+        for clause in _comparison_clauses(self.bits, threshold):
+            extra.extend((clause,) if clause else ((1,), (-1,)))
+        query = replace(
+            self.formula,
+            clauses=self.formula.clauses + tuple(extra),
+            provenance=self.formula.provenance + ("composed_probability_bound",) * len(extra),
+        )
+        try:
+            run = self.solver.solve(query)
+        except (TimeoutExpired, TimeoutError) as error:
+            self.log.record_cut_off(
+                threshold, getattr(error, "timeout", None), objective=_SCORE_OBJECTIVE
+            )
+            return INCONCLUSIVE
+        self.log.record(threshold, run, objective=_SCORE_OBJECTIVE)
+        if run.status is SatStatus.UNSATISFIABLE:
+            return None
+        if run.status is not SatStatus.SATISFIABLE:
+            return INCONCLUSIVE
+        if run.assignment is None or not query.is_satisfied(run.assignment):
+            raise RuntimeError("invalid composed optimization witness")
+        trail = self.model.decode_trail(run.assignment)
+        score = _probability(trail.differential.steps) * _probability(trail.linear.steps) ** 2
+        product = score * self.denominator
+        encoded = sum(
+            (
+                int(bit)
+                if isinstance(bit, bool)
+                else int(bool(run.assignment[self.formula.variables[abs(bit) - 1]]) == (bit > 0))
+            )
+            << index
+            for index, bit in enumerate(self.bits)
+        )
+        if product.denominator != 1 or encoded != product.numerator or encoded < threshold:
+            raise RuntimeError("composed objective disagrees with exact transition products")
+        return encoded, trail
+
+
+_SCORE_OBJECTIVE = "probability_numerator_at_least"
+
+
+def _bisect_score(solve, denominator):
+    lower, upper, witness = 0, denominator, None
+    while lower < upper:
+        threshold = (lower + upper + 1) // 2
+        found = solve(threshold)
+        if found is INCONCLUSIVE:
+            return lower, witness, False
+        if found is None:
+            upper = threshold - 1
+            continue
+        if found[0] > upper:
+            raise RuntimeError("composed objective disagrees with exact transition products")
+        lower, witness = found
+    return lower, witness, True
+
+
+def _ascend_score(solve, denominator):
+    # A score numerator n is the integral weight denominator - n: ascending
+    # scores is a descent from above in that weight.
+    def at_most(bound):
+        found = solve(1 if bound is None else denominator - bound)
+        if found is None or found is INCONCLUSIVE:
+            return found
+        return denominator - found[0], found[1]
+
+    outcome = minimize_integer(at_most, FROM_ABOVE, ceiling=denominator)
+    if outcome.weight is None:
+        return 0, None, not outcome.cut_off
+    return denominator - outcome.weight, outcome.witness, not outcome.cut_off

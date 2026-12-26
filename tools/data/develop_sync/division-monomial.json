@@ -1,0 +1,193 @@
+{
+ "schema_version": 1,
+ "source_commit": "57b823965e83b42eb0d04e7fef0d6c032152566c",
+ "develop_prs": [
+  743,
+  756,
+  787,
+  748,
+  755
+ ],
+ "records": [
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction.py",
+   "develop_pr": 743,
+   "disposition": "ported",
+   "replacement_contract": "The monomial circuit lowering expands VariableRotate into one conditional stage z' = z + s z + s z_src per amount bit, so algebraic_degree and superpoly cover rotations by a variable amount with exact path parity.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py",
+    "tests/integration/test_glpk_monomial_prediction.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/milp/_boolean_circuit.py"
+  },
+  {
+   "path": "claasp/ciphers/single_component_ciphers/variable_rotate_cipher.py",
+   "develop_pr": 743,
+   "disposition": "already-covered",
+   "replacement_contract": "The v5 VariableRotate primitive takes direction='left' or 'right' explicitly and documents the default right rotation, so the legacy sign-convention docstring fix has no counterpart.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py"
+   ],
+   "v5_destination": "src/claasp/primitives/single_component_primitives/variable_rotate.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction_test.py",
+   "develop_pr": 743,
+   "disposition": "ported",
+   "replacement_contract": "Solver-free exhaustive equality of the lowered circuit and the primitive, plus GLPK exact-degree checks against the truth-table ANF, replace the skipped Gurobi ANF test.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py",
+    "tests/integration/test_glpk_monomial_prediction.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/milp/_boolean_circuit.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction.py",
+   "develop_pr": 756,
+   "disposition": "ported",
+   "replacement_contract": "VariableShift lowers to the same conditional stages with zeros shifted in; amount bits of weight at least the width are dropped, and a non-power-of-two width reachable by the amount raises NotImplementedError, as in develop.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py",
+    "tests/integration/test_glpk_monomial_prediction.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/milp/_boolean_circuit.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/two_subset_division_property.py",
+   "develop_pr": 756,
+   "disposition": "already-covered",
+   "replacement_contract": "TwoSubsetDivisionProperty raises NotImplementedError for any component without a two-subset rule, including VariableRotate and VariableShift.",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  },
+  {
+   "path": "claasp/ciphers/single_component_ciphers/variable_shift_cipher.py",
+   "develop_pr": 756,
+   "disposition": "already-covered",
+   "replacement_contract": "The v5 VariableShift primitive takes direction='left' or 'right' explicitly, so the legacy sign-convention docstring fix has no counterpart.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py"
+   ],
+   "v5_destination": "src/claasp/primitives/single_component_primitives/variable_shift.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction_test.py",
+   "develop_pr": 756,
+   "disposition": "ported",
+   "replacement_contract": "Exhaustive circuit equality for left and right shifts, including a dropped amount bit and a non-power-of-two width, and GLPK exact degrees against the ANF.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py",
+    "tests/integration/test_glpk_monomial_prediction.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/milp/_boolean_circuit.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/milp_models/Gurobi/two_subset_division_property_test.py",
+   "develop_pr": 756,
+   "disposition": "ported",
+   "replacement_contract": "A unit test checks that the two-subset model rejects variable rotations and shifts with NotImplementedError.",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction.py",
+   "develop_pr": 787,
+   "disposition": "ported",
+   "replacement_contract": "IDEAMultiply lowers to the circuit of (lo - hi + [lo < hi]) mod 2^n on the n+1-digit operands; its additions use exact full-adder lookups whose monomial transitions are a + b + c = s + 2c', and BooleanMonomialGraphMILPModel now encodes bit-vector lookups by their exact transitions. Multi-operand products are chained; inverted operands raise NotImplementedError.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py",
+    "tests/integration/test_glpk_monomial_prediction.py",
+    "tests/unit/representations/constraints/milp/test_monomial.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/milp/_boolean_circuit.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/two_subset_division_property.py",
+   "develop_pr": 787,
+   "disposition": "already-covered",
+   "replacement_contract": "TwoSubsetDivisionProperty raises NotImplementedError for IDEAMultiply, which has no two-subset rule.",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction_test.py",
+   "develop_pr": 787,
+   "disposition": "ported",
+   "replacement_contract": "Exhaustive circuit equality for 1-, 3-bit and three-operand IDEA products, the full-adder transition table, and GLPK soundness of IDEA degree bounds.",
+   "evidence": [
+    "tests/unit/representations/constraints/milp/test__boolean_circuit.py",
+    "tests/integration/test_glpk_monomial_prediction.py",
+    "tests/unit/representations/constraints/milp/test_monomial.py"
+   ],
+   "v5_destination": "src/claasp/representations/constraints/milp/_boolean_circuit.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/milp_models/Gurobi/two_subset_division_property_test.py",
+   "develop_pr": 787,
+   "disposition": "ported",
+   "replacement_contract": "A unit test checks that the two-subset model rejects IDEA multiplication with NotImplementedError.",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  },
+  {
+   "path": "claasp/cipher_modules/division_property_hub.py",
+   "develop_pr": 748,
+   "disposition": "ported",
+   "replacement_contract": "find_relaxed_division_hub_interval and verify_relaxed_division_hub_junctions return a frozen DivisionHubInterval or None; DivisionPropertyPathSearch.find_relaxed_division_hub_interval applies them at the state width.",
+   "evidence": [
+    "tests/unit/analysis/test_division_property__hubs.py"
+   ],
+   "v5_destination": "src/claasp/analysis/division_property.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/division_property_hub_test.py",
+   "develop_pr": 748,
+   "disposition": "ported",
+   "replacement_contract": "The develop cases are kept and extended with an exhaustive comparison against all meeting masks on 3 bits.",
+   "evidence": [
+    "tests/unit/analysis/test_division_property__hubs.py"
+   ],
+   "v5_destination": "src/claasp/analysis/division_property.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/monomial_prediction.py",
+   "develop_pr": 755,
+   "disposition": "not-applicable",
+   "replacement_contract": "The develop change routes every Gurobi solve through an overridable _optimize hook for callbacks; v5 solves portable MILP models and applies the cuts in its own solve loop, so no hook is needed.",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  },
+  {
+   "path": "claasp/cipher_modules/models/milp/milp_models/Gurobi/two_subset_division_property.py",
+   "develop_pr": 755,
+   "disposition": "ported",
+   "replacement_contract": "TwoSubsetDivisionProperty(..., exact_linear_layers=True) checks each witness against the Zhang-Rijmen rule on the SpnStructure linear layers and re-solves with lazy cuts shared by layers with the same matrix, using any portable MILP solver instead of a Gurobi callback.",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py",
+    "tests/integration/test_two_subset_division_property.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  },
+  {
+   "path": "tests/unit/cipher_modules/models/milp/milp_models/Gurobi/two_subset_division_property_test.py",
+   "develop_pr": 755,
+   "disposition": "ported",
+   "replacement_contract": "The cut-versus-rank check over all 1024 steps of two 5-bit matrices, a scripted-solver test of the cut loop, the non-SPN rejection, and a GLPK toy SPN where only the exact rule proves a bit balanced (checked by cube sums).",
+   "evidence": [
+    "tests/unit/analysis/test_two_subset.py",
+    "tests/integration/test_two_subset_division_property.py"
+   ],
+   "v5_destination": "src/claasp/analysis/two_subset.py"
+  }
+ ]
+}

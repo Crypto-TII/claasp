@@ -253,6 +253,12 @@ claasp.drivers.solvers
 .. automodule:: claasp.drivers.solvers
    :no-index:
 
+claasp.drivers.solvers.errors
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.drivers.solvers.errors
+   :no-index:
+
 claasp.drivers.solvers.gurobi
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -403,6 +409,12 @@ claasp.primitives.block_ciphers.pride
 .. automodule:: claasp.primitives.block_ciphers.pride
    :no-index:
 
+claasp.primitives.block_ciphers.sand
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.primitives.block_ciphers.sand
+   :no-index:
+
 claasp.primitives.block_ciphers.simeck
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -503,6 +515,12 @@ claasp.primitives.permutations.poseidon
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: claasp.primitives.permutations.poseidon
+   :no-index:
+
+claasp.primitives.permutations.siphash
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.primitives.permutations.siphash
    :no-index:
 
 claasp.primitives.permutations.spongent_pi
@@ -745,6 +763,12 @@ claasp.representations.constraints.cp.continuous_differential
 .. automodule:: claasp.representations.constraints.cp.continuous_differential
    :no-index:
 
+claasp.representations.constraints.cp.truncated_differential_linear
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.representations.constraints.cp.truncated_differential_linear
+   :no-index:
+
 claasp.representations.constraints.milp
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -847,16 +871,16 @@ claasp.representations.constraints.sat.components.sbox
 .. automodule:: claasp.representations.constraints.sat.components.sbox
    :no-index:
 
-claasp.representations.constraints.sat.components.semi_deterministic
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: claasp.representations.constraints.sat.components.semi_deterministic
-   :no-index:
-
 claasp.representations.constraints.sat.components.truncated
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: claasp.representations.constraints.sat.components.truncated
+   :no-index:
+
+claasp.representations.constraints.sat.components.windowed_probabilistic_truncated
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: claasp.representations.constraints.sat.components.windowed_probabilistic_truncated
    :no-index:
 
 claasp.representations.constraints.sat.components.wiring

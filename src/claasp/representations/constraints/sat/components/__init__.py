@@ -28,12 +28,12 @@ from claasp.representations.constraints.sat.components.sbox import (
     SBoxXorDifferentialSATModel,
     SBoxXorLinearSATModel,
 )
-from claasp.representations.constraints.sat.components.semi_deterministic import (
-    ModularAddSemiDeterministicTruncatedSATModel,
-)
 from claasp.representations.constraints.sat.components.truncated import (
     ImpossibleBoundarySATModel,
     ProbabilisticTruncatedModularAddSATModel,
+)
+from claasp.representations.constraints.sat.components.windowed_probabilistic_truncated import (
+    ModularAddWindowedProbabilisticTruncatedSATModel,
 )
 from claasp.representations.constraints.sat.components.wiring import (
     VariableWiringFunctionalSATModel,
@@ -56,7 +56,7 @@ __all__ = [
     "ModularAddXorLinearSATModel",
     "ModularAddNativeXorSATModel",
     "ModularAddNWindowSATModel",
-    "ModularAddSemiDeterministicTruncatedSATModel",
+    "ModularAddWindowedProbabilisticTruncatedSATModel",
     "ModularMultiplyFunctionalSATModel",
     "ModularMultiplyNativeXorSATModel",
     "ModularSubtractDeterministicTruncatedSATModel",

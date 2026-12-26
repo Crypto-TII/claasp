@@ -29,12 +29,12 @@ After the boomerang/BCT audit, the total is unchanged but the distribution is
 declarations moved from `TBD` to `VERIFIED`, and the Speck composition moved
 from `N/A` to `VERIFIED`.
 
-After the differential-linear, continuous, semi-deterministic, and hybrid
+After the differential-linear, continuous, windowed probabilistic truncated, and hybrid
 audit, the total remains 129 declarations on 126 classes: 29 `VERIFIED`, 87
 `N/A`, and 13 `TBD`. Four hybrid declarations and the continuous-equation
 model moved to `VERIFIED`; ten direct connectors, wrappers, or mechanical
 lowerings moved to `N/A`. Nested provenance now keeps the unresolved local
-semi-deterministic modular-add relation visible through every wrapper.
+windowed probabilistic truncated modular-add relation visible through every wrapper.
 
 After the monomial-prediction and division-property audit, the total remains
 129 declarations on 126 classes: 31 `VERIFIED`, 85 `N/A`, and 13 `TBD`. The
@@ -65,7 +65,8 @@ audited separately below.
 | Deterministic-truncated add SAT plus CP/SMT translations, and deterministic-truncated subtract SAT | `N/A` | Recovered finite paired-carry or paired-borrow Boolean relations with exhaustive semantic parity; CP and SMT preserve those clauses literally. No published construction is needed for the direct relation. |
 | `SpeckARXWindowXorDifferentialCPModel` | `N/A` | Direct graph composition of the exact transition model with an explicit per-round window bound; it introduces no different constraint construction. |
 | Counter-based probabilistic-truncated modular add in CP and SAT, plus the Speck CP and SAT compositions | `TBD` | The legacy counter/zero-run recurrence and costs `100, 41, 19, 9, 4, 0` have no attribution or derivation in the searched legacy sources. Biryukov et al., ePrint 2021/1194, Sections 3--4 and 6, was inspected and rejected: its dependency-conditioned truncation rules do not implement CLAASP's general ternary carry-choice cost relation. |
-| Look-ahead semi-deterministic modular add SAT and the Speck SAT, MILP, and CP compositions | `TBD` | The pinned window 0--3 templates and three-bit cost code have no primary-source attribution or derivation in legacy source, documentation, bibliography, tests, or introducing history. |
+| Look-ahead windowed probabilistic truncated modular add SAT and the Speck SAT, MILP, and CP compositions | `TBD` | The pinned window 0--3 templates and three-bit cost code have no primary-source attribution or derivation in legacy source, documentation, bibliography, tests, or introducing history. |
+| `WordTruncatedXorDifferentialLinearCPModel` | `TBD` | Native MiniZinc port of the TDLT composition of Bellini--Gérault--Grados--Garai--Peyrin, *Improved Differential-Linear Cryptanalysis for ARX Ciphers using a Probabilistic Truncated Approach*, IACR ePrint 2026/3319. The carry-pair table is derived from its definition and checked against exhaustive fillings; the suffix uses the Liu--Wang--Rijmen mask recurrence. The prefix embeds the counter-based probabilistic-truncated relation above, so the composition keeps its `TBD` status. |
 
 Wallén's modular-add linear analysis (DOI
 `10.1007/978-3-540-39887-5_20`) was inspected but is not attached to the current
@@ -148,7 +149,7 @@ found public boomerang-weight formula as `2 * upper + switch + 2 * lower`;
 the solver's legacy upper-plus-lower search objective remains explicitly
 separate.
 
-## Differential-linear, continuous, semi-deterministic, and hybrid models
+## Differential-linear, continuous, windowed probabilistic truncated, and hybrid models
 
 This family audit covered legacy commit `3aacc275`, the SAT corrective and
 paired-input branches, the MiniZinc cleanup branch, all relevant recovery
@@ -163,21 +164,21 @@ not treated as evidence for a particular connector.
 | `SpeckContinuousMaskOptimizationCPModel` | `N/A` | For one fixed vector of magnitudes in `[0,1]`, every nonempty product is at most each selected factor, so the strongest product is one maximum-magnitude position. This direct argmax wrapper retains the nested VERIFIED continuous-equation declaration and is not represented as the paper's global MIQCP search. |
 | `HybridImpossibleBoundaryCPModel`, `HybridXorCPModel`, `HybridSBoxCPModel`, `PresentHybridImpossibleCPModel` | `VERIFIED` | Bellini--De Piccoli--Gérault--Huynh--Pelizzola--Visconti, *Impossible Differentials Automation: Model Generation and New Techniques*, DOI `10.1007/978-3-032-10536-3_6`, Section 4.2, “Data representation,” “Extended modeling of a bijective S-box,” “Extended modeling of the XOR,” and “Objective function.” CLAASP's unique nonlinear tags, DDT-derived undisturbed alternative, tag-through-zero XOR rule, bit contradiction, and nonzero-tag-versus-zero group contradiction implement those definitions. Multiples of ten are only collision-free concrete tag identifiers; the whole PRESENT model composes the generic construction over exact P-layer wiring. |
 | `XorDifferentialToTruncatedSATModel`, `TruncatedToXorLinearSATModel`, and deterministic-middle SAT, CP, and MILP differential-linear compositions | `N/A` | The upper connector is direct equality between an exact bit and a canonical non-unknown ternary bit. The lower connector directly forbids an active mask at an unknown middle bit. The whole models only slice, namespace, wire, and mechanically lower independently declared relations. |
-| Semi-deterministic Speck and differential-linear SAT, CP, and MILP wrappers | `N/A` | Their own constraints are direct Speck wiring, namespacing, boundary relations, or literal backend lowering. Each formula now retains the nested `TBD` declaration for the local look-ahead-window modular-add relation instead of assigning the wrapper the unresolved status. |
-| `ModularAddSemiDeterministicTruncatedSATModel` | `TBD` | The four pinned window templates and three-bit cost code remain unattributed and underived. This is the single unresolved construction shared by the direct wrappers above. |
+| Windowed probabilistic truncated Speck and differential-linear SAT, CP, and MILP wrappers | `N/A` | Their own constraints are direct Speck wiring, namespacing, boundary relations, or literal backend lowering. Each formula now retains the nested `TBD` declaration for the local look-ahead-window modular-add relation instead of assigning the wrapper the unresolved status. |
+| `ModularAddWindowedProbabilisticTruncatedSATModel` | `TBD` | The four pinned window templates and three-bit cost code remain unattributed and underived. This is the single unresolved construction shared by the direct wrappers above. |
 | `SharedDifferencePairedWordXorDifferentialSATModel`, `SharedDifferencePairedWordXorDifferentialLinearSATModel` | `TBD` | Legacy describes a high-order intent but implements two shared-input-difference trails, modular-add output mutual exclusion, and, for the linear suffix, an active-mask-to-two-zero-differences boundary. No inspected source establishes those exact exclusions or the boundary; the models are not exact four-copy evaluation. |
 
 ### Unresolved-search record
 
 The discrete audit inspected legacy branches `af85330e`, `b055080a`, and
-`34d010b7`; recovery commits for deterministic and semi-deterministic
+`34d010b7`; recovery commits for deterministic and windowed probabilistic truncated
 differential-linear assembly; and the introducing paired-input commits
 `5dd99c2f` and `5d8214f0`. Bellini et al.'s continuous paper was inspected and
 rejected for the discrete connectors and look-ahead templates: its Equations
 (3)--(5) cover real-valued continuous propagation, not those Boolean
 relations. Exact searches for the cost sequence `100, 41, 19, 9, 4, 0`, the
 legacy predicate terminology, and the shared-difference exclusions found no
-matching primary construction. The local semi-deterministic relation and two
+matching primary construction. The local windowed probabilistic truncated relation and two
 paired-input models therefore remain `TBD` with their unresolved constraint
 semantics stated explicitly.
 
@@ -237,7 +238,7 @@ representation package is an algebraic-system API outside the four-backend
 constraint model.
 
 The 11 remaining `TBD` declarations are deliberate research records: four
-signed-LAT inequality strategies, the local semi-deterministic modular-add
+signed-LAT inequality strategies, the local windowed probabilistic truncated modular-add
 relation, the SAT and CP counter-based probabilistic-truncated relation and
 their two Speck compositions, and two shared-difference paired-input SAT
 models. Their searched sources and unresolved correspondence are recorded in

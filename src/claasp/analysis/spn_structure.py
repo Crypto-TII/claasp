@@ -2,6 +2,9 @@
 
 Chi recognition follows develop PR #726. Linear maps are composed over GF(2),
 without evaluating the primitive or probing key-dependent round functions.
+Affine parts, ``s_{r+1} = L_r S(s_r) + M_r k + c_r``, also compose the key
+schedule and therefore need one made of affine operations only (develop
+PR #745).
 """
 
 from dataclasses import dataclass
@@ -62,6 +65,30 @@ class SubstitutionLayer:
     input_bits: tuple[tuple[str, int], ...]
     output_bits: tuple[tuple[str, int], ...]
     sboxes: tuple[SubstitutionBox, ...]
+
+
+@dataclass(frozen=True)
+class AffinePart:
+    """GF(2) affine map following one substitution layer, key schedule included.
+
+    The input of the next substitution layer, or the primitive output after the
+    last one, is ``linear * y + key * k + constant`` where ``y`` is the output
+    of the current layer and ``k`` the concatenated key and tweak inputs in
+    declaration order, each most significant bit first. ``linear`` and ``key``
+    are immutable row-major 0/1 matrices with one row per target bit;
+    ``constant`` has one bit per target bit. ``linear`` equals the matching
+    entry of :attr:`SpnStructure.linear_layers`.
+
+    EXAMPLES::
+
+        >>> part = AffinePart(((1, 0), (0, 1)), ((1,), (0,)), (0, 1))
+        >>> part.key[0], part.constant
+        ((1,), (0, 1))
+    """
+
+    linear: tuple[tuple[int, ...], ...]
+    key: tuple[tuple[int, ...], ...]
+    constant: tuple[int, ...]
 
 
 def _sbox(positions, table, inputs, outputs):
@@ -243,11 +270,51 @@ def _explicit_layer(graph, number, components, dependencies):
     return SubstitutionLayer(number, "sbox", tuple(inputs), tuple(outputs), tuple(boxes))
 
 
+_AFFINE_TYPES = (
+    Constant,
+    Identity,
+    BitwiseNot,
+    Xor,
+    Add,
+    Rotate,
+    Shift,
+    Permutation,
+    LinearMap,
+    BinaryAffineMap,
+)
+
+
+def _is_gf2_affine(component):
+    """Whether ``component`` is affine over GF(2) on its binary encoding."""
+    if isinstance(component, (LinearMap, Add)) and not isinstance(
+        component.output_type.unit_type, (Bit, BinaryExtensionField)
+    ):
+        return False
+    return isinstance(component, _AFFINE_TYPES)
+
+
 def _bit_size(array_type):
     size = array_type.encoded_bit_size
     if size is None:
         raise ValueError("SPN extraction requires finite binary encodings")
     return size
+
+
+def _component_dependency(component, operands, size):
+    """Return which output bits of ``component`` depend on the state."""
+    if isinstance(component, SBox):
+        width = component.output_type.unit_type.encoded_bit_size
+        assert width is not None
+        flags = tuple(
+            int(any(operands[0][start : start + width])) for start in range(0, size, width)
+        )
+        return tuple(flag for flag in flags for _ in range(width))
+    is_field_linear = isinstance(component, LinearMap) and not isinstance(
+        component.output_type.unit_type, (Bit, BinaryExtensionField)
+    )
+    if isinstance(component, _AFFINE_TYPES) and not is_field_linear:
+        return _affine(component, operands, combine=or_)
+    return (int(any(bit for operand in operands for bit in operand)),) * size
 
 
 def _data_path(graph, state):
@@ -256,38 +323,12 @@ def _data_path(graph, state):
         for name, array in graph.input_arrays.items()
     }
     selected = set()
-    affine = (
-        Constant,
-        Identity,
-        BitwiseNot,
-        Xor,
-        Add,
-        Rotate,
-        Shift,
-        Permutation,
-        LinearMap,
-        BinaryAffineMap,
-    )
     for component in graph.components:
         operands = tuple(
             tuple(dependencies[name][bit] for name, bit in operand)
             for operand in _operands(graph, component)
         )
-        size = _bit_size(component.output_type)
-        if isinstance(component, SBox):
-            width = component.output_type.unit_type.encoded_bit_size
-            assert width is not None
-            flags = tuple(
-                int(any(operands[0][start : start + width])) for start in range(0, size, width)
-            )
-            output = tuple(flag for flag in flags for _ in range(width))
-        elif isinstance(component, affine) and not (
-            isinstance(component, LinearMap)
-            and not isinstance(component.output_type.unit_type, (Bit, BinaryExtensionField))
-        ):
-            output = _affine(component, operands, combine=or_)
-        else:
-            output = (int(any(bit for operand in operands for bit in operand)),) * size
+        output = _component_dependency(component, operands, _bit_size(component.output_type))
         dependencies[component.component_id] = output
         if any(output):
             selected.add(component.component_id)
@@ -548,3 +589,143 @@ class SpnStructure:
             )
             for target in targets
         )
+
+    @cached_property
+    def affine_parts(self) -> tuple[AffinePart, ...]:
+        """Return the affine map after each layer, round keys and constants included.
+
+        ``affine_parts[r]`` gives the input of ``substitution_layers[r + 1]``,
+        or the primitive output after the last layer, as
+        ``L_r S(s_r) + M_r k + c_r``. ``L_r`` is ``linear_layers[r]``; ``M_r``
+        has one column per key and tweak bit, in input declaration order and
+        most significant bit first; ``c_r`` collects constants and bitwise
+        complements. The key schedule is composed too.
+
+        Raises:
+            ValueError: if a target bit depends on an operation that is not
+                affine over GF(2) outside the substitution layers, such as the
+                S-boxes in the key schedules of AES and PRESENT.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Midori
+            >>> parts = SpnStructure(Midori(number_of_rounds=2)).affine_parts
+            >>> len(parts), len(parts[0].key[0]), parts[0].linear == SpnStructure(
+            ...     Midori(number_of_rounds=2)
+            ... ).linear_layers[0]
+            (2, 128, True)
+            >>> from claasp.primitives import Present
+            >>> SpnStructure(Present(number_of_rounds=2)).affine_parts
+            Traceback (most recent call last):
+            ...
+            ValueError: key_sbox_1: BitVectorSBox is not affine over GF(2); affine parts need an affine key schedule
+        """
+        graph = self._graph
+        layers = self.substitution_layers
+        n = self.state_size
+        positions = {bit: index for layer in layers for index, bit in enumerate(layer.output_bits)}
+        composition = _AffineComposition(graph, positions, self.state_input, n)
+        assert graph.output is not None
+        targets = [layer.input_bits for layer in layers[1:]] + [
+            graph.selection_bit_sources(graph.output)
+        ]
+        return tuple(composition.part(target) for target in targets)
+
+
+class _AffineComposition:
+    """Affine forms of every graph bit over the layer outputs, the key bits and a constant.
+
+    A form is a bitset: bits ``0..n-1`` are the positions of the current
+    layer output, the next ones the key and tweak bits, and the last one the
+    constant term. ``taints[name][bit]`` has bit ``i`` set when the value
+    depends on ``blockers[i]``, an operation that is not affine.
+    """
+
+    def __init__(self, graph, positions, state_input, n):
+        self.graph = graph
+        self.n = n
+        self.forms: dict[str, tuple[int, ...]] = {state_input: (0,) * n}
+        offset = n
+        for key_name, array in graph.input_arrays.items():
+            if key_name != state_input:
+                size = _bit_size(array.array_type)
+                self.forms[key_name] = tuple(1 << (offset + bit) for bit in range(size))
+                offset += size
+        self.offset = offset
+        self.constant_bit = 1 << offset
+        self.taints = {source: (0,) * len(value) for source, value in self.forms.items()}
+        self.blockers: list[str] = []
+        output_ids = {name for name, _ in positions}
+        for component in graph.components:
+            if component.component_id in output_ids:
+                self._layer_output(component, positions)
+            elif _is_gf2_affine(component):
+                self._affine_component(component)
+            else:
+                self._block(component.component_id, _bit_size(component.output_type))
+
+    def _block(self, name, size):
+        self.forms[name] = (0,) * size
+        self.taints[name] = (1 << len(self.blockers),) * size
+        self.blockers.append(name)
+
+    def _layer_output(self, component, positions):
+        name = component.component_id
+        size = _bit_size(component.output_type)
+        self.forms[name] = tuple(
+            1 << positions[name, bit] if (name, bit) in positions else 0 for bit in range(size)
+        )
+        uncovered = tuple(int((name, bit) not in positions) for bit in range(size))
+        self.taints[name] = tuple(flag << len(self.blockers) for flag in uncovered)
+        if any(uncovered):
+            self.blockers.append(name)
+
+    def _affine_component(self, component):
+        operands = _operands(self.graph, component)
+
+        def values(table):
+            return tuple(
+                tuple(table[source][bit] for source, bit in operand) for operand in operands
+            )
+
+        name = component.component_id
+        self.forms[name] = _affine_with_constant(component, values(self.forms), self.constant_bit)
+        self.taints[name] = _affine(component, values(self.taints), combine=or_)
+
+    def part(self, target):
+        taint = reduce(or_, (self.taints[name][bit] for name, bit in target), 0)
+        if taint:
+            blocker = self.graph.component(self.blockers[(taint & -taint).bit_length() - 1])
+            raise ValueError(
+                f"{blocker.component_id}: {type(blocker).__name__} is not affine over GF(2); "
+                "affine parts need an affine key schedule"
+            )
+        values = [self.forms[name][bit] for name, bit in target]
+        return AffinePart(
+            tuple(tuple((value >> index) & 1 for index in range(self.n)) for value in values),
+            tuple(
+                tuple((value >> index) & 1 for index in range(self.n, self.offset))
+                for value in values
+            ),
+            tuple(int(bool(value & self.constant_bit)) for value in values),
+        )
+
+
+def _unit_bits(value, width):
+    return tuple((value >> (width - 1 - bit)) & 1 for bit in range(width))
+
+
+def _affine_with_constant(component, operands, constant_bit):
+    """Compose affine forms whose ``constant_bit`` holds the constant term."""
+    width = component.output_type.unit_type.encoded_bit_size
+    if isinstance(component, Constant):
+        return tuple(
+            constant_bit * bit for value in component.values for bit in _unit_bits(value, width)
+        )
+    result = _affine(component, operands)
+    if isinstance(component, BitwiseNot):
+        return tuple(value ^ constant_bit for value in result)
+    if isinstance(component, BinaryAffineMap):
+        offset = _unit_bits(component.offset, width)
+        return tuple(value ^ constant_bit * offset[i % width] for i, value in enumerate(result))
+    return result

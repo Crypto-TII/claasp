@@ -111,6 +111,25 @@ change removes an existing diagnostic, regenerate it with
 diff. Do not add a new diagnostic or an inline suppression in place of fixing
 a regression.
 
+Static analysis on pull requests
+--------------------------------
+
+Pull requests into ``claasp-v5`` are analysed by SonarCloud. The Python 3.11
+dependency-free test job records line coverage of ``src/claasp``, and the
+``SonarCloud analysis`` job uploads it with the sources configured in
+``sonar-project.properties``. Tests marked ``performance`` are left out of that
+instrumented run, because tracing distorts their wall-clock budgets; the
+Python 3.12 and 3.13 jobs still run them. The quality gate reports new issues,
+coverage on new code and duplicated lines as a pull-request comment and check.
+Pull requests from forks receive no SonarCloud token and are not analysed.
+Reproduce the coverage report locally with:
+
+.. code-block:: console
+
+   python -m pip install pytest-cov==7.1.0
+   PYTHONPATH=src python -m pytest -m "not external and not extended and not performance" \
+       --cov --cov-report=xml:coverage.xml
+
 Change checklist
 ----------------
 
@@ -123,6 +142,44 @@ Before opening a pull request:
 #. Run formatting, linting, and type checking.
 #. Keep generated files synchronized with their owning tool and review their
    diffs rather than editing generated output by hand.
+
+Validating against published results
+------------------------------------
+
+``tests/fixtures/analysis/published_trail_weights.json`` records published
+weights of the best single-key XOR differential and XOR linear
+characteristics, each with the paper and table it comes from. Every solver
+backend is checked against these same tables, so add a new published bound
+there rather than in a backend's test file.
+
+Each entry of ``bounds`` names a class exported by ``claasp.primitives``, the
+constructor ``parameters`` of the published variant, the trail ``kind``
+(``xor_differential`` or ``xor_linear``), and ``weights``, where
+``weights[i]`` is the best weight over ``i + 1`` rounds: :math:`-\log_2` of
+the probability, or of the absolute correlation. ``sources`` refers to keys
+of ``references``, which hold the citations. Load it with the standard
+library:
+
+.. doctest::
+
+   >>> import json
+   >>> from pathlib import Path
+   >>> published = json.loads(
+   ...     Path("../tests/fixtures/analysis/published_trail_weights.json").read_text()
+   ... )
+   >>> speck32 = next(
+   ...     bound for bound in published["bounds"]
+   ...     if bound["primitive"] == "Speck" and bound["kind"] == "xor_linear"
+   ...     and bound["parameters"]["block_bit_size"] == 32
+   ... )
+   >>> speck32["weights"][:4]
+   [0, 0, 1, 3]
+
+``tests/integration/test_published_trail_weights.py`` checks the MILP (GLPK)
+and CP (MiniZinc) backends, and the dependency-free searches, against the
+tables. Run only instances a backend proves within seconds; mark a heavier
+check ``extended`` and keep solver-dependent checks ``external``. CI selects
+the solver backends of each job with ``CLAASP_PUBLISHED_BACKENDS``.
 
 Testing Singular export
 -----------------------
