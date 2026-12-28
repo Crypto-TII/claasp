@@ -1718,9 +1718,16 @@ class Analysis:
         *,
         input_pattern=None,
         output_pattern=None,
+        active_input="plaintext",
+        zero_difference_inputs=None,
+        backend="sat",
         solver=None,
     ):
-        """Find a supported impossible XOR-differential middle boundary."""
+        """Find a deterministic-truncated contradiction at a fixed round split.
+
+        ``backend`` selects ``'sat'`` (default), ``'milp'`` or ``'cp'``; see
+        ``claasp.analysis.advanced_trails.find_impossible_xor_differential``.
+        """
 
         from claasp.analysis.advanced_trails import find_impossible_xor_differential
 
@@ -1729,6 +1736,9 @@ class Analysis:
             middle_round,
             input_pattern=input_pattern,
             output_pattern=output_pattern,
+            active_input=active_input,
+            zero_difference_inputs=zero_difference_inputs,
+            backend=backend,
             solver=solver,
         )
 

@@ -1,6 +1,8 @@
 """Public workflows for migrated truncated, impossible, and boomerang models."""
 
 from dataclasses import dataclass
+from enum import Enum
+from typing import Any
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
@@ -179,52 +181,119 @@ def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
     return CPCharacteristicResult(trail, solved.runtime_seconds, solved.solver, cp_model.provenance)
 
 
+_IMPOSSIBLE_BACKENDS = ("sat", "milp", "cp")
+
+
 def find_impossible_xor_differential(
     primitive,
     middle_round,
     *,
     input_pattern=None,
     output_pattern=None,
+    active_input="plaintext",
+    zero_difference_inputs=None,
+    backend="sat",
     solver=None,
 ):
-    """Find or prove a migrated deterministic-truncated middle contradiction.
+    """Find a deterministic-truncated contradiction at a fixed round split.
+
+    The bitwise model propagates truncated differences forward from
+    ``active_input`` up to ``middle_round`` and backward from the output, and
+    asks for a bit that is known with opposite values on the two sides. Every
+    other input keeps a zero difference unless ``zero_difference_inputs`` names
+    them. ``input_pattern`` and ``output_pattern`` optionally fix the external
+    truncated differences; otherwise both are free and nonzero.
+
+    ``backend`` selects ``'sat'`` (default, Kissat), ``'milp'`` (GLPK) or
+    ``'cp'`` (MiniZinc). All three solve the same generic formulation; an
+    explicit ``solver`` replaces the backend's default solver. SAT is by far
+    the fastest: it settles the 11-round Simon32/64 fixture below in under a
+    second, where GLPK and Gecode do not finish within minutes. The decoded
+    boundary is rechecked before it is returned, and a proved absence of a
+    contradiction raises ``RuntimeError``. Requires the chosen solver; the
+    integration job executes the example.
 
     EXAMPLES::
 
-        >>> callable(find_impossible_xor_differential)
-        True
+        >>> from claasp.primitives import Simon
+        >>> result = find_impossible_xor_differential(  # doctest: +SKIP
+        ...     Simon(number_of_rounds=11), 6,
+        ...     input_pattern="0" * 31 + "1",
+        ...     output_pattern="000000?0?00000000000000000000000",
+        ... )
+        >>> result.characteristic.contradictory_positions  # doctest: +SKIP
+        (23,)
+        >>> find_impossible_xor_differential(Simon(number_of_rounds=2), 1, backend="smt")
+        Traceback (most recent call last):
+        ...
+        ValueError: unsupported impossible-differential backend 'smt'; choose one of 'sat', 'milp', 'cp'
     """
 
-    from claasp.representations.constraints.cp import (
-        SimonImpossibleCPModel,
-        SpeckImpossibleCPModel,
-    )
+    from claasp.analysis._impossible_capabilities import _require_impossible_capability
+    from claasp.drivers.solvers import KissatSolver, MILPStatus, SatStatus
 
-    if primitive.family_name == "speck":
-        if input_pattern is not None or output_pattern is not None:
-            raise ValueError("the Speck automatic search chooses both external patterns")
-        model = SpeckImpossibleCPModel(primitive, middle_round)
-    elif primitive.family_name == "simon":
-        if input_pattern is None or output_pattern is None:
-            raise ValueError("Simon impossible search requires input_pattern and output_pattern")
-        model = SimonImpossibleCPModel(
-            primitive, _pattern(input_pattern), _pattern(output_pattern), middle_round
+    if backend not in _IMPOSSIBLE_BACKENDS:
+        supported = ", ".join(repr(item) for item in _IMPOSSIBLE_BACKENDS)
+        raise ValueError(
+            f"unsupported impossible-differential backend {backend!r}; choose one of {supported}"
         )
+    if active_input not in primitive.graph.input_arrays:
+        raise ValueError("active_input must name a primitive input")
+    _require_impossible_capability(primitive, "bitwise")
+    options = {
+        "active_input": active_input,
+        "zero_difference_inputs": (
+            tuple(name for name in primitive.graph.input_arrays if name != active_input)
+            if zero_difference_inputs is None
+            else tuple(zero_difference_inputs)
+        ),
+        "input_pattern": None if input_pattern is None else _pattern(input_pattern),
+        "output_pattern": None if output_pattern is None else _pattern(output_pattern),
+    }
+    # The three generic models share the constructor and decode_trail().
+    model: Any
+    formulation: Any
+    found: tuple[Enum, ...]
+    if backend == "sat":
+        from claasp.representations.constraints.sat import WordImpossibleSATModel
+
+        model = WordImpossibleSATModel(primitive, middle_round, **options)
+        formulation = model.cnf_formula()
+        selected = KissatSolver() if solver is None else solver
+        found = (SatStatus.SATISFIABLE,)
+    elif backend == "milp":
+        from claasp.drivers.solvers import GLPKSolver
+        from claasp.representations.constraints.milp import WordImpossibleMILPModel
+
+        model = WordImpossibleMILPModel(primitive, middle_round, **options)
+        formulation = model.milp_model()
+        selected = GLPKSolver() if solver is None else solver
+        found = (MILPStatus.OPTIMAL, MILPStatus.FEASIBLE)
     else:
-        raise NotImplementedError(
-            f"primitive {primitive.family_name!r}, analysis 'impossible_xor_differential', "
-            "backend 'cp': first unsupported component/unit_type has no inverse "
-            "deterministic-truncated rule"
+        from claasp.representations.constraints.cp import WordImpossibleCPModel
+
+        model = WordImpossibleCPModel(primitive, middle_round, **options)
+        formulation = model.cp_model()
+        selected = _solver(solver)
+        found = (CPStatus.SATISFIED,)
+    if not hasattr(selected, "solve"):
+        raise TypeError("solver must provide solve(model)")
+    solved = selected.solve(formulation)
+    if solved.status not in found or solved.assignment is None:
+        raise RuntimeError(
+            f"impossible-differential {backend.upper()} search returned {solved.status.value}"
         )
-    cp_model = model.cp_model()
-    solved = _solver(solver).solve(cp_model)
-    if solved.status is not CPStatus.SATISFIED or solved.assignment is None:
-        raise RuntimeError(f"impossible-differential CP search returned {solved.status.value}")
-    boundary = model.decode_boundary(solved.assignment)
+    boundary = model.decode_trail(solved.assignment).boundary
     if not isinstance(boundary, ImpossiblePropagationBoundary) or not boundary.is_impossible:
         raise ValueError("decoded middle boundary is not independently contradictory")
     return CPCharacteristicResult(
-        boundary, solved.runtime_seconds, solved.solver, cp_model.provenance
+        boundary,
+        solved.runtime_seconds,
+        getattr(solved, "solver", type(selected).__name__),
+        (
+            f"generic bitwise impossible-differential model, backend {backend!r}",
+            f"{len(primitive.graph.rounds)} rounds, split after round {middle_round}",
+        ),
     )
 
 

@@ -7,7 +7,7 @@ from claasp import Primitive, UnitArrayType
 from claasp.analysis import AnalysisProblem, FixedValue
 from claasp.components import ModularAdd
 from claasp.drivers.solvers import CPStatus, MiniZincSolver
-from claasp.primitives import AES, BitVectorSBox, Present, Simon, Speck, ToyAES, ToySpeck
+from claasp.primitives import AES, BitVectorSBox, Present, Speck, ToyAES, ToySpeck
 from claasp.primitives.block_ciphers.present import PRESENT_SBOX
 from claasp.representations.constraints.cp import (
     HybridImpossibleBoundaryCPModel,
@@ -28,12 +28,10 @@ from claasp.representations.constraints.cp import (
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxDifferenceCPModel,
-    SimonImpossibleCPModel,
     SpeckARXWindowXorDifferentialCPModel,
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
-    SpeckImpossibleCPModel,
     SpeckProbabilisticTruncatedCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
@@ -909,20 +907,6 @@ def test_minizinc_rejects_a_compatible_middle_boundary():
     assert solved.status is CPStatus.UNSATISFIABLE
 
 
-def test_minizinc_preserves_legacy_speck_seven_round_impossible_unsat():
-    model = SpeckImpossibleCPModel(Speck(number_of_rounds=7), middle_round=3)
-
-    solved = MiniZincSolver(solver=_test_solver(require_chuffed=True), timeout_seconds=30).solve(
-        model.cp_model()
-    )
-
-    assert solved.status is CPStatus.UNSATISFIABLE
-    assert model.cp_model().provenance == (
-        "legacy MznImpossibleXorDifferentialModel Speck32/64 fixture",
-        "7 rounds, split after round 3, zero key difference",
-    )
-
-
 def test_minizinc_solves_generic_word_impossible_split():
     model = WordImpossibleCPModel(
         Speck(number_of_rounds=3),
@@ -958,34 +942,16 @@ def test_minizinc_solves_complete_wordwise_impossible_graphs():
     ) in model._sat_model._INCOMPATIBLE
 
 
-def test_minizinc_preserves_legacy_simon_eleven_round_impossible_fixture():
-    model = SimonImpossibleCPModel(
-        Simon(number_of_rounds=11),
-        TruncatedXorDifference.parse("00000000000000000000000000000001"),
-        TruncatedXorDifference.parse("000000?0?00000000000000000000000"),
-        middle_round=6,
-    )
-
-    solved = MiniZincSolver(solver=_test_solver()).solve(model.cp_model())
-    boundary = model.decode_boundary(solved.assignment)
-
-    assert solved.status is CPStatus.SATISFIED
-    assert str(boundary.forward).replace("?", "2") == "22222222222222220222222122222202"
-    assert str(boundary.backward).replace("?", "2") == "22222222002222202222222022222222"
-    assert boundary.contradictory_positions == (23,)
-
-
-def test_public_api_preserves_simon_impossible_search_fixture():
-    primitive = Simon(number_of_rounds=11)
-    result = primitive.analysis.find_impossible_xor_differential(
-        6,
-        input_pattern="00000000000000000000000000000001",
-        output_pattern="000000?0?00000000000000000000000",
-        solver=MiniZincSolver(solver=_test_solver(), timeout_seconds=30),
+def test_public_api_finds_generic_impossible_split_with_cp_backend():
+    result = Speck(number_of_rounds=3).analysis.find_impossible_xor_differential(
+        1,
+        backend="cp",
+        solver=MiniZincSolver(solver=_test_solver(), timeout_seconds=60),
     )
 
     assert result.independently_valid
-    assert result.characteristic.contradictory_positions == (23,)
+    assert result.characteristic.is_impossible
+    assert result.provenance[0].endswith("backend 'cp'")
 
 
 def test_public_api_preserves_probabilistic_truncated_speck_fixture():

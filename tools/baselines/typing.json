@@ -15,15 +15,15 @@
     "return-value": 1,
     "type-var": 2,
     "union-attr": 61,
-    "var-annotated": 108
+    "var-annotated": 107
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 605,
+    "src/claasp": 604,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 763,
+  "diagnostic_count": 762,
   "diagnostics": [
     {
       "code": "operator",
@@ -2877,140 +2877,133 @@
     {
       "code": "assignment",
       "column": 25,
-      "line": 157,
+      "line": 155,
       "message": "Incompatible types in assignment (expression has type \"tuple[tuple[Any, tuple[Any, ...], tuple[str, ...]], ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "assignment",
       "column": 29,
-      "line": 158,
+      "line": 156,
       "message": "Incompatible types in assignment (expression has type \"tuple[str, ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "assignment",
       "column": 35,
-      "line": 159,
+      "line": 157,
       "message": "Incompatible types in assignment (expression has type \"tuple[str, ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "assignment",
       "column": 27,
-      "line": 590,
+      "line": 588,
       "message": "Incompatible types in assignment (expression has type \"tuple[str, ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "assignment",
       "column": 25,
-      "line": 595,
+      "line": 593,
       "message": "Incompatible types in assignment (expression has type \"tuple[tuple[Any, tuple[str, ...], tuple[str, ...]], ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "assignment",
       "column": 29,
-      "line": 596,
+      "line": 594,
       "message": "Incompatible types in assignment (expression has type \"tuple[str, ...]\", variable has type \"tuple[()]\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "arg-type",
       "column": 36,
-      "line": 786,
+      "line": 784,
       "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "operator",
       "column": 16,
-      "line": 796,
+      "line": 794,
       "message": "Unsupported operand types for > (\"float\" and \"None\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "var-annotated",
       "column": 9,
-      "line": 941,
+      "line": 939,
       "message": "Need type annotation for \"constraints\" (hint: \"constraints: list[<type>] = ...\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "misc",
       "column": 20,
-      "line": 1094,
+      "line": 1092,
       "message": "Enum index should be a string (actual index type \"Any | str | None\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "var-annotated",
       "column": 9,
-      "line": 1147,
+      "line": 1145,
       "message": "Need type annotation for \"declarations\" (hint: \"declarations: list[<type>] = ...\")",
-      "path": "src/claasp/representations/constraints/cp/trails.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 23,
-      "line": 1817,
-      "message": "Need type annotation for \"constraints\" (hint: \"constraints: list[<type>] = ...\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 53,
-      "line": 1918,
+      "line": 1670,
       "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 16,
-      "line": 2290,
+      "line": 2042,
       "message": "\"object\" has no attribute \"total_weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 41,
-      "line": 2296,
+      "line": 2048,
       "message": "\"object\" has no attribute \"weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "misc",
       "column": 40,
-      "line": 2456,
+      "line": 2208,
       "message": "Tuple index out of range",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 25,
-      "line": 2468,
+      "line": 2220,
       "message": "Item \"None\" of \"Any | None\" has no attribute \"variables\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 25,
-      "line": 2473,
+      "line": 2225,
       "message": "Item \"None\" of \"Any | None\" has no attribute \"variables\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 16,
-      "line": 2706,
+      "line": 2458,
       "message": "\"object\" has no attribute \"total_weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 41,
-      "line": 2712,
+      "line": 2464,
       "message": "\"object\" has no attribute \"weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
@@ -4291,7 +4284,7 @@
     {
       "code": "dict-item",
       "column": 10,
-      "line": 489,
+      "line": 487,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection\"",
       "path": "tests/integration/test_minizinc_integration.py"
     },

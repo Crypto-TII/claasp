@@ -33,11 +33,25 @@ def test_public_advanced_search_error_names_actual_primitive_and_capability():
         match="present.*deterministic_truncated_xor.*three-valued",
     ):
         primitive.analysis.propagate_truncated_xor_difference("0" * 64)
-    with pytest.raises(
-        NotImplementedError,
-        match="present.*impossible_xor_differential.*inverse",
-    ):
-        primitive.analysis.find_impossible_xor_differential(1)
+
+
+class _UnsatisfiableSATSolver:
+    def solve(self, formula):
+        from claasp.drivers.solvers import SatResult, SatStatus
+
+        return SatResult(SatStatus.UNSATISFIABLE, None, 0.0, "", "")
+
+
+def test_impossible_search_validates_backend_and_reports_proved_absence():
+    analysis = Speck(number_of_rounds=2).analysis
+    with pytest.raises(ValueError, match="backend 'smt'; choose one of 'sat', 'milp', 'cp'"):
+        analysis.find_impossible_xor_differential(1, backend="smt")
+    with pytest.raises(ValueError, match="active_input"):
+        analysis.find_impossible_xor_differential(1, active_input="nonce")
+    with pytest.raises(TypeError, match="solve"):
+        analysis.find_impossible_xor_differential(1, solver=object())
+    with pytest.raises(RuntimeError, match="SAT search returned unsatisfiable"):
+        analysis.find_impossible_xor_differential(1, solver=_UnsatisfiableSATSolver())
 
 
 class _UnsatisfiedSolver:
