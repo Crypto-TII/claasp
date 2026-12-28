@@ -81,3 +81,23 @@ registry, and a binding with ``component_id=...`` overrides a global binding
 only for that graph component. This is the first concrete researcher API for
 plugging a new component model into a full propagation problem without
 editing a solver representation.
+
+The generic XOR-differential and XOR-linear Word models of every backend take
+the same registry through their ``registry`` argument. They read the
+transitions of each S-box component from it, encode that support and those
+weights exactly, and recheck decoded characteristics with the same provider:
+
+.. doctest::
+
+   >>> from claasp.representations.constraints.smt import WordXorDifferentialSMTModel
+   >>> model = WordXorDifferentialSMTModel(
+   ...     Present(number_of_rounds=2), maximum_weight=4, registry=problem.registry,
+   ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+   ... )
+   >>> model.smt_formula().assertion_count > 0
+   True
+
+An S-box without a matching binding keeps its lookup-table semantics. Other
+components keep their native exact encodings; a registry that overrides one
+of them, such as a modular addition, is refused instead of being ignored.
+Overridden transitions must have integer weights.

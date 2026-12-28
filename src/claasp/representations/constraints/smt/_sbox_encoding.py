@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
 from math import gcd
+from types import SimpleNamespace
 
+from claasp.semantics import XOR_DIFFERENTIAL, XOR_LINEAR
 from claasp.semantics.cryptanalysis import SBoxTransitionSemantics, TrailKind
 
 
@@ -81,15 +83,23 @@ def _add_sbox_relation(
     add,
     probability_factors=None,
     lookup_tables=None,
+    weighted=None,
 ):
     """Add support and an exact unary weight or dyadic numerator relation.
 
     When ``lookup_tables`` is a list, an integer-weight relation is also
     appended to it as a ``_LookupTable``; the clauses are added either way.
+    ``weighted`` replaces the transitions derived from ``table`` with explicit
+    ``(input, output, weight)`` triples, such as those of a semantic override;
+    their support is then encoded pair by pair.
     """
 
+    if weighted is not None:
+        semantics = SimpleNamespace(width=len(input_names), output_width=len(output_names))
+        assignments = tuple(weighted)
     try:
-        semantics, assignments = _weighted_transitions(tuple(table), kind, len(output_names))
+        if weighted is None:
+            semantics, assignments = _weighted_transitions(tuple(table), kind, len(output_names))
     except _NonIntegralTransitionWeightError:
         if probability_factors is None:
             raise
@@ -142,7 +152,7 @@ def _add_sbox_relation(
         semantics,
         assignments,
         table,
-        kind,
+        kind if weighted is None else None,
         input_names,
         output_names,
         prefix,
@@ -209,6 +219,9 @@ def _add_lookup_support(
             tuple(table), input_names, output_names, prefix, allocate, indices, add
         )
     else:
+        # Explicit support: forbid every pair outside the relation. ``kind`` is
+        # None for override transitions, whose label names no table property.
+        label = "lookup_support" if kind is None else f"{kind.value}_lookup_support"
         supported = {(source, target) for source, target, _ in assignments}
         for source in range(1 << semantics.width):
             for target in range(1 << semantics.output_width):
@@ -223,9 +236,9 @@ def _add_lookup_support(
                 add(
                     tuple(
                         -indices[name] if value else indices[name]
-                        for name, value in zip(input_names + output_names, encoded)
+                        for name, value in zip(tuple(input_names) + tuple(output_names), encoded)
                     ),
-                    f"{kind.value}_lookup_support",
+                    label,
                 )
 
 
@@ -370,3 +383,93 @@ def _encode_partial_predicate(
     else:
         add((-indices[result_name], indices[predicate]), "lookup_weight_predicate")
         add((indices[result_name], -indices[predicate]), "lookup_weight_predicate")
+
+
+class _ProviderSemantics:
+    """Expose an override provider through the lookup-table checking interface."""
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    def xor_differential(self, source, target):
+        return self.provider.transition((source,), target)
+
+    def xor_linear(self, source, target):
+        return self.provider.transition((source,), target)
+
+
+def _override_provider(registry, component, kind):
+    """Return the registry's provider for a lookup component, or None without a binding."""
+
+    if registry is None:
+        return None
+    semantics = XOR_DIFFERENTIAL if kind is TrailKind.XOR_DIFFERENTIAL else XOR_LINEAR
+    try:
+        return registry.provider(component, semantics)
+    except NotImplementedError:
+        return None
+
+
+def _lookup_semantics(registry, component, kind, output_width):
+    """Return the transition semantics that rechecks one lookup component."""
+
+    provider = _override_provider(registry, component, kind)
+    if provider is None:
+        return SBoxTransitionSemantics(component.table, output_width)
+    return _ProviderSemantics(provider)
+
+
+def _override_transitions(registry, component, kind, input_width, output_width):
+    """Enumerate an override's possible transitions with integer weights, or None."""
+
+    provider = _override_provider(registry, component, kind)
+    if provider is None:
+        return None
+    weighted = []
+    for source in range(1 << input_width):
+        for target in range(1 << output_width):
+            transition = provider.transition((source,), target)
+            if not transition.is_possible:
+                continue
+            weight = transition.weight
+            if weight != int(weight):
+                raise NotImplementedError(
+                    f"override for {component.component_id!r} has a non-integral weight {weight}"
+                )
+            weighted.append((source, target, int(weight)))
+    if not weighted:
+        raise ValueError(f"override for {component.component_id!r} allows no transition")
+    return tuple(weighted)
+
+
+def _require_lookup_overrides_only(primitive, registry, kind):
+    """Reject registry overrides the generic models would silently ignore.
+
+    The generic models take only lookup-table (S-box) semantics from a
+    registry; every other component keeps its native exact encoding. A binding
+    that would replace the provider of such a component is therefore refused.
+    """
+
+    if registry is None:
+        return
+    from claasp.components import BitVectorSBox, SBox
+    from claasp.semantics.cryptanalysis import default_component_semantics
+
+    semantics = XOR_DIFFERENTIAL if kind is TrailKind.XOR_DIFFERENTIAL else XOR_LINEAR
+    defaults = default_component_semantics()
+    for component in primitive.graph.components:
+        if isinstance(component, (BitVectorSBox, SBox)):
+            continue
+        try:
+            provider = registry.provider(component, semantics)
+        except NotImplementedError:
+            continue
+        try:
+            default = defaults.provider(component, semantics)
+        except NotImplementedError:
+            default = None
+        if type(provider) is not type(default):
+            raise NotImplementedError(
+                f"generic models take only S-box semantics from a registry; "
+                f"{component.component_id!r} ({type(component).__name__}) is overridden"
+            )

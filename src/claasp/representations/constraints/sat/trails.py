@@ -3032,6 +3032,7 @@ class WordXorDifferentialSATModel:
         fixed_input_differences=None,
         output_difference=None,
         n_window=None,
+        registry=None,
     ) -> None:
         if n_window is not None and not isinstance(n_window, NWindowSATStrategy):
             raise TypeError("n_window must be an NWindowSATStrategy")
@@ -3043,6 +3044,7 @@ class WordXorDifferentialSATModel:
             nonzero_input=nonzero_input,
             fixed_input_differences=fixed_input_differences,
             output_difference=output_difference,
+            registry=registry,
         )
         self.primitive = self._shared.primitive
         self.maximum_weight = self._shared.maximum_weight
@@ -3425,6 +3427,7 @@ class WordXorLinearSATModel:
         fixed_input_masks=None,
         output_mask=None,
         fixed_inputs=None,
+        registry=None,
     ) -> None:
         self._shared = WordXorLinearSMTModel(
             primitive,
@@ -3434,6 +3437,7 @@ class WordXorLinearSATModel:
             fixed_input_masks=fixed_input_masks,
             output_mask=output_mask,
             fixed_inputs=fixed_inputs,
+            registry=registry,
         )
         self.primitive = self._shared.primitive
         self.maximum_weight = self._shared.maximum_weight
