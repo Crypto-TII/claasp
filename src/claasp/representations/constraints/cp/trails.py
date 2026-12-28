@@ -1831,20 +1831,13 @@ class WordXorDifferentialCPModel:
         propagate them far better than the clause forms.
         """
 
-        formula = self._sat_model.cnf_formula()
-        self._query = _with_lookup_tables(
-            BooleanMiniZincLowerer().lower(formula),
-            self._sat_model._shared,
-            self.model_provenance,
-        )
+        self._query = _lookup_table_query(self._sat_model, self.model_provenance)
         return self._query
 
     def decode_characteristic(self, assignment):
         """Decode and independently validate a complete CP assignment."""
 
-        if self._query is None:
-            raise ValueError("build the CP model before decoding")
-        return self._sat_model.decode_characteristic(assignment)
+        return _decode_built_query(self._query, self._sat_model, assignment)
 
     def check_characteristic(self, trail) -> bool:
         """Recheck component transitions, wiring, and requested boundaries."""
@@ -2572,20 +2565,13 @@ class WordXorLinearCPModel:
         propagate them far better than the clause forms.
         """
 
-        formula = self._sat_model.cnf_formula()
-        self._query = _with_lookup_tables(
-            BooleanMiniZincLowerer().lower(formula),
-            self._sat_model._shared,
-            self.model_provenance,
-        )
+        self._query = _lookup_table_query(self._sat_model, self.model_provenance)
         return self._query
 
     def decode_characteristic(self, assignment):
         """Decode and independently validate a complete CP assignment."""
 
-        if self._query is None:
-            raise ValueError("build the CP model before decoding")
-        return self._sat_model.decode_characteristic(assignment)
+        return _decode_built_query(self._query, self._sat_model, assignment)
 
     def check_characteristic(self, trail) -> bool:
         """Recheck component masks, signs, wiring, and requested boundaries."""
@@ -3000,6 +2986,24 @@ predicate counter_based_probabilistic_truncated_modadd(
         endif
     ) /\ probability = sum(costs);
 """.strip()
+
+
+def _lookup_table_query(sat_model, model_provenance):
+    """Lower a generic Word relation and restate its lookup tables natively."""
+
+    return _with_lookup_tables(
+        BooleanMiniZincLowerer().lower(sat_model.cnf_formula()),
+        sat_model._shared,
+        model_provenance,
+    )
+
+
+def _decode_built_query(query, sat_model, assignment):
+    """Decode a generic Word CP assignment once its query has been built."""
+
+    if query is None:
+        raise ValueError("build the CP model before decoding")
+    return sat_model.decode_characteristic(assignment)
 
 
 def _with_lookup_tables(lowered, shared, model_provenance):
