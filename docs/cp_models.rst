@@ -169,12 +169,12 @@ Truncated and impossible propagation
 ------------------------------------
 
 Three-valued ``TruncatedXorDifference`` and paired-carry addition now belong
-to ``claasp.semantics.cryptanalysis`` rather than the analysis facade. The
-initial ``SpeckTruncatedCPModel`` compiles a fixed input-pattern propagation
-to conventional CP values 0, 1, and 2 (unknown). Its external regression
-reproduces the legacy first-round result
-``????100000000000????100000000011`` and independently compares the decoded
-projection with shared paired-carry semantics.
+to ``claasp.semantics.cryptanalysis`` rather than the analysis facade.
+``WordDeterministicTruncatedCPModel`` (described below) encodes them as CP
+values 0, 1, and 2 (unknown) for any Word graph. On one Speck32/64 round its
+external regression reproduces the legacy result
+``????100000000000????100000000011`` and replays the decoded patterns through
+the shared paired-carry semantics.
 
 ``SBoxDifferenceCPModel`` constructs an exact table from the semantic provider
 selected by ``PropagationProblem``. A real MiniZinc solver proves PRESENT
@@ -287,9 +287,8 @@ graphs use ``WordDeterministicTruncatedCPModel``:
    >>> (len(query.declarations), len(query.constraints))
    (200, 829)
 
-The generic model complements the specialized ``SpeckTruncatedCPModel``. It
-supports typed Word graphs and fixed boundary searches while retaining direct
-CP provenance. Decoding replays the ternary graph semantics and rejects a
+The model supports typed Word graphs and fixed boundary searches while
+retaining direct CP provenance. Decoding replays the ternary graph semantics and rejects a
 solver assignment that violates the paired-carry relation.
 
 The ten-run ARM64 benchmark in
