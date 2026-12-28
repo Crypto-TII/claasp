@@ -35,7 +35,6 @@ from claasp.representations.constraints.cp import (
     SpeckContinuousMaskOptimizationCPModel,
     SpeckImpossibleCPModel,
     SpeckProbabilisticTruncatedCPModel,
-    SpeckTruncatedCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
     WordDeterministicTruncatedCPModel,
@@ -53,7 +52,6 @@ from claasp.representations.constraints.smt.trails import (
     check_present_smt_trail,
 )
 from claasp.semantics import (
-    DETERMINISTIC_TRUNCATED_XOR,
     PROBABILISTIC_TRUNCATED_XOR,
     XOR_DIFFERENTIAL,
     XOR_LINEAR,
@@ -561,21 +559,17 @@ def test_minizinc_proves_present_three_round_linear_optimum_with_signs():
 
 
 def test_minizinc_reproduces_legacy_speck_truncated_round_fixture():
-    primitive = Speck(number_of_rounds=2)
-    model = SpeckTruncatedCPModel(
-        PropagationProblem(
-            primitive,
-            DETERMINISTIC_TRUNCATED_XOR,
-            provenance=("legacy Speck deterministic-truncated fixture",),
-        ),
-        TruncatedXorDifference.parse("00000000011111001110000000000000"),
+    model = WordDeterministicTruncatedCPModel(
+        Speck(number_of_rounds=1),
+        fixed_input_patterns={"plaintext": "00000000011111001110000000000000", "key": "0" * 64},
     )
 
     solved = MiniZincSolver(solver=_test_solver()).solve(model.cp_model())
-    output = model.decode_output(solved.assignment)
+    characteristic = model.decode_characteristic(solved.assignment)
 
     assert solved.status is CPStatus.SATISFIED
-    assert str(output) == "????100000000000????100000000011"
+    assert str(characteristic.output_pattern) == "????100000000000????100000000011"
+    assert model.check_characteristic(characteristic)
 
 
 def test_minizinc_proves_impossible_and_possible_present_sbox_pairs():

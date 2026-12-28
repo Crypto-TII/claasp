@@ -41,7 +41,7 @@ from claasp.representations.constraints.smt.trails import (
     check_present_linear_smt_trail,
     check_present_smt_trail,
 )
-from claasp.semantics import DETERMINISTIC_TRUNCATED_XOR, XOR_DIFFERENTIAL, XOR_LINEAR
+from claasp.semantics import XOR_DIFFERENTIAL, XOR_LINEAR
 from claasp.semantics.cryptanalysis import (
     ImpossiblePropagationBoundary,
     ModularAddTransitionSemantics,
@@ -60,7 +60,6 @@ from claasp.semantics.cryptanalysis import (
     check_probabilistic_truncated_modular_add,
     propagate_two_word_simon_inverse_round,
     propagate_two_word_simon_round,
-    propagate_two_word_speck_round,
 )
 from claasp.unit_types import Word
 
@@ -879,81 +878,6 @@ class SpeckARXWindowXorDifferentialCPModel(SpeckXorDifferentialCPModel):
             exact.name_mapping,
             (ConstraintModelApplication(self.model_provenance),),
         )
-
-
-class SpeckTruncatedCPModel:
-    """Compile one fixed deterministic-truncated Speck round propagation.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Speck
-        >>> problem = PropagationProblem(
-        ...     Speck(number_of_rounds=2), DETERMINISTIC_TRUNCATED_XOR
-        ... )
-        >>> difference = TruncatedXorDifference.parse(
-        ...     "00000000011111001110000000000000"
-        ... )
-        >>> model = SpeckTruncatedCPModel(problem, difference)
-        >>> str(model.expected_output)
-        '????100000000000????100000000011'
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.CP,
-        "SpeckTruncatedCPModel",
-        "deterministic_truncated_xor",
-        "fixed direct encoding of shared deterministic Speck propagation",
-        "The model fixes the independently computed three-valued round input and output.",
-    )
-
-    def __init__(
-        self, problem: PropagationProblem, input_difference: TruncatedXorDifference
-    ) -> None:
-        if not isinstance(problem, PropagationProblem):
-            raise TypeError("problem must be a PropagationProblem")
-        if problem.semantics != DETERMINISTIC_TRUNCATED_XOR:
-            raise ValueError("truncated CP lowering requires deterministic-truncated semantics")
-        if problem.primitive.family_name != "speck":
-            raise NotImplementedError("truncated CP lowering currently supports Speck")
-        if not isinstance(input_difference, TruncatedXorDifference):
-            raise TypeError("input_difference must be a TruncatedXorDifference")
-        self.problem = problem
-        self.input_difference = input_difference
-        self.expected_output = propagate_two_word_speck_round(problem.primitive, input_difference)
-
-    def cp_model(self) -> MiniZincModel:
-        """Represent the shared paired-carry result using three-valued CP units."""
-
-        declarations = []
-        constraints = []
-        for prefix, pattern in (
-            ("plaintext_truncated", self.input_difference),
-            ("round_0_output_truncated", self.expected_output),
-        ):
-            for index, bit in enumerate(pattern.bits):
-                name = f"{prefix}_{index}"
-                declarations.append(f"var 0..2: {name};")
-                constraints.append(f"constraint {name} = {bit.encoded};")
-        return MiniZincModel(
-            tuple(declarations),
-            tuple(constraints),
-            provenance=self.problem.provenance,
-            constraint_models=(ConstraintModelApplication(self.model_provenance),),
-        )
-
-    def decode_output(self, assignment) -> TruncatedXorDifference:
-        """Decode and independently compare the solver's three-valued output."""
-
-        symbols = {0: "0", 1: "1", 2: "?"}
-        pattern = TruncatedXorDifference.parse(
-            "".join(
-                symbols[assignment[f"round_0_output_truncated_{index}"]]
-                for index in range(len(self.expected_output.bits))
-            )
-        )
-        if pattern != self.expected_output:
-            raise ValueError("MiniZinc returned an invalid truncated propagation")
-        return pattern
 
 
 class SpeckProbabilisticTruncatedCPModel:
