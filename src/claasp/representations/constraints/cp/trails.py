@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.components import BitVectorSBox, Permutation, Rotate
+from claasp.components import BitVectorSBox, Permutation, Rotate, SBox
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -186,134 +186,6 @@ class PresentXorDifferentialCPModel:
         if not check_present_smt_trail(self.primitive, trail):
             raise ValueError("MiniZinc returned an invalid differential trail")
         return trail
-
-
-class PresentActiveSBoxesCPModel(PresentXorDifferentialCPModel):
-    """Minimize active S-boxes over the exact two-round PRESENT relation.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> query = PresentActiveSBoxesCPModel(
-        ...     Present(number_of_rounds=2)
-        ... ).cp_model()
-        >>> (len(query.declarations), query.solve.startswith("solve minimize"))
-        (288, True)
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.CP,
-        "PresentActiveSBoxesCPModel",
-        "xor_differential_activity",
-        "active-input objective over exact DDT table constraints",
-        "The feasible region is identical to the reviewed exact differential model.",
-    )
-
-    def __init__(self, primitive) -> None:
-        problem = (
-            primitive
-            if isinstance(primitive, PropagationProblem)
-            else PropagationProblem(primitive, XOR_DIFFERENTIAL, maximum_weight=128)
-        )
-        super().__init__(problem)
-
-    def cp_model(self) -> MiniZincModel:
-        """Return exact differential tables with an activity objective."""
-
-        weighted = super().cp_model()
-        first_output = tuple(f"round_1_sbox_output_{bit}" for bit in range(64))
-        permutation = _component(self.primitive, "p_layer_1", Permutation)
-        round_inputs = (
-            tuple(f"plaintext_{bit}" for bit in range(64)),
-            tuple(first_output[position] for position in permutation.mapping),
-        )
-        active = tuple(
-            f"active_{round_number}_{nibble}"
-            for round_number in range(1, 3)
-            for nibble in range(16)
-        )
-        declarations = weighted.declarations + tuple(f"var bool: {name};" for name in active)
-        constraints = list(weighted.constraints[:-1])
-        for round_number, inputs in enumerate(round_inputs, 1):
-            for nibble in range(16):
-                names = inputs[4 * nibble : 4 * nibble + 4]
-                constraints.append(
-                    f"constraint active_{round_number}_{nibble} = (sum([{','.join(names)}]) > 0);"
-                )
-        solve = "solve minimize sum([" + ",".join(f"bool2int({name})" for name in active) + "]);"
-        return MiniZincModel(
-            declarations,
-            tuple(constraints),
-            solve,
-            weighted.includes,
-            weighted.outputs,
-            weighted.provenance,
-            weighted.name_mapping,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
-
-
-class PresentFixedActiveSBoxesCPModel(PresentActiveSBoxesCPModel):
-    """Minimize exact weight after fixing the PRESENT active-S-box count.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> query = PresentFixedActiveSBoxesCPModel(
-        ...     Present(number_of_rounds=2), active_sboxes=2
-        ... ).cp_model()
-        >>> (len(query.constraints), query.solve.startswith("solve minimize"))
-        (66, True)
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.CP,
-        "PresentFixedActiveSBoxesCPModel",
-        "xor_differential_fixed_activity",
-        "exact DDT weight optimization at a fixed active-S-box count",
-        "This is the second stage of the recovered active-S-box search.",
-    )
-
-    def __init__(self, primitive, *, active_sboxes: int) -> None:
-        if (
-            not isinstance(active_sboxes, int)
-            or isinstance(active_sboxes, bool)
-            or not 1 <= active_sboxes <= 32
-        ):
-            raise ValueError("active_sboxes must be an integer from 1 through 32")
-        super().__init__(primitive)
-        self.active_sboxes = active_sboxes
-
-    def cp_model(self) -> MiniZincModel:
-        """Return exact weight minimization at the selected activity count."""
-
-        active_model = super().cp_model()
-        active = tuple(
-            f"active_{round_number}_{nibble}"
-            for round_number in range(1, 3)
-            for nibble in range(16)
-        )
-        weights = tuple(
-            f"round_{round_number}_sbox_{nibble}_weight"
-            for round_number in range(1, 3)
-            for nibble in range(16)
-        )
-        constraint = (
-            "constraint sum(["
-            + ",".join(f"bool2int({name})" for name in active)
-            + f"]) = {self.active_sboxes};"
-        )
-        solve = "solve minimize " + " + ".join(weights) + ";"
-        return MiniZincModel(
-            active_model.declarations,
-            active_model.constraints + (constraint,),
-            solve,
-            active_model.includes,
-            active_model.outputs,
-            active_model.provenance,
-            active_model.name_mapping,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -2506,6 +2378,158 @@ class SBoxBoomerangTrailCPModel:
         if (lower.input_pattern.value >> shift) & 0xF != switch.output_difference.value:
             raise ValueError("lower trail does not leave the selected S-box switch")
         return SBoxBoomerangTrailResult(upper, switch, lower, self.nibble)
+
+
+class WordActiveSBoxesCPModel:
+    """Minimize active S-boxes over the generic XOR-differential relation.
+
+    An S-box is active when its input difference is nonzero. The feasible
+    region is exactly that of ``WordXorDifferentialCPModel`` with the same
+    options; one Boolean indicator per S-box instance carries the objective.
+    Every S-box must have integer transition weights.
+
+    EXAMPLES::
+
+        >>> from claasp.primitives import Present
+        >>> model = WordActiveSBoxesCPModel(
+        ...     Present(number_of_rounds=2),
+        ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+        ... )
+        >>> query = model.cp_model()
+        >>> (query.provenance.count("active_sbox"), query.solve.startswith("solve minimize"))
+        (34, True)
+    """
+
+    #: Fixed active-S-box count; None minimizes the count itself.
+    active_sboxes: int | None = None
+
+    model_provenance = _direct_model(
+        ConstraintBackend.CP,
+        "WordActiveSBoxesCPModel",
+        "xor_differential_activity",
+        "active-S-box objective over the generic Word-graph differential relation",
+        "The feasible region is the exact generic differential relation; only the objective differs.",
+    )
+
+    def __init__(
+        self,
+        primitive,
+        *,
+        nonzero_input=None,
+        fixed_input_differences=None,
+        output_difference=None,
+        registry=None,
+    ) -> None:
+        self._differential = WordXorDifferentialCPModel(
+            primitive,
+            nonzero_input=nonzero_input,
+            fixed_input_differences=fixed_input_differences,
+            output_difference=output_difference,
+            registry=registry,
+        )
+        self.primitive = primitive
+        self._query: MiniZincModel | None = None
+
+    def cp_model(self) -> MiniZincModel:
+        """Return the differential query with one activity indicator per S-box."""
+
+        base = self._differential.cp_model()
+        shared = self._differential._sat_model._shared
+        encoded = {logical: name for name, logical in base.name_mapping}
+        active = _active_sbox_names(self.primitive, shared)
+        declarations = list(base.declarations)
+        constraints = list(base.constraints)
+        provenance = list(base.provenance)
+        for name, table in zip(active, shared._lookup_tables):
+            declarations.append(f"var bool: {name};")
+            inputs = " \\/ ".join(encoded[bit] for bit in table.names[: table.input_width])
+            constraints.append(f"constraint {name} <-> ({inputs});")
+            provenance.append("active_sbox")
+        count = "sum([" + ", ".join(f"bool2int({name})" for name in active) + "])"
+        if self.active_sboxes is None:
+            solve = f"solve minimize {count};"
+        else:
+            constraints.append(f"constraint {count} = {self.active_sboxes};")
+            provenance.append("fixed_active_sbox_count")
+            weight = (
+                " + ".join(f"bool2int({encoded[name]})" for name in shared._weight_names) or "0"
+            )
+            solve = f"solve minimize {weight};"
+        self._query = MiniZincModel(
+            tuple(declarations),
+            tuple(constraints),
+            solve,
+            base.includes,
+            base.outputs,
+            tuple(provenance),
+            base.name_mapping,
+            (ConstraintModelApplication(self.model_provenance),),
+        )
+        return self._query
+
+    def decode_characteristic(self, assignment):
+        """Decode and independently validate the differential characteristic."""
+
+        if self._query is None:
+            raise ValueError("build the CP model before decoding")
+        return self._differential.decode_characteristic(assignment)
+
+    def check_characteristic(self, trail) -> bool:
+        """Recheck component transitions, wiring, and requested boundaries."""
+
+        if self._query is None:
+            raise ValueError("build the CP model before checking")
+        return self._differential.check_characteristic(trail)
+
+
+class WordFixedActiveSBoxesCPModel(WordActiveSBoxesCPModel):
+    """Minimize the exact differential weight at a fixed active-S-box count.
+
+    EXAMPLES::
+
+        >>> from claasp.primitives import Present
+        >>> query = WordFixedActiveSBoxesCPModel(
+        ...     Present(number_of_rounds=2), active_sboxes=2,
+        ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+        ... ).cp_model()
+        >>> (query.provenance[-1], query.solve.startswith("solve minimize"))
+        ('fixed_active_sbox_count', True)
+    """
+
+    model_provenance = _direct_model(
+        ConstraintBackend.CP,
+        "WordFixedActiveSBoxesCPModel",
+        "xor_differential_fixed_activity",
+        "exact differential weight optimization at a fixed active-S-box count",
+        "The feasible region is the exact generic differential relation with a fixed activity count.",
+    )
+
+    def __init__(self, primitive, *, active_sboxes: int, **options) -> None:
+        if (
+            not isinstance(active_sboxes, int)
+            or isinstance(active_sboxes, bool)
+            or active_sboxes < 0
+        ):
+            raise ValueError("active_sboxes must be a nonnegative integer")
+        super().__init__(primitive, **options)
+        self.active_sboxes = active_sboxes
+
+
+def _active_sbox_names(primitive, shared):
+    """Name one activity indicator per recorded S-box lookup, or explain why not."""
+
+    instances = sum(
+        1 if isinstance(component, BitVectorSBox) else component.output_type.unit_count
+        for component in primitive.graph.components
+        if isinstance(component, (BitVectorSBox, SBox))
+    )
+    if instances == 0:
+        raise NotImplementedError("active-S-box models need a primitive with S-boxes")
+    if len(shared._lookup_tables) != instances:
+        raise NotImplementedError(
+            "active-S-box models need integer transition weights for every S-box"
+        )
+    return tuple(f"active_sbox_{number}" for number in range(instances))
 
 
 class WordXorLinearCPModel:

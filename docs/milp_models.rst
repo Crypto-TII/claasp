@@ -67,39 +67,50 @@ Every returned assignment is checked against the portable model and its
 objective is recomputed. Primitive trail lowering is layered on top of this
 representation.
 
-Weighted PRESENT trails
------------------------
+Weighted S-box trails
+---------------------
 
-The first primitive lowering composes every feasible DDT transition of all 32
-S-box instances in two-round PRESENT. It connects both layers through the
-graph's permutation, requires a nonzero input difference, and minimizes the
-sum of exact transition weights:
+The generic Word models state every recorded S-box relation by one binary
+selector per allowed row of its transition table: each input, output and
+weight bit equals the sum of the selectors of the rows where it is one, and
+exactly one row is selected. The selectors replace that relation's own
+clauses, so the formulation stays exact while its LP relaxation stays tight.
+Decoding restores the clauses' helper variables before the full Boolean
+relation and every transition are checked again. For two-round PRESENT:
 
 .. doctest::
 
    >>> from claasp.primitives import Present
-   >>> from claasp.representations.constraints.milp import PresentXorDifferentialMILPModel
-   >>> lowering = PresentXorDifferentialMILPModel(Present(number_of_rounds=2))
+   >>> from claasp.representations.constraints.milp import WordXorDifferentialMILPModel
+   >>> lowering = WordXorDifferentialMILPModel(
+   ...     Present(number_of_rounds=2),
+   ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+   ... )
    >>> trail_model = lowering.milp_model()
    >>> len(trail_model.constraints)
-   289
+   1849
 
-The dedicated GLPK integration obtains the established optimum weight 4,
-decodes all 32 transitions, and checks every DDT entry and permutation
-boundary independently of the linear constraints.
+The dedicated GLPK integration obtains the established optimum weight 4 in
+under a second. ``WordActiveSBoxesMILPModel`` adds one activity indicator per
+S-box and minimizes their count (two for two-round PRESENT), and
+``WordFixedActiveSBoxesMILPModel`` fixes that count and minimizes the exact
+weight again (four at two active S-boxes).
 
-The compiler also accepts the same shared ``PropagationProblem`` used by SMT:
+The models take the registry of a shared ``PropagationProblem``, so a global
+or per-component S-box override is selected before the MILP representation is
+chosen:
 
 .. doctest::
 
    >>> from claasp.semantics import XOR_DIFFERENTIAL
    >>> from claasp.semantics.cryptanalysis import PropagationProblem
    >>> shared = PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL)
-   >>> PresentXorDifferentialMILPModel(shared).problem is shared
-   True
-
-Consequently a global or per-component semantic override is selected before
-the MILP representation is chosen.
+   >>> overridable = WordXorDifferentialMILPModel(
+   ...     Present(number_of_rounds=2), registry=shared.registry,
+   ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+   ... )
+   >>> len(overridable.milp_model().constraints)
+   1849
 
 Exact graph execution
 ---------------------

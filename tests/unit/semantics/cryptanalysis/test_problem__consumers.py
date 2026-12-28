@@ -6,10 +6,7 @@ from claasp.representations.constraints.cp import (
     PresentXorDifferentialCPModel,
     WordXorDifferentialCPModel,
 )
-from claasp.representations.constraints.milp import (
-    PresentXorDifferentialMILPModel,
-    WordXorDifferentialMILPModel,
-)
+from claasp.representations.constraints.milp import WordXorDifferentialMILPModel
 from claasp.representations.constraints.sat import WordXorDifferentialSATModel
 from claasp.representations.constraints.smt import (
     WordXorDifferentialSMTModel,
@@ -22,11 +19,11 @@ from claasp.semantics.cryptanalysis import (
 )
 
 
-def test_milp_and_cp_composition_consume_the_same_component_override():
+def test_cp_composition_consumes_a_component_override():
     primitive = Present(number_of_rounds=2)
     component = next(item for item in primitive.graph.components if isinstance(item, BitVectorSBox))
     base = PropagationProblem(primitive, XOR_DIFFERENTIAL).registry
-    calls = {"milp": 0, "cp": 0}
+    calls = {"cp": 0}
 
     class CountingProvider:
         def __init__(self, provider, counter):
@@ -55,10 +52,9 @@ def test_milp_and_cp_composition_consume_the_same_component_override():
             maximum_weight=maximum_weight,
         )
 
-    PresentXorDifferentialMILPModel(problem_for("milp")).milp_model()
     PresentXorDifferentialCPModel(problem_for("cp", 4)).cp_model()
 
-    assert calls == {"milp": 256, "cp": 256}
+    assert calls == {"cp": 256}
 
 
 def _counting_registry(component, semantics, calls, key):

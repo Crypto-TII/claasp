@@ -28136,18 +28136,6 @@
       "qualified_name": "claasp.representations.constraints.cp.ModularAddDeterministicTruncatedCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.PresentActiveSBoxesCPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.PresentFixedActiveSBoxesCPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
@@ -28262,6 +28250,12 @@
       "qualified_name": "claasp.representations.constraints.cp.TruncatedXorDifferentialLinearTrail"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.WordActiveSBoxesCPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordDeterministicTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
@@ -28272,6 +28266,12 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.WordDeterministicXorDifferentialLinearCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.WordFixedActiveSBoxesCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordImpossibleCPModel",
@@ -28863,35 +28863,6 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailResult.upper"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel.cp_model"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel",
@@ -28988,20 +28959,12 @@
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.PresentXorDifferentialCPModel.cp_model",
       "defined_in": "claasp.representations.constraints.cp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel",
-        "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel"
-      ],
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.PresentXorDifferentialCPModel.cp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.PresentXorDifferentialCPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.cp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.cp.trails.PresentActiveSBoxesCPModel",
-        "claasp.representations.constraints.cp.trails.PresentFixedActiveSBoxesCPModel"
-      ],
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.PresentXorDifferentialCPModel.decode_trail"
     },
@@ -29225,6 +29188,40 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.decode_trail"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.check_characteristic",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.check_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.decode_characteristic",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.decode_characteristic"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordDeterministicTruncatedCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.WordDeterministicTruncatedCPModel",
@@ -29267,6 +29264,13 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.WordDeterministicXorDifferentialLinearCPModel.decode_trail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordFixedActiveSBoxesCPModel.__init__"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordImpossibleCPModel.__init__",
@@ -29722,28 +29726,10 @@
       "qualified_name": "claasp.representations.constraints.milp.ObjectiveSense"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.PresentActiveSBoxesMILPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.PresentFixedActiveSBoxesMILPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.milp.PresentMonomialTrailMILPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.PresentXorDifferentialMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.components.sbox_inequalities.SBoxMILPInequalityGroup",
@@ -29854,6 +29840,12 @@
       "qualified_name": "claasp.representations.constraints.milp.VariableKind"
     },
     {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.milp.WordActiveSBoxesMILPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordDeterministicTruncatedMILPModel",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
@@ -29864,6 +29856,12 @@
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.milp.WordDeterministicXorDifferentialLinearMILPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.milp.WordFixedActiveSBoxesMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordImpossibleMILPModel",
@@ -29960,12 +29958,6 @@
       "defined_in": "claasp.representations.constraints.milp.components.xor",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.milp.XorParityMILPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.check_present_milp_trail",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "function",
-      "qualified_name": "claasp.representations.constraints.milp.check_present_milp_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.lowering.cnf_to_milp",
@@ -31390,32 +31382,6 @@
       "qualified_name": "claasp.representations.constraints.milp.sbox.load_bundled_sbox_milp_inequalities"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel.__init__",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel.milp_model",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel.milp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel.__init__",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel.milp_model",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel.milp_model"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "documented_by": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel",
@@ -31435,33 +31401,6 @@
       "qualified_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.milp_model"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel.__init__",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel",
-        "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel.decode_trail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel.milp_model",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.milp.trails.PresentActiveSBoxesMILPModel",
-        "claasp.representations.constraints.milp.trails.PresentFixedActiveSBoxesMILPModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentXorDifferentialMILPModel.milp_model"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "documented_by": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
@@ -31479,6 +31418,40 @@
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.__init__",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "documented_by": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.check_characteristic",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.check_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.decode_characteristic",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.decode_characteristic"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.milp_model",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordDeterministicTruncatedMILPModel.__init__",
@@ -31523,6 +31496,13 @@
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.milp.trails.WordDeterministicXorDifferentialLinearMILPModel.milp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel.__init__",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "documented_by": "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordFixedActiveSBoxesMILPModel.__init__"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordImpossibleMILPModel.__init__",

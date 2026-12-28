@@ -63,13 +63,12 @@ from claasp.representations.constraints.milp.queries import (
     MonomialDegreeMILPModel,
 )
 from claasp.representations.constraints.milp.trails import (
-    PresentActiveSBoxesMILPModel,
-    PresentFixedActiveSBoxesMILPModel,
     PresentMonomialTrailMILPModel,
-    PresentXorDifferentialMILPModel,
     SpeckWindowedProbabilisticTruncatedMILPModel,
+    WordActiveSBoxesMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
+    WordFixedActiveSBoxesMILPModel,
     WordImpossibleMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseActivityResult,
@@ -78,7 +77,6 @@ from claasp.representations.constraints.milp.trails import (
     WordwiseImpossibleMILPModel,
     WordXorDifferentialMILPModel,
     WordXorLinearMILPModel,
-    check_present_milp_trail,
 )
 
 __all__ = [
@@ -104,9 +102,6 @@ __all__ = [
     "MonomialDegreeBound",
     "MonomialDegreeMILPModel",
     "ObjectiveSense",
-    "PresentActiveSBoxesMILPModel",
-    "PresentXorDifferentialMILPModel",
-    "PresentFixedActiveSBoxesMILPModel",
     "PresentMonomialTrailMILPModel",
     "SBoxMILPInequalityGroup",
     "SBoxMILPInequalityStrategy",
@@ -128,6 +123,8 @@ __all__ = [
     "VariableKind",
     "WordDeterministicXorDifferentialLinearMILPModel",
     "WordDeterministicTruncatedMILPModel",
+    "WordActiveSBoxesMILPModel",
+    "WordFixedActiveSBoxesMILPModel",
     "WordXorDifferentialMILPModel",
     "WordXorLinearMILPModel",
     "WordImpossibleMILPModel",
@@ -144,7 +141,6 @@ __all__ = [
     "WordwiseXorMILPModel",
     "XorImpossiblePointMILPModel",
     "XorParityMILPModel",
-    "check_present_milp_trail",
     "cnf_to_milp",
     "load_bundled_sbox_milp_inequalities",
     "load_bundled_undisturbed_sbox_espresso",

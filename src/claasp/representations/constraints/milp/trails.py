@@ -18,7 +18,7 @@ from claasp.components import (
     SBox,
     Xor,
 )
-from claasp.graph import GraphPropagation, Primitive
+from claasp.graph import GraphPropagation
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -35,248 +35,6 @@ from claasp.representations.constraints.milp.model import (
     VariableKind,
 )
 from claasp.representations.constraints.polynomial.boolean import monomial_transition_table
-from claasp.representations.constraints.smt.trails import check_present_smt_trail
-from claasp.semantics import XOR_DIFFERENTIAL
-from claasp.semantics.cryptanalysis import (
-    PropagationProblem,
-    Trail,
-    TrailKind,
-    TrailStep,
-    XorDifference,
-)
-
-
-class PresentXorDifferentialMILPModel:
-    """Exact two-round PRESENT XOR-differential optimization model.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> lowering = PresentXorDifferentialMILPModel(Present(number_of_rounds=2))
-        >>> model = lowering.milp_model()
-        >>> (model.objective_sense.value, len(model.constraints))
-        ('minimize', 289)
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.MILP,
-        "PresentXorDifferentialMILPModel",
-        "xor_differential",
-        "one-hot exhaustive DDT row selection",
-        "The S-box support and weights are enumerated directly from the supplied table.",
-    )
-
-    def __init__(self, primitive: Primitive | PropagationProblem) -> None:
-        problem = (
-            primitive
-            if isinstance(primitive, PropagationProblem)
-            else PropagationProblem(
-                primitive,
-                XOR_DIFFERENTIAL,
-                provenance=("PRESENT-2 MILP convenience constructor",),
-            )
-        )
-        if problem.semantics != XOR_DIFFERENTIAL:
-            raise ValueError("differential MILP lowering requires the XOR-differential semantics")
-        primitive = problem.primitive
-        if primitive.family_name != "present" or len(primitive.graph.rounds) != 2:
-            raise NotImplementedError("weighted MILP trail model currently supports PRESENT-2")
-        self.primitive = primitive
-        self.problem = problem
-        self._records = ()
-        self._input_names = ()
-        self._last_output_names = ()
-
-    def milp_model(self) -> MILPModel:
-        """Lower graph wiring and exact DDT weights to a linear model."""
-
-        variables: list[LinearVariable] = []
-        constraints: list[LinearConstraint] = []
-        objective: dict[str, float] = {}
-
-        def binary(name):
-            variables.append(LinearVariable(name, VariableKind.BINARY))
-            return name
-
-        plaintext = tuple(binary(f"plaintext_{bit}") for bit in range(64))
-        first_output = tuple(binary(f"round_1_sbox_output_{bit}") for bit in range(64))
-        second_output = tuple(binary(f"round_2_sbox_output_{bit}") for bit in range(64))
-        permutation = _component(self.primitive, "p_layer_1", Permutation)
-        second_input = tuple(first_output[position] for position in permutation.mapping)
-        records = []
-        for round_number, (inputs, outputs) in enumerate(
-            ((plaintext, first_output), (second_input, second_output)), start=1
-        ):
-            for nibble, component in enumerate(_round_sboxes(self.primitive, round_number)):
-                start = 4 * nibble
-                local_input = inputs[start : start + 4]
-                local_output = outputs[start : start + 4]
-                semantics = self.problem.provider_for(component)
-                choices = []
-                for source in range(16):
-                    for target in range(16):
-                        transition = semantics.transition((source,), target)
-                        if transition.is_possible:
-                            selector = binary(
-                                f"round_{round_number}_sbox_{nibble}_choice_{source}_{target}"
-                            )
-                            choices.append((selector, source, target))
-                            objective[selector] = transition.weight
-                constraints.append(_equal({name: 1 for name, _, _ in choices}, 1))
-                for bit, name in enumerate(local_input):
-                    terms = {name: 1}
-                    terms.update(
-                        {selector: -1 for selector, source, _ in choices if _bit(source, bit)}
-                    )
-                    constraints.append(_equal(terms, 0))
-                for bit, name in enumerate(local_output):
-                    terms = {name: 1}
-                    terms.update(
-                        {selector: -1 for selector, _, target in choices if _bit(target, bit)}
-                    )
-                    constraints.append(_equal(terms, 0))
-                records.append((component.component_id, local_input, local_output))
-        constraints.append(
-            LinearConstraint(
-                LinearExpression.from_terms({name: 1 for name in plaintext}),
-                ConstraintSense.GREATER_EQUAL,
-                1,
-                "nonzero_input",
-            )
-        )
-        self._records = tuple(records)
-        self._input_names = plaintext
-        self._last_output_names = second_output
-        return MILPModel(
-            tuple(variables),
-            tuple(constraints),
-            LinearExpression.from_terms(objective),
-            ObjectiveSense.MINIMIZE,
-            (
-                ConstraintModelApplication(
-                    self.model_provenance,
-                    tuple(cast(str, component_id) for component_id, _, _ in self._records),
-                ),
-            ),
-        )
-
-    def decode_trail(self, assignment) -> Trail:
-        """Project a solver witness to the shared trail semantics."""
-
-        if not self._records:
-            raise ValueError("build the MILP model before decoding a trail")
-        components = {
-            component.component_id: component for component in self.primitive.graph.components
-        }
-        steps = []
-        for component_id, inputs, outputs in self._records:
-            semantics = self.problem.provider_for(components[component_id])
-            source = _integer(round(assignment[name]) for name in inputs)
-            target = _integer(round(assignment[name]) for name in outputs)
-            steps.append(TrailStep(component_id, semantics.transition((source,), target)))
-        raw_output = _integer(round(assignment[name]) for name in self._last_output_names)
-        final = _permute(raw_output, _component(self.primitive, "p_layer_2", Permutation).mapping)
-        return Trail(
-            TrailKind.XOR_DIFFERENTIAL,
-            XorDifference(_integer(round(assignment[name]) for name in self._input_names), 64),
-            XorDifference(final, 64),
-            tuple(steps),
-        )
-
-
-class PresentActiveSBoxesMILPModel(PresentXorDifferentialMILPModel):
-    """Minimize active S-boxes over the exact two-round PRESENT relation.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> formulation = PresentActiveSBoxesMILPModel(
-        ...     Present(number_of_rounds=2)
-        ... ).milp_model()
-        >>> len(formulation.objective.terms) > 0
-        True
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.MILP,
-        "PresentActiveSBoxesMILPModel",
-        "xor_differential_activity",
-        "active-input objective over exact DDT transition selectors",
-        "The feasible region is identical to the reviewed exact differential model.",
-    )
-
-    def milp_model(self) -> MILPModel:
-        """Return exact differential feasibility with an activity objective."""
-
-        weighted = super().milp_model()
-        objective = {}
-        for variable in weighted.variables:
-            if "_choice_" not in variable.name:
-                continue
-            source = int(variable.name.rsplit("_", 2)[1])
-            if source:
-                objective[variable.name] = 1
-        return MILPModel(
-            weighted.variables,
-            weighted.constraints,
-            LinearExpression.from_terms(objective),
-            ObjectiveSense.MINIMIZE,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
-
-
-class PresentFixedActiveSBoxesMILPModel(PresentXorDifferentialMILPModel):
-    """Minimize exact weight after fixing the PRESENT active-S-box count.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> model = PresentFixedActiveSBoxesMILPModel(
-        ...     Present(number_of_rounds=2), active_sboxes=2
-        ... ).milp_model()
-        >>> model.constraints[-1].rhs
-        2
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.MILP,
-        "PresentFixedActiveSBoxesMILPModel",
-        "xor_differential_fixed_activity",
-        "exact DDT weight optimization at a fixed active-S-box count",
-        "This is the second stage of the recovered active-S-box search.",
-    )
-
-    def __init__(self, primitive, *, active_sboxes: int) -> None:
-        if (
-            not isinstance(active_sboxes, int)
-            or isinstance(active_sboxes, bool)
-            or not 1 <= active_sboxes <= 32
-        ):
-            raise ValueError("active_sboxes must be an integer from 1 through 32")
-        super().__init__(primitive)
-        self.active_sboxes = active_sboxes
-
-    def milp_model(self) -> MILPModel:
-        """Return exact weight minimization at the selected activity count."""
-
-        weighted = super().milp_model()
-        activity = {}
-        for variable in weighted.variables:
-            if "_choice_" in variable.name and int(variable.name.rsplit("_", 2)[1]):
-                activity[variable.name] = 1
-        constraint = LinearConstraint(
-            LinearExpression.from_terms(activity),
-            ConstraintSense.EQUAL,
-            self.active_sboxes,
-            "fixed_active_sboxes",
-        )
-        return MILPModel(
-            weighted.variables,
-            weighted.constraints + (constraint,),
-            weighted.objective,
-            weighted.objective_sense,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -615,44 +373,6 @@ class WordwiseBranchNumberActiveSBoxesMILPModel:
         )
 
 
-def check_present_milp_trail(primitive: Primitive, trail: Trail) -> bool:
-    """Independently check a decoded trail using shared semantics and wiring.
-
-    The checker is used after :meth:`PresentXorDifferentialMILPModel.decode_trail`
-    to verify the decoded transitions and PRESENT permutation boundaries
-    independently of the MILP constraints.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> primitive = Present(number_of_rounds=2)
-        >>> problem = PropagationProblem(primitive, XOR_DIFFERENTIAL)
-        >>> sboxes = tuple(
-        ...     component
-        ...     for component in primitive.graph.components
-        ...     if isinstance(component, BitVectorSBox)
-        ...     and component.component_id.startswith("sbox_")
-        ... )
-        >>> steps = tuple(
-        ...     TrailStep(
-        ...         component.component_id,
-        ...         problem.provider_for(component).transition((0,), 0),
-        ...     )
-        ...     for component in sboxes
-        ... )
-        >>> trail = Trail(
-        ...     TrailKind.XOR_DIFFERENTIAL,
-        ...     XorDifference(0, 64),
-        ...     XorDifference(0, 64),
-        ...     steps,
-        ... )
-        >>> check_present_milp_trail(primitive, trail)
-        True
-    """
-
-    return check_present_smt_trail(primitive, trail)
-
-
 class WordXorDifferentialMILPModel:
     """Assemble exact XOR-differential Word graphs as portable MILP.
 
@@ -713,7 +433,7 @@ class WordXorDifferentialMILPModel:
         if self._model is None:
             raise ValueError("build the MILP model before decoding")
         return self._sat_model.decode_characteristic(
-            {name: int(round(value)) for name, value in assignment.items()}
+            _word_milp_assignment(self._sat_model, assignment)
         )
 
     def check_characteristic(self, trail) -> bool:
@@ -1267,6 +987,168 @@ class WordWindowedProbabilisticXorDifferentialLinearMILPModel:
         )
 
 
+def _add_lookup_selectors(lookup_tables, variables, constraints):
+    """State each lookup relation again as one binary selector per allowed row.
+
+    The clauses already define the relation exactly; the selectors are a
+    redundant, LP-tight restatement (each column equals the sum of the
+    selectors of its one rows, and exactly one row is selected) that lets a
+    branch-and-bound solver prune the S-box relations directly.
+    """
+
+    for number, table in enumerate(lookup_tables):
+        selectors = tuple(f"lookup_{number}_row_{row}" for row in range(len(table.rows)))
+        variables.extend(LinearVariable(name, VariableKind.BINARY) for name in selectors)
+        constraints.append(_equal(dict.fromkeys(selectors, 1), 1))
+        for column, name in enumerate(table.names):
+            terms = {name: 1}
+            for selector, row in zip(selectors, table.rows):
+                if row[column]:
+                    terms[selector] = -1
+            constraints.append(_equal(terms, 0))
+
+
+class WordActiveSBoxesMILPModel:
+    """Minimize active S-boxes over the generic XOR-differential relation.
+
+    An S-box is active when its input difference is nonzero. The feasible
+    region is exactly that of ``WordXorDifferentialMILPModel`` with the same
+    options; one binary indicator per S-box instance carries the objective.
+    Every S-box must have integer transition weights.
+
+    EXAMPLES::
+
+        >>> from claasp.primitives import Present
+        >>> model = WordActiveSBoxesMILPModel(
+        ...     Present(number_of_rounds=2),
+        ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+        ... )
+        >>> formulation = model.milp_model()
+        >>> sum(variable.name.startswith("active_sbox_") for variable in formulation.variables)
+        34
+    """
+
+    #: Fixed active-S-box count; None minimizes the count itself.
+    active_sboxes: int | None = None
+
+    model_provenance = _direct_model(
+        ConstraintBackend.MILP,
+        "WordActiveSBoxesMILPModel",
+        "xor_differential_activity",
+        "active-S-box objective over the generic Word-graph differential relation",
+        "The feasible region is the exact generic differential relation; only the objective differs.",
+    )
+
+    def __init__(
+        self,
+        primitive,
+        *,
+        nonzero_input=None,
+        fixed_input_differences=None,
+        output_difference=None,
+        registry=None,
+    ) -> None:
+        self._differential = WordXorDifferentialMILPModel(
+            primitive,
+            nonzero_input=nonzero_input,
+            fixed_input_differences=fixed_input_differences,
+            output_difference=output_difference,
+            registry=registry,
+        )
+        self.primitive = primitive
+        self._model: MILPModel | None = None
+
+    def milp_model(self) -> MILPModel:
+        """Return the differential formulation with one activity indicator per S-box."""
+
+        from claasp.representations.constraints.cp.trails import _active_sbox_names
+
+        base = self._differential.milp_model()
+        shared = self._differential._sat_model._shared
+        active = _active_sbox_names(self.primitive, shared)
+        variables = list(base.variables)
+        constraints = list(base.constraints)
+        for name, table in zip(active, shared._lookup_tables):
+            inputs = table.names[: table.input_width]
+            variables.append(LinearVariable(name, VariableKind.BINARY))
+            # active >= every input bit, and active <= their sum.
+            for bit in inputs:
+                constraints.append(
+                    LinearConstraint(
+                        LinearExpression.from_terms({name: 1, bit: -1}),
+                        ConstraintSense.GREATER_EQUAL,
+                        0,
+                    )
+                )
+            constraints.append(
+                LinearConstraint(
+                    LinearExpression.from_terms({name: 1, **dict.fromkeys(inputs, -1)}),
+                    ConstraintSense.LESS_EQUAL,
+                    0,
+                )
+            )
+        if self.active_sboxes is None:
+            objective = LinearExpression.from_terms(dict.fromkeys(active, 1))
+        else:
+            constraints.append(_equal(dict.fromkeys(active, 1), self.active_sboxes))
+            objective = LinearExpression.from_terms(Counter(shared._weight_names))
+        self._model = MILPModel(
+            tuple(variables),
+            tuple(constraints),
+            objective,
+            ObjectiveSense.MINIMIZE,
+            (ConstraintModelApplication(self.model_provenance),),
+        )
+        return self._model
+
+    def decode_characteristic(self, assignment):
+        """Decode and independently validate the differential characteristic."""
+
+        if self._model is None:
+            raise ValueError("build the MILP model before decoding")
+        return self._differential.decode_characteristic(assignment)
+
+    def check_characteristic(self, trail) -> bool:
+        """Recheck component transitions, wiring, and requested boundaries."""
+
+        if self._model is None:
+            raise ValueError("build the MILP model before checking")
+        return self._differential.check_characteristic(trail)
+
+
+class WordFixedActiveSBoxesMILPModel(WordActiveSBoxesMILPModel):
+    """Minimize the exact differential weight at a fixed active-S-box count.
+
+    EXAMPLES::
+
+        >>> from claasp.primitives import Present
+        >>> formulation = WordFixedActiveSBoxesMILPModel(
+        ...     Present(number_of_rounds=2), active_sboxes=2,
+        ...     nonzero_input="plaintext", fixed_input_differences={"key": 0},
+        ... ).milp_model()
+        >>> formulation.constraints[-1].rhs
+        2
+    """
+
+    model_provenance = _direct_model(
+        ConstraintBackend.MILP,
+        "WordFixedActiveSBoxesMILPModel",
+        "xor_differential_fixed_activity",
+        "exact differential weight optimization at a fixed active-S-box count",
+        "The feasible region is the exact generic differential relation with a fixed activity count.",
+    )
+
+    def __init__(self, primitive, *, active_sboxes: int, **options) -> None:
+        if (
+            not isinstance(active_sboxes, int)
+            or isinstance(active_sboxes, bool)
+            or active_sboxes < 0
+        ):
+            raise ValueError("active_sboxes must be a nonnegative integer")
+        super().__init__(primitive, **options)
+        self.active_sboxes = active_sboxes
+
+
 class WordXorLinearMILPModel:
     """Assemble exact XOR-linear Word graphs as portable MILP.
 
@@ -1331,7 +1213,7 @@ class WordXorLinearMILPModel:
         if self._model is None:
             raise ValueError("build the MILP model before decoding")
         return self._sat_model.decode_characteristic(
-            {name: int(round(value)) for name, value in assignment.items()}
+            _word_milp_assignment(self._sat_model, assignment)
         )
 
     def check_characteristic(self, trail) -> bool:
@@ -1343,37 +1225,61 @@ class WordXorLinearMILPModel:
 
 
 def _direct_word_milp(sat_model, provenance) -> MILPModel:
-    from claasp.representations.constraints.milp.lowering import cnf_to_milp
+    """Translate the Word CNF, stating each recorded lookup relation by row selectors.
 
-    translated = cnf_to_milp(sat_model.cnf_formula())
+    A lookup relation's own clauses are replaced by one binary selector per
+    allowed row (see ``_add_lookup_selectors``), which is exact and LP-tight;
+    every other clause becomes one inequality. Decoding restores the
+    relations' helper variables with ``_complete_lookup_auxiliaries``.
+    """
+
+    from claasp.representations.constraints.milp.lowering import cnf_to_milp
+    from claasp.representations.constraints.sat import CNFFormula
+
+    formula = sat_model.cnf_formula()
+    tables = sat_model._shared._lookup_tables
+    replaced = {frozenset(clause) for table in tables for clause in table.clauses}
+    auxiliary = {name for table in tables for name in table.auxiliary}
+    variables = tuple(name for name in formula.variables if name not in auxiliary)
+    positions = {name: number for number, name in enumerate(variables, 1)}
+    clauses, labels = [], []
+    for clause, label in zip(formula.clauses, formula.provenance):
+        literals = tuple((formula.variables[abs(item) - 1], item > 0) for item in clause)
+        if frozenset(literals) in replaced:
+            continue
+        clauses.append(
+            tuple(positions[name] if polarity else -positions[name] for name, polarity in literals)
+        )
+        labels.append(label)
+    translated = cnf_to_milp(CNFFormula(variables, tuple(clauses), tuple(labels)))
+    variables_out = list(translated.variables)
+    constraints = list(translated.constraints)
+    _add_lookup_selectors(tables, variables_out, constraints)
     weights = Counter(sat_model._shared._weight_names)
     return MILPModel(
-        translated.variables,
-        translated.constraints,
+        tuple(variables_out),
+        tuple(constraints),
         LinearExpression.from_terms(weights),
         ObjectiveSense.MINIMIZE,
         (ConstraintModelApplication(provenance),),
     )
 
 
+def _word_milp_assignment(sat_model, assignment):
+    """Round a MILP assignment and restore the lookup relations' helper variables."""
+
+    from claasp.representations.constraints.smt._sbox_encoding import (
+        _complete_lookup_auxiliaries,
+    )
+
+    return _complete_lookup_auxiliaries(
+        sat_model._shared._lookup_tables,
+        {name: int(round(value)) for name, value in assignment.items()},
+    )
+
+
 def _equal(terms, rhs):
     return LinearConstraint(LinearExpression.from_terms(terms), ConstraintSense.EQUAL, rhs)
-
-
-def _bit(value, position):
-    return (value >> (3 - position)) & 1
-
-
-def _integer(bits):
-    value = 0
-    for bit in bits:
-        value = (value << 1) | bit
-    return value
-
-
-def _permute(value, mapping):
-    bits = tuple((value >> (len(mapping) - 1 - bit)) & 1 for bit in range(len(mapping)))
-    return _integer(bits[position] for position in mapping)
 
 
 def _round_sboxes(primitive, round_number):

@@ -1,11 +1,12 @@
+import pytest
+
 from claasp.primitives import Present, Speck, ToyAES, ToySpeck
 from claasp.representations.constraints.milp import (
-    PresentActiveSBoxesMILPModel,
-    PresentFixedActiveSBoxesMILPModel,
-    PresentXorDifferentialMILPModel,
     SpeckWindowedProbabilisticTruncatedMILPModel,
+    WordActiveSBoxesMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
+    WordFixedActiveSBoxesMILPModel,
     WordImpossibleMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseBranchNumberActiveSBoxesMILPModel,
@@ -13,37 +14,95 @@ from claasp.representations.constraints.milp import (
     WordXorLinearMILPModel,
 )
 
-
-def test_present_milp_lowering_uses_complete_exact_transition_selectors():
-    lowering = PresentXorDifferentialMILPModel(Present(number_of_rounds=2))
-    model = lowering.milp_model()
-
-    selectors = [variable for variable in model.variables if "_choice_" in variable.name]
-    assert len(selectors) == 32 * 97
-    assert len(model.constraints) == 32 * 9 + 1
-    # Each S-box has one zero-to-zero selector with zero objective coefficient.
-    assert len(model.objective.terms) == len(selectors) - 32
+_PRESENT_OPTIONS = {"nonzero_input": "plaintext", "fixed_input_differences": {"key": 0}}
 
 
-def test_present_active_sbox_model_reuses_exact_feasible_region():
-    primitive = Present(number_of_rounds=2)
-    weighted = PresentXorDifferentialMILPModel(primitive).milp_model()
-    active = PresentActiveSBoxesMILPModel(primitive).milp_model()
-    assert active.variables == weighted.variables
-    assert active.constraints == weighted.constraints
-    assert len(active.objective.terms) == 32 * 96
-    assert set(coefficient for _, coefficient in active.objective.terms) == {1.0}
-    assert active.constraint_models[0].model == PresentActiveSBoxesMILPModel.model_provenance
-
-
-def test_present_fixed_activity_model_keeps_weight_objective():
-    model = PresentFixedActiveSBoxesMILPModel(Present(number_of_rounds=2), active_sboxes=2)
+def test_generic_milp_states_lookup_relations_by_row_selectors():
+    model = WordXorDifferentialMILPModel(Present(number_of_rounds=2), **_PRESENT_OPTIONS)
     formulation = model.milp_model()
-    assert (len(formulation.variables), len(formulation.constraints)) == (3296, 290)
-    assert formulation.constraints[-1].name == "fixed_active_sboxes"
+    tables = model._sat_model._shared._lookup_tables
+
+    names = {variable.name for variable in formulation.variables}
+    selectors = [name for name in names if name.startswith("lookup_")]
+    # 32 round S-boxes and the two key-schedule S-boxes.
+    assert len(tables) == 34
+    assert len(selectors) == sum(len(table.rows) for table in tables)
+    # The relations' witness helpers are left to decoding, not to the solver.
+    assert not names & {name for table in tables for name in table.auxiliary}
+    assert (len(formulation.variables), len(formulation.constraints)) == (4146, 1849)
+
+
+def test_generic_milp_decoding_restores_lookup_helpers():
+    model = WordXorDifferentialMILPModel(Present(number_of_rounds=1))
+    formulation = model.milp_model()
+    tables = model._sat_model._shared._lookup_tables
+    zero_rows = {
+        f"lookup_{number}_row_{table.rows.index((0,) * len(table.names))}"
+        for number, table in enumerate(tables)
+    }
+    assignment = {
+        variable.name: float(variable.name in zero_rows) for variable in formulation.variables
+    }
+
+    assert formulation.is_feasible(assignment)
+    characteristic = model.decode_characteristic(assignment)
+    assert characteristic.total_weight == 0
+    assert model.check_characteristic(characteristic)
+
+
+def test_lookup_helper_completion_rejects_inconsistent_columns():
+    from claasp.representations.constraints.smt._sbox_encoding import (
+        _complete_lookup_auxiliaries,
+        _LookupTable,
+    )
+
+    plain = _LookupTable(("x",), ((0,), (1,)), 1)
+    contradictory = _LookupTable(
+        ("x",), ((1,),), 1, ((("x", True), ("h", True)), (("x", True), ("h", False))), ("h",)
+    )
+    assert _complete_lookup_auxiliaries((plain,), {"x": 0}) == {"x": 0}
+    with pytest.raises(ValueError, match="no consistent helper"):
+        _complete_lookup_auxiliaries((contradictory,), {"x": 0})
+
+
+def test_generic_active_sbox_milp_adds_one_indicator_per_sbox():
+    primitive = Present(number_of_rounds=2)
+    weighted = WordXorDifferentialMILPModel(primitive, **_PRESENT_OPTIONS).milp_model()
+    model = WordActiveSBoxesMILPModel(primitive, **_PRESENT_OPTIONS)
+    active = model.milp_model()
+
+    indicators = {name for name, _ in active.objective.terms}
+    assert len(indicators) == 34
+    assert all(name.startswith("active_sbox_") for name in indicators)
+    assert set(coefficient for _, coefficient in active.objective.terms) == {1.0}
+    # Each indicator is at least every input bit of its S-box and at most their sum.
+    assert len(active.constraints) == len(weighted.constraints) + 34 * 5
+    assert active.constraint_models[0].model == WordActiveSBoxesMILPModel.model_provenance
+
+
+def test_generic_fixed_activity_milp_minimizes_weight():
+    model = WordFixedActiveSBoxesMILPModel(
+        Present(number_of_rounds=2), active_sboxes=2, **_PRESENT_OPTIONS
+    )
+    formulation = model.milp_model()
+    weights = set(model._differential._sat_model._shared._weight_names)
     assert formulation.constraints[-1].rhs == 2
-    assert len(formulation.objective.terms) == 32 * 96
+    assert {name for name, _ in formulation.objective.terms} == weights
     assert formulation.constraint_models[0].model == model.model_provenance
+
+
+@pytest.mark.parametrize("active_sboxes", [-1, True, 1.5])
+def test_generic_fixed_activity_milp_rejects_invalid_counts(active_sboxes):
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        WordFixedActiveSBoxesMILPModel(Present(number_of_rounds=2), active_sboxes=active_sboxes)
+
+
+def test_generic_active_sbox_milp_requires_building_before_decoding():
+    model = WordActiveSBoxesMILPModel(Present(number_of_rounds=1))
+    with pytest.raises(ValueError, match="build the MILP model"):
+        model.decode_characteristic({})
+    with pytest.raises(ValueError, match="build the MILP model"):
+        model.check_characteristic(None)
 
 
 def test_wordwise_branch_activity_builds_typed_toyaes_relaxation():
