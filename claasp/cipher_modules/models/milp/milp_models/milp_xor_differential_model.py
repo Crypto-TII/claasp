@@ -17,6 +17,7 @@
 import os
 import sys
 import time
+from contextlib import nullcontext
 
 from bitstring import BitArray
 
@@ -504,7 +505,8 @@ class MilpXorDifferentialModel(MilpModel):
         - ``external_solver_name`` -- **string** (default: None); if specified, the library will write the internal Sagemath MILP model as a .lp file and solve it outside of Sagemath, using the external solver.
         - ``log`` -- **boolean** (default: `False`); if ``True``, while the solver runs, append to the file
           ``<cipher_id>__milp_find_lowest_weight_xor_differential_trail__<solver_name>solver.log`` the lower and
-          upper bounds proved so far on the weight of the trail and the trails found (see
+          upper bounds proved so far on the weight of the trail and the trails found, the best of which is also
+          written to ``<cipher_id>__milp_find_lowest_weight_xor_differential_trail__<solver_name>solver.best.json`` (see
           :py:class:`~claasp.cipher_modules.models.milp.utils.milp_progress_log.MilpProgressLog`). Only available
           with the solvers ``CPLEX_EXT``, ``GLPK``, ``GLPK_EXT``, ``GUROBI_EXT``, ``HIGHS_EXT`` and ``SCIP_EXT``,
           which log different information (e.g. only some of them log the intermediate trails or the exploration of
@@ -540,20 +542,28 @@ class MilpXorDifferentialModel(MilpModel):
         if log:
             solver = external_solver_name or solver_name
             progress_log = create_progress_log(
-                self, "find_lowest_weight_xor_differential_trail", solver, weight_precision, start
+                self,
+                "find_lowest_weight_xor_differential_trail",
+                MILP_XOR_DIFFERENTIAL,
+                solver,
+                fixed_values,
+                weight_precision,
+                start,
             )
-        self.init_model_in_sage_milp_class(solver_name)
-        self._verbose_print(f"Solver used : {solver_name} (Choose Gurobi for Better performance)")
-        mip = self._model
-        p = self._integer_variable
-        mip.set_objective(p[MILP_XOR_DIFFERENTIAL_OBJECTIVE])
+        # without log, progress_log is None and nullcontext() does nothing: the search is the one without logging
+        with progress_log or nullcontext():
+            self.init_model_in_sage_milp_class(solver_name)
+            self._verbose_print(f"Solver used : {solver_name} (Choose Gurobi for Better performance)")
+            mip = self._model
+            p = self._integer_variable
+            mip.set_objective(p[MILP_XOR_DIFFERENTIAL_OBJECTIVE])
 
-        self.add_constraints_to_build_in_sage_milp_class(-1, weight_precision, fixed_values)
-        end = time.time()
-        building_time = end - start
-        solution = self.solve(MILP_XOR_DIFFERENTIAL, solver_name, external_solver_name, progress_log)
-        if progress_log is not None:
-            progress_log.write_final(solution)
+            self.add_constraints_to_build_in_sage_milp_class(-1, weight_precision, fixed_values)
+            end = time.time()
+            building_time = end - start
+            solution = self.solve(MILP_XOR_DIFFERENTIAL, solver_name, external_solver_name, progress_log)
+            if progress_log is not None:
+                progress_log.write_final(solution)
         solution["building_time"] = building_time
         solution["test_name"] = "find_lowest_weight_xor_differential_trail"
 
@@ -629,6 +639,8 @@ class MilpXorDifferentialModel(MilpModel):
             sage: milp = MilpXorDifferentialModel(speck)
             sage: key = set_fixed_variables('key', 'not_equal', list(range(64)), [0] * 64)
             sage: trail = milp.find_one_xor_differential_trail(fixed_values=[key]) # random
+            sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+            sage: remove_solver_log_files()
         """
         start = time.time()
         self.init_model_in_sage_milp_class(solver_name)

@@ -1,6 +1,8 @@
 import contextlib
 import io
+import json
 import os
+import signal
 import sys
 import tempfile
 import time
@@ -10,6 +12,7 @@ import pytest
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_differential_model import MilpXorDifferentialModel
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import MilpXorLinearModel
 from claasp.cipher_modules.models.milp.utils.milp_progress_log import (
+    MilpProgressLog,
     _CplexProgressParser,
     _GlpkProgressParser,
     _GurobiImprovingSolutions,
@@ -18,13 +21,12 @@ from claasp.cipher_modules.models.milp.utils.milp_progress_log import (
     _HighsProgressParser,
     _ScipProgressParser,
     create_progress_log,
-    format_trail,
 )
-from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
+from claasp.cipher_modules.models.utils import best_trail_file_name, integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 
-# log files that the solvers write in the working directory
-SOLVER_LOG_FILE_NAMES = ("HiGHS.log", "gurobi.log")
+# log files that the solvers write in the working directory (HiGHS 1.15 names its log Highs.log)
+SOLVER_LOG_FILE_NAMES = ("HiGHS.log", "Highs.log", "gurobi.log")
 
 
 def test_cplex_progress_parser():
@@ -189,16 +191,20 @@ def test_create_progress_log_with_unsupported_solvers():
     start_time = time.time()
 
     with pytest.raises(ValueError, match="not available for the GLPK/EXACT solver"):
-        create_progress_log(milp, search_name, "GLPK/exact", 2, start_time)
+        create_progress_log(milp, search_name, "xor_differential", "GLPK/exact", [], 2, start_time)
     with pytest.raises(ValueError, match="not available for the COIN solver"):
-        create_progress_log(milp, search_name, "Coin", 2, start_time)
+        create_progress_log(milp, search_name, "xor_differential", "Coin", [], 2, start_time)
     with pytest.raises(ValueError, match="not available for the GUROBI solver"):
-        create_progress_log(milp, search_name, "Gurobi", 2, start_time)
+        create_progress_log(milp, search_name, "xor_differential", "Gurobi", [], 2, start_time)
 
 
-def test_progress_log_never_writes_a_lower_bound_above_the_bound_of_the_solver():
+def test_progress_log_never_writes_a_lower_bound_above_the_bound_of_the_solver(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
     milp = MilpXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
-    progress_log = create_progress_log(milp, "find_lowest_weight_xor_differential_trail", "SCIP_EXT", 2, time.time())
+    progress_log = create_progress_log(
+        milp, "find_lowest_weight_xor_differential_trail", "xor_differential", "SCIP_EXT", [], 2, time.time()
+    )
     try:
         progress_log.process_line(" time | node  | dualbound   | primalbound  |  gap   | compl. ")
         # a dual bound reported slightly above the optimum because of the numerical tolerances of the solver
@@ -211,13 +217,38 @@ def test_progress_log_never_writes_a_lower_bound_above_the_bound_of_the_solver()
             os.remove(progress_log.file_name)
 
 
-def test_glpk_error_messages_are_still_printed():
+def test_glpk_error_messages_are_still_printed(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
     milp = MilpXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
-    progress_log = create_progress_log(milp, "find_lowest_weight_xor_differential_trail", "GLPK", 2, time.time())
+    progress_log = create_progress_log(
+        milp, "find_lowest_weight_xor_differential_trail", "xor_differential", "GLPK", [], 2, time.time()
+    )
     try:
         # a nonzero value prevents GLPK from printing the string
         assert progress_log._receive_glpk_output(None, b"+  1080: mip =     not found yet >=   -inf   (1; 0)\n") == 1
         assert progress_log._receive_glpk_output(None, b"Error detected in file intopt.c at line 42\n") == 0
+    finally:
+        if os.path.exists(progress_log.file_name):
+            os.remove(progress_log.file_name)
+
+
+# Goal: the log handles SIGTERM to write it to the log, except with the internal GLPK solver, which keeps the main thread
+# until it returns: a Python handler would then only stop the process at the end of the search.
+@pytest.mark.parametrize("solver_name, handles_sigterm", [("HIGHS_EXT", True), ("GLPK", False)])
+def test_progress_log_handles_sigterm_except_with_glpk(solver_name, handles_sigterm, tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
+    milp = MilpXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
+    progress_log = create_progress_log(
+        milp, "find_lowest_weight_xor_differential_trail", "xor_differential", solver_name, [], 2, time.time()
+    )
+    try:
+        handler_before = signal.getsignal(signal.SIGTERM)
+        with progress_log:
+            handler_inside = signal.getsignal(signal.SIGTERM)
+        assert (handler_inside != handler_before) == handles_sigterm
+        assert signal.getsignal(signal.SIGTERM) == handler_before
     finally:
         if os.path.exists(progress_log.file_name):
             os.remove(progress_log.file_name)
@@ -240,10 +271,14 @@ def _run_capturing_standard_output(function):
         return result, captured_output.read().decode(errors="replace")
 
 
-def test_progress_log_failure_does_not_stop_the_search():
+def test_progress_log_failure_does_not_stop_the_search(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(number_of_rounds=2)
     milp = MilpXorDifferentialModel(speck)
-    progress_log = create_progress_log(milp, "find_lowest_weight_xor_differential_trail", "SCIP_EXT", 2, time.time())
+    progress_log = create_progress_log(
+        milp, "find_lowest_weight_xor_differential_trail", "xor_differential", "SCIP_EXT", [], 2, time.time()
+    )
     log_file_name = progress_log.file_name
     try:
         progress_log.file_name = os.path.join(f"missing_directory_{time.time()}", "file.log")
@@ -261,45 +296,59 @@ def test_progress_log_failure_does_not_stop_the_search():
             os.remove(log_file_name)
 
 
-def test_format_trail():
-    speck = SpeckBlockCipher(number_of_rounds=2)
-    differential_values = {
-        "plaintext": {"value": "0x00400000"},
-        "key": {"value": "0x0"},
-        "modadd_0_1": {"value": "0x0"},
-        "cipher_output_1_12": {"value": "0x80008002"},
-    }
-    assert format_trail(speck, differential_values) == "plaintext 0x00400000, key 0x0, cipher_output_1_12 0x80008002"
-    linear_values = {
-        "plaintext": {"value": "0x00400000"},
-        "cipher_output_1_12_i": {"value": "0x1"},
-        "cipher_output_1_12_o": {"value": "0x80008002"},
-    }
-    assert format_trail(speck, linear_values) == "plaintext 0x00400000, cipher_output_1_12_o 0x80008002"
+def _remove_log_files(log_file_name, existing_solver_log_file_names):
+    for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+        if os.path.exists(file_name):
+            os.remove(file_name)
+    for file_name in SOLVER_LOG_FILE_NAMES:
+        if file_name not in existing_solver_log_file_names and os.path.exists(file_name):
+            os.remove(file_name)
 
 
 def _read_log_of_lowest_weight_search(search, log_file_name):
+    # the trail, the lines of the log (without their timestamp and elapsed time) and the best trail file
     existing_solver_log_file_names = [file_name for file_name in SOLVER_LOG_FILE_NAMES if os.path.exists(file_name)]
     try:
         trail = search()
         with open(log_file_name) as log_file:
-            return trail, log_file.read().splitlines()
+            messages = [line.split(" | ", 2)[2] for line in log_file.read().splitlines()]
+        with open(best_trail_file_name(log_file_name)) as best_trail_file:
+            best_trail = json.load(best_trail_file)
+        return trail, messages, best_trail
     finally:
-        if os.path.exists(log_file_name):
-            os.remove(log_file_name)
-        for file_name in SOLVER_LOG_FILE_NAMES:
-            if file_name not in existing_solver_log_file_names and os.path.exists(file_name):
-                os.remove(file_name)
+        _remove_log_files(log_file_name, existing_solver_log_file_names)
 
 
-def test_find_lowest_weight_xor_differential_trail_with_log():
+def _record_improving_solution_files(monkeypatch):
+    # the paths of the files written by the solver for the log, to check that they are removed: a check of the files
+    # in the directory would also see those of the other tests running in parallel
+    file_paths = []
+    finish_solver_run = MilpProgressLog.finish_solver_run
+
+    def recording_finish_solver_run(progress_log):
+        if progress_log._improving_solutions is not None:
+            file_paths.extend(progress_log._improving_solutions.file_paths())
+        finish_solver_run(progress_log)
+
+    monkeypatch.setattr(MilpProgressLog, "finish_solver_run", recording_finish_solver_run)
+    return file_paths
+
+
+def _trail_weights(messages):
+    return [float(message.split(" wg ")[1].split()[0]) for message in messages if message.startswith("TRAIL wg ")]
+
+
+def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
+    improving_solution_files = _record_improving_solution_files(monkeypatch)
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
     plaintext = set_fixed_variables("plaintext", "not_equal", range(32), integer_to_bit_list(0, 32, "little"))
     key = set_fixed_variables("key", "equal", range(64), integer_to_bit_list(0, 64, "little"))
     for solver_name in ["HIGHS_EXT", "SCIP_EXT"]:
         milp = MilpXorDifferentialModel(speck)
         log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__{solver_name}solver.log"
-        trail, lines = _read_log_of_lowest_weight_search(
+        trail, messages, best_trail = _read_log_of_lowest_weight_search(
             lambda: milp.find_lowest_weight_xor_differential_trail(
                 fixed_values=[plaintext, key], solver_name=solver_name, log=True
             ),
@@ -307,30 +356,40 @@ def test_find_lowest_weight_xor_differential_trail_with_log():
         )
 
         assert round(trail["total_weight"], 2) == 3.0
-        assert lines[0].endswith(
-            f"| search started: find_lowest_weight_xor_differential_trail, {speck.id}, {solver_name} solver"
+        assert messages[0] == (
+            f"{speck.id} xor_differential search by minimization s {solver_name} o none f plaintext[0:32]!=0 key[0:64]=0"
         )
-        assert lines[-3].endswith("| weight >= 3.00 | weight <= 3.00 | gap 0.0% | OPTIMAL")
-        assert lines[-2].endswith("| optimal trail, weight 3.00")
-        assert lines[-1].startswith("plaintext 0x")
-        assert f", key 0x0000000000000000, {speck.all_components_ids()[-1]} 0x" in lines[-1]
-        bounds_lines = [line for line in lines if "| weight >= " in line and "OPTIMAL" not in line]
-        assert all(line.count(" | ") == 5 for line in bounds_lines)
+        plaintext_value = trail["components_values"]["plaintext"]["value"]
+        ciphertext_value = trail["components_values"][speck.all_components_ids()[-1]]["value"]
+        # the key, zero, is not written
+        assert messages[-1] == f"OPTIMAL wg 3.00 (search complete) pt {plaintext_value} ct {ciphertext_value}"
+        weights = _trail_weights(messages)
+        assert weights == sorted(set(weights), reverse=True)
+        assert weights[-1] == 3.0
+        assert best_trail["total_weight"] == 3.0
+        assert best_trail["components_values"]["plaintext"]["value"] == plaintext_value
+        bounds_messages = [message for message in messages if message.startswith("weight >= ")]
+        assert bounds_messages
+        assert all(message.count(" | ") == 3 for message in bounds_messages)
         if solver_name == "HIGHS_EXT":
-            new_trail_indices = [index for index, line in enumerate(lines) if "| new trail, weight " in line]
-            assert new_trail_indices
-            assert all(lines[index + 1].startswith("plaintext 0x") for index in new_trail_indices)
-        assert not [file_name for file_name in os.listdir() if file_name.endswith(("_improving.sol", "_options.txt"))]
+            # the trails found by HiGHS are written while it runs, before its last bounds
+            trail_indices = [index for index, message in enumerate(messages) if message.startswith("TRAIL wg ")]
+            bounds_indices = [index for index, message in enumerate(messages) if message.startswith("weight >= ")]
+            assert trail_indices[0] < bounds_indices[-1]
+            assert improving_solution_files
+        assert not [file_path for file_path in improving_solution_files if os.path.exists(file_path)]
 
 
-def test_find_lowest_weight_xor_differential_trail_with_log_and_glpk():
+def test_find_lowest_weight_xor_differential_trail_with_log_and_glpk(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
     plaintext = set_fixed_variables("plaintext", "not_equal", range(32), integer_to_bit_list(0, 32, "little"))
     key = set_fixed_variables("key", "equal", range(64), integer_to_bit_list(0, 64, "little"))
     for solver_name in ["GLPK", "GLPK_EXT"]:
         milp = MilpXorDifferentialModel(speck)
         log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__{solver_name}solver.log"
-        (trail, lines), output = _run_capturing_standard_output(
+        (trail, messages, best_trail), output = _run_capturing_standard_output(
             lambda: _read_log_of_lowest_weight_search(
                 lambda: milp.find_lowest_weight_xor_differential_trail(
                     fixed_values=[plaintext, key], solver_name=solver_name, log=True
@@ -340,25 +399,28 @@ def test_find_lowest_weight_xor_differential_trail_with_log_and_glpk():
         )
 
         assert trail["total_weight"] == 1.0
-        assert lines[0].endswith(
-            f"| search started: find_lowest_weight_xor_differential_trail, {speck.id}, {solver_name} solver"
-        )
-        assert any(" | weight >= " in line and " | tree n/a" in line for line in lines)
-        assert lines[-3].endswith("| weight >= 1.00 | weight <= 1.00 | gap 0.0% | OPTIMAL")
-        assert lines[-1].startswith("plaintext 0x")
+        assert messages[0].startswith(f"{speck.id} xor_differential search by minimization s {solver_name} o none f ")
+        assert any(message.startswith("weight >= ") and message.endswith(" | tree n/a") for message in messages)
+        # GLPK does not save the trails it finds: only the trail of the search is written, at its end
+        assert messages[-2].startswith("TRAIL wg 1.00 t ")
+        assert messages[-1].startswith("OPTIMAL wg 1.00 (search complete) pt 0x")
+        assert best_trail["total_weight"] == 1.0
         if solver_name == "GLPK":
             # the output of the GLPK library goes to the log only
             assert "mip =" not in output
 
 
 @pytest.mark.skip(reason="Requires Gurobi license")
-def test_find_lowest_weight_xor_differential_trail_with_log_and_gurobi():
+def test_find_lowest_weight_xor_differential_trail_with_log_and_gurobi(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
+    improving_solution_files = _record_improving_solution_files(monkeypatch)
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
     milp = MilpXorDifferentialModel(speck)
     log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__GUROBI_EXTsolver.log"
     plaintext = set_fixed_variables("plaintext", "not_equal", range(32), integer_to_bit_list(0, 32, "little"))
     key = set_fixed_variables("key", "equal", range(64), integer_to_bit_list(0, 64, "little"))
-    trail, lines = _read_log_of_lowest_weight_search(
+    trail, messages, best_trail = _read_log_of_lowest_weight_search(
         lambda: milp.find_lowest_weight_xor_differential_trail(
             fixed_values=[plaintext, key], solver_name="GUROBI_EXT", log=True
         ),
@@ -366,25 +428,24 @@ def test_find_lowest_weight_xor_differential_trail_with_log_and_gurobi():
     )
 
     assert trail["total_weight"] == 1.0
-    assert lines[0].endswith(
-        f"| search started: find_lowest_weight_xor_differential_trail, {speck.id}, GUROBI_EXT solver"
-    )
-    new_trail_indices = [index for index, line in enumerate(lines) if "| new trail, weight " in line]
-    assert new_trail_indices
-    assert all(lines[index + 1].startswith("plaintext 0x") for index in new_trail_indices)
-    assert lines[-3].endswith("| weight >= 1.00 | weight <= 1.00 | gap 0.0% | OPTIMAL")
-    assert lines[-1].startswith("plaintext 0x")
-    assert not [file_name for file_name in os.listdir() if "_improving_" in file_name and file_name.endswith(".sol")]
+    assert messages[0].startswith(f"{speck.id} xor_differential search by minimization s GUROBI_EXT o none f ")
+    assert _trail_weights(messages)[-1] == 1.0
+    assert messages[-1].startswith("OPTIMAL wg 1.00 (search complete) pt 0x")
+    assert best_trail["total_weight"] == 1.0
+    assert improving_solution_files
+    assert not [file_path for file_path in improving_solution_files if os.path.exists(file_path)]
 
 
 @pytest.mark.skip(reason="Requires CPLEX")
-def test_find_lowest_weight_xor_differential_trail_with_log_and_cplex():
+def test_find_lowest_weight_xor_differential_trail_with_log_and_cplex(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
     milp = MilpXorDifferentialModel(speck)
     log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__CPLEX_EXTsolver.log"
     plaintext = set_fixed_variables("plaintext", "not_equal", range(32), integer_to_bit_list(0, 32, "little"))
     key = set_fixed_variables("key", "equal", range(64), integer_to_bit_list(0, 64, "little"))
-    trail, lines = _read_log_of_lowest_weight_search(
+    trail, messages, best_trail = _read_log_of_lowest_weight_search(
         lambda: milp.find_lowest_weight_xor_differential_trail(
             fixed_values=[plaintext, key], solver_name="CPLEX_EXT", log=True
         ),
@@ -392,28 +453,32 @@ def test_find_lowest_weight_xor_differential_trail_with_log_and_cplex():
     )
 
     assert trail["total_weight"] == 1.0
-    assert lines[0].endswith(
-        f"| search started: find_lowest_weight_xor_differential_trail, {speck.id}, CPLEX_EXT solver"
-    )
-    assert any(" | weight >= " in line and " | tree n/a" in line for line in lines)
-    assert lines[-3].endswith("| weight >= 1.00 | weight <= 1.00 | gap 0.0% | OPTIMAL")
-    assert lines[-1].startswith("plaintext 0x")
+    assert messages[0].startswith(f"{speck.id} xor_differential search by minimization s CPLEX_EXT o none f ")
+    assert any(message.startswith("weight >= ") and message.endswith(" | tree n/a") for message in messages)
+    assert messages[-2].startswith("TRAIL wg 1.00 t ")
+    assert messages[-1].startswith("OPTIMAL wg 1.00 (search complete) pt 0x")
+    assert best_trail["total_weight"] == 1.0
 
 
-def test_find_lowest_weight_xor_linear_trail_with_log():
+def test_find_lowest_weight_xor_linear_trail_with_log(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
     speck = SpeckBlockCipher(block_bit_size=16, key_bit_size=32, number_of_rounds=4)
     milp = MilpXorLinearModel(speck)
     log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_linear_trail__HIGHS_EXTsolver.log"
     plaintext = set_fixed_variables("plaintext", "not_equal", range(16), integer_to_bit_list(0, 16, "little"))
-    trail, lines = _read_log_of_lowest_weight_search(
+    trail, messages, best_trail = _read_log_of_lowest_weight_search(
         lambda: milp.find_lowest_weight_xor_linear_trail(fixed_values=[plaintext], solver_name="HIGHS_EXT", log=True),
         log_file_name,
     )
 
     weight = f"{trail['total_weight']:.2f}"
-    assert lines[-3].endswith(f"| weight >= {weight} | weight <= {weight} | gap 0.0% | OPTIMAL")
-    assert lines[-1].startswith("plaintext 0x")
-    assert f", {speck.all_components_ids()[-1]}_o 0x" in lines[-1]
+    assert messages[0] == f"{speck.id} xor_linear search by minimization s HIGHS_EXT o none f plaintext[0:16]!=0"
+    # the output of a linear trail is the output mask of the cipher
+    output_mask = trail["components_values"][f"{speck.all_components_ids()[-1]}_o"]["value"]
+    assert messages[-1].startswith(f"OPTIMAL wg {weight} (search complete) pt 0x")
+    assert messages[-1].endswith(f" ct {output_mask}")
+    assert f"{best_trail['total_weight']:.2f}" == weight
 
 
 def test_find_lowest_weight_trail_with_log_and_unsupported_solver():
@@ -427,3 +492,83 @@ def test_find_lowest_weight_trail_with_log_and_unsupported_solver():
     with pytest.raises(ValueError, match="not available for the COIN solver"):
         milp.find_lowest_weight_xor_linear_trail(solver_name="Coin", log=True)
     assert milp.model is None
+
+
+def test_find_lowest_weight_xor_differential_trail_with_log_writes_the_key_if_not_zero(tmp_path, monkeypatch):
+    # in its own directory, since other tests, running in parallel, write log files with the same names
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+    milp = MilpXorDifferentialModel(speck)
+    log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__HIGHS_EXTsolver.log"
+    key = set_fixed_variables("key", "not_equal", range(64), integer_to_bit_list(0, 64, "little"))
+    trail, messages, _ = _read_log_of_lowest_weight_search(
+        lambda: milp.find_lowest_weight_xor_differential_trail(fixed_values=[key], solver_name="HIGHS_EXT", log=True),
+        log_file_name,
+    )
+
+    key_value = trail["components_values"]["key"]["value"]
+    assert int(key_value, 16) != 0
+    assert f" k {key_value} ct 0x" in messages[-1]
+
+
+# Goal: when a search is interrupted by Ctrl+C, the log ends with a line saying so, with the best trail found.
+def test_find_lowest_weight_xor_differential_trail_with_log_interrupted(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=3)
+    milp = MilpXorDifferentialModel(speck)
+    log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__HIGHS_EXTsolver.log"
+    plaintext = set_fixed_variables("plaintext", "not_equal", range(32), integer_to_bit_list(0, 32, "little"))
+    key = set_fixed_variables("key", "equal", range(64), integer_to_bit_list(0, 64, "little"))
+    write_trail = MilpProgressLog._write_trail
+    interrupted = []
+
+    def write_trail_then_interrupt(progress_log, solution):
+        write_trail(progress_log, solution)
+        # once: the trails not yet read are still written when the solver has stopped
+        if not interrupted:
+            interrupted.append(True)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(MilpProgressLog, "_write_trail", write_trail_then_interrupt)
+    existing_solver_log_file_names = [file_name for file_name in SOLVER_LOG_FILE_NAMES if os.path.exists(file_name)]
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            milp.find_lowest_weight_xor_differential_trail(
+                fixed_values=[plaintext, key], solver_name="HIGHS_EXT", log=True
+            )
+        with open(log_file_name) as log_file:
+            messages = [line.split(" | ", 2)[2] for line in log_file.read().splitlines()]
+    finally:
+        _remove_log_files(log_file_name, existing_solver_log_file_names)
+
+    trail_messages = [message for message in messages if message.startswith("TRAIL wg ")]
+    assert trail_messages
+    weight = trail_messages[-1].split(" wg ")[1].split()[0]
+    trail = trail_messages[-1].split(" pt ")[1]
+    assert messages[-1].startswith("INTERRUPTED wc none t ")
+    assert messages[-1].endswith(f" by SIGINT best wg {weight} pt {trail}")
+
+
+# Goal: when a search fails by an exception (e.g. from a solver that crashed), the log ends with a line saying so.
+def test_find_lowest_weight_xor_differential_trail_with_log_failing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=2)
+    milp = MilpXorDifferentialModel(speck)
+    log_file_name = f"{speck.id}__milp_find_lowest_weight_xor_differential_trail__HIGHS_EXTsolver.log"
+
+    def crashing_solve(*args, **kwargs):
+        raise RuntimeError("the solver crashed")
+
+    monkeypatch.setattr(milp, "solve", crashing_solve)
+    try:
+        with pytest.raises(RuntimeError):
+            milp.find_lowest_weight_xor_differential_trail(solver_name="HIGHS_EXT", log=True)
+        with open(log_file_name) as log_file:
+            messages = [line.split(" | ", 2)[2] for line in log_file.read().splitlines()]
+    finally:
+        _remove_log_files(log_file_name, [])
+
+    assert len(messages) == 2
+    assert messages[0].endswith(" f default")
+    assert messages[1].startswith("FAILED wc none t ")
+    assert messages[1].endswith(" by RuntimeError | the solver crashed")

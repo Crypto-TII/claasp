@@ -21,11 +21,14 @@ A MILP lowest-weight search is a single branch-and-bound optimisation. While it 
 on the optimal weight (the dual bound) and the best trail found so far (the incumbent, i.e. an upper bound) and prints
 them periodically. :py:class:`MilpProgressLog` reads the output of the solver while it runs and appends to a log file
 the bounds, converted to trail weights, and, when the solver can save them, the trails found along the way. The search
-itself is not modified.
+itself is not modified. The log has the format of the logs of the SAT, SMT and CP searches, with the bounds as extra
+lines. Since the search is a single run of the solver minimizing the weight, which proves lower bounds as well as
+finding trails, and not a sequence of satisfiability queries as a SAT search from above, its first line describes it as
+a ``search by minimization`` and the trails are written as ``TRAIL`` lines (see
+:py:func:`~claasp.cipher_modules.models.utils.save_trail_found_by_minimization`).
 """
 
 import ctypes
-import datetime
 import math
 import os
 import re
@@ -37,7 +40,16 @@ from sage.numerical.backends import glpk_backend as glpk_backend_module
 
 from claasp.cipher_modules.models.milp.solvers import MODEL_DEFAULT_PATH
 from claasp.cipher_modules.models.milp.utils.utils import _get_variables_value
-from claasp.name_mappings import CIPHER_OUTPUT, SATISFIABLE
+from claasp.cipher_modules.models.utils import (
+    TrailSearchInterruptionLog,
+    _log_line_prefix,
+    _save_trail_search_conclusion,
+    convert_solver_solution_to_dictionary,
+    save_trail_found_by_minimization,
+    save_trail_search_header,
+    trail_search_result_from_above,
+)
+from claasp.name_mappings import SATISFIABLE, UNSATISFIABLE
 
 # a solution file of Gurobi not modified for this many seconds is considered completely written
 # (2 seconds, so that more than 1 second has passed also on filesystems that record modification times in seconds)
@@ -45,21 +57,24 @@ GUROBI_SOLUTION_FILE_SETTLING_SECONDS = 2
 # the lowest verbosity of the GLPK backend of Sage at which GLPK prints its bounds (it only changes the output)
 GLPK_PROGRESS_VERBOSITY = 2
 _GLPK_TERM_HOOK = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p)
-# a line whose only change is a better lower bound is written at most once every this many seconds
-PROGRESS_LOG_MIN_SECONDS_BETWEEN_LOWER_BOUND_LINES = 10
-# if nothing changes, a line is written anyway every this many seconds, to show that the search is still running
-PROGRESS_LOG_HEARTBEAT_SECONDS = 600
 
 
-def create_progress_log(model, search_name, solver_name, weight_precision, start_time):
+def create_progress_log(model, search_name, model_type, solver_name, fixed_values, weight_precision, start_time):
     """
     Return a :py:class:`MilpProgressLog` for ``solver_name``, raising an error if the solver does not support it.
+
+    The log file is ``<cipher_id>__milp_<search_name>__<solver_name>solver.log``: its name depends neither on the
+    fixed values nor on the options of the solver, so searches run at the same time in the same directory that differ
+    only in those write to the same files. The line describing the search is written at once (see
+    :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_header`).
 
     INPUT:
 
     - ``model`` -- **MilpModel object**; the model of the search
     - ``search_name`` -- **string**; the name of the search, used in the name of the log file
+    - ``model_type`` -- **string**; the type of the trails, e.g. ``xor_differential``
     - ``solver_name`` -- **string**; the name of the solver solving the model
+    - ``fixed_values`` -- **list**; the fixed values of the search (see ``set_fixed_variables``)
     - ``weight_precision`` -- **integer**; the number of decimals of the weight of the trail
     - ``start_time`` -- **float**; the time (as returned by ``time.time()``) at which the search started
 
@@ -70,7 +85,8 @@ def create_progress_log(model, search_name, solver_name, weight_precision, start
         sage: from claasp.cipher_modules.models.milp.milp_models.milp_xor_differential_model import MilpXorDifferentialModel
         sage: from claasp.cipher_modules.models.milp.utils.milp_progress_log import create_progress_log
         sage: milp = MilpXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
-        sage: create_progress_log(milp, 'find_lowest_weight_xor_differential_trail', 'Coin', 2, time.time())
+        sage: create_progress_log(milp, 'find_lowest_weight_xor_differential_trail', 'xor_differential', 'Coin', [], 2,
+        ....:                     time.time())
         Traceback (most recent call last):
         ...
         ValueError: Live logging of the search is not available for the COIN solver; ...
@@ -82,34 +98,9 @@ def create_progress_log(model, search_name, solver_name, weight_precision, start
             f"solvers {', '.join(PROGRESS_LOG_SOLVERS)}."
         )
     file_name = f"{model.cipher_id}__milp_{search_name}__{solver_name}solver.log"
-    return MilpProgressLog(file_name, model, search_name, solver_name, weight_precision, start_time)
-
-
-def format_trail(cipher, components_values):
-    """
-    Return the values of the inputs and of the output of ``cipher`` in ``components_values`` on a single line.
-
-    INPUT:
-
-    - ``cipher`` -- **Cipher object**; the cipher of the trail
-    - ``components_values`` -- **dictionary**; the values of the components of the trail, in standard format
-
-    EXAMPLES::
-
-        sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-        sage: from claasp.cipher_modules.models.milp.utils.milp_progress_log import format_trail
-        sage: speck = SpeckBlockCipher(number_of_rounds=2)
-        sage: components_values = {'plaintext': {'value': '0x00400000'}, 'key': {'value': '0x0'},
-        ....:                      'cipher_output_1_12': {'value': '0x80008002'}}
-        sage: format_trail(speck, components_values)
-        'plaintext 0x00400000, key 0x0, cipher_output_1_12 0x80008002'
-    """
-    component_ids = cipher.inputs + [
-        component.id for component in cipher.all_components() if component.type == CIPHER_OUTPUT
-    ]
-    # linear models store the output mask of a component with the "_o" suffix
-    keys = [key for component_id in component_ids for key in (component_id, f"{component_id}_o")]
-    return ", ".join(f"{key} {components_values[key]['value']}" for key in keys if key in components_values)
+    progress_log = MilpProgressLog(file_name, model, model_type, solver_name, weight_precision, start_time)
+    save_trail_search_header(file_name, model.cipher_id, model_type, "minimization", solver_name, None, fixed_values)
+    return progress_log
 
 
 def _get_glp_term_hook():
@@ -308,25 +299,35 @@ class MilpProgressLog:
     """
     Append to a log file the bounds proved by a MILP solver, and the trails it finds, while it runs.
 
-    Each line starts with the wall-clock time and the time elapsed since the beginning of the search (model building
-    included). The bounds are converted to trail weights, the objective being the trail weight multiplied by
-    ``10^weight_precision``. The lower bound written is the dual bound of the solver rounded down to an integer
-    objective (with a tolerance of ``1e-6``), so that it never exceeds what the solver has proved, even when the solver
-    reports a bound slightly above the optimum because of its numerical tolerances. The written lines are:
+    The log has the format of the logs of the SAT, SMT and CP searches, with the bounds of the solver as extra
+    lines. Each line starts with the wall-clock time and the time elapsed since the beginning of the search
+    (model building included). The bounds are converted to trail weights, the objective being the trail weight
+    multiplied by ``10^weight_precision``. The lower bound written is the dual bound of the solver rounded down to an
+    integer objective (with a tolerance of ``1e-6``), so that it never exceeds what the solver has proved, even when
+    the solver reports a bound slightly above the optimum because of its numerical tolerances. The written lines are:
 
+    - the description of the search, written by :py:func:`create_progress_log` (see
+      :py:func:`~claasp.cipher_modules.models.utils.save_trail_search_header`), e.g.
+      ``speck_p32_k64_o32_r5 xor_differential search by minimization s HIGHS_EXT o none f key[0:64]=0``.
     - ``weight >= <lower bound> | weight <= <upper bound> | gap <gap> | tree <tree>``, where ``gap`` is
       ``(upper bound - lower bound) / upper bound`` and ``tree`` is the percentage of the branch-and-bound tree
-      already explored, as estimated by the solver (``n/a`` if the solver does not estimate it). It is written when the
-      upper bound improves, when the lower bound improves (at most once every
-      ``PROGRESS_LOG_MIN_SECONDS_BETWEEN_LOWER_BOUND_LINES`` seconds), and, if nothing changes, every
-      ``PROGRESS_LOG_HEARTBEAT_SECONDS`` seconds.
-    - ``new trail, weight <weight>``, followed by a line with the values of the inputs and of the output of the cipher
-      in the trail, each time the solver finds a better trail (only with the solvers that save these trails, see the
-      table below).
-    - at the end of the search, the optimal weight and the optimal trail, or a line stating that no trail was found,
-      with the status of the search.
+      already explored, as estimated by the solver (``n/a`` if the solver does not estimate it). It is written with the
+      first bounds printed by the solver, then each time the lower or the upper bound improves.
+    - ``TRAIL wg <weight> t <time> pt <input> [k <key>] ct <output>`` each time the solver finds a trail lighter than
+      the previous ones (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_found_by_minimization`): ``t``
+      is the time since the previous trail (since the start of the solver, for the first one), and the key is written
+      only if it is not zero. The whole trail is also written, as JSON, to the file named by
+      :py:func:`~claasp.cipher_modules.models.utils.best_trail_file_name`, which therefore always holds the best trail
+      found so far. The intermediate trails are logged only with the solvers that save them (see the table below); the
+      trail found by the search is logged at its end with every solver.
+    - at the end of the search, the conclusion: ``OPTIMAL wg <weight> (search complete)`` (``(weight 0)`` for a trail
+      of weight 0), ``UNSAT (no trail)``, or ``STOPPED (<status>, no trail found)`` for any other status.
+    - if the search is interrupted by SIGINT or SIGTERM (SIGINT only with the internal ``GLPK`` solver, see the note
+      below), or fails by an exception, while the log is active as a context manager,
+      ``INTERRUPTED wc none t <time> by <signal> [best wg <weight> ...]`` or ``FAILED ...`` (see
+      :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
 
-    Every solver logs the bounds and the optimal trail; the other information depends on the solver:
+    Every solver logs the bounds and the trail found by the search; the other information depends on the solver:
 
     ==============  ===========================  =======================
     Solver          Intermediate trails logged   Tree exploration logged
@@ -348,38 +349,52 @@ class MilpProgressLog:
         With the internal ``GLPK`` solver, the logging runs inside the solver call, which Sage protects with
         ``sig_on()``: interrupting the search (e.g. with Ctrl-C) exactly while a line of the log is being processed
         can leave the Sage session in an inconsistent state. The chance is small, since the logging runs for a fraction
-        of a millisecond every few seconds, but use ``GLPK_EXT`` if the search may need to be interrupted.
+        of a millisecond every few seconds, but use ``GLPK_EXT`` if the search may need to be interrupted. SIGTERM is
+        not logged with the internal ``GLPK`` solver: a Python handler would only run when GLPK returns, so SIGTERM is
+        left to stop the process at once, as without the log.
 
     INPUT:
 
     - ``file_name`` -- **string**; the path of the log file; the content is appended
     - ``model`` -- **MilpModel object**; the model of the search
-    - ``search_name`` -- **string**; the name of the search
+    - ``model_type`` -- **string**; the type of the trails, e.g. ``xor_differential``
     - ``solver_name`` -- **string**; the name of the solver, one of ``PROGRESS_LOG_SOLVERS``
     - ``weight_precision`` -- **integer**; the number of decimals of the weight of the trail
     - ``start_time`` -- **float**; the time (as returned by ``time.time()``) at which the search started
 
     EXAMPLES::
 
-        sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+        sage: from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
         sage: from claasp.cipher_modules.models.milp.milp_models.milp_xor_differential_model import MilpXorDifferentialModel
-        sage: speck = SpeckBlockCipher(number_of_rounds=5)
-        sage: milp = MilpXorDifferentialModel(speck)
-        sage: trail = milp.find_lowest_weight_xor_differential_trail(solver_name='SCIP_EXT', log=True) # doctest: +SKIP
-        sage: print(open(f'{speck.id}__milp_find_lowest_weight_xor_differential_trail__SCIP_EXTsolver.log').read()) # doctest: +SKIP
-        2026-10-06 18:04:58 | 0:00:00 | search started: find_lowest_weight_xor_differential_trail, speck_p32_k64_o32_r5, SCIP_EXT solver
-        2026-10-06 18:05:00 | 0:00:02 | weight >= 0.00 | weight <= 35.00 | gap 100.0% | tree n/a
-        ...
-        2026-10-06 18:05:29 | 0:00:31 | weight >= 9.00 | weight <= 9.00 | gap 0.0% | OPTIMAL
-        2026-10-06 18:05:29 | 0:00:31 | optimal trail, weight 9.00
-        plaintext 0x02110a04, key 0x0000000000000000, cipher_output_4_12 0x850a9520
+        sage: from claasp.cipher_modules.models.utils import set_fixed_variables
+        sage: simon = SimonBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=5)
+        sage: milp = MilpXorDifferentialModel(simon)
+        sage: key = set_fixed_variables('key', 'equal', range(64), [0] * 64)
+        sage: plaintext = set_fixed_variables('plaintext', 'not_equal', range(32), [0] * 32)
+        sage: trail = milp.find_lowest_weight_xor_differential_trail(
+        ....:     fixed_values=[key, plaintext], solver_name='HIGHS_EXT', log=True) # doctest: +SKIP
+        sage: print(open(f'{simon.id}__milp_find_lowest_weight_xor_differential_trail__HIGHS_EXTsolver.log').read()) # doctest: +SKIP
+        2026-12-28 14:57:41 | 0:00:00 | simon_p32_k64_o32_r5 xor_differential search by minimization s HIGHS_EXT o none f key[0:64]=0 plaintext[0:32]!=0
+        2026-12-28 14:57:41 | 0:00:00 | TRAIL wg 22.00 t 0:00:00.04 pt 0x6881c205 ct 0x02200000
+        2026-12-28 14:57:41 | 0:00:00 | weight >= 0.00 | weight <= 22.00 | gap 100.0% | tree 0.0%
+        2026-12-28 14:57:41 | 0:00:00 | weight >= 0.48 | weight <= 22.00 | gap 97.8% | tree 0.0%
+        2026-12-28 14:57:42 | 0:00:01 | TRAIL wg 10.00 t 0:00:00.92 pt 0x01000444 ct 0x00040000
+        2026-12-28 14:57:42 | 0:00:01 | weight >= 1.79 | weight <= 10.00 | gap 82.1% | tree 0.0%
+        2026-12-28 14:57:43 | 0:00:02 | TRAIL wg 8.00 t 0:00:01.26 pt 0x00040419 ct 0x00110004
+        2026-12-28 14:57:43 | 0:00:02 | weight >= 1.79 | weight <= 8.00 | gap 77.6% | tree 0.0%
+        2026-12-28 14:57:43 | 0:00:02 | weight >= 8.00 | weight <= 8.00 | gap 0.0% | tree 100.0%
+        2026-12-28 14:57:43 | 0:00:02 | OPTIMAL wg 8.00 (search complete) pt 0x00040419 ct 0x00110004
     """
 
-    def __init__(self, file_name, model, search_name, solver_name, weight_precision, start_time):
+    def __init__(self, file_name, model, model_type, solver_name, weight_precision, start_time):
         self.file_name = file_name
         self._model = model
+        self._model_type = model_type
         self._solver_name = solver_name
         self._start_time = start_time
+        self._solver_start_time = start_time
+        self._last_trail_time = start_time
+        self._best_weight = None
         self._weight_precision = weight_precision
         self._parser = _PROGRESS_PARSERS[solver_name]()
         # looked up here, so that a missing function raises an error before the model is built
@@ -392,9 +407,24 @@ class MilpProgressLog:
         self._upper_bound = None
         self._tree = None
         self._written_bounds = None
-        self._last_bounds_line_time = 0
         self._failed = False
-        self._write(f"search started: {search_name}, {model.cipher_id}, {solver_name} solver")
+        # the GLPK library keeps the main thread until it returns: a Python SIGTERM handler would delay SIGTERM until
+        # the end of the search, so SIGTERM keeps stopping the process at once, unlogged
+        self._interruption_log = TrailSearchInterruptionLog(file_name, start_time, handle_sigterm=solver_name != "GLPK")
+
+    def __enter__(self):
+        """Log the interruption of the search by SIGINT or SIGTERM, or its failure, while active."""
+        self._interruption_log.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return self._interruption_log.__exit__(exc_type, exc_value, traceback)
+
+    def start_solver_run(self):
+        """Record that the solver starts, after the model has been built."""
+        self._solver_start_time = time.time()
+        self._last_trail_time = self._solver_start_time
+        self._interruption_log.start_step(None)
 
     def solver_command_arguments(self, model_path):
         """
@@ -419,12 +449,14 @@ class MilpProgressLog:
 
         It is called when the solver has terminated, before the files with the trails are removed.
         """
-        self._run_safely(self._write_new_trails, True)
-        if self._improving_solutions is None:
-            return
-        for file_path in self._improving_solutions.file_paths():
-            if os.path.exists(file_path):
-                os.remove(file_path)
+        try:
+            self._run_safely(self._write_new_trails, True)
+        finally:
+            # also if the search is interrupted while the trails are written
+            if self._improving_solutions is not None:
+                for file_path in self._improving_solutions.file_paths():
+                    if os.path.exists(file_path):
+                        os.remove(file_path)
 
     @contextmanager
     def logging_glpk_output(self, glpk_backend):
@@ -484,7 +516,9 @@ class MilpProgressLog:
 
     def write_final(self, solution):
         """
-        Write the result of the search to the log.
+        Write the conclusion of the search to the log.
+
+        The trail of ``solution`` is first written as a new trail if it is lighter than the trails already written.
 
         INPUT:
 
@@ -511,13 +545,18 @@ class MilpProgressLog:
             self._write_bounds_if_needed()
 
     def _write_final(self, solution):
-        if solution["status"] != SATISFIABLE:
-            self._write(f"no trail found (status {solution['status']})")
-            return
-        weight = self._format_weight(solution["total_weight"])
-        self._write(f"weight >= {weight} | weight <= {weight} | gap 0.0% | OPTIMAL")
-        self._write(f"optimal trail, weight {weight}")
-        self._write_raw(format_trail(self._model.cipher, solution["components_values"]))
+        # the search has no time limit: the solver either proves the optimum or proves that no trail exists
+        if solution["status"] == SATISFIABLE:
+            self._write_trail(solution)
+            if float(solution["total_weight"]) == 0:
+                outcome, reason = "OPTIMAL", "weight 0"
+            else:
+                outcome, reason = "OPTIMAL", "search complete"
+        elif solution["status"] == UNSATISFIABLE:
+            outcome, reason = "UNSAT", "no trail"
+        else:
+            outcome, reason = "STOPPED", f"{solution['status']}, no trail found"
+        _save_trail_search_conclusion(self.file_name, outcome, reason, solution, time.time() - self._start_time)
 
     def _write_new_trails(self, final=False):
         if self._improving_solutions is None:
@@ -528,8 +567,31 @@ class MilpProgressLog:
                 _get_variables_value(self._model.integer_variable, solution_text),
                 _get_variables_value(self._model.binary_variable, solution_text),
             )
-            self._write(f"new trail, weight {self._format_weight(round(objective) / 10**self._weight_precision)}")
-            self._write_raw(format_trail(self._model.cipher, components_values))
+            # a solution in the format of the solution of the search, with the time since the start of the solver;
+            # the memory used so far is unknown
+            solution = convert_solver_solution_to_dictionary(
+                self._model.cipher,
+                self._model_type,
+                self._solver_name,
+                time.time() - self._solver_start_time,
+                None,
+                components_values,
+                round(objective) / 10**self._weight_precision,
+            )
+            solution["status"] = SATISFIABLE
+            self._write_trail(solution)
+
+    def _write_trail(self, solution):
+        weight = float(solution["total_weight"])
+        if self._best_weight is not None and weight >= self._best_weight:
+            return
+        now = time.time()
+        save_trail_found_by_minimization(
+            self.file_name, solution, now - self._last_trail_time, now - self._start_time
+        )
+        self._best_weight = weight
+        self._last_trail_time = now
+        self._interruption_log.set_result(trail_search_result_from_above(solution))
 
     def _update_bounds(self, lower, upper, tree):
         # the dual bound is rounded down, so that a bound reported slightly above the optimum (e.g. 900.00002 for an
@@ -543,22 +605,11 @@ class MilpProgressLog:
         if tree is not None:
             self._tree = tree
 
-    def _is_bounds_line_due(self, now):
-        if self._written_bounds is None:
-            return True
-        written_lower_bound, written_upper_bound = self._written_bounds
-        seconds_since_last_line = now - self._last_bounds_line_time
-        if self._upper_bound != written_upper_bound or seconds_since_last_line >= PROGRESS_LOG_HEARTBEAT_SECONDS:
-            return True
-        lower_bound_improved = self._lower_bound != written_lower_bound
-        return lower_bound_improved and seconds_since_last_line >= PROGRESS_LOG_MIN_SECONDS_BETWEEN_LOWER_BOUND_LINES
-
     def _write_bounds_if_needed(self):
-        now = time.time()
-        if not self._is_bounds_line_due(now):
+        # the first bounds, then only the bounds that changed: the solvers print their bounds periodically
+        if self._written_bounds == (self._lower_bound, self._upper_bound):
             return
         self._written_bounds = (self._lower_bound, self._upper_bound)
-        self._last_bounds_line_time = now
         precision = 10**self._weight_precision
         upper_bound = "inf" if self._upper_bound is None else self._format_weight(self._upper_bound / precision)
         tree = "n/a" if self._tree is None else f"{self._tree:.1f}%"
@@ -578,9 +629,5 @@ class MilpProgressLog:
         return f"{weight:.{self._weight_precision}f}"
 
     def _write(self, message):
-        elapsed = datetime.timedelta(seconds=round(time.time() - self._start_time))
-        self._write_raw(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} | {elapsed} | {message}")
-
-    def _write_raw(self, line):
         with open(self.file_name, "a") as log_file:
-            log_file.write(f"{line}\n")
+            log_file.write(f"{_log_line_prefix(time.time() - self._start_time)}{message}\n")
