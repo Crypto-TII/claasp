@@ -879,7 +879,8 @@ class MznDifferentialLinearModel(MznModel):
           ``.best.json`` (see
           :py:class:`~claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log.MznProgressLog`). If the search
           is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so. Only available with
-          the solvers that print intermediate solutions; otherwise, an error is raised before the model is built
+          the solvers of :py:data:`~claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log.LOGGED_SOLVERS`;
+          otherwise, an error is raised before the model is built
         """
         if fixed_values is None:
             fixed_values = []

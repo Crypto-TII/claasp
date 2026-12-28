@@ -31,10 +31,10 @@ modified.
 import math
 import time
 
-from minizinc import Result, Solver, Status
+from minizinc import Result, Status
 
 from claasp.cipher_modules.models.cp.mzn_model import SOLUTION_SEPARATOR
-from claasp.cipher_modules.models.cp.solvers import CP_SOLVERS_EXTERNAL
+from claasp.cipher_modules.models.cp.solvers import CHOCO, CHUFFED, COIN_BC, CP_SOLVERS_EXTERNAL, CPSAT, GECODE, SCIP
 from claasp.cipher_modules.models.utils import (
     TrailSearchInterruptionLog,
     _format_weight,
@@ -45,6 +45,10 @@ from claasp.cipher_modules.models.utils import (
     trail_search_result_from_above,
 )
 from claasp.name_mappings import OPTIMAL_SOLUTION, SATISFIABLE, UNSATISFIABLE
+
+# the solvers whose searches can be logged: they print each trail they find before the end of the search (MiniZinc
+# flag -i or -a), and the log was checked with each of them; the searches with any other solver are refused
+LOGGED_SOLVERS = (CHOCO, CHUFFED, COIN_BC, CPSAT, GECODE, "highs", SCIP)
 
 # the CP models minimize the weight of the trail multiplied by this factor (see MznModel.get_total_weight)
 OBJECTIVE_UNITS_PER_WEIGHT_UNIT = 100
@@ -113,12 +117,10 @@ def create_progress_log(
                 f"Live logging of the search is not available for the {solver_name} solver with "
                 f"solve_external=True; use log=False or one of the solvers {', '.join(external_solver_names)}."
             )
-    # the solver must print the trails it finds before the end of the search (the -i or -a flag of MiniZinc)
-    flags = Solver.lookup(solver_name).stdFlags
-    if "-i" not in flags and "-a" not in flags:
+    if solver_name not in LOGGED_SOLVERS:
         raise ValueError(
-            f"Live logging of the search is not available for the {solver_name} solver; use log=False or a solver "
-            f"that prints intermediate solutions (see MznModel.solver_names)."
+            f"Live logging of the search is not available for the {solver_name} solver; use log=False or one of "
+            f"the solvers {', '.join(LOGGED_SOLVERS)}."
         )
     file_name = f"{model.cipher_id}__cp_{search_name}__{solver_name}solver.log"
     options = None if num_of_processors is None else ["-p", str(num_of_processors)]
@@ -198,7 +200,9 @@ class MznProgressLog:
       context manager, ``INTERRUPTED wc none t <time> by <signal> [best wg <weight> ...]`` or ``FAILED ...`` (see
       :py:class:`~claasp.cipher_modules.models.utils.TrailSearchInterruptionLog`).
 
-    What is logged depends on the solver (those that ``solve_external=True`` can run):
+    Only the searches with the solvers of :py:data:`LOGGED_SOLVERS` are logged (with ``solve_external=True``, only
+    those that ``solve_external=True`` can run); :py:func:`create_progress_log` raises an error for any other solver.
+    What is logged depends on the solver:
 
     ===========  =============  ================================================================
     Solver       Trails logged  Lower bounds logged
@@ -206,16 +210,16 @@ class MznProgressLog:
     ``chuffed``  yes            no
     ``cp-sat``   yes            yes, with several processes (``num_of_processors``), else always 0
     ``coin-bc``  yes            yes (the bound of the linear relaxation)
+    ``scip``     yes            yes (the bound of the linear relaxation)
+    ``highs``    yes            yes (the bound of the linear relaxation)
     ``choco``    yes            no
+    ``gecode``   yes            no
     ===========  =============  ================================================================
 
-    Through the MiniZinc Python interface (``solve_external=False``), any other MiniZinc solver printing intermediate
-    solutions (MiniZinc flag ``-i`` or ``-a``) is logged too, with its lower bounds if it reports the
-    ``objectiveBound`` statistic; :py:func:`create_progress_log` raises an error for the solvers that do not print
-    intermediate solutions (e.g. ``globalizer``). The trails are read through ``Instance.solutions`` of the MiniZinc
-    Python interface, which runs the solver exactly as ``Instance.solve`` does, or, with ``solve_external=True``,
-    from the output of the ``minizinc`` executable, run with ``-i`` (only the last solution is then parsed for the
-    result, as without ``-i``). Either way the search returns the same result as without the log.
+    The trails are read through ``Instance.solutions`` of the MiniZinc Python interface, which runs the solver
+    exactly as ``Instance.solve`` does, or, with ``solve_external=True``, from the output of the ``minizinc``
+    executable, run with ``-i`` (only the last solution is then parsed for the result, as without ``-i``). Either
+    way the search returns the same result as without the log.
 
     INPUT:
 

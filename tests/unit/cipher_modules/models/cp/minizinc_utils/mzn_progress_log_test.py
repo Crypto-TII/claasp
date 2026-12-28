@@ -74,6 +74,9 @@ def test_create_progress_log_with_unsupported_searches(tmp_path, monkeypatch):
     try:
         with pytest.raises(ValueError, match="not available for the globalizer solver"):
             create_progress_log(cp, SEARCH_NAME, XOR_DIFFERENTIAL, "globalizer", [], start_time)
+        # a solver unknown to the log (here unknown to MiniZinc too) is refused as well
+        with pytest.raises(ValueError, match="not available for the no_such_solver solver"):
+            create_progress_log(cp, SEARCH_NAME, XOR_DIFFERENTIAL, "no_such_solver", [], start_time)
         with pytest.raises(ValueError, match="not available for the gecode solver with solve_external=True"):
             create_progress_log(cp, SEARCH_NAME, XOR_DIFFERENTIAL, "gecode", [], start_time, solve_external=True)
         with pytest.raises(ValueError, match="not available with solve_with_API=True"):
@@ -81,10 +84,10 @@ def test_create_progress_log_with_unsupported_searches(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="not available with solve_with_API=True"):
             cp.find_lowest_weight_xor_differential_trail(solver_name=CPSAT, solve_with_API=True, log=True)
         # the error is raised before anything is written
-        for solver_name in ("globalizer", "gecode", CHUFFED, CPSAT):
+        for solver_name in ("globalizer", "no_such_solver", "gecode", CHUFFED, CPSAT):
             assert not os.path.exists(_log_file_name(speck, SEARCH_NAME, solver_name))
     finally:
-        for solver_name in ("globalizer", "gecode", CHUFFED, CPSAT):
+        for solver_name in ("globalizer", "no_such_solver", "gecode", CHUFFED, CPSAT):
             _remove_log_files(_log_file_name(speck, SEARCH_NAME, solver_name))
 
 
