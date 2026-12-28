@@ -125,10 +125,9 @@ def test_sbox_boomerang_cp_rejects_invalid_compositions():
         SBoxBoomerangTrailCPModel(object(), upper, switch, unit=0)
     with pytest.raises(TypeError, match="SBoxBoomerangCPModel"):
         SBoxBoomerangTrailCPModel(upper, upper, object(), unit=0)
+    fixed_switch = SBoxBoomerangCPModel(_present_sbox(upper), 1)
     with pytest.raises(ValueError, match="unconstrained BCT"):
-        SBoxBoomerangTrailCPModel(
-            upper, upper, SBoxBoomerangCPModel(_present_sbox(upper), 1), unit=0
-        )
+        SBoxBoomerangTrailCPModel(upper, upper, fixed_switch, unit=0)
     with pytest.raises(ValueError, match="lower_input"):
         SBoxBoomerangTrailCPModel(upper, upper, switch, unit=0, lower_input="nonce")
     with pytest.raises(ValueError, match="unit must index"):
