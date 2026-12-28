@@ -2,10 +2,7 @@ import pytest
 
 from claasp.components import BitVectorSBox, ModularAdd
 from claasp.primitives import Present, Speck
-from claasp.representations.constraints.cp import (
-    PresentXorDifferentialCPModel,
-    WordXorDifferentialCPModel,
-)
+from claasp.representations.constraints.cp import WordXorDifferentialCPModel
 from claasp.representations.constraints.milp import WordXorDifferentialMILPModel
 from claasp.representations.constraints.sat import WordXorDifferentialSATModel
 from claasp.representations.constraints.smt import (
@@ -17,44 +14,6 @@ from claasp.semantics.cryptanalysis import (
     ComponentSemanticsBinding,
     PropagationProblem,
 )
-
-
-def test_cp_composition_consumes_a_component_override():
-    primitive = Present(number_of_rounds=2)
-    component = next(item for item in primitive.graph.components if isinstance(item, BitVectorSBox))
-    base = PropagationProblem(primitive, XOR_DIFFERENTIAL).registry
-    calls = {"cp": 0}
-
-    class CountingProvider:
-        def __init__(self, provider, counter):
-            self.provider = provider
-            self.counter = counter
-
-        def transition(self, input_patterns, output_pattern):
-            calls[self.counter] += 1
-            return self.provider.transition(input_patterns, output_pattern)
-
-    def problem_for(counter, maximum_weight=None):
-        registry = base.register(
-            ComponentSemanticsBinding(
-                XOR_DIFFERENTIAL,
-                BitVectorSBox,
-                lambda selected: CountingProvider(
-                    base.provider(selected, XOR_DIFFERENTIAL), counter
-                ),
-                component_id=component.component_id,
-            )
-        )
-        return PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            registry=registry,
-            maximum_weight=maximum_weight,
-        )
-
-    PresentXorDifferentialCPModel(problem_for("cp", 4)).cp_model()
-
-    assert calls == {"cp": 256}
 
 
 def _counting_registry(component, semantics, calls, key):

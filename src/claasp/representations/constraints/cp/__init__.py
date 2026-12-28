@@ -23,7 +23,6 @@ __all__ = [
     "ModularAddBoomerangTrailCPModel",
     "ModularAddBoomerangTrailResult",
     "ModularAddDeterministicTruncatedCPModel",
-    "PresentXorDifferentialCPModel",
     "PresentKeyScheduleXorDifferentialTrail",
     "PresentProbabilisticKeyScheduleCPModel",
     "PresentHybridImpossibleCPModel",
@@ -66,10 +65,6 @@ from claasp.representations.constraints.cp.continuous_differential import (
 def __getattr__(name: str):
     """Load trail models lazily to avoid representation import cycles."""
 
-    if name == "PresentXorDifferentialCPModel":
-        from claasp.representations.constraints.cp.trails import PresentXorDifferentialCPModel
-
-        return PresentXorDifferentialCPModel
     if name == "SpeckXorDifferentialCPModel":
         from claasp.representations.constraints.cp.trails import SpeckXorDifferentialCPModel
 

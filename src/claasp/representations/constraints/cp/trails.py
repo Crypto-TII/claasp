@@ -37,9 +37,6 @@ from claasp.representations.constraints.cp.components import (
 )
 from claasp.representations.constraints.cp.lowering import BooleanMiniZincLowerer
 from claasp.representations.constraints.cp.model import MiniZincModel
-from claasp.representations.constraints.smt.trails import (
-    check_present_smt_trail,
-)
 from claasp.semantics import XOR_DIFFERENTIAL
 from claasp.semantics.cryptanalysis import (
     ImpossiblePropagationBoundary,
@@ -65,127 +62,6 @@ ProbabilisticTruncatedModularAddCPModel = _ProbabilisticTruncatedModularAddCPMod
 SBoxBoomerangCPModel = _SBoxBoomerangCPModel
 SBoxDifferenceCPModel = _SBoxDifferenceCPModel
 SBoxXorDifferentialCPModel = _SBoxXorDifferentialCPModel
-
-
-class PresentXorDifferentialCPModel:
-    """Native table-constraint model for two-round PRESENT differences.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> problem = PropagationProblem(
-        ...     Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=4
-        ... )
-        >>> query = PresentXorDifferentialCPModel(problem).cp_model()
-        >>> (query.includes, query.constraints[-1].endswith("<= 4;"))
-        (('include "table.mzn";',), True)
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.CP,
-        "PresentXorDifferentialCPModel",
-        "xor_differential",
-        "exact DDT-row tables with direct PRESENT permutation wiring",
-        "The S-box relation is enumerated from the supplied table and the P-layer is direct wiring.",
-    )
-
-    def __init__(self, problem: PropagationProblem) -> None:
-        if not isinstance(problem, PropagationProblem):
-            raise TypeError("problem must be a PropagationProblem")
-        if problem.semantics != XOR_DIFFERENTIAL:
-            raise ValueError("differential CP lowering requires XOR-differential semantics")
-        if problem.maximum_weight is None:
-            raise ValueError("differential CP lowering requires maximum_weight")
-        if problem.primitive.family_name != "present" or len(problem.primitive.graph.rounds) != 2:
-            raise NotImplementedError("differential CP lowering currently supports PRESENT-2")
-        self.problem = problem
-        self.primitive = problem.primitive
-        self._records = ()
-        self._input_names = ()
-        self._last_output_names = ()
-
-    def cp_model(self) -> MiniZincModel:
-        """Lower exact DDT support and weights to native table constraints."""
-
-        declarations = []
-        constraints = []
-        plaintext = tuple(f"plaintext_{bit}" for bit in range(64))
-        first_output = tuple(f"round_1_sbox_output_{bit}" for bit in range(64))
-        second_output = tuple(f"round_2_sbox_output_{bit}" for bit in range(64))
-        for name in (*plaintext, *first_output, *second_output):
-            declarations.append(f"var 0..1: {name};")
-        permutation = _component(self.primitive, "p_layer_1", Permutation)
-        second_input = tuple(first_output[position] for position in permutation.mapping)
-        weight_names = []
-        records = []
-        for round_number, (inputs, outputs) in enumerate(
-            ((plaintext, first_output), (second_input, second_output)), start=1
-        ):
-            for nibble, component in enumerate(_round_sboxes(self.primitive, round_number)):
-                start = 4 * nibble
-                local_input = inputs[start : start + 4]
-                local_output = outputs[start : start + 4]
-                weight_name = f"round_{round_number}_sbox_{nibble}_weight"
-                weight_names.append(weight_name)
-                declarations.append(f"var 0..4: {weight_name};")
-                rows = []
-                semantics = self.problem.provider_for(component)
-                for source in range(16):
-                    for target in range(16):
-                        transition = semantics.transition((source,), target)
-                        if transition.is_possible:
-                            rows.append(
-                                (*_bits(source, 4), *_bits(target, 4), int(transition.weight))
-                            )
-                table_name = f"round_{round_number}_sbox_{nibble}_table"
-                flattened = ",".join(str(item) for row in rows for item in row)
-                declarations.append(
-                    f"array[0..{len(rows) - 1}, 1..9] of int: {table_name} = "
-                    f"array2d(0..{len(rows) - 1}, 1..9, [{flattened}]);"
-                )
-                variables = ",".join((*local_input, *local_output, weight_name))
-                constraints.append(f"constraint table([{variables}], {table_name});")
-                records.append((component.component_id, local_input, local_output))
-        constraints.append("constraint " + " + ".join(plaintext) + " >= 1;")
-        constraints.append(
-            "constraint " + " + ".join(weight_names) + f" <= {self.problem.maximum_weight};"
-        )
-        self._records = tuple(records)
-        self._input_names = plaintext
-        self._last_output_names = second_output
-        return MiniZincModel(
-            tuple(declarations),
-            tuple(constraints),
-            includes=('include "table.mzn";',),
-            provenance=self.problem.provenance,
-            constraint_models=(ConstraintModelApplication(self.model_provenance),),
-        )
-
-    def decode_trail(self, assignment) -> Trail:
-        """Project a solution to shared transitions and independently check it."""
-
-        if not self._records:
-            raise ValueError("build the CP model before decoding a trail")
-        components = {
-            component.component_id: component for component in self.primitive.graph.components
-        }
-        steps = []
-        for component_id, inputs, outputs in self._records:
-            semantics = self.problem.provider_for(components[component_id])
-            source = _integer(assignment[name] for name in inputs)
-            target = _integer(assignment[name] for name in outputs)
-            steps.append(TrailStep(component_id, semantics.transition((source,), target)))
-        raw_output = _integer(assignment[name] for name in self._last_output_names)
-        final = _permute(raw_output, _component(self.primitive, "p_layer_2", Permutation).mapping)
-        trail = Trail(
-            TrailKind.XOR_DIFFERENTIAL,
-            XorDifference(_integer(assignment[name] for name in self._input_names), 64),
-            XorDifference(final, 64),
-            tuple(steps),
-        )
-        if not check_present_smt_trail(self.primitive, trail):
-            raise ValueError("MiniZinc returned an invalid differential trail")
-        return trail
 
 
 @dataclass(frozen=True, slots=True)
@@ -2140,7 +2016,7 @@ class SpeckBoomerangCPModel:
 
 @dataclass(frozen=True, slots=True)
 class SBoxBoomerangTrailResult(_TerminalMixin, _PlotMixin):
-    """Two exact PRESENT characteristics joined by one S-box BCT entry.
+    """Two exact characteristics joined by one S-box BCT entry at boundary unit ``unit``.
 
     EXAMPLES::
 
@@ -2192,7 +2068,7 @@ class SBoxBoomerangTrailResult(_TerminalMixin, _PlotMixin):
     upper: object
     switch: object
     lower: object
-    nibble: int
+    unit: int
 
     @property
     def search_weight(self):
@@ -2208,23 +2084,23 @@ class SBoxBoomerangTrailResult(_TerminalMixin, _PlotMixin):
 
 
 class SBoxBoomerangTrailCPModel:
-    """Join two exact PRESENT-2 trails through one exact S-box BCT switch.
+    """Join two exact Word differential characteristics through one S-box BCT entry.
 
-    The upper output is the input difference of the next PRESENT S-box layer;
-    the lower input is that S-box's output difference. Both complete
-    characteristics retain their requested weight bounds, while the solver
-    maximizes the exact quartet count of the selected switch.
+    Unit ``unit`` (MSB first, one S-box width wide) of the upper graph's output
+    difference enters the switch, and the same unit of the lower graph's
+    ``lower_input`` difference leaves it. Both characteristics keep their
+    requested weight bounds while the solver maximizes the exact quartet count
+    of the selected switch. Other units of the boundary are not constrained.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Present
-        >>> upper = PresentXorDifferentialCPModel(PropagationProblem(
-        ...     Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8))
-        >>> lower = PresentXorDifferentialCPModel(PropagationProblem(
-        ...     Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8))
+        >>> options = dict(maximum_weight=8, nonzero_input="plaintext",
+        ...     fixed_input_differences={"key": 0})
+        >>> upper = WordXorDifferentialCPModel(Present(number_of_rounds=2), **options)
+        >>> lower = WordXorDifferentialCPModel(Present(number_of_rounds=2), **options)
         >>> sbox = _round_sboxes(upper.primitive, 1)[0]
-        >>> model = SBoxBoomerangTrailCPModel(
-        ...     upper, lower, SBoxBoomerangCPModel(sbox), nibble=0)
+        >>> model = SBoxBoomerangTrailCPModel(upper, lower, SBoxBoomerangCPModel(sbox), unit=0)
         >>> "switch_quartet_count" in model.cp_model().source()
         True
     """
@@ -2233,62 +2109,42 @@ class SBoxBoomerangTrailCPModel:
         ConstraintBackend.CP,
         "SBoxBoomerangTrailCPModel",
         "boomerang",
-        "complete bounded PRESENT trails joined by an exact S-box BCT switch",
+        "complete bounded Word trails joined by an exact S-box BCT switch",
         "The selected BCT entry is exact and decoded independently.",
     )
 
-    def __init__(self, upper, lower, switch, *, nibble) -> None:
-        if not isinstance(upper, PresentXorDifferentialCPModel) or not isinstance(
-            lower, PresentXorDifferentialCPModel
+    def __init__(self, upper, lower, switch, *, unit, lower_input="plaintext") -> None:
+        if not isinstance(upper, WordXorDifferentialCPModel) or not isinstance(
+            lower, WordXorDifferentialCPModel
         ):
-            raise TypeError("upper and lower must be PresentXorDifferentialCPModel instances")
+            raise TypeError("upper and lower must be WordXorDifferentialCPModel instances")
         if not isinstance(switch, SBoxBoomerangCPModel):
             raise TypeError("switch must be an SBoxBoomerangCPModel")
-        if not isinstance(nibble, int) or isinstance(nibble, bool) or not 0 <= nibble < 16:
-            raise ValueError("nibble must be an integer from 0 through 15")
-        upper_sbox = _round_sboxes(upper.primitive, 1)[nibble]
-        lower_sbox = _round_sboxes(lower.primitive, 1)[nibble]
-        if upper_sbox.table != switch.component.table or lower_sbox.table != switch.component.table:
-            raise ValueError("both trail graphs and the switch must use the same S-box table")
+        if switch.columns != ("input_difference", "output_difference") or switch.fixed:
+            raise ValueError("switch must be an unconstrained BCT switch")
+        if lower_input not in lower.primitive.graph.input_arrays:
+            raise ValueError("lower_input must name a lower-graph input")
+        width = (len(switch.component.table) - 1).bit_length()
+        upper_size = upper.primitive.graph.output.array_type.encoded_bit_size
+        lower_size = lower.primitive.graph.input_arrays[lower_input].array_type.encoded_bit_size
+        if (
+            not isinstance(unit, int)
+            or isinstance(unit, bool)
+            or not 0 <= unit < min(upper_size, lower_size) // width
+        ):
+            raise ValueError("unit must index one S-box-wide unit of both boundaries")
         self.upper = upper
         self.lower = lower
         self.switch = switch
-        self.nibble = nibble
+        self.unit = unit
+        self.lower_input = lower_input
+        self.width = width
         self._query: MiniZincModel | None = None
 
-    @staticmethod
-    def _rewrite(lines, replacements):
-        pattern = re.compile(r"\b(" + "|".join(map(re.escape, replacements)) + r")\b")
-        return tuple(
-            pattern.sub(lambda match: replacements[match.group(0)], line) for line in lines
+    def _packed_expression(self, names):
+        return " + ".join(
+            f"{1 << (self.width - bit - 1)} * bool2int({name})" for bit, name in enumerate(names)
         )
-
-    @classmethod
-    def _namespace(cls, query, prefix):
-        reserved = {"array", "array2d", "bool", "constraint", "int", "of", "sum", "table", "var"}
-        identifiers = {
-            name
-            for name in re.findall(r"\b[A-Za-z_]\w*\b", "\n".join(query.declarations))
-            if name not in reserved
-        }
-        replacements = {name: prefix + name for name in identifiers}
-        scalar_names = tuple(
-            match.group(1)
-            for line in query.declarations
-            if (match := re.search(r":\s*(\w+)\s*;\s*$", line))
-        )
-        mapping = tuple((replacements[name], f"{prefix[:-1]}::{name}") for name in scalar_names)
-        return (
-            cls._rewrite(query.declarations, replacements),
-            cls._rewrite(query.constraints, replacements),
-            replacements,
-            mapping,
-        )
-
-    @staticmethod
-    def _packed_expression(names):
-        width = len(names)
-        return " + ".join(f"{1 << (width - bit - 1)} * {name}" for bit, name in enumerate(names))
 
     def cp_model(self) -> MiniZincModel:
         """Return both bounded characteristics and the selected BCT switch."""
@@ -2296,25 +2152,31 @@ class SBoxBoomerangTrailCPModel:
         upper_query = self.upper.cp_model()
         lower_query = self.lower.cp_model()
         switch_query = self.switch.cp_model()
-        upper_declarations, upper_constraints, upper_names, upper_mapping = self._namespace(
+        namespace = ModularAddBoomerangTrailCPModel._boolean_namespace
+        upper_declarations, upper_constraints, upper_names, upper_mapping = namespace(
             upper_query, "upper_"
         )
-        lower_declarations, lower_constraints, lower_names, lower_mapping = self._namespace(
+        lower_declarations, lower_constraints, lower_names, lower_mapping = namespace(
             lower_query, "lower_"
         )
         switch_names = {
             name: "switch_" + name
             for name in ("bct", "input_difference", "output_difference", "quartet_count")
         }
-        switch_declarations = self._rewrite(switch_query.declarations, switch_names)
-        switch_constraints = self._rewrite(switch_query.constraints, switch_names)
-        final_permutation = _component(self.upper.primitive, "p_layer_2", Permutation)
-        start = 4 * self.nibble
+        rewrite = ModularAddBoomerangTrailCPModel._rewrite
+        switch_declarations = rewrite(switch_query.declarations, switch_names)
+        switch_constraints = rewrite(switch_query.constraints, switch_names)
+        start = self.width * self.unit
         upper_bits = tuple(
-            upper_names[f"round_2_sbox_output_{final_permutation.mapping[bit]}"]
-            for bit in range(start, start + 4)
+            upper_names[name]
+            for name in self.upper._sat_model._shared._output[start : start + self.width]
         )
-        lower_bits = tuple(lower_names[f"plaintext_{bit}"] for bit in range(start, start + 4))
+        lower_bits = tuple(
+            lower_names[name]
+            for name in self.lower._sat_model._shared._unit_arrays[self.lower_input][
+                start : start + self.width
+            ]
+        )
         links = (
             f"constraint switch_input_difference = {self._packed_expression(upper_bits)};",
             f"constraint switch_output_difference = {self._packed_expression(lower_bits)};",
@@ -2337,7 +2199,7 @@ class SBoxBoomerangTrailCPModel:
                 )
             ),
             provenance=(
-                "exact bounded upper and lower PRESENT differential characteristics",
+                "exact bounded upper and lower Word differential characteristics",
                 "exact selected S-box boomerang connectivity table",
             ),
             name_mapping=upper_mapping + lower_mapping + switch_mapping,
@@ -2349,22 +2211,24 @@ class SBoxBoomerangTrailCPModel:
         return self._query
 
     def decode_trail(self, assignment):
-        """Decode and independently validate both trails and their BCT entry."""
+        """Decode and independently validate both characteristics and their BCT entry."""
 
         if self._query is None:
             raise ValueError("build the CP model before decoding")
-        upper_assignment = {
-            name.removeprefix("upper::"): value
-            for name, value in assignment.items()
-            if name.startswith("upper::")
-        }
-        lower_assignment = {
-            name.removeprefix("lower::"): value
-            for name, value in assignment.items()
-            if name.startswith("lower::")
-        }
-        upper = self.upper.decode_trail(upper_assignment)
-        lower = self.lower.decode_trail(lower_assignment)
+        upper = self.upper.decode_characteristic(
+            {
+                name.removeprefix("upper::"): int(value)
+                for name, value in assignment.items()
+                if name.startswith("upper::")
+            }
+        )
+        lower = self.lower.decode_characteristic(
+            {
+                name.removeprefix("lower::"): int(value)
+                for name, value in assignment.items()
+                if name.startswith("lower::")
+            }
+        )
         switch = self.switch.decode(
             {
                 "input_difference": assignment["switch_input_difference"],
@@ -2372,12 +2236,20 @@ class SBoxBoomerangTrailCPModel:
                 "quartet_count": assignment["switch_quartet_count"],
             }
         )
-        shift = 64 - 4 * (self.nibble + 1)
-        if (upper.output_pattern.value >> shift) & 0xF != switch.input_difference.value:
-            raise ValueError("upper trail does not enter the selected S-box switch")
-        if (lower.input_pattern.value >> shift) & 0xF != switch.output_difference.value:
-            raise ValueError("lower trail does not leave the selected S-box switch")
-        return SBoxBoomerangTrailResult(upper, switch, lower, self.nibble)
+        mask = (1 << self.width) - 1
+        upper_size = self.upper.primitive.graph.output.array_type.encoded_bit_size
+        lower_size = self.lower.primitive.graph.input_arrays[
+            self.lower_input
+        ].array_type.encoded_bit_size
+        entering = upper.output_difference >> (upper_size - self.width * (self.unit + 1))
+        leaving = dict(lower.input_differences)[self.lower_input] >> (
+            lower_size - self.width * (self.unit + 1)
+        )
+        if entering & mask != switch.input_difference.value:
+            raise ValueError("upper characteristic does not enter the selected S-box switch")
+        if leaving & mask != switch.output_difference.value:
+            raise ValueError("lower characteristic does not leave the selected S-box switch")
+        return SBoxBoomerangTrailResult(upper, switch, lower, self.unit)
 
 
 class WordActiveSBoxesCPModel:

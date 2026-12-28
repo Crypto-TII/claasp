@@ -151,15 +151,17 @@ fixture are checked with scalar evaluation rather than trusting solver status.
 Shared differential trails
 --------------------------
 
-``PresentXorDifferentialCPModel`` consumes a backend-neutral
-``PropagationProblem`` and emits native MiniZinc table constraints. The table
-rows come from the selected component semantic provider, so per-component
-research overrides are honored consistently with SMT and MILP.
-
+The generic ``WordXorDifferentialCPModel`` takes the registry of a
+backend-neutral ``PropagationProblem`` through its ``registry`` argument, so
+per-component S-box overrides are honored consistently with SAT, SMT and MILP.
 The reviewed PRESENT-2 differential regression proves weight bound 3
-unsatisfiable and weight bound 4 satisfiable using a real MiniZinc solver. Its
-decoded 32-step trail is checked independently against every DDT transition
-and permutation boundary.
+unsatisfiable and weight bound 4 satisfiable using a real MiniZinc solver, and
+checks the decoded characteristic independently.
+
+``SBoxBoomerangTrailCPModel`` joins two such bounded characteristics through
+one exact S-box boomerang connectivity table entry: one S-box-wide unit of the
+upper output difference enters the switch and the same unit of the lower input
+difference leaves it, while the solver maximizes the quartet count.
 
 The generic ``WordXorDifferentialCPModel`` and ``WordXorLinearCPModel`` translate
 the shared Boolean relation clause by clause. Each lookup table with integer
