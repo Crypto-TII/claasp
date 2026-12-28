@@ -29,19 +29,13 @@ from claasp.graph import GraphPropagation
 from claasp.representations.constraints import ConstraintBackend, _direct_model
 from claasp.representations.constraints._execution import _checked_assignment
 from claasp.representations.constraints._propagation import component_applications
+from claasp.representations.constraints.smt import _sbox_encoding as _sbox
 from claasp.representations.constraints.smt._cardinality import _at_most
 from claasp.representations.constraints.smt._probability_encoding import (
     _add_weight_interval,
     _encode_probability_product,
     _weight_interval,
     _within_interval,
-)
-from claasp.representations.constraints.smt._sbox_encoding import (
-    _add_sbox_relation,
-    _lookup_semantics,
-    _LookupTable,
-    _override_transitions,
-    _require_lookup_overrides_only,
 )
 from claasp.representations.constraints.smt.formula import SMTFormula
 from claasp.representations.constraints.smt.transitions import (
@@ -270,7 +264,7 @@ class WordXorDifferentialSMTModel:
         if output_difference is not None:
             self._validate(output_difference, primitive.graph.output.array_type)
         self.registry = registry
-        _require_lookup_overrides_only(primitive, registry, TrailKind.XOR_DIFFERENTIAL)
+        _sbox._require_lookup_overrides_only(primitive, registry, TrailKind.XOR_DIFFERENTIAL)
         self._formula = None
 
     @staticmethod
@@ -316,7 +310,7 @@ class WordXorDifferentialSMTModel:
         )
         weights = []
         probability_factors: list[tuple[int, tuple[int, ...]]] = []
-        lookup_tables: list[_LookupTable] = []
+        lookup_tables: list[_sbox._LookupTable] = []
         self._weight_limit: tuple[tuple[str, ...], int, int] | None = None
 
         weights_by_component = {}
@@ -411,7 +405,7 @@ class WordXorDifferentialSMTModel:
                 input_names = tuple(name for operand in operands for name in operand)
                 if isinstance(component, BitVectorSBox):
                     weights.extend(
-                        _add_sbox_relation(
+                        _sbox._add_sbox_relation(
                             component.table,
                             TrailKind.XOR_DIFFERENTIAL,
                             input_names,
@@ -422,7 +416,7 @@ class WordXorDifferentialSMTModel:
                             add,
                             probability_factors,
                             lookup_tables=lookup_tables,
-                            weighted=_override_transitions(
+                            weighted=_sbox._override_transitions(
                                 self.registry,
                                 component,
                                 TrailKind.XOR_DIFFERENTIAL,
@@ -432,13 +426,13 @@ class WordXorDifferentialSMTModel:
                         )
                     )
                 else:
-                    unit_weighted = _override_transitions(
+                    unit_weighted = _sbox._override_transitions(
                         self.registry, component, TrailKind.XOR_DIFFERENTIAL, width, width
                     )
                     for unit in range(component.output_type.unit_count):
                         start = unit * width
                         weights.extend(
-                            _add_sbox_relation(
+                            _sbox._add_sbox_relation(
                                 component.table,
                                 TrailKind.XOR_DIFFERENTIAL,
                                 input_names[start : start + width],
@@ -656,7 +650,7 @@ class WordXorDifferentialSMTModel:
                 elif isinstance(component, Permutation):
                     expected = tuple(operands[0][position] for position in component.mapping)
                 elif isinstance(component, (BitVectorSBox, SBox)):
-                    sbox_semantics = _lookup_semantics(
+                    sbox_semantics = _sbox._lookup_semantics(
                         self.registry,
                         component,
                         TrailKind.XOR_DIFFERENTIAL,

@@ -222,24 +222,30 @@ def _add_lookup_support(
         # Explicit support: forbid every pair outside the relation. ``kind`` is
         # None for override transitions, whose label names no table property.
         label = "lookup_support" if kind is None else f"{kind.value}_lookup_support"
-        supported = {(source, target) for source, target, _ in assignments}
-        for source in range(1 << semantics.width):
-            for target in range(1 << semantics.output_width):
-                if (source, target) in supported:
-                    continue
-                encoded = tuple(
-                    (source >> (semantics.width - 1 - bit)) & 1 for bit in range(semantics.width)
-                ) + tuple(
-                    (target >> (semantics.output_width - 1 - bit)) & 1
-                    for bit in range(semantics.output_width)
-                )
-                add(
-                    tuple(
-                        -indices[name] if value else indices[name]
-                        for name, value in zip(tuple(input_names) + tuple(output_names), encoded)
-                    ),
-                    label,
-                )
+        names = tuple(input_names) + tuple(output_names)
+        for source, target in _unsupported_pairs(semantics, assignments):
+            encoded = _bits(source, semantics.width) + _bits(target, semantics.output_width)
+            add(
+                tuple(
+                    -indices[name] if value else indices[name]
+                    for name, value in zip(names, encoded)
+                ),
+                label,
+            )
+
+
+def _bits(value, width):
+    return tuple((value >> (width - 1 - bit)) & 1 for bit in range(width))
+
+
+def _unsupported_pairs(semantics, assignments):
+    supported = {(source, target) for source, target, _ in assignments}
+    return (
+        (source, target)
+        for source in range(1 << semantics.width)
+        for target in range(1 << semantics.output_width)
+        if (source, target) not in supported
+    )
 
 
 def _add_probability_relation(

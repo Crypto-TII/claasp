@@ -29,19 +29,13 @@ from claasp.graph import GraphPropagation
 from claasp.representations.constraints import ConstraintBackend, _direct_model
 from claasp.representations.constraints._execution import _checked_assignment
 from claasp.representations.constraints._propagation import component_applications
+from claasp.representations.constraints.smt import _sbox_encoding as _sbox
 from claasp.representations.constraints.smt._cardinality import _at_most
 from claasp.representations.constraints.smt._probability_encoding import (
     _add_weight_interval,
     _encode_probability_product,
     _weight_interval,
     _within_interval,
-)
-from claasp.representations.constraints.smt._sbox_encoding import (
-    _add_sbox_relation,
-    _lookup_semantics,
-    _LookupTable,
-    _override_transitions,
-    _require_lookup_overrides_only,
 )
 from claasp.representations.constraints.smt.formula import SMTFormula
 from claasp.representations.constraints.smt.transitions import (
@@ -288,7 +282,7 @@ class WordXorLinearSMTModel:
             ):
                 raise ValueError("fixed masks must fit the input word type")
         self.registry = registry
-        _require_lookup_overrides_only(primitive, registry, TrailKind.XOR_LINEAR)
+        _sbox._require_lookup_overrides_only(primitive, registry, TrailKind.XOR_LINEAR)
         self._formula = None
 
     def _constant_subgraph(self):
@@ -344,7 +338,7 @@ class WordXorLinearSMTModel:
         sbox_records: list[tuple[str, int, tuple[str, ...], tuple[str, ...]]] = []
         weights: list[str] = []
         probability_factors: list[tuple[int, tuple[int, ...]]] = []
-        lookup_tables: list[_LookupTable] = []
+        lookup_tables: list[_sbox._LookupTable] = []
         self._weight_limit: tuple[tuple[str, ...], int, int] | None = None
 
         weights_by_component = {}
@@ -451,7 +445,7 @@ class WordXorLinearSMTModel:
                 input_names = tuple(name for operand in operands for name in operand)
                 if isinstance(component, BitVectorSBox):
                     weights.extend(
-                        _add_sbox_relation(
+                        _sbox._add_sbox_relation(
                             component.table,
                             TrailKind.XOR_LINEAR,
                             input_names,
@@ -462,7 +456,7 @@ class WordXorLinearSMTModel:
                             add,
                             probability_factors,
                             lookup_tables=lookup_tables,
-                            weighted=_override_transitions(
+                            weighted=_sbox._override_transitions(
                                 self.registry,
                                 component,
                                 TrailKind.XOR_LINEAR,
@@ -473,7 +467,7 @@ class WordXorLinearSMTModel:
                     )
                     sbox_records.append((cast(str, component.component_id), 0, input_names, output))
                 else:
-                    unit_weighted = _override_transitions(
+                    unit_weighted = _sbox._override_transitions(
                         self.registry, component, TrailKind.XOR_LINEAR, width, width
                     )
                     for unit in range(component.output_type.unit_count):
@@ -481,7 +475,7 @@ class WordXorLinearSMTModel:
                         local_input = input_names[start : start + width]
                         local_output = output[start : start + width]
                         weights.extend(
-                            _add_sbox_relation(
+                            _sbox._add_sbox_relation(
                                 component.table,
                                 TrailKind.XOR_LINEAR,
                                 local_input,
@@ -679,7 +673,7 @@ class WordXorLinearSMTModel:
                 for item in self.primitive.graph.components
                 if item.component_id == component_id
             )
-            transition = _lookup_semantics(
+            transition = _sbox._lookup_semantics(
                 self.registry, component, TrailKind.XOR_LINEAR, len(output_names)
             ).xor_linear(_packed(input_names, assignment), _packed(output_names, assignment))
             steps.append(TrailStep(f"{component_id}[{unit}]", transition))
@@ -887,7 +881,7 @@ class WordXorLinearSMTModel:
                 if operands[0] != tuple(permuted):
                     return False
             elif isinstance(component, (BitVectorSBox, SBox)):
-                semantics = _lookup_semantics(
+                semantics = _sbox._lookup_semantics(
                     self.registry,
                     component,
                     TrailKind.XOR_LINEAR,
