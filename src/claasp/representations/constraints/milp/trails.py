@@ -1028,6 +1028,9 @@ class WordActiveSBoxesMILPModel:
         34
     """
 
+    #: Fixed active-S-box count; None minimizes the count itself.
+    active_sboxes: int | None = None
+
     model_provenance = _direct_model(
         ConstraintBackend.MILP,
         "WordActiveSBoxesMILPModel",
@@ -1084,7 +1087,11 @@ class WordActiveSBoxesMILPModel:
                     0,
                 )
             )
-        objective = self._objective(active, constraints, shared)
+        if self.active_sboxes is None:
+            objective = LinearExpression.from_terms(dict.fromkeys(active, 1))
+        else:
+            constraints.append(_equal(dict.fromkeys(active, 1), self.active_sboxes))
+            objective = LinearExpression.from_terms(Counter(shared._weight_names))
         self._model = MILPModel(
             tuple(variables),
             tuple(constraints),
@@ -1093,9 +1100,6 @@ class WordActiveSBoxesMILPModel:
             (ConstraintModelApplication(self.model_provenance),),
         )
         return self._model
-
-    def _objective(self, active, constraints, shared):
-        return LinearExpression.from_terms(dict.fromkeys(active, 1))
 
     def decode_characteristic(self, assignment):
         """Decode and independently validate the differential characteristic."""
@@ -1143,10 +1147,6 @@ class WordFixedActiveSBoxesMILPModel(WordActiveSBoxesMILPModel):
             raise ValueError("active_sboxes must be a nonnegative integer")
         super().__init__(primitive, **options)
         self.active_sboxes = active_sboxes
-
-    def _objective(self, active, constraints, shared):
-        constraints.append(_equal(dict.fromkeys(active, 1), self.active_sboxes))
-        return LinearExpression.from_terms(Counter(shared._weight_names))
 
 
 class WordXorLinearMILPModel:

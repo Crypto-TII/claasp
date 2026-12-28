@@ -2400,6 +2400,9 @@ class WordActiveSBoxesCPModel:
         (34, True)
     """
 
+    #: Fixed active-S-box count; None minimizes the count itself.
+    active_sboxes: int | None = None
+
     model_provenance = _direct_model(
         ConstraintBackend.CP,
         "WordActiveSBoxesCPModel",
@@ -2443,7 +2446,15 @@ class WordActiveSBoxesCPModel:
             constraints.append(f"constraint {name} <-> ({inputs});")
             provenance.append("active_sbox")
         count = "sum([" + ", ".join(f"bool2int({name})" for name in active) + "])"
-        solve = self._solve(count, constraints, provenance, shared, encoded)
+        if self.active_sboxes is None:
+            solve = f"solve minimize {count};"
+        else:
+            constraints.append(f"constraint {count} = {self.active_sboxes};")
+            provenance.append("fixed_active_sbox_count")
+            weight = (
+                " + ".join(f"bool2int({encoded[name]})" for name in shared._weight_names) or "0"
+            )
+            solve = f"solve minimize {weight};"
         self._query = MiniZincModel(
             tuple(declarations),
             tuple(constraints),
@@ -2455,9 +2466,6 @@ class WordActiveSBoxesCPModel:
             (ConstraintModelApplication(self.model_provenance),),
         )
         return self._query
-
-    def _solve(self, count, constraints, provenance, shared, encoded):
-        return f"solve minimize {count};"
 
     def decode_characteristic(self, assignment):
         """Decode and independently validate the differential characteristic."""
@@ -2505,12 +2513,6 @@ class WordFixedActiveSBoxesCPModel(WordActiveSBoxesCPModel):
             raise ValueError("active_sboxes must be a nonnegative integer")
         super().__init__(primitive, **options)
         self.active_sboxes = active_sboxes
-
-    def _solve(self, count, constraints, provenance, shared, encoded):
-        constraints.append(f"constraint {count} = {self.active_sboxes};")
-        provenance.append("fixed_active_sbox_count")
-        weight = " + ".join(f"bool2int({encoded[name]})" for name in shared._weight_names) or "0"
-        return f"solve minimize {weight};"
 
 
 def _active_sbox_names(primitive, shared):

@@ -170,57 +170,42 @@ def _encode_sbox_relation(
     lookup_tables,
     weighted,
 ):
-    if weighted is not None:
+    if weighted is None:
+        try:
+            semantics, assignments = _weighted_transitions(tuple(table), kind, len(output_names))
+        except _NonIntegralTransitionWeightError:
+            if probability_factors is None:
+                raise
+            return _add_probability_relation(
+                table,
+                kind,
+                input_names,
+                output_names,
+                prefix,
+                allocate,
+                indices,
+                add,
+                probability_factors,
+            )
+    else:
         semantics = SimpleNamespace(width=len(input_names), output_width=len(output_names))
         assignments = tuple(weighted)
-    try:
-        if weighted is None:
-            semantics, assignments = _weighted_transitions(tuple(table), kind, len(output_names))
-    except _NonIntegralTransitionWeightError:
-        if probability_factors is None:
-            raise
-        return _add_probability_relation(
-            table,
-            kind,
-            input_names,
-            output_names,
-            prefix,
-            allocate,
-            indices,
-            add,
-            probability_factors,
-        )
     if len(input_names) != semantics.width or len(output_names) != semantics.output_width:
         raise ValueError("lookup relation variables do not match its encoded widths")
 
-    maximum = max(weight for _, _, weight in assignments)
-    signatures: dict[tuple[bool, ...], str] = {}
-    threshold_names: list[str] = []
-    for threshold in range(maximum):
-        signature = tuple(weight > threshold for _, _, weight in assignments)
-        name = signatures.get(signature)
-        if name is None:
-            name = allocate(f"weight_{prefix}_{len(signatures)}")
-            signatures[signature] = name
-        threshold_names.append(name)
+    signatures, threshold_names = _threshold_variables(assignments, prefix, allocate)
+    encoded_assignments = tuple(
+        _bits(source, semantics.width) + _bits(target, semantics.output_width)
+        for source, target, _ in assignments
+    )
     if lookup_tables is not None:
-        distinct = tuple(dict.fromkeys(threshold_names))
-        rows = []
-        for source, target, weight in assignments:
-            exceeded = {
-                name: int(weight > threshold) for threshold, name in enumerate(threshold_names)
-            }
-            rows.append(
-                tuple(
-                    (source >> (len(input_names) - 1 - bit)) & 1 for bit in range(len(input_names))
-                )
-                + tuple(
-                    (target >> (len(output_names) - 1 - bit)) & 1
-                    for bit in range(len(output_names))
-                )
-                + tuple(exceeded[name] for name in distinct)
-            )
-        lookup_tables.append((tuple(input_names) + tuple(output_names) + distinct, tuple(rows)))
+        _record_lookup_rows(
+            lookup_tables,
+            assignments,
+            encoded_assignments,
+            threshold_names,
+            tuple(input_names) + tuple(output_names),
+        )
 
     _add_lookup_support(
         semantics,
@@ -235,18 +220,8 @@ def _encode_sbox_relation(
         add,
     )
 
-    possible = (True,) * len(assignments)
-    encoded_assignments = []
-    for source, target, _ in assignments:
-        encoded = tuple(
-            (source >> (semantics.width - 1 - bit)) & 1 for bit in range(semantics.width)
-        ) + tuple(
-            (target >> (semantics.output_width - 1 - bit)) & 1
-            for bit in range(semantics.output_width)
-        )
-        encoded_assignments.append(encoded)
-
     if kind is TrailKind.XOR_DIFFERENTIAL:
+        possible = (True,) * len(assignments)
         for number, (signature, name) in enumerate(signatures.items()):
             _encode_partial_predicate(
                 encoded_assignments,
@@ -259,21 +234,48 @@ def _encode_sbox_relation(
                 indices,
                 add,
             )
-        return tuple(threshold_names)
+    else:
+        _add_lookup_weights(
+            encoded_assignments, signatures, input_names + output_names, kind, indices, add
+        )
+    return tuple(threshold_names)
 
-    for position, (_, _, _weight) in enumerate(assignments):
-        encoded = encoded_assignments[position]
+
+def _threshold_variables(assignments, prefix, allocate):
+    """Allocate one variable per distinct "weight exceeds threshold" signature."""
+
+    maximum = max(weight for _, _, weight in assignments)
+    signatures: dict[tuple[bool, ...], str] = {}
+    threshold_names: list[str] = []
+    for threshold in range(maximum):
+        signature = tuple(weight > threshold for _, _, weight in assignments)
+        if signature not in signatures:
+            signatures[signature] = allocate(f"weight_{prefix}_{len(signatures)}")
+        threshold_names.append(signatures[signature])
+    return signatures, threshold_names
+
+
+def _record_lookup_rows(lookup_tables, assignments, encoded_assignments, threshold_names, names):
+    distinct = tuple(dict.fromkeys(threshold_names))
+    rows = []
+    for (_, _, weight), encoded in zip(assignments, encoded_assignments):
+        exceeded = {name: int(weight > threshold) for threshold, name in enumerate(threshold_names)}
+        rows.append(encoded + tuple(exceeded[name] for name in distinct))
+    lookup_tables.append((names + distinct, tuple(rows)))
+
+
+def _add_lookup_weights(encoded_assignments, signatures, names, kind, indices, add):
+    """Fix every threshold variable on each allowed pair (non-differential kinds)."""
+
+    for position, encoded in enumerate(encoded_assignments):
         forbid = tuple(
-            -indices[name] if value else indices[name]
-            for name, value in zip(input_names + output_names, encoded)
+            -indices[name] if value else indices[name] for name, value in zip(names, encoded)
         )
         for signature, name in signatures.items():
-            expected = signature[position]
             add(
-                forbid + ((indices[name] if expected else -indices[name]),),
+                forbid + ((indices[name] if signature[position] else -indices[name]),),
                 f"{kind.value}_lookup_weight",
             )
-    return tuple(threshold_names)
 
 
 def _add_lookup_support(
@@ -578,26 +580,9 @@ def _complete_lookup_auxiliaries(lookup_tables, assignment):
 def _solve_local(clauses, values, free):
     """Search a small clause set for values of ``free`` extending ``values``."""
 
-    values = dict(values)
-    changed = True
-    while changed:
-        changed = False
-        for clause in clauses:
-            unknown = []
-            satisfied = False
-            for name, polarity in clause:
-                if name not in values:
-                    unknown.append((name, polarity))
-                elif values[name] == polarity:
-                    satisfied = True
-                    break
-            if satisfied:
-                continue
-            if not unknown:
-                return None
-            if len(unknown) == 1:
-                values[unknown[0][0]] = unknown[0][1]
-                changed = True
+    values = _propagate(clauses, dict(values))
+    if values is None:
+        return None
     branch = next((name for name in free if name not in values), None)
     if branch is None:
         return values
@@ -606,3 +591,29 @@ def _solve_local(clauses, values, free):
         if solution is not None:
             return solution
     return None
+
+
+def _propagate(clauses, values):
+    """Apply unit propagation in place; return None on a falsified clause."""
+
+    changed = True
+    while changed:
+        changed = False
+        for clause in clauses:
+            unknown = _open_literals(clause, values)
+            if unknown is None:
+                continue
+            if not unknown:
+                return None
+            if len(unknown) == 1:
+                values[unknown[0][0]] = unknown[0][1]
+                changed = True
+    return values
+
+
+def _open_literals(clause, values):
+    """Return the unassigned literals of ``clause``, or None when it is satisfied."""
+
+    if any(values.get(name) == polarity for name, polarity in clause if name in values):
+        return None
+    return [(name, polarity) for name, polarity in clause if name not in values]
