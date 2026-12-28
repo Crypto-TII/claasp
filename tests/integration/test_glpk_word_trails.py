@@ -5,7 +5,6 @@ import pytest
 from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Speck, ToyAES, ToySpeck
 from claasp.representations.constraints.milp import (
-    SpeckImpossibleMILPModel,
     SpeckWindowedProbabilisticTruncatedMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
@@ -100,15 +99,6 @@ def test_glpk_solves_and_independently_checks_deterministic_truncated_trail():
     assert model.check_characteristic(trail)
 
 
-def test_glpk_solves_and_decodes_speck_impossible_split():
-    model = SpeckImpossibleMILPModel(Speck(number_of_rounds=3), middle_round=1)
-    solved = GLPKSolver(timeout_seconds=30).solve(model.milp_model())
-    assert solved.status is MILPStatus.OPTIMAL
-    trail = model.decode_trail(solved.assignment)
-    assert trail.boundary.is_impossible
-    assert trail.boundary.contradictory_positions
-
-
 def test_glpk_solves_generic_word_impossible_split():
     model = WordImpossibleMILPModel(
         Speck(number_of_rounds=3),
@@ -118,7 +108,9 @@ def test_glpk_solves_generic_word_impossible_split():
     )
     solved = GLPKSolver(timeout_seconds=30).solve(model.milp_model())
     assert solved.status is MILPStatus.OPTIMAL
-    assert model.decode_trail(solved.assignment).boundary.is_impossible
+    boundary = model.decode_trail(solved.assignment).boundary
+    assert boundary.is_impossible
+    assert boundary.contradictory_positions
 
 
 def test_glpk_selects_one_legacy_wordwise_middle_contradiction():

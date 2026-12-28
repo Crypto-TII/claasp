@@ -13,7 +13,6 @@ from claasp.representations.constraints.sat import (
     NWindowSATStrategy,
     SharedDifferencePairedWordXorDifferentialLinearSATModel,
     SharedDifferencePairedWordXorDifferentialSATModel,
-    SpeckImpossibleSATModel,
     SpeckProbabilisticTruncatedSATModel,
     SpeckWindowedProbabilisticTruncatedSATModel,
     WordDeterministicTruncatedSATModel,
@@ -228,8 +227,18 @@ def test_deterministic_truncated_sat_restriction_validation():
     assert "truncated_fixed_output" in model.cnf_formula().provenance
 
 
-def test_speck_impossible_sat_composes_transformed_directional_graphs():
-    model = SpeckImpossibleSATModel(Speck(number_of_rounds=3), middle_round=1)
+def _speck_impossible_sat(**options):
+    return WordImpossibleSATModel(
+        Speck(number_of_rounds=3),
+        options.pop("middle_round", 1),
+        active_input="plaintext",
+        zero_difference_inputs=("key",),
+        **options,
+    )
+
+
+def test_word_impossible_sat_composes_transformed_directional_speck_graphs():
+    model = _speck_impossible_sat()
     formula = model.cnf_formula()
     assert formula.variable_count == 1568
     assert formula.clause_count == 5674
@@ -241,26 +250,13 @@ def test_speck_impossible_sat_composes_transformed_directional_graphs():
     )
 
 
-def test_generic_word_impossible_sat_matches_reviewed_speck_composition():
-    generic = WordImpossibleSATModel(
-        Speck(number_of_rounds=3),
-        middle_round=1,
-        active_input="plaintext",
-        zero_difference_inputs=("key",),
-    ).cnf_formula()
-    specialized = SpeckImpossibleSATModel(Speck(number_of_rounds=3), middle_round=1).cnf_formula()
-    assert generic.variables == specialized.variables
-    assert generic.clauses == specialized.clauses
-
-
-def test_speck_impossible_sat_validates_supported_slice_and_patterns():
-    primitive = Speck(number_of_rounds=3)
+def test_word_impossible_sat_validates_split_and_patterns():
     with pytest.raises(ValueError, match="inside the primitive"):
-        SpeckImpossibleSATModel(primitive, middle_round=0)
+        _speck_impossible_sat(middle_round=0)
     with pytest.raises(TypeError, match="integer"):
-        SpeckImpossibleSATModel(primitive, middle_round=True)
+        _speck_impossible_sat(middle_round=True)
     with pytest.raises(ValueError, match="contain 32 bits"):
-        SpeckImpossibleSATModel(primitive, middle_round=1, input_pattern="0")
+        _speck_impossible_sat(input_pattern="0").cnf_formula()
 
 
 def test_automatic_impossible_search_validates_explicit_split_order():

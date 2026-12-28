@@ -1,9 +1,14 @@
+from dataclasses import replace
 from io import StringIO
 
 import pytest
 
 from claasp.analysis._trail_propagation import xor_differential_component_transitions
-from claasp.analysis.arx import check_speck_linear_trail, check_speck_trail
+from claasp.analysis.arx import (
+    check_speck_linear_trail,
+    check_speck_trail,
+    find_four_round_speck_xor_linear,
+)
 from claasp.primitives import Speck
 from claasp.semantics.cryptanalysis import (
     ModularAddTransitionSemantics,
@@ -207,3 +212,13 @@ def test_trail_to_terminal_has_round_and_detailed_reports(capsys):
     result.to_terminal(details=True, file=output)
     assert "modular_add_0_1" in output.getvalue()
     assert capsys.readouterr().out == ""
+
+
+def test_speck_linear_checker_rejects_wrong_component_provenance():
+    primitive = Speck(number_of_rounds=4)
+    trail = find_four_round_speck_xor_linear(primitive).trail
+    assert check_speck_linear_trail(primitive, trail)
+    bad_step = replace(trail.steps[0], component_id="wrong")
+    assert not check_speck_linear_trail(
+        primitive, replace(trail, steps=(bad_step,) + trail.steps[1:])
+    )

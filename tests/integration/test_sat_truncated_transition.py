@@ -15,12 +15,12 @@ from claasp.representations.constraints.sat import (
     ModularAddWindowedProbabilisticTruncatedSATModel,
     ModularSubtractDeterministicTruncatedSATModel,
     ProbabilisticTruncatedModularAddSATModel,
-    SpeckImpossibleSATModel,
     SpeckProbabilisticTruncatedSATModel,
     SpeckWindowedProbabilisticTruncatedSATModel,
     TruncatedToXorLinearSATModel,
     WordDeterministicTruncatedNativeXorSATModel,
     WordDeterministicTruncatedSATModel,
+    WordImpossibleSATModel,
     XorDifferentialToTruncatedSATModel,
     find_word_impossible_sat,
 )
@@ -208,8 +208,13 @@ def test_impossible_boundary_sat_recovers_exact_contradiction_positions(solver_t
 
 
 @pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver, CryptoMiniSatSolver))
-def test_speck_impossible_sat_decodes_both_directional_graphs(solver_type):
-    model = SpeckImpossibleSATModel(Speck(number_of_rounds=3), middle_round=1)
+def test_word_impossible_sat_decodes_both_directional_speck_graphs(solver_type):
+    model = WordImpossibleSATModel(
+        Speck(number_of_rounds=3),
+        1,
+        active_input="plaintext",
+        zero_difference_inputs=("key",),
+    )
     result = solver_type(timeout_seconds=30).solve(model.cnf_formula())
     assert result.status is SatStatus.SATISFIABLE
     trail = model.decode_trail(result.assignment)
@@ -218,10 +223,12 @@ def test_speck_impossible_sat_decodes_both_directional_graphs(solver_type):
     assert trail.boundary.backward == trail.backward.output_pattern
 
 
-def test_speck_impossible_sat_rejects_zero_external_differences():
-    model = SpeckImpossibleSATModel(
+def test_word_impossible_sat_rejects_zero_external_differences():
+    model = WordImpossibleSATModel(
         Speck(number_of_rounds=3),
-        middle_round=1,
+        1,
+        active_input="plaintext",
+        zero_difference_inputs=("key",),
         input_pattern="0" * 32,
         output_pattern="0" * 32,
     )

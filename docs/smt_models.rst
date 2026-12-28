@@ -41,16 +41,18 @@ Z3 is optional and remains outside the core package. Dedicated integration
 tests solve the complete 22-round Speck32/64 legacy ``find_missing_bits``
 fixture and independently confirm the returned ciphertext by evaluation.
 
-Fixed Speck data-path masks are explicit constructor arguments, separate
-from execution inputs. The external regression preserves the legacy CP
-weight-five witness:
+Fixed boundary masks are explicit constructor arguments, separate from
+execution inputs. With the key fixed to a constant, round keys carry no mask,
+so only the Speck data path is searched. The external regression preserves the
+legacy CP weight-five witness:
 
 .. doctest::
 
-   >>> from claasp.representations.constraints.smt import SpeckXorLinearSMTModel
-   >>> fixed = SpeckXorLinearSMTModel(Speck(number_of_rounds=3), fixed_weight=5,
-   ...     input_mask=0x03805224, output_mask=0x40A000C1)
-   >>> fixed.input_mask == 0x03805224 and fixed.output_mask == 0x40A000C1
+   >>> from claasp.representations.constraints.smt import WordXorLinearSMTModel
+   >>> fixed = WordXorLinearSMTModel(Speck(number_of_rounds=3), fixed_weight=5,
+   ...     fixed_inputs={"key": 0}, fixed_input_masks={"plaintext": 0x03805224},
+   ...     output_mask=0x40A000C1)
+   >>> fixed.fixed_input_masks["plaintext"] == 0x03805224 and fixed.output_mask == 0x40A000C1
    True
 
 The decoder independently checks both masks and the exact weight.
@@ -122,52 +124,39 @@ solver assignment back to an exact weight and correlation sign.
 Weighted full trails
 --------------------
 
-The first composed trail model connects 32 exact S-box relations through both
-PRESENT permutation layers, requires a nonzero input difference, and bounds
-the sum of unary transition weights with a sequential counter:
+The whole-word models compose S-box primitives through their lookup
+relations, so SPN primitives need no dedicated model. For two-round PRESENT,
+the differential model connects 32 exact S-box relations through both
+permutation layers, requires a nonzero plaintext difference, and bounds the
+sum of transition weights:
 
 .. doctest::
 
    >>> from claasp.primitives import Present
-   >>> from claasp.representations.constraints.smt import PresentXorDifferentialSMTModel
-   >>> model = PresentXorDifferentialSMTModel(Present(number_of_rounds=2), 4)
+   >>> model = WordXorDifferentialSMTModel(Present(number_of_rounds=2),
+   ...     maximum_weight=4, nonzero_input="plaintext", fixed_input_differences={"key": 0})
    >>> formula = model.smt_formula()
-   >>> (len(formula.variables) < 700, formula.assertion_count < 30000)
+   >>> (len(formula.variables) < 3000, formula.assertion_count < 20000)
    (True, True)
 
 The Z3 integration proves the model with weight at most 3 unsatisfiable, then
-extracts a weight-4 trail from the satisfiable bound. A separate checker
-recomputes all transition weights and both permutation boundaries.
+extracts a weight-4 characteristic from the satisfiable bound and rechecks it
+with ``model.check_characteristic``.
 
-The corresponding three-round linear model composes complete LAT support,
-unary absolute-correlation weights, and all permutation wiring. Its decoded
-trail retains the independently recomputed correlation sign of every S-box:
+The three-round linear search fixes the key to a constant, so round keys carry
+no mask, as in the legacy PRESENT model:
 
 .. doctest::
 
-   >>> from claasp.representations.constraints.smt import PresentXorLinearSMTModel
-   >>> linear = PresentXorLinearSMTModel(Present(number_of_rounds=3), 4)
+   >>> linear = WordXorLinearSMTModel(Present(number_of_rounds=3),
+   ...     maximum_weight=4, nonzero_input="plaintext", fixed_inputs={"key": 0})
    >>> linear_formula = linear.smt_formula()
-   >>> (len(linear_formula.variables) < 1000, linear_formula.assertion_count < 40000)
+   >>> (len(linear_formula.variables) < 3000, linear_formula.assertion_count < 25000)
    (True, True)
 
 Dedicated Z3 tests prove bound 3 unsatisfiable and extract the weight-4
-optimum at bound 4, followed by independent checking of all 48 transitions
-and three permutation boundaries.
-
-The primitive-first constructors above are conveniences. Representation-explicit
-code may supply a shared propagation problem instead:
-
-.. doctest::
-
-   >>> from claasp.semantics import XOR_DIFFERENTIAL
-   >>> from claasp.semantics.cryptanalysis import PropagationProblem
-   >>> problem = PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=4)
-   >>> PresentXorDifferentialSMTModel(problem).problem is problem
-   True
-
-Component semantics, including per-component researcher overrides, are read
-from this problem rather than reconstructed by the SMT compiler.
+optimum at bound 4, followed by independent checking of the decoded
+characteristic.
 
 ARX linear transitions
 ----------------------
@@ -196,22 +185,24 @@ output without semantic validation.
 Speck data-path composition
 ---------------------------
 
-``SpeckXorLinearSMTModel`` wires each round's exact addition relation through
-the graph's rotations and XOR mask rules. It assumes zero round-key masks,
-requires a nonzero plaintext mask, and accepts either an upper weight bound
-or an exact weight (not both). Execution remains a separate ``Z3Solver``
-operation; decoding independently recounts all correlations and wiring.
+``WordXorLinearSMTModel`` wires each round's exact addition relation through
+the graph's rotations and XOR mask rules. With ``fixed_inputs={"key": 0}``,
+round keys are constants and carry no mask, which is the legacy data-path
+setting. The model accepts either an upper weight bound or an exact weight
+(not both). Execution remains a separate ``Z3Solver`` operation; decoding
+independently recounts all correlations and wiring.
 
 .. doctest::
 
    >>> from claasp.primitives import Speck
-   >>> from claasp.representations.constraints.smt import SpeckXorLinearSMTModel
-   >>> model = SpeckXorLinearSMTModel(Speck(number_of_rounds=3), maximum_weight=1)
+   >>> model = WordXorLinearSMTModel(Speck(number_of_rounds=3), maximum_weight=1,
+   ...     nonzero_input="plaintext", fixed_inputs={"key": 0})
    >>> formula = model.smt_formula()
-   >>> "nonzero_linear_input" in formula.provenance
+   >>> "nonzero_external_mask" in formula.provenance
    True
-   >>> exact = SpeckXorLinearSMTModel(Speck(number_of_rounds=3), fixed_weight=7)
-   >>> "weight_complement" in exact.smt_formula().provenance
+   >>> exact = WordXorLinearSMTModel(Speck(number_of_rounds=3), fixed_weight=7,
+   ...     nonzero_input="plaintext", fixed_inputs={"key": 0})
+   >>> "exact_probability_bound" in exact.smt_formula().provenance
    True
 
 The bounded Z3 regression preserves the legacy three-round Speck32/64

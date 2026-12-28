@@ -1525,7 +1525,7 @@ MIGRATION_OVERRIDES.update(
 
 _CMS_REPLACEMENTS = {
     "cms_cipher_model": "src/claasp/representations/constraints/sat/lowering.py",
-    "cms_xor_linear_model": "src/claasp/representations/constraints/smt/speck.py",
+    "cms_xor_linear_model": "src/claasp/representations/constraints/smt/word_xor_linear.py",
     "cms_xor_differential_model": "src/claasp/representations/constraints/cp/trails.py",
     "cms_bitwise_deterministic_truncated_xor_differential_model": "src/claasp/semantics/cryptanalysis/truncated.py",
 }
