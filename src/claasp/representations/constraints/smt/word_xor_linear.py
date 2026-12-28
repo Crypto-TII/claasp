@@ -36,7 +36,7 @@ from claasp.representations.constraints.smt._probability_encoding import (
     _weight_interval,
     _within_interval,
 )
-from claasp.representations.constraints.smt._sbox_encoding import _add_sbox_relation
+from claasp.representations.constraints.smt._sbox_encoding import _add_sbox_relation, _LookupTable
 from claasp.representations.constraints.smt.formula import SMTFormula
 from claasp.representations.constraints.smt.transitions import (
     ModularAddXorLinearSMTModel,
@@ -332,6 +332,8 @@ class WordXorLinearSMTModel:
         sbox_records: list[tuple[str, int, tuple[str, ...], tuple[str, ...]]] = []
         weights: list[str] = []
         probability_factors: list[tuple[int, tuple[int, ...]]] = []
+        lookup_tables: list[_LookupTable] = []
+        self._weight_limit: tuple[tuple[str, ...], int, int] | None = None
 
         weights_by_component = {}
 
@@ -447,6 +449,7 @@ class WordXorLinearSMTModel:
                             indices,
                             add,
                             probability_factors,
+                            lookup_tables=lookup_tables,
                         )
                     )
                     sbox_records.append((cast(str, component.component_id), 0, input_names, output))
@@ -466,6 +469,7 @@ class WordXorLinearSMTModel:
                                 indices,
                                 add,
                                 probability_factors,
+                                lookup_tables=lookup_tables,
                             )
                         )
                         sbox_records.append(
@@ -573,6 +577,7 @@ class WordXorLinearSMTModel:
             )
         elif self.maximum_weight is not None:
             _at_most(weights, self.maximum_weight, allocate, indices, add)
+            self._weight_limit = (tuple(weights), 0, self.maximum_weight)
         self._unit_arrays, self._edges, self._records, self._output = (
             unit_arrays,
             edges,
@@ -580,6 +585,7 @@ class WordXorLinearSMTModel:
             output,
         )
         self._sbox_records = tuple(sbox_records)
+        self._lookup_tables = tuple(lookup_tables)
         self._folded_values = folded
         self._semantic_names = semantic_names
         self._formula = SMTFormula(

@@ -36,7 +36,7 @@ from claasp.representations.constraints.smt._probability_encoding import (
     _weight_interval,
     _within_interval,
 )
-from claasp.representations.constraints.smt._sbox_encoding import _add_sbox_relation
+from claasp.representations.constraints.smt._sbox_encoding import _add_sbox_relation, _LookupTable
 from claasp.representations.constraints.smt.formula import SMTFormula
 from claasp.representations.constraints.smt.transitions import (
     ModularAddXorDifferentialSMTModel,
@@ -304,6 +304,8 @@ class WordXorDifferentialSMTModel:
         )
         weights = []
         probability_factors: list[tuple[int, tuple[int, ...]]] = []
+        lookup_tables: list[_LookupTable] = []
+        self._weight_limit: tuple[tuple[str, ...], int, int] | None = None
 
         weights_by_component = {}
 
@@ -407,6 +409,7 @@ class WordXorDifferentialSMTModel:
                             indices,
                             add,
                             probability_factors,
+                            lookup_tables=lookup_tables,
                         )
                     )
                 else:
@@ -423,6 +426,7 @@ class WordXorDifferentialSMTModel:
                                 indices,
                                 add,
                                 probability_factors,
+                                lookup_tables=lookup_tables,
                             )
                         )
             elif isinstance(component, (LinearMap, BinaryAffineMap)):
@@ -520,6 +524,8 @@ class WordXorDifferentialSMTModel:
             bound = self.fixed_weight if self.fixed_weight is not None else self.maximum_weight
             if bound is not None:
                 _at_most(weights, bound, allocate, indices, add)
+                lower = 0 if self.fixed_weight is None else self.fixed_weight
+                self._weight_limit = (tuple(weights), lower, bound)
             if self.fixed_weight is not None:
                 if self.fixed_weight > len(weights):
                     impossible = indices[allocate("impossible_fixed_weight")]
@@ -540,6 +546,7 @@ class WordXorDifferentialSMTModel:
                         add,
                     )
         self._unit_arrays, self._operands, self._output = unit_arrays, operands_by_id, output
+        self._lookup_tables = tuple(lookup_tables)
         self._formula = SMTFormula(
             tuple(variables),
             tuple(clauses),

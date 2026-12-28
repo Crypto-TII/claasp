@@ -266,7 +266,7 @@ def test_differential_cp_assembles_complete_word_graph():
         nonzero_input="plaintext",
     )
     query = model.cp_model()
-    assert (len(query.declarations), len(query.constraints)) == (187, 501)
+    assert (len(query.declarations), len(query.constraints)) == (187, 502)
     assert query.constraint_models[0].model == model.model_provenance
 
 
@@ -275,5 +275,36 @@ def test_linear_cp_assembles_complete_word_graph():
         ToySpeck(3), maximum_weight=1, fixed_inputs={"key": 0}, nonzero_input="plaintext"
     )
     query = model.cp_model()
-    assert (len(query.declarations), len(query.constraints)) == (296, 706)
+    assert (len(query.declarations), len(query.constraints)) == (296, 707)
     assert query.constraint_models[0].model == model.model_provenance
+
+
+def test_generic_cp_models_state_lookup_tables_and_weight_limits_redundantly():
+    primitive = Present(number_of_rounds=1)
+    linear = WordXorLinearCPModel(
+        primitive, maximum_weight=2, nonzero_input="plaintext", fixed_inputs={"key": 0}
+    )
+    query = linear.cp_model()
+    clauses = linear._sat_model.cnf_formula().clauses
+    assert query.provenance.count("redundant_lookup_table") == 16
+    assert query.provenance.count("redundant_weight_sum") == 1
+    assert query.constraints[-1].startswith("constraint 0 <= ")
+    assert query.constraints[-1].endswith("<= 2;")
+    assert len(query.constraints) == len(clauses) + 17
+    assert 'include "table.mzn";' in query.includes
+    # Rows list the input bits, the output bits and two weight-threshold bits,
+    # one row per nonzero entry of the PRESENT S-box correlation table.
+    table = linear._sat_model._shared._lookup_tables[0]
+    assert len(table.names) == 10
+    assert all(len(row) == 10 for row in table.rows)
+    assert len({row[:8] for row in table.rows}) == len(table.rows)
+
+    differential = WordXorDifferentialCPModel(
+        primitive, fixed_weight=4, nonzero_input="plaintext", fixed_input_differences={"key": 0}
+    ).cp_model()
+    assert differential.constraints[-1].startswith("constraint 4 <= ")
+    assert differential.constraints[-1].endswith("<= 4;")
+
+    speck = WordXorLinearCPModel(Speck(number_of_rounds=1), maximum_weight=1).cp_model()
+    assert "redundant_lookup_table" not in speck.provenance
+    assert 'include "table.mzn";' not in speck.includes

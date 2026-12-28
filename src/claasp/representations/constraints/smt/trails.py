@@ -67,36 +67,6 @@ def check_present_smt_trail(primitive: Primitive, trail: Trail) -> bool:
     )
 
 
-def check_present_linear_smt_trail(primitive: Primitive, trail: Trail) -> bool:
-    """Check 48 signed LAT entries and all three permutation boundaries."""
-
-    if trail.kind is not TrailKind.XOR_LINEAR or len(trail.steps) != 48:
-        return False
-    components = {component.component_id: component for component in primitive.graph.components}
-    for step in trail.steps:
-        component = components.get(step.component_id)
-        if not isinstance(component, BitVectorSBox):
-            return False
-        if not SBoxTransitionSemantics(
-            component.table, output_width=component.output_bit_size
-        ).check(step.transition):
-            return False
-    state = _join_nibbles(step.transition.input_pattern.value for step in trail.steps[:16])
-    if state != trail.input_pattern.value:
-        return False
-    for round_index in range(3):
-        layer = trail.steps[16 * round_index : 16 * (round_index + 1)]
-        actual_input = _join_nibbles(step.transition.input_pattern.value for step in layer)
-        if actual_input != state:
-            return False
-        output = _join_nibbles(step.transition.output_pattern.value for step in layer)
-        state = _permute(
-            output,
-            _component(primitive, f"p_layer_{round_index + 1}", Permutation).mapping,
-        )
-    return state == trail.output_pattern.value
-
-
 def _round_sboxes(primitive, round_number):
     prefix = f"sbox_{round_number}_"
     result = tuple(

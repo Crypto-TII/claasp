@@ -24,9 +24,10 @@ decoded characteristic.
    ... )
    >>> query = model.cp_model()
    >>> (len(query.declarations), len(query.constraints))
-   (187, 501)
+   (187, 502)
 
-This portable formulation is the compatibility baseline. It does not claim to
+The extra constraint is the weight limit stated as a linear sum next to its
+clause form. This portable formulation is the compatibility baseline. It does not claim to
 be equivalent in size or speed to the legacy ARX-specialized MiniZinc builder.
 
 Fixed Speck differential boundaries
@@ -160,10 +161,14 @@ unsatisfiable and weight bound 4 satisfiable using a real MiniZinc solver. Its
 decoded 32-step trail is checked independently against every DDT transition
 and permutation boundary.
 
-``PresentXorLinearCPModel`` applies the same design to signed LAT semantics. The
-PRESENT-3 regression proves the legacy weight-4 optimum, reconstructs the
-sign of each of its 48 correlations, and independently checks all transitions
-and graph boundaries.
+The generic ``WordXorDifferentialCPModel`` and ``WordXorLinearCPModel`` translate
+the shared Boolean relation clause by clause. Each lookup table with integer
+weights is also stated as a native ``table`` constraint, and the weight limit
+as a linear sum. These repeat relations the clauses already encode, so the
+solutions are unchanged, but Gecode propagates them far better: it proves the
+legacy PRESENT-3 linear optimum of weight 4, with weight 3 unsatisfiable, in a
+few seconds instead of timing out. The decoded trail's signed correlations,
+transitions and graph boundaries are checked independently.
 
 Truncated and impossible propagation
 ------------------------------------
