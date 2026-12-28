@@ -18,9 +18,11 @@
 import math
 import re
 import time as tm
+from contextlib import nullcontext
 from typing import Optional
 
 from claasp.cipher_modules.models.cp.mzn_model import MznModel, SOLVE_SATISFY
+from claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log import create_progress_log
 from claasp.cipher_modules.models.cp.minizinc_utils.usefulfunctions import MINIZINC_DL_MODADD_PREDICATE
 from claasp.cipher_modules.models.cp.mzn_models.mzn_xor_linear_model import MznXorLinearModel
 from claasp.cipher_modules.models.cp.solvers import SOLVER_DEFAULT
@@ -851,23 +853,65 @@ class MznDifferentialLinearModel(MznModel):
         timelimit=None,
         solve_external=False,
         include_non_optimal_solutions=False,
+        log=False,
     ):
+        """
+        Return the differential-linear trail with the lowest weight (or the trails found, see
+        ``include_non_optimal_solutions``).
+
+        INPUT:
+
+        - ``fixed_values`` -- **list** (default: `None`); the variables to be fixed in standard format, as returned
+          by :py:meth:`~cipher_modules.models.utils.set_fixed_variables`
+        - ``solver_name`` -- **string** (default: `chuffed`); the name of the solver. See also
+          :meth:`MznModel.solver_names`
+        - ``num_of_processors`` -- **integer** (default: `None`); the number of processors used by the solver
+        - ``timelimit`` -- **integer** (default: `None`); the time limit of the solver
+        - ``solve_external`` -- **boolean** (default: `False`); if ``True``, the model is solved by the ``minizinc``
+          executable, otherwise by the MiniZinc Python interface
+        - ``include_non_optimal_solutions`` -- **boolean** (default: `False`); if ``True``, the trails found by the
+          solver before the optimal one are also returned, in a list
+        - ``log`` -- **boolean** (default: `False`); if ``True``, while the solver runs, append to the file
+          ``<cipher_id>__cp_find_optimal_weight_xor_differential_linear_trail__<solver_name>solver.log`` a line
+          describing the search, one line per trail found by the solver, each lighter than the previous one, the
+          lower bounds proved by the solver (only some solvers report them) and a final line with the conclusion of
+          the search; the best trail found so far is also saved, as JSON, in the file of the same name ending with
+          ``.best.json`` (see
+          :py:class:`~claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log.MznProgressLog`). If the search
+          is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so. Only available with
+          the solvers that print intermediate solutions; otherwise, an error is raised before the model is built
+        """
         if fixed_values is None:
             fixed_values = []
 
         start = tm.time()
-        self.build_xor_differential_linear_model(weight=-1, fixed_variables=fixed_values)
-        build_time = tm.time() - start
+        progress_log = None
+        if log:
+            progress_log = create_progress_log(
+                self,
+                "find_optimal_weight_xor_differential_linear_trail",
+                "XOR_DIFFERENTIAL_LINEAR_MODEL",
+                solver_name,
+                fixed_values,
+                start,
+                solve_external=solve_external,
+                num_of_processors=num_of_processors,
+                timelimit=timelimit,
+            )
+        # without log, progress_log is None and nullcontext() does nothing: the search is the one without logging
+        with progress_log or nullcontext():
+            self.build_xor_differential_linear_model(weight=-1, fixed_variables=fixed_values)
+            build_time = tm.time() - start
 
-        solution = self.solve(
-            XOR_DIFFERENTIAL_LINEAR_OPTIMAL_SOLUTION,
-            solver_name=solver_name,
-            timeout_in_seconds_=timelimit,
-            processes_=num_of_processors,
-            solve_external=solve_external,
-            intermediate_solutions_=include_non_optimal_solutions,
-
-        )
+            solution = self.solve(
+                XOR_DIFFERENTIAL_LINEAR_OPTIMAL_SOLUTION,
+                solver_name=solver_name,
+                timeout_in_seconds_=timelimit,
+                processes_=num_of_processors,
+                solve_external=solve_external,
+                intermediate_solutions_=include_non_optimal_solutions,
+                progress_log=progress_log,
+            )
         if isinstance(solution, list):
             for partial_solution in solution:
                 partial_solution["model_type"] = XOR_DIFFERENTIAL_LINEAR_OPTIMAL_SOLUTION
@@ -875,6 +919,9 @@ class MznDifferentialLinearModel(MznModel):
                 self._ensure_components_values(partial_solution)
                 partial_solution["building_time_seconds"] = build_time
                 partial_solution["test_name"] = "find_optimal_weight_xor_differential_linear_trail"
+            if progress_log is not None:
+                # with include_non_optimal_solutions, the conclusion is the one of the lightest trail found
+                progress_log.write_final(min(solution, key=self._weight_for_ordering))
             if len(solution) == 1:
                 return solution[0]
             return solution
@@ -884,8 +931,17 @@ class MznDifferentialLinearModel(MznModel):
         self._ensure_components_values(solution)
         solution["building_time_seconds"] = build_time
         solution["test_name"] = "find_optimal_weight_xor_differential_linear_trail"
+        if progress_log is not None:
+            progress_log.write_final(solution)
 
         return solution
+
+    @staticmethod
+    def _weight_for_ordering(solution):
+        """Return the weight of the trail of ``solution``, infinite if it has no trail (e.g. UNSATISFIABLE)."""
+        if solution.get("total_weight") is None:
+            return math.inf
+        return float(solution["total_weight"])
 
     def fix_variables_value_xor_linear_constraints(self, fixed_variables=None):
         if fixed_variables is None:
