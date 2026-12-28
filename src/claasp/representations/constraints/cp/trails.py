@@ -38,10 +38,9 @@ from claasp.representations.constraints.cp.components import (
 from claasp.representations.constraints.cp.lowering import BooleanMiniZincLowerer
 from claasp.representations.constraints.cp.model import MiniZincModel
 from claasp.representations.constraints.smt.trails import (
-    check_present_linear_smt_trail,
     check_present_smt_trail,
 )
-from claasp.semantics import XOR_DIFFERENTIAL, XOR_LINEAR
+from claasp.semantics import XOR_DIFFERENTIAL
 from claasp.semantics.cryptanalysis import (
     ImpossiblePropagationBoundary,
     ModularAddTransitionSemantics,
@@ -56,7 +55,6 @@ from claasp.semantics.cryptanalysis import (
     WordwiseDifferenceKind,
     WordwiseXorDifference,
     XorDifference,
-    XorMask,
     check_probabilistic_truncated_modular_add,
 )
 from claasp.unit_types import Word
@@ -503,129 +501,6 @@ class PresentProbabilisticKeyScheduleCPModel:
         return PresentKeyScheduleXorDifferentialTrail(
             input_difference, round_keys, tuple(weights), sum(weights)
         )
-
-
-class PresentXorLinearCPModel:
-    """Native table-constraint model for three-round PRESENT masks.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Present
-        >>> problem = PropagationProblem(
-        ...     Present(number_of_rounds=3), XOR_LINEAR, maximum_weight=4
-        ... )
-        >>> query = PresentXorLinearCPModel(problem).cp_model()
-        >>> (query.includes, query.constraints[-1].endswith("<= 4;"))
-        (('include "table.mzn";',), True)
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.CP,
-        "PresentXorLinearCPModel",
-        "xor_linear",
-        "exact signed-LAT-row tables with direct PRESENT permutation wiring",
-        "The S-box relation is enumerated from the supplied table and the P-layer is direct wiring.",
-    )
-
-    def __init__(self, problem: PropagationProblem) -> None:
-        if not isinstance(problem, PropagationProblem):
-            raise TypeError("problem must be a PropagationProblem")
-        if problem.semantics != XOR_LINEAR:
-            raise ValueError("linear CP lowering requires XOR-linear semantics")
-        if problem.maximum_weight is None:
-            raise ValueError("linear CP lowering requires maximum_weight")
-        if problem.primitive.family_name != "present" or len(problem.primitive.graph.rounds) != 3:
-            raise NotImplementedError("linear CP lowering currently supports PRESENT-3")
-        self.problem = problem
-        self.primitive = problem.primitive
-        self._records = ()
-        self._input_names = ()
-        self._last_output_names = ()
-
-    def cp_model(self) -> MiniZincModel:
-        """Lower exact signed-LAT support and absolute weights to tables."""
-
-        declarations = []
-        constraints = []
-        input_names = tuple(f"plaintext_mask_{bit}" for bit in range(64))
-        for name in input_names:
-            declarations.append(f"var 0..1: {name};")
-        current_input = input_names
-        weight_names = []
-        records = []
-        last_output = ()
-        for round_number in range(1, 4):
-            output_names = tuple(f"round_{round_number}_sbox_mask_{bit}" for bit in range(64))
-            for name in output_names:
-                declarations.append(f"var 0..1: {name};")
-            for nibble, component in enumerate(_round_sboxes(self.primitive, round_number)):
-                start = 4 * nibble
-                local_input = current_input[start : start + 4]
-                local_output = output_names[start : start + 4]
-                weight_name = f"round_{round_number}_linear_{nibble}_weight"
-                weight_names.append(weight_name)
-                declarations.append(f"var 0..3: {weight_name};")
-                rows = []
-                semantics = self.problem.provider_for(component)
-                for source in range(16):
-                    for target in range(16):
-                        transition = semantics.transition((source,), target)
-                        if transition.is_possible:
-                            rows.append(
-                                (*_bits(source, 4), *_bits(target, 4), int(transition.weight))
-                            )
-                table_name = f"round_{round_number}_linear_{nibble}_table"
-                flattened = ",".join(str(item) for row in rows for item in row)
-                declarations.append(
-                    f"array[0..{len(rows) - 1}, 1..9] of int: {table_name} = "
-                    f"array2d(0..{len(rows) - 1}, 1..9, [{flattened}]);"
-                )
-                variables = ",".join((*local_input, *local_output, weight_name))
-                constraints.append(f"constraint table([{variables}], {table_name});")
-                records.append((component.component_id, local_input, local_output))
-            permutation = _component(self.primitive, f"p_layer_{round_number}", Permutation)
-            current_input = tuple(output_names[position] for position in permutation.mapping)
-            last_output = output_names
-        constraints.append("constraint " + " + ".join(input_names) + " >= 1;")
-        constraints.append(
-            "constraint " + " + ".join(weight_names) + f" <= {self.problem.maximum_weight};"
-        )
-        self._records = tuple(records)
-        self._input_names = input_names
-        self._last_output_names = last_output
-        return MiniZincModel(
-            tuple(declarations),
-            tuple(constraints),
-            includes=('include "table.mzn";',),
-            provenance=self.problem.provenance,
-            constraint_models=(ConstraintModelApplication(self.model_provenance),),
-        )
-
-    def decode_trail(self, assignment) -> Trail:
-        """Recover signed transitions and reject a semantically invalid witness."""
-
-        if not self._records:
-            raise ValueError("build the CP model before decoding a trail")
-        components = {
-            component.component_id: component for component in self.primitive.graph.components
-        }
-        steps = []
-        for component_id, inputs, outputs in self._records:
-            semantics = self.problem.provider_for(components[component_id])
-            source = _integer(assignment[name] for name in inputs)
-            target = _integer(assignment[name] for name in outputs)
-            steps.append(TrailStep(component_id, semantics.transition((source,), target)))
-        raw_output = _integer(assignment[name] for name in self._last_output_names)
-        final = _permute(raw_output, _component(self.primitive, "p_layer_3", Permutation).mapping)
-        trail = Trail(
-            TrailKind.XOR_LINEAR,
-            XorMask(_integer(assignment[name] for name in self._input_names), 64),
-            XorMask(final, 64),
-            tuple(steps),
-        )
-        if not check_present_linear_smt_trail(self.primitive, trail):
-            raise ValueError("MiniZinc returned an invalid linear trail")
-        return trail
 
 
 class SpeckXorDifferentialCPModel:
@@ -1948,18 +1823,19 @@ class WordXorDifferentialCPModel:
         self._query: MiniZincModel | None = None
 
     def cp_model(self) -> MiniZincModel:
-        """Return the exact portable MiniZinc query."""
+        """Return the exact portable MiniZinc query.
 
-        lowered = BooleanMiniZincLowerer().lower(self._sat_model.cnf_formula())
-        self._query = MiniZincModel(
-            lowered.declarations,
-            lowered.constraints,
-            lowered.solve,
-            lowered.includes,
-            lowered.outputs,
-            lowered.provenance,
-            lowered.name_mapping,
-            (ConstraintModelApplication(self.model_provenance),),
+        Each integer-weight lookup table and the weight limit are also stated
+        as a ``table`` constraint and a linear sum. They repeat relations the
+        clauses already encode, so the solutions are unchanged, but CP solvers
+        propagate them far better than the clause forms.
+        """
+
+        formula = self._sat_model.cnf_formula()
+        self._query = _with_lookup_tables(
+            BooleanMiniZincLowerer().lower(formula),
+            self._sat_model._shared,
+            self.model_provenance,
         )
         return self._query
 
@@ -2688,18 +2564,19 @@ class WordXorLinearCPModel:
         self._query: MiniZincModel | None = None
 
     def cp_model(self) -> MiniZincModel:
-        """Return the exact portable MiniZinc query."""
+        """Return the exact portable MiniZinc query.
 
-        lowered = BooleanMiniZincLowerer().lower(self._sat_model.cnf_formula())
-        self._query = MiniZincModel(
-            lowered.declarations,
-            lowered.constraints,
-            lowered.solve,
-            lowered.includes,
-            lowered.outputs,
-            lowered.provenance,
-            lowered.name_mapping,
-            (ConstraintModelApplication(self.model_provenance),),
+        Each integer-weight lookup table and the weight limit are also stated
+        as a ``table`` constraint and a linear sum. They repeat relations the
+        clauses already encode, so the solutions are unchanged, but CP solvers
+        propagate them far better than the clause forms.
+        """
+
+        formula = self._sat_model.cnf_formula()
+        self._query = _with_lookup_tables(
+            BooleanMiniZincLowerer().lower(formula),
+            self._sat_model._shared,
+            self.model_provenance,
         )
         return self._query
 
@@ -3123,3 +3000,37 @@ predicate counter_based_probabilistic_truncated_modadd(
         endif
     ) /\ probability = sum(costs);
 """.strip()
+
+
+def _with_lookup_tables(lowered, shared, model_provenance):
+    """Add redundant table and weight-sum constraints to a lowered CNF query."""
+
+    encoded = {logical: name for name, logical in lowered.name_mapping}
+    constraints = list(lowered.constraints)
+    provenance = list(lowered.provenance)
+    for table in shared._lookup_tables:
+        variables = ", ".join(f"bool2int({encoded[name]})" for name in table.names)
+        flattened = ", ".join(str(bit) for row in table.rows for bit in row)
+        constraints.append(
+            f"constraint table([{variables}], array2d(1..{len(table.rows)}, "
+            f"1..{len(table.names)}, [{flattened}]));"
+        )
+        provenance.append("redundant_lookup_table")
+    if shared._weight_limit is not None:
+        names, lower, upper = shared._weight_limit
+        total = " + ".join(f"bool2int({encoded[name]})" for name in names) or "0"
+        constraints.append(f"constraint {lower} <= {total} /\\ {total} <= {upper};")
+        provenance.append("redundant_weight_sum")
+    includes = lowered.includes
+    if shared._lookup_tables:
+        includes += ('include "table.mzn";',)
+    return MiniZincModel(
+        lowered.declarations,
+        tuple(constraints),
+        lowered.solve,
+        includes,
+        lowered.outputs,
+        tuple(provenance),
+        lowered.name_mapping,
+        (ConstraintModelApplication(model_provenance),),
+    )

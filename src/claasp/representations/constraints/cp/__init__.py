@@ -26,7 +26,6 @@ __all__ = [
     "PresentXorDifferentialCPModel",
     "PresentFixedActiveSBoxesCPModel",
     "PresentActiveSBoxesCPModel",
-    "PresentXorLinearCPModel",
     "PresentKeyScheduleXorDifferentialTrail",
     "PresentProbabilisticKeyScheduleCPModel",
     "PresentHybridImpossibleCPModel",
@@ -79,10 +78,6 @@ def __getattr__(name: str):
         from claasp.representations.constraints.cp.trails import PresentFixedActiveSBoxesCPModel
 
         return PresentFixedActiveSBoxesCPModel
-    if name == "PresentXorLinearCPModel":
-        from claasp.representations.constraints.cp.trails import PresentXorLinearCPModel
-
-        return PresentXorLinearCPModel
     if name == "SpeckXorDifferentialCPModel":
         from claasp.representations.constraints.cp.trails import SpeckXorDifferentialCPModel
 

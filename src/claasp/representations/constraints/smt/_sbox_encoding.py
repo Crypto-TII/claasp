@@ -1,10 +1,25 @@
 """Exact CNF relations for differential and linear lookup-table transitions."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
 from math import gcd
 
 from claasp.semantics.cryptanalysis import SBoxTransitionSemantics, TrailKind
+
+
+@dataclass(frozen=True, slots=True)
+class _LookupTable:
+    """One lookup relation as its allowed rows over Boolean variable names.
+
+    Each row lists the input bits, the output bits and then one bit per
+    distinct weight-threshold variable, all MSB first. A CP model can state the
+    rows as a table constraint next to the clauses that encode the same
+    relation.
+    """
+
+    names: tuple[str, ...]
+    rows: tuple[tuple[int, ...], ...]
 
 
 class _NonIntegralTransitionWeightError(NotImplementedError):
@@ -65,8 +80,13 @@ def _add_sbox_relation(
     indices,
     add,
     probability_factors=None,
+    lookup_tables=None,
 ):
-    """Add support and an exact unary weight or dyadic numerator relation."""
+    """Add support and an exact unary weight or dyadic numerator relation.
+
+    When ``lookup_tables`` is a list, an integer-weight relation is also
+    appended to it as a ``_LookupTable``; the clauses are added either way.
+    """
 
     try:
         semantics, assignments = _weighted_transitions(tuple(table), kind, len(output_names))
@@ -97,6 +117,26 @@ def _add_sbox_relation(
             name = allocate(f"weight_{prefix}_{len(signatures)}")
             signatures[signature] = name
         threshold_names.append(name)
+    if lookup_tables is not None:
+        distinct = tuple(dict.fromkeys(threshold_names))
+        rows = []
+        for source, target, weight in assignments:
+            exceeded = {
+                name: int(weight > threshold) for threshold, name in enumerate(threshold_names)
+            }
+            rows.append(
+                tuple(
+                    (source >> (len(input_names) - 1 - bit)) & 1 for bit in range(len(input_names))
+                )
+                + tuple(
+                    (target >> (len(output_names) - 1 - bit)) & 1
+                    for bit in range(len(output_names))
+                )
+                + tuple(exceeded[name] for name in distinct)
+            )
+        lookup_tables.append(
+            _LookupTable(tuple(input_names) + tuple(output_names) + distinct, tuple(rows))
+        )
 
     _add_lookup_support(
         semantics,

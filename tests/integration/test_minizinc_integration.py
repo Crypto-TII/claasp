@@ -23,7 +23,6 @@ from claasp.representations.constraints.cp import (
     PresentHybridImpossibleCPModel,
     PresentProbabilisticKeyScheduleCPModel,
     PresentXorDifferentialCPModel,
-    PresentXorLinearCPModel,
     ProbabilisticTruncatedModularAddCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
@@ -46,13 +45,11 @@ from claasp.representations.constraints.cp import (
     WordXorLinearCPModel,
 )
 from claasp.representations.constraints.smt.trails import (
-    check_present_linear_smt_trail,
     check_present_smt_trail,
 )
 from claasp.semantics import (
     PROBABILISTIC_TRUNCATED_XOR,
     XOR_DIFFERENTIAL,
-    XOR_LINEAR,
 )
 from claasp.semantics.cryptanalysis import (
     ImpossiblePropagationBoundary,
@@ -527,33 +524,23 @@ def test_minizinc_proves_present_two_round_differential_optimum():
 
 
 def test_minizinc_proves_present_three_round_linear_optimum_with_signs():
+    # Gecode needs the redundant lookup tables to prove the bound in seconds.
     primitive = Present(number_of_rounds=3)
     solver = MiniZincSolver(solver=_test_solver(), timeout_seconds=60)
-    below = PresentXorLinearCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_LINEAR,
-            maximum_weight=3,
-            provenance=("PRESENT-3 legacy linear lower bound",),
-        )
-    )
-    optimum = PresentXorLinearCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_LINEAR,
-            maximum_weight=4,
-            provenance=("PRESENT-3 legacy linear optimum",),
-        )
-    )
+    options = {"nonzero_input": "plaintext", "fixed_inputs": {"key": 0}}
+    below = WordXorLinearCPModel(primitive, maximum_weight=3, **options)
+    optimum = WordXorLinearCPModel(primitive, maximum_weight=4, **options)
 
     assert solver.solve(below.cp_model()).status is CPStatus.UNSATISFIABLE
-    solved = solver.solve(optimum.cp_model())
-    trail = optimum.decode_trail(solved.assignment)
+    query = optimum.cp_model()
+    assert query.provenance.count("redundant_lookup_table") == 48
+    solved = solver.solve(query)
+    trail = optimum.decode_characteristic(solved.assignment)
 
     assert solved.status is CPStatus.SATISFIED
     assert trail.total_weight == 4
-    assert all(step.transition.sign in (-1, 1) for step in trail.steps)
-    assert check_present_linear_smt_trail(primitive, trail)
+    assert trail.sign in (-1, 1)
+    assert optimum.check_characteristic(trail)
 
 
 def test_minizinc_reproduces_legacy_speck_truncated_round_fixture():
