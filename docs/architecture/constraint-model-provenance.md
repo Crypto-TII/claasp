@@ -129,7 +129,7 @@ recovery commits, their tests, benchmarks, bibliography, and primary sources.
 | `ModularAddBoomerangCPModel` | `VERIFIED` | Wang--Wang--Sun, *SAT-aided Automatic Search of Boomerang Distinguishers for ARX Ciphers (Long Paper)*, DOI `10.46586/tosc.v2023.i1.152-191`, Section 2.2, Equation (1), Section 3.1, Definition 5 and Algorithm 1, and Section 4.1, Algorithm 3. The four boundaries are the paper's `delta_l`, `delta_r`, `nabla_l`, and `nabla_r`; each row existentially enumerates the two data bits and advances the paired addition/subtraction state, while final-state reachability decides whether the modular-add BCT entry is nonzero. |
 | `ModularAddBoomerangTrailCPModel` | `VERIFIED` | Wang--Wang--Sun, Section 4.3, first automatic-search framework, Steps 1 and 2. CLAASP namespaces exact upper and lower differential models, joins them through a nonzero modular-add BCT entry, minimizes the upper-plus-lower characteristic weights, and computes the switch count independently after solving. |
 | `SpeckBoomerangCPModel` | `VERIFIED` | Wang--Wang--Sun, Section 5.1, first two paragraphs and Figure 4. The graph is split into `E0`, one modular addition `Em`, and `E1`; the full mode links all four switch differences and uses the Section 4.3 objective. |
-| `SBoxBoomerangTrailCPModel` | `N/A` | Direct namespacing and wiring of two bounded PRESENT-2 queries to one selected BCT table. The composed query retains the nested verified switch declaration without attributing the wrapper itself to the BCT paper. |
+| `SBoxBoomerangTrailCPModel` | `N/A` | Direct namespacing and wiring of two bounded generic Word differential queries to one selected BCT table. The composed query retains the nested verified switch declaration without attributing the wrapper itself to the BCT paper. |
 
 ### Unresolved-search record
 
@@ -142,7 +142,7 @@ the complete accessible recurrence and automatic-search construction used by
 the VERIFIED declarations. The experimental Hadipour branch's unspecified
 “SAT-AIDED paper” comment was not itself treated as citation evidence.
 
-The selected PRESENT composition joins only one boundary nibble and permits
+The selected S-box composition joins only one S-box-wide boundary unit and permits
 probability-one ladder-switch entries; it is not evidence for a complete
 middle S-box layer. The follow-up correctness PR repairs the independently
 found public boomerang-weight formula as `2 * upper + switch + 2 * lower`;

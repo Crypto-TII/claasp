@@ -13,7 +13,6 @@ from claasp.representations.constraints.cp import (
     ModularAddBoomerangTrailResult,
     PresentHybridImpossibleCPModel,
     PresentProbabilisticKeyScheduleCPModel,
-    PresentXorDifferentialCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxBoomerangTrailResult,
@@ -88,25 +87,93 @@ def test_modadd_boomerang_cp_namespaces_and_links_complete_trails():
     assert query.constraint_models[1].model == ModularAddBoomerangCPModel.model_provenance
 
 
-def test_sbox_boomerang_cp_namespaces_and_links_complete_present_trails():
-    upper = PresentXorDifferentialCPModel(
-        PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8)
+def _present_trail(rounds=2):
+    return WordXorDifferentialCPModel(
+        Present(number_of_rounds=rounds),
+        maximum_weight=8,
+        nonzero_input="plaintext",
+        fixed_input_differences={"key": 0},
     )
-    lower = PresentXorDifferentialCPModel(
-        PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8)
-    )
-    sbox = next(
+
+
+def _present_sbox(model):
+    return next(
         component
-        for component in upper.primitive.graph.components
+        for component in model.primitive.graph.components
         if component.component_id == "sbox_1_0"
     )
-    model = SBoxBoomerangTrailCPModel(upper, lower, SBoxBoomerangCPModel(sbox), nibble=3)
+
+
+def test_sbox_boomerang_cp_namespaces_and_links_complete_word_trails():
+    upper, lower = _present_trail(), _present_trail()
+    model = SBoxBoomerangTrailCPModel(
+        upper, lower, SBoxBoomerangCPModel(_present_sbox(upper)), unit=3
+    )
     query = model.cp_model()
+    source = query.source()
     assert query.solve == "solve maximize switch_quartet_count;"
-    assert "constraint switch_input_difference = " in query.source()
-    assert "constraint switch_output_difference = " in query.source()
+    assert "constraint switch_input_difference = 8 * bool2int(upper_" in source
+    assert "constraint switch_output_difference = 8 * bool2int(lower_" in source
     assert query.constraint_models[0].model == model.model_provenance
     assert query.constraint_models[1].model == SBoxBoomerangCPModel.model_provenance
+
+
+def test_sbox_boomerang_cp_rejects_invalid_compositions():
+    upper = _present_trail()
+    switch = SBoxBoomerangCPModel(_present_sbox(upper))
+    with pytest.raises(TypeError, match="WordXorDifferentialCPModel"):
+        SBoxBoomerangTrailCPModel(object(), upper, switch, unit=0)
+    with pytest.raises(TypeError, match="SBoxBoomerangCPModel"):
+        SBoxBoomerangTrailCPModel(upper, upper, object(), unit=0)
+    with pytest.raises(ValueError, match="unconstrained BCT"):
+        SBoxBoomerangTrailCPModel(
+            upper, upper, SBoxBoomerangCPModel(_present_sbox(upper), 1), unit=0
+        )
+    with pytest.raises(ValueError, match="lower_input"):
+        SBoxBoomerangTrailCPModel(upper, upper, switch, unit=0, lower_input="nonce")
+    with pytest.raises(ValueError, match="unit must index"):
+        SBoxBoomerangTrailCPModel(upper, upper, switch, unit=16)
+
+
+def test_sbox_boomerang_cp_decoding_checks_both_switch_boundaries(monkeypatch):
+    upper, lower = _present_trail(1), _present_trail(1)
+    model = SBoxBoomerangTrailCPModel(
+        upper, lower, SBoxBoomerangCPModel(_present_sbox(upper)), unit=15
+    )
+    with pytest.raises(ValueError, match="build the CP model"):
+        model.decode_trail({})
+    model.cp_model()
+    entry = SimpleNamespace(
+        input_difference=SimpleNamespace(value=0x3), output_difference=SimpleNamespace(value=0x5)
+    )
+    monkeypatch.setattr(model.switch, "decode", lambda assignment: entry)
+
+    def decoded(output, plaintext):
+        monkeypatch.setattr(
+            upper,
+            "decode_characteristic",
+            lambda assignment: SimpleNamespace(output_difference=output),
+        )
+        monkeypatch.setattr(
+            lower,
+            "decode_characteristic",
+            lambda assignment: SimpleNamespace(input_differences=(("plaintext", plaintext),)),
+        )
+        return model.decode_trail(
+            {
+                "upper::x": 0,
+                "lower::y": 1,
+                "switch_input_difference": 3,
+                "switch_output_difference": 5,
+                "switch_quartet_count": 16,
+            }
+        )
+
+    assert decoded(0x13, 0x25).unit == 15
+    with pytest.raises(ValueError, match="does not enter"):
+        decoded(0x12, 0x25)
+    with pytest.raises(ValueError, match="does not leave"):
+        decoded(0x13, 0x24)
 
 
 def test_speck_boomerang_cp_automatically_partitions_and_links_all_switch_words():

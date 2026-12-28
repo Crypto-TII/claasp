@@ -20,7 +20,6 @@ from claasp.representations.constraints.cp import (
     ModularAddDeterministicTruncatedCPModel,
     PresentHybridImpossibleCPModel,
     PresentProbabilisticKeyScheduleCPModel,
-    PresentXorDifferentialCPModel,
     ProbabilisticTruncatedModularAddCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
@@ -43,9 +42,6 @@ from claasp.representations.constraints.cp import (
     WordwiseImpossibleCPModel,
     WordXorDifferentialCPModel,
     WordXorLinearCPModel,
-)
-from claasp.representations.constraints.smt.trails import (
-    check_present_smt_trail,
 )
 from claasp.semantics import (
     PROBABILISTIC_TRUNCATED_XOR,
@@ -499,30 +495,17 @@ def test_minizinc_reproduces_legacy_full_speck_missing_bits_result():
 def test_minizinc_proves_present_two_round_differential_optimum():
     primitive = Present(number_of_rounds=2)
     solver = MiniZincSolver(solver=_test_solver(), timeout_seconds=60)
-    below = PresentXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=3,
-            provenance=("PRESENT-2 legacy lower bound",),
-        )
-    )
-    optimum = PresentXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=4,
-            provenance=("PRESENT-2 legacy optimum",),
-        )
-    )
+    options = {"nonzero_input": "plaintext", "fixed_input_differences": {"key": 0}}
+    below = WordXorDifferentialCPModel(primitive, maximum_weight=3, **options)
+    optimum = WordXorDifferentialCPModel(primitive, maximum_weight=4, **options)
 
     assert solver.solve(below.cp_model()).status is CPStatus.UNSATISFIABLE
     solved = solver.solve(optimum.cp_model())
-    trail = optimum.decode_trail(solved.assignment)
+    characteristic = optimum.decode_characteristic(solved.assignment)
 
     assert solved.status is CPStatus.SATISFIED
-    assert trail.total_weight == 4
-    assert check_present_smt_trail(primitive, trail)
+    assert characteristic.total_weight == 4
+    assert optimum.check_characteristic(characteristic)
 
 
 def test_minizinc_proves_present_three_round_linear_optimum_with_signs():
@@ -596,16 +579,17 @@ def test_minizinc_preserves_exact_present_boomerang_connectivity_entries():
 
 
 def test_minizinc_solves_and_decodes_present_sbox_boomerang_composition():
-    upper = PresentXorDifferentialCPModel(
-        PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8)
-    )
-    lower = PresentXorDifferentialCPModel(
-        PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8)
-    )
+    options = {
+        "maximum_weight": 8,
+        "nonzero_input": "plaintext",
+        "fixed_input_differences": {"key": 0},
+    }
+    upper = WordXorDifferentialCPModel(Present(number_of_rounds=2), **options)
+    lower = WordXorDifferentialCPModel(Present(number_of_rounds=2), **options)
     component = next(
         item for item in upper.primitive.graph.components if item.component_id == "sbox_1_0"
     )
-    model = SBoxBoomerangTrailCPModel(upper, lower, SBoxBoomerangCPModel(component), nibble=0)
+    model = SBoxBoomerangTrailCPModel(upper, lower, SBoxBoomerangCPModel(component), unit=0)
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
     trail = model.decode_trail(solved.assignment)

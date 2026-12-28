@@ -1,10 +1,5 @@
 """Weighted full-trail SMT representation lowering."""
 
-from claasp.components import (
-    BitVectorSBox,
-    Permutation,
-)
-from claasp.graph import Primitive
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -29,63 +24,6 @@ from claasp.representations.constraints.smt.word_xor_linear import (
 from claasp.representations.constraints.smt.word_xor_linear import (
     WordXorLinearSMTModel as WordXorLinearSMTModel,
 )
-from claasp.semantics.cryptanalysis import (
-    SBoxTransitionSemantics,
-    Trail,
-    TrailKind,
-)
-
-
-def check_present_smt_trail(primitive: Primitive, trail: Trail) -> bool:
-    """Check every transition, both layers' wiring, and boundary patterns."""
-
-    if trail.kind is not TrailKind.XOR_DIFFERENTIAL or len(trail.steps) != 32:
-        return False
-    components = {component.component_id: component for component in primitive.graph.components}
-    for step in trail.steps:
-        component = components.get(step.component_id)
-        if not isinstance(component, BitVectorSBox):
-            return False
-        if not SBoxTransitionSemantics(
-            component.table, output_width=component.output_bit_size
-        ).check(step.transition):
-            return False
-    first_output = _join_nibbles(step.transition.output_pattern.value for step in trail.steps[:16])
-    expected_second = _permute(
-        first_output, _component(primitive, "p_layer_1", Permutation).mapping
-    )
-    actual_second = _join_nibbles(step.transition.input_pattern.value for step in trail.steps[16:])
-    if expected_second != actual_second:
-        return False
-    first_input = _join_nibbles(step.transition.input_pattern.value for step in trail.steps[:16])
-    second_output = _join_nibbles(step.transition.output_pattern.value for step in trail.steps[16:])
-    expected_output = _permute(
-        second_output, _component(primitive, "p_layer_2", Permutation).mapping
-    )
-    return (
-        first_input == trail.input_pattern.value and expected_output == trail.output_pattern.value
-    )
-
-
-def _round_sboxes(primitive, round_number):
-    prefix = f"sbox_{round_number}_"
-    result = tuple(
-        component
-        for component in primitive.graph.components
-        if isinstance(component, BitVectorSBox) and component.component_id.startswith(prefix)
-    )
-    if len(result) != 16:
-        raise ValueError(f"PRESENT round {round_number} must contain 16 state S-boxes")
-    return result
-
-
-def _component(primitive, component_id, expected_type):
-    component = next(
-        (item for item in primitive.graph.components if item.component_id == component_id), None
-    )
-    if not isinstance(component, expected_type):
-        raise ValueError(f"primitive is missing {component_id!r}")
-    return component
 
 
 def _bits(value, width):
@@ -97,15 +35,6 @@ def _integer(bits):
     for bit in bits:
         value = (value << 1) | bit
     return value
-
-
-def _join_nibbles(values):
-    return _integer(tuple(bit for value in values for bit in _bits(value, 4)))
-
-
-def _permute(value, mapping):
-    bits = _bits(value, len(mapping))
-    return _integer(tuple(bits[position] for position in mapping))
 
 
 class WordDeterministicTruncatedSMTModel:

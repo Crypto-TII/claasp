@@ -17,14 +17,11 @@ from claasp.primitives import Present, Speck
 from claasp.representations.constraints.cp import (
     ModularAddBoomerangCPModel,
     ModularAddBoomerangTrailCPModel,
-    PresentXorDifferentialCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SpeckBoomerangCPModel,
     WordXorDifferentialCPModel,
 )
-from claasp.semantics import XOR_DIFFERENTIAL
-from claasp.semantics.cryptanalysis import PropagationProblem
 from claasp.unit_types import Word
 
 
@@ -60,16 +57,17 @@ def _model():
 
 
 def _sbox_model():
-    upper = PresentXorDifferentialCPModel(
-        PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8)
-    )
-    lower = PresentXorDifferentialCPModel(
-        PropagationProblem(Present(number_of_rounds=2), XOR_DIFFERENTIAL, maximum_weight=8)
-    )
+    options = {
+        "maximum_weight": 8,
+        "nonzero_input": "plaintext",
+        "fixed_input_differences": {"key": 0},
+    }
+    upper = WordXorDifferentialCPModel(Present(number_of_rounds=2), **options)
+    lower = WordXorDifferentialCPModel(Present(number_of_rounds=2), **options)
     component = next(
         item for item in upper.primitive.graph.components if item.component_id == "sbox_1_0"
     )
-    return SBoxBoomerangTrailCPModel(upper, lower, SBoxBoomerangCPModel(component), nibble=0)
+    return SBoxBoomerangTrailCPModel(upper, lower, SBoxBoomerangCPModel(component), unit=0)
 
 
 def _speck_model():
