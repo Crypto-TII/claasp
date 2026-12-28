@@ -685,6 +685,7 @@ class WordXorDifferentialMILPModel:
         nonzero_input=None,
         fixed_input_differences=None,
         output_difference=None,
+        registry=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import WordXorDifferentialSATModel
 
@@ -695,6 +696,7 @@ class WordXorDifferentialMILPModel:
             nonzero_input=nonzero_input,
             fixed_input_differences=fixed_input_differences,
             output_difference=output_difference,
+            registry=registry,
         )
         self.primitive = primitive
         self._model: MILPModel | None = None
@@ -1301,6 +1303,7 @@ class WordXorLinearMILPModel:
         fixed_input_masks=None,
         output_mask=None,
         fixed_inputs=None,
+        registry=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import WordXorLinearSATModel
 
@@ -1311,6 +1314,7 @@ class WordXorLinearMILPModel:
             fixed_input_masks=fixed_input_masks,
             output_mask=output_mask,
             fixed_inputs=fixed_inputs,
+            registry=registry,
         )
         self.primitive = primitive
         self._model: MILPModel | None = None

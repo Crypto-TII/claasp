@@ -315,3 +315,47 @@ def test_z3_direct_linear_smt_formula_enforces_output_mask():
         if possible:
             trail = model.decode_characteristic(solved.assignment)
             assert trail.output_mask == mask and model.check_characteristic(trail)
+
+
+def test_component_override_changes_the_generic_present_optimum():
+    from dataclasses import replace
+
+    from claasp.components import BitVectorSBox
+    from claasp.semantics import XOR_DIFFERENTIAL
+    from claasp.semantics.cryptanalysis import (
+        ComponentSemanticsBinding,
+        default_component_semantics,
+    )
+
+    base = default_component_semantics()
+
+    class Heavier:
+        """Halve the probability of every nonzero S-box transition."""
+
+        def __init__(self, provider):
+            self.provider = provider
+
+        def transition(self, input_patterns, output_pattern):
+            transition = self.provider.transition(input_patterns, output_pattern)
+            if transition.is_possible and input_patterns[0]:
+                return replace(transition, denominator=2 * transition.denominator)
+            return transition
+
+    registry = base.register(
+        ComponentSemanticsBinding(
+            XOR_DIFFERENTIAL,
+            BitVectorSBox,
+            lambda component: Heavier(base.provider(component, XOR_DIFFERENTIAL)),
+        )
+    )
+    primitive = Present(number_of_rounds=2)
+    options = {"nonzero_input": "plaintext", "fixed_input_differences": {"key": 0}}
+    below = WordXorDifferentialSMTModel(primitive, maximum_weight=5, registry=registry, **options)
+    optimum = WordXorDifferentialSMTModel(primitive, maximum_weight=6, registry=registry, **options)
+
+    # Two active S-boxes each cost one more than in the reviewed optimum of 4.
+    assert Z3Solver(timeout_seconds=60).solve(below.smt_formula()).status.value == "unsatisfiable"
+    solved = Z3Solver(timeout_seconds=60).solve(optimum.smt_formula())
+    characteristic = optimum.decode_characteristic(solved.assignment)
+    assert characteristic.total_weight == 6
+    assert optimum.check_characteristic(characteristic)

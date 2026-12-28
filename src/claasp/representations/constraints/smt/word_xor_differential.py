@@ -29,6 +29,7 @@ from claasp.graph import GraphPropagation
 from claasp.representations.constraints import ConstraintBackend, _direct_model
 from claasp.representations.constraints._execution import _checked_assignment
 from claasp.representations.constraints._propagation import component_applications
+from claasp.representations.constraints.smt import _sbox_encoding as _sbox
 from claasp.representations.constraints.smt._cardinality import _at_most
 from claasp.representations.constraints.smt._probability_encoding import (
     _add_weight_interval,
@@ -36,7 +37,6 @@ from claasp.representations.constraints.smt._probability_encoding import (
     _weight_interval,
     _within_interval,
 )
-from claasp.representations.constraints.smt._sbox_encoding import _add_sbox_relation, _LookupTable
 from claasp.representations.constraints.smt.formula import SMTFormula
 from claasp.representations.constraints.smt.transitions import (
     ModularAddXorDifferentialSMTModel,
@@ -46,7 +46,6 @@ from claasp.semantics.cryptanalysis import (
     BitwiseAndSemantics,
     BitwiseOrSemantics,
     ModularAddTransitionSemantics,
-    SBoxTransitionSemantics,
     TrailKind,
     TrailStep,
     Transition,
@@ -199,6 +198,10 @@ class WordXorDifferentialEnumeration(_PlotMixin):
 class WordXorDifferentialSMTModel:
     """Forward difference wiring with explicit input and weight restrictions.
 
+    ``registry`` optionally supplies the transitions of S-box components, as a
+    ``ComponentSemanticsRegistry`` such as ``PropagationProblem.registry``;
+    S-boxes without a matching binding keep their lookup-table semantics.
+
     EXAMPLES::
 
         >>> try:
@@ -228,6 +231,7 @@ class WordXorDifferentialSMTModel:
         nonzero_input=None,
         fixed_input_differences=None,
         output_difference=None,
+        registry=None,
     ):
         self._weight_interval = _weight_interval(
             maximum_weight, fixed_weight, minimum_weight, weight_tolerance
@@ -259,6 +263,8 @@ class WordXorDifferentialSMTModel:
             self._validate(value, primitive.graph.input_arrays[name].array_type)
         if output_difference is not None:
             self._validate(output_difference, primitive.graph.output.array_type)
+        self.registry = registry
+        _sbox._require_lookup_overrides_only(primitive, registry, TrailKind.XOR_DIFFERENTIAL)
         self._formula = None
 
     @staticmethod
@@ -304,7 +310,7 @@ class WordXorDifferentialSMTModel:
         )
         weights = []
         probability_factors: list[tuple[int, tuple[int, ...]]] = []
-        lookup_tables: list[_LookupTable] = []
+        lookup_tables: list[_sbox._LookupTable] = []
         self._weight_limit: tuple[tuple[str, ...], int, int] | None = None
 
         weights_by_component = {}
@@ -399,7 +405,7 @@ class WordXorDifferentialSMTModel:
                 input_names = tuple(name for operand in operands for name in operand)
                 if isinstance(component, BitVectorSBox):
                     weights.extend(
-                        _add_sbox_relation(
+                        _sbox._add_sbox_relation(
                             component.table,
                             TrailKind.XOR_DIFFERENTIAL,
                             input_names,
@@ -410,13 +416,23 @@ class WordXorDifferentialSMTModel:
                             add,
                             probability_factors,
                             lookup_tables=lookup_tables,
+                            weighted=_sbox._override_transitions(
+                                self.registry,
+                                component,
+                                TrailKind.XOR_DIFFERENTIAL,
+                                len(input_names),
+                                len(output),
+                            ),
                         )
                     )
                 else:
+                    unit_weighted = _sbox._override_transitions(
+                        self.registry, component, TrailKind.XOR_DIFFERENTIAL, width, width
+                    )
                     for unit in range(component.output_type.unit_count):
                         start = unit * width
                         weights.extend(
-                            _add_sbox_relation(
+                            _sbox._add_sbox_relation(
                                 component.table,
                                 TrailKind.XOR_DIFFERENTIAL,
                                 input_names[start : start + width],
@@ -427,6 +443,7 @@ class WordXorDifferentialSMTModel:
                                 add,
                                 probability_factors,
                                 lookup_tables=lookup_tables,
+                                weighted=unit_weighted,
                             )
                         )
             elif isinstance(component, (LinearMap, BinaryAffineMap)):
@@ -633,8 +650,10 @@ class WordXorDifferentialSMTModel:
                 elif isinstance(component, Permutation):
                     expected = tuple(operands[0][position] for position in component.mapping)
                 elif isinstance(component, (BitVectorSBox, SBox)):
-                    sbox_semantics = SBoxTransitionSemantics(
-                        component.table,
+                    sbox_semantics = _sbox._lookup_semantics(
+                        self.registry,
+                        component,
+                        TrailKind.XOR_DIFFERENTIAL,
                         len(self._unit_arrays[component.component_id])
                         if isinstance(component, BitVectorSBox)
                         else width,
