@@ -256,7 +256,7 @@ def test_word_impossible_sat_validates_split_and_patterns():
     with pytest.raises(TypeError, match="integer"):
         _speck_impossible_sat(middle_round=True)
     with pytest.raises(ValueError, match="contain 32 bits"):
-        _speck_impossible_sat(input_pattern="0").cnf_formula()
+        _speck_impossible_sat(input_pattern="0")
 
 
 def test_automatic_impossible_search_validates_explicit_split_order():

@@ -176,8 +176,9 @@ def test_speck_fixed_boundary_masks_constrain_every_bit():
     assert formula.provenance.count("fixed_external_mask") == 32
     assert formula.provenance.count("fixed_output_mask") == 32
     assert formula == model.smt_formula()
+    unbuilt = _speck_data_path_model()
     with pytest.raises(ValueError, match="build"):
-        _speck_data_path_model().decode_characteristic({})
+        unbuilt.decode_characteristic({})
 
 
 @pytest.mark.parametrize("weight", [1, 3])
