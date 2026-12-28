@@ -397,6 +397,8 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
         with open(log_file_name) as f:
             log_content = f.read()
         forecast_left = path.exists(forecast_file_name(log_file_name))
+        with open(best_trail_file_name(log_file_name)) as f:
+            best_trail = json.load(f)
     finally:
         for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
             if path.exists(file_name):
@@ -404,6 +406,9 @@ def test_find_lowest_weight_xor_differential_trail_with_log(tmp_path, monkeypatc
 
     assert trail["status"] == SATISFIABLE
     assert trail["total_weight"] == lowest_weight
+    # the trail found is also written to the best trail file
+    assert best_trail["total_weight"] == lowest_weight
+    assert best_trail["components_values"] == trail["components_values"]
     log_lines = log_content.splitlines()
 
     # a line describing the search, one line per searched weight, then the conclusion

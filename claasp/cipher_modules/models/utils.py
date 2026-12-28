@@ -539,7 +539,7 @@ def _json_value(value):
 
 def best_trail_file_name(file_name):
     """
-    Return the name of the file with the best trail found so far by a trail search from above.
+    Return the name of the file with the best trail found so far by a lowest-weight trail search.
 
     It is ``file_name`` with the extension replaced by ``.best.json`` (see
     :py:func:`save_trail_upper_bounds_and_times`).
@@ -618,7 +618,9 @@ def save_trail_lower_bounds_and_time_estimates(
       <output>`` if a trail is found (see :py:func:`save_trail_upper_bounds_and_times`). It is followed by a line
       with the conclusion of the search: ``OPTIMAL`` if the previous steps (or ``lower_bound``) prove that no
       lighter trail exists, ``SAT`` otherwise (a trail found by the first step at a weight above `0` is not proved
-      to have the lowest weight). The forecast file is removed
+      to have the lowest weight). The forecast file is removed, and the whole solution is written, as JSON, to the
+      file named by :py:func:`best_trail_file_name`, as in the searches from above (see
+      :py:func:`save_trail_upper_bounds_and_times`)
     * ``<timestamp> | <elapsed> | <status> wc <=<weight> t <time>`` for any other status of the solver
 
     where ``wc`` is the weight constraint, ``t`` is the duration of the step and ``elapsed`` the time elapsed from the
@@ -663,7 +665,13 @@ def save_trail_lower_bounds_and_time_estimates(
          'OPTIMAL wg 2.00 (no trail <=1) pt 0x0211 ct 0x8000']
         sage: os.path.exists(forecast_file_name(file_name))
         False
+        sage: import json
+        sage: from claasp.cipher_modules.models.utils import best_trail_file_name
+        sage: with open(best_trail_file_name(file_name)) as f:
+        ....:     json.load(f)['total_weight']
+        2.0
         sage: os.remove(file_name)
+        sage: os.remove(best_trail_file_name(file_name))
     """
     searched_weights = [int(weight) for weight in searched_weights]
     search_times = [float(search_time) for search_time in search_times]
@@ -684,6 +692,8 @@ def save_trail_lower_bounds_and_time_estimates(
         f.write(f"{message}\n")
     if solution["status"] == SATISFIABLE:
         _remove_file_if_exists(forecast_file)
+        trail = json.dumps(solution, indent=2, default=_json_value)
+        _replace_file_content(best_trail_file_name(file_name), f"{trail}\n")
         if len(searched_weights) >= 2:
             reason = f"no trail <={current_weight - 1}"
             _save_trail_search_conclusion(file_name, "OPTIMAL", reason, solution, elapsed_time)
@@ -782,6 +792,12 @@ def save_trail_search_header(
     ``timeout_in_seconds`` is not `None`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
     (``!=`` for ``not_equal``), the bit ranges being half-open, e.g. ``plaintext[0:64]=0
     cipher_output_5_73[64:128]!=0``; ``default`` means the default constraints of the model.
+
+    The name of a log file depends on the cipher, the search and the solver (for SAT, also on the options of the
+    solver), not on the fixed values: searches run at the same time in the same directory that differ only in their
+    fixed values write to the same files (the log, its ``.best.json`` and ``.forecast`` files), so they should be
+    run in different directories. Searches run one after the other append to the same log, each after its own line
+    describing the search.
 
     INPUT:
 
