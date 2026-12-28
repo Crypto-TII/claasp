@@ -8,6 +8,7 @@ import pytest
 from claasp import Primitive, UnitArrayType
 from claasp.components import BitwiseAnd, SBox, Xor
 from claasp.drivers.solvers import SatResult, SatStatus
+from claasp.primitives import Speck
 from claasp.representations.constraints.smt import WordXorLinearSMTModel
 from claasp.unit_types import Word
 
@@ -130,3 +131,64 @@ def test_mixed_lookup_and_boolean_records_retain_graph_order():
         f"{component.component_id}[0]" for component in primitive.graph.components
     )
     assert trail.total_weight == 2 and model.check_characteristic(trail)
+
+
+def _speck_data_path_model(rounds=3, **options):
+    """Speck masks with a constant key: round keys carry no mask, as in v4."""
+
+    return WordXorLinearSMTModel(Speck(number_of_rounds=rounds), fixed_inputs={"key": 0}, **options)
+
+
+def test_speck_data_path_formula_is_deterministic_and_bounded():
+    first = _speck_data_path_model(maximum_weight=1, nonzero_input="plaintext").smt_formula()
+    second = _speck_data_path_model(maximum_weight=1, nonzero_input="plaintext").smt_formula()
+    assert first == second
+    assert len(first.variables) < 1300
+    assert first.assertion_count < 3000
+    assert "nonzero_external_mask" in first.provenance
+    assert "weight_bound" in first.provenance
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"fixed_weight": -1},
+        {"maximum_weight": True},
+        {"maximum_weight": 1, "fixed_weight": 1},
+    ],
+)
+def test_speck_data_path_model_rejects_invalid_weights(options):
+    with pytest.raises(ValueError, match="weight"):
+        _speck_data_path_model(**options)
+
+
+@pytest.mark.parametrize("mask", [-1, 1 << 32, True, 1.5])
+def test_speck_fixed_plaintext_masks_must_fit_the_block(mask):
+    with pytest.raises(ValueError, match="fit the input word type"):
+        _speck_data_path_model(fixed_input_masks={"plaintext": mask})
+
+
+def test_speck_fixed_boundary_masks_constrain_every_bit():
+    model = _speck_data_path_model(
+        fixed_weight=5, fixed_input_masks={"plaintext": 0x03805224}, output_mask=0x40A000C1
+    )
+    formula = model.smt_formula()
+    assert formula.provenance.count("fixed_external_mask") == 32
+    assert formula.provenance.count("fixed_output_mask") == 32
+    assert formula == model.smt_formula()
+    unbuilt = _speck_data_path_model()
+    with pytest.raises(ValueError, match="build"):
+        unbuilt.decode_characteristic({})
+
+
+@pytest.mark.parametrize("weight", [1, 3])
+def test_impossible_fixed_weight_without_weight_terms_becomes_a_bound(weight):
+    """A weightless graph turns a positive fixed weight into an explicit bound."""
+
+    primitive = _xor_model().primitive
+    formula = WordXorLinearSMTModel(
+        primitive, fixed_weight=weight, nonzero_input="key"
+    ).smt_formula()
+    assert "exact_probability_bound" in formula.provenance
+    zero = WordXorLinearSMTModel(primitive, fixed_weight=0, nonzero_input="key").smt_formula()
+    assert "exact_probability_bound" not in zero.provenance

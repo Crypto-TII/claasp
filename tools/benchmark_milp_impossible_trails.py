@@ -11,7 +11,7 @@ from time import monotonic
 
 from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Speck
-from claasp.representations.constraints.milp import SpeckImpossibleMILPModel
+from claasp.representations.constraints.milp import WordImpossibleMILPModel
 
 
 def main():
@@ -25,7 +25,12 @@ def main():
     model = formulation = None
     for _ in range(args.repeats):
         started = monotonic()
-        model = SpeckImpossibleMILPModel(Speck(number_of_rounds=3), middle_round=1)
+        model = WordImpossibleMILPModel(
+            Speck(number_of_rounds=3),
+            1,
+            active_input="plaintext",
+            zero_difference_inputs=("key",),
+        )
         formulation = model.milp_model()
         builds.append(monotonic() - started)
     assert model is not None and formulation is not None

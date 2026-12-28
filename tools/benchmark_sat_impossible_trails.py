@@ -14,7 +14,7 @@ from time import monotonic
 
 from claasp.drivers.solvers import CryptoMiniSatSolver, KissatSolver, MinisatSolver, SatStatus
 from claasp.primitives import Speck
-from claasp.representations.constraints.sat import SpeckImpossibleSATModel
+from claasp.representations.constraints.sat import WordImpossibleSATModel
 
 
 def _solver(name):
@@ -38,7 +38,12 @@ def _solver_version(solver):
 
 
 def _model():
-    return SpeckImpossibleSATModel(Speck(number_of_rounds=3), middle_round=1)
+    return WordImpossibleSATModel(
+        Speck(number_of_rounds=3),
+        1,
+        active_input="plaintext",
+        zero_difference_inputs=("key",),
+    )
 
 
 def _benchmark(solver_name, repeats):

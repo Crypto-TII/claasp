@@ -262,22 +262,25 @@ parity for this workload, not a general performance ranking.
 Impossible-differential SAT trails
 -----------------------------------
 
-``SpeckImpossibleSATModel`` turns a round split into two ordinary-CNF graph
-searches. The prefix propagates a nonzero plaintext difference forward. The
-suffix is inverted and propagates a nonzero ciphertext difference backward.
-Both use zero key difference. At the shared state, the search requires at
+``WordImpossibleSATModel`` turns a round split of any reversible Word graph
+into two ordinary-CNF graph searches. The prefix propagates a nonzero
+difference in ``active_input`` forward. The suffix is inverted and propagates
+a nonzero output difference backward. Every input named in
+``zero_difference_inputs`` keeps a zero difference. At the shared state, the search requires at
 least one bit that the forward trail fixes to ``0`` and the backward trail
 fixes to ``1``, or vice versa. Such a contradiction proves that the two
 partial propagations cannot belong to one complete differential trail.
 
-This example builds a three-round Speck32/64 search split after round one:
+This example builds a single-key three-round Speck32/64 search split after
+round one:
 
 .. doctest::
 
    >>> from claasp.primitives import Speck
-   >>> from claasp.representations.constraints.sat import SpeckImpossibleSATModel
-   >>> impossible_model = SpeckImpossibleSATModel(
+   >>> from claasp.representations.constraints.sat import WordImpossibleSATModel
+   >>> impossible_model = WordImpossibleSATModel(
    ...     Speck(number_of_rounds=3), middle_round=1,
+   ...     active_input="plaintext", zero_difference_inputs=("key",),
    ... )
    >>> impossible_formula = impossible_model.cnf_formula()
    >>> (impossible_formula.variable_count, impossible_formula.clause_count)
@@ -287,7 +290,7 @@ This example builds a three-round Speck32/64 search split after round one:
 
 Solve ``impossible_formula`` with MiniSat, Kissat, or CryptoMiniSat, then call
 ``impossible_model.decode_trail(result.assignment)``. The returned
-``SpeckImpossibleSATTrail`` contains both independently rechecked directional
+``WordImpossibleSATTrail`` contains both independently rechecked directional
 characteristics and an ``ImpossiblePropagationBoundary``. Its
 ``contradictory_positions`` identifies the exact middle-state bits that prove
 incompatibility. Optional ``input_pattern`` and ``output_pattern`` arguments

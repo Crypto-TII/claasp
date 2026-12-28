@@ -1017,42 +1017,6 @@ class WordwiseImpossibleMILPModel:
         )
 
 
-class SpeckImpossibleMILPModel(WordImpossibleMILPModel):
-    """Preserve the reviewed zero-key Speck32/64 impossible search.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Speck
-        >>> model = SpeckImpossibleMILPModel(Speck(number_of_rounds=3), middle_round=1)
-        >>> (len(model.milp_model().variables), model.active_input)
-        (1568, 'plaintext')
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.MILP,
-        "SpeckImpossibleMILPModel",
-        "impossible_xor_differential",
-        "Speck32/64 specialization of generic Word-graph impossible composition",
-        "The wrapper preserves the reviewed zero-key Speck boundary convention.",
-    )
-
-    def __init__(
-        self, primitive, middle_round: int, *, input_pattern=None, output_pattern=None
-    ) -> None:
-        plaintext = primitive.graph.input_arrays.get("plaintext")
-        if primitive.family_name != "speck" or plaintext is None:
-            raise NotImplementedError("the reviewed impossible slice supports Speck32/64")
-        super().__init__(
-            primitive,
-            middle_round,
-            active_input="plaintext",
-            zero_difference_inputs=("key",),
-            input_pattern=input_pattern,
-            output_pattern=output_pattern,
-        )
-        self.active_input = "plaintext"
-
-
 class SpeckWindowedProbabilisticTruncatedMILPModel:
     """Assemble recovered look-ahead-window Speck trails as MILP.
 

@@ -2527,45 +2527,6 @@ class WordwiseImpossibleSATModel:
         )
 
 
-class SpeckImpossibleSATModel(WordImpossibleSATModel):
-    """Search a zero-key Speck32/64 impossible differential across a split.
-
-    EXAMPLES::
-
-        >>> from claasp.primitives import Speck
-        >>> model = SpeckImpossibleSATModel(Speck(number_of_rounds=3), middle_round=1)
-        >>> trail_formula = model.cnf_formula()
-        >>> "truncated_incompatibility_exists" in trail_formula.provenance
-        True
-    """
-
-    model_provenance = _direct_model(
-        ConstraintBackend.SAT,
-        "SpeckImpossibleSATModel",
-        "impossible_xor_differential",
-        "Speck32/64 specialization of generic Word-graph impossible composition",
-        "The wrapper preserves the reviewed zero-key Speck boundary convention.",
-    )
-
-    def __init__(self, primitive, middle_round: int, *, input_pattern=None, output_pattern=None):
-        plaintext = primitive.graph.input_arrays.get("plaintext")
-        if (
-            primitive.family_name != "speck"
-            or plaintext is None
-            or not isinstance(plaintext.array_type.unit_type, Word)
-            or plaintext.array_type.unit_type.width != 16
-        ):
-            raise NotImplementedError("the reviewed impossible slice supports Speck32/64")
-        super().__init__(
-            primitive,
-            middle_round,
-            active_input="plaintext",
-            zero_difference_inputs=("key",),
-            input_pattern=input_pattern,
-            output_pattern=output_pattern,
-        )
-
-
 @dataclass(frozen=True, slots=True)
 class WindowedProbabilisticTruncatedModularAddTransition:
     """Decoded transition produced by the recovered window formulation.
@@ -4540,7 +4501,6 @@ class WordXorLinearNativeXorSATModel(WordXorLinearSATModel):
 
 __all__ = [
     "NWindowSATStrategy",
-    "SpeckImpossibleSATModel",
     "SpeckImpossibleSATTrail",
     "SpeckProbabilisticTruncatedSATModel",
     "WindowedProbabilisticTruncatedModularAddTransition",

@@ -1543,7 +1543,7 @@
       "disposition": "ported",
       "evidence": [
         "tests/unit/representations/constraints/smt/test__cardinality.py",
-        "tests/unit/representations/constraints/smt/test_speck.py"
+        "tests/unit/representations/constraints/smt/test_word_xor_linear.py"
       ],
       "path": "claasp/cipher_modules/models/smt/smt_model.py",
       "replacement_contract": "The SMT sequential counter now encodes a negative limit as unsatisfiable instead of raising IndexError; limits of zero and of at least the number of counted bits already needed no counter. The SMT linear model no longer indexes a weight bit when an impossible fixed weight is requested on a model without weight bits.",
@@ -3719,7 +3719,7 @@
       "disposition": "ported",
       "evidence": [
         "tests/unit/representations/constraints/smt/test__cardinality.py",
-        "tests/unit/representations/constraints/smt/test_speck.py"
+        "tests/unit/representations/constraints/smt/test_word_xor_linear.py"
       ],
       "path": "tests/unit/cipher_modules/models/smt/smt_model_test.py",
       "replacement_contract": "The SMT sequential counter now encodes a negative limit as unsatisfiable instead of raising IndexError; limits of zero and of at least the number of counted bits already needed no counter. The SMT linear model no longer indexes a weight bit when an impossible fixed weight is requested on a model without weight bits.",

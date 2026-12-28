@@ -9,16 +9,10 @@ from claasp.primitives.block_ciphers.present import PRESENT_SBOX
 from claasp.representations.constraints.smt import (
     ModularAddDeterministicTruncatedSMTModel,
     ModularAddXorLinearSMTModel,
-    PresentXorDifferentialSMTModel,
-    PresentXorLinearSMTModel,
     SBoxTransitionSMTModel,
     WordDeterministicTruncatedSMTModel,
     WordXorDifferentialSMTModel,
     WordXorLinearSMTModel,
-)
-from claasp.representations.constraints.smt.trails import (
-    check_present_linear_smt_trail,
-    check_present_smt_trail,
 )
 
 pytestmark = pytest.mark.external
@@ -153,31 +147,46 @@ def test_z3_proves_present_sbox_transition_feasibility_and_impossibility():
 def test_z3_proves_and_extracts_present_two_round_optimum():
     primitive = Present(number_of_rounds=2)
     solver = Z3Solver(timeout_seconds=30)
-    below_optimum = PresentXorDifferentialSMTModel(primitive, maximum_weight=3)
-    optimum = PresentXorDifferentialSMTModel(primitive, maximum_weight=4)
 
-    assert solver.solve(below_optimum.smt_formula()).status is SatStatus.UNSATISFIABLE
+    def bounded(weight):
+        return WordXorDifferentialSMTModel(
+            primitive,
+            maximum_weight=weight,
+            nonzero_input="plaintext",
+            fixed_input_differences={"key": 0},
+        )
+
+    assert solver.solve(bounded(3).smt_formula()).status is SatStatus.UNSATISFIABLE
+    optimum = bounded(4)
     solved = solver.solve(optimum.smt_formula())
-    trail = optimum.decode_trail(solved.assignment)
+    trail = optimum.decode_characteristic(solved.assignment)
 
     assert solved.status is SatStatus.SATISFIABLE
     assert trail.total_weight == 4.0
-    assert check_present_smt_trail(primitive, trail)
+    assert optimum.check_characteristic(trail)
 
 
 def test_z3_proves_and_extracts_present_three_round_linear_optimum():
+    """Round keys are constants, so only the data path carries masks, as in v4."""
     primitive = Present(number_of_rounds=3)
     solver = Z3Solver(timeout_seconds=30)
-    below_optimum = PresentXorLinearSMTModel(primitive, maximum_weight=3)
-    optimum = PresentXorLinearSMTModel(primitive, maximum_weight=4)
 
-    assert solver.solve(below_optimum.smt_formula()).status is SatStatus.UNSATISFIABLE
+    def bounded(weight):
+        return WordXorLinearSMTModel(
+            primitive,
+            maximum_weight=weight,
+            nonzero_input="plaintext",
+            fixed_inputs={"key": 0},
+        )
+
+    assert solver.solve(bounded(3).smt_formula()).status is SatStatus.UNSATISFIABLE
+    optimum = bounded(4)
     solved = solver.solve(optimum.smt_formula())
-    trail = optimum.decode_trail(solved.assignment)
+    trail = optimum.decode_characteristic(solved.assignment)
 
     assert solved.status is SatStatus.SATISFIABLE
     assert trail.total_weight == 4.0
-    assert check_present_linear_smt_trail(primitive, trail)
+    assert optimum.check_characteristic(trail)
 
 
 def test_z3_restores_speck_linear_modular_add_reference_transitions():
