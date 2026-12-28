@@ -72,7 +72,8 @@ def test_generic_active_sbox_milp_adds_one_indicator_per_sbox():
     active = model.milp_model()
 
     indicators = {name for name, _ in active.objective.terms}
-    assert len(indicators) == 34 and all(name.startswith("active_sbox_") for name in indicators)
+    assert len(indicators) == 34
+    assert all(name.startswith("active_sbox_") for name in indicators)
     assert set(coefficient for _, coefficient in active.objective.terms) == {1.0}
     # Each indicator is at least every input bit of its S-box and at most their sum.
     assert len(active.constraints) == len(weighted.constraints) + 34 * 5
