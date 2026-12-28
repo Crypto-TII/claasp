@@ -11,7 +11,7 @@ from time import monotonic
 
 from claasp.drivers.solvers import CPStatus, MiniZincSolver
 from claasp.primitives import Present
-from claasp.representations.constraints.cp import PresentFixedActiveSBoxesCPModel
+from claasp.representations.constraints.cp import WordFixedActiveSBoxesCPModel
 
 
 def main():
@@ -25,7 +25,12 @@ def main():
     model = query = None
     for _ in range(args.repeats):
         started = monotonic()
-        model = PresentFixedActiveSBoxesCPModel(Present(number_of_rounds=2), active_sboxes=2)
+        model = WordFixedActiveSBoxesCPModel(
+            Present(number_of_rounds=2),
+            active_sboxes=2,
+            nonzero_input="plaintext",
+            fixed_input_differences={"key": 0},
+        )
         query = model.cp_model()
         builds.append(monotonic() - started)
     assert model is not None and query is not None
@@ -35,7 +40,7 @@ def main():
     ]
     if any(result.status is not CPStatus.SATISFIED for result in results):
         raise RuntimeError("Chuffed did not solve")
-    trails = [model.decode_trail(result.assignment) for result in results]
+    trails = [model.decode_characteristic(result.assignment) for result in results]
     payload = {
         "schema_version": 1,
         "environment": {"platform": platform.platform(), "python": sys.version.split()[0]},

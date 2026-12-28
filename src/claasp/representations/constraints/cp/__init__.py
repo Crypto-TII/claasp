@@ -24,8 +24,6 @@ __all__ = [
     "ModularAddBoomerangTrailResult",
     "ModularAddDeterministicTruncatedCPModel",
     "PresentXorDifferentialCPModel",
-    "PresentFixedActiveSBoxesCPModel",
-    "PresentActiveSBoxesCPModel",
     "PresentKeyScheduleXorDifferentialTrail",
     "PresentProbabilisticKeyScheduleCPModel",
     "PresentHybridImpossibleCPModel",
@@ -51,6 +49,8 @@ __all__ = [
     "WordwiseImpossibleCPModel",
     "WordDeterministicTruncatedCPModel",
     "WordDeterministicXorDifferentialLinearCPModel",
+    "WordActiveSBoxesCPModel",
+    "WordFixedActiveSBoxesCPModel",
     "WordXorDifferentialCPModel",
     "WordXorLinearCPModel",
     "WordImpossibleCPModel",
@@ -70,14 +70,6 @@ def __getattr__(name: str):
         from claasp.representations.constraints.cp.trails import PresentXorDifferentialCPModel
 
         return PresentXorDifferentialCPModel
-    if name == "PresentActiveSBoxesCPModel":
-        from claasp.representations.constraints.cp.trails import PresentActiveSBoxesCPModel
-
-        return PresentActiveSBoxesCPModel
-    if name == "PresentFixedActiveSBoxesCPModel":
-        from claasp.representations.constraints.cp.trails import PresentFixedActiveSBoxesCPModel
-
-        return PresentFixedActiveSBoxesCPModel
     if name == "SpeckXorDifferentialCPModel":
         from claasp.representations.constraints.cp.trails import SpeckXorDifferentialCPModel
 
@@ -112,6 +104,8 @@ def __getattr__(name: str):
         "WordwiseImpossibleCPModel",
         "WordDeterministicTruncatedCPModel",
         "WordDeterministicXorDifferentialLinearCPModel",
+        "WordActiveSBoxesCPModel",
+        "WordFixedActiveSBoxesCPModel",
         "WordXorDifferentialCPModel",
         "WordXorLinearCPModel",
         "WordImpossibleCPModel",

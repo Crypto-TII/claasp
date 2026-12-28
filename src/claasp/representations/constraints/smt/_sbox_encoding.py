@@ -17,11 +17,16 @@ class _LookupTable:
     Each row lists the input bits, the output bits and then one bit per
     distinct weight-threshold variable, all MSB first. A CP model can state the
     rows as a table constraint next to the clauses that encode the same
-    relation.
+    relation. ``clauses`` are the relation's own clauses as ``(name, polarity)``
+    literals and ``auxiliary`` the helper variables only they use, so a MILP
+    can replace them by row selectors and recover the helpers afterwards.
     """
 
     names: tuple[str, ...]
     rows: tuple[tuple[int, ...], ...]
+    input_width: int
+    clauses: tuple[tuple[tuple[str, bool], ...], ...] = ()
+    auxiliary: tuple[str, ...] = ()
 
 
 class _NonIntegralTransitionWeightError(NotImplementedError):
@@ -94,6 +99,77 @@ def _add_sbox_relation(
     their support is then encoded pair by pair.
     """
 
+    if lookup_tables is None:
+        return _encode_sbox_relation(
+            table,
+            kind,
+            input_names,
+            output_names,
+            prefix,
+            allocate,
+            indices,
+            add,
+            probability_factors,
+            None,
+            weighted,
+        )
+    allocated: list[str] = []
+    local: list[tuple[int, ...]] = []
+
+    def recording_allocate(name):
+        allocated.append(name)
+        return allocate(name)
+
+    def recording_add(clause, label):
+        local.append(tuple(clause))
+        add(clause, label)
+
+    pending: list[tuple] = []
+    thresholds = _encode_sbox_relation(
+        table,
+        kind,
+        input_names,
+        output_names,
+        prefix,
+        recording_allocate,
+        indices,
+        recording_add,
+        probability_factors,
+        pending,
+        weighted,
+    )
+    if pending:
+        names, rows = pending[0]
+        known = tuple(input_names) + tuple(output_names) + tuple(allocated)
+        literal_names = {indices[name]: name for name in known}
+        lookup_tables.append(
+            _LookupTable(
+                names,
+                rows,
+                len(input_names),
+                tuple(
+                    tuple((literal_names[abs(literal)], literal > 0) for literal in clause)
+                    for clause in local
+                ),
+                tuple(name for name in allocated if name not in names),
+            )
+        )
+    return thresholds
+
+
+def _encode_sbox_relation(
+    table,
+    kind,
+    input_names,
+    output_names,
+    prefix,
+    allocate,
+    indices,
+    add,
+    probability_factors,
+    lookup_tables,
+    weighted,
+):
     if weighted is not None:
         semantics = SimpleNamespace(width=len(input_names), output_width=len(output_names))
         assignments = tuple(weighted)
@@ -144,9 +220,7 @@ def _add_sbox_relation(
                 )
                 + tuple(exceeded[name] for name in distinct)
             )
-        lookup_tables.append(
-            _LookupTable(tuple(input_names) + tuple(output_names) + distinct, tuple(rows))
-        )
+        lookup_tables.append((tuple(input_names) + tuple(output_names) + distinct, tuple(rows)))
 
     _add_lookup_support(
         semantics,
@@ -479,3 +553,56 @@ def _require_lookup_overrides_only(primitive, registry, kind):
                 f"generic models take only S-box semantics from a registry; "
                 f"{component.component_id!r} ({type(component).__name__}) is overridden"
             )
+
+
+def _complete_lookup_auxiliaries(lookup_tables, assignment):
+    """Return ``assignment`` with every lookup relation's helper variables filled in.
+
+    The table columns must already be assigned. Each relation's helpers are
+    found by unit propagation and, where a choice remains (a concrete
+    differential witness), by a small search over that relation's own clauses.
+    """
+
+    completed = dict(assignment)
+    for table in lookup_tables:
+        if not table.auxiliary:
+            continue
+        values = {name: bool(completed[name]) for name in table.names}
+        solution = _solve_local(table.clauses, values, table.auxiliary)
+        if solution is None:
+            raise ValueError("lookup columns admit no consistent helper assignment")
+        completed.update({name: int(solution[name]) for name in table.auxiliary})
+    return completed
+
+
+def _solve_local(clauses, values, free):
+    """Search a small clause set for values of ``free`` extending ``values``."""
+
+    values = dict(values)
+    changed = True
+    while changed:
+        changed = False
+        for clause in clauses:
+            unknown = []
+            satisfied = False
+            for name, polarity in clause:
+                if name not in values:
+                    unknown.append((name, polarity))
+                elif values[name] == polarity:
+                    satisfied = True
+                    break
+            if satisfied:
+                continue
+            if not unknown:
+                return None
+            if len(unknown) == 1:
+                values[unknown[0][0]] = unknown[0][1]
+                changed = True
+    branch = next((name for name in free if name not in values), None)
+    if branch is None:
+        return values
+    for choice in (False, True):
+        solution = _solve_local(clauses, {**values, branch: choice}, free)
+        if solution is not None:
+            return solution
+    return None

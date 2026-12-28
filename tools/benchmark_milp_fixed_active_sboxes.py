@@ -12,8 +12,7 @@ from time import monotonic
 from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Present
 from claasp.representations.constraints.milp import (
-    PresentFixedActiveSBoxesMILPModel,
-    check_present_milp_trail,
+    WordFixedActiveSBoxesMILPModel,
 )
 
 
@@ -28,14 +27,19 @@ def main():
     model = formulation = None
     for _ in range(args.repeats):
         started = monotonic()
-        model = PresentFixedActiveSBoxesMILPModel(Present(number_of_rounds=2), active_sboxes=2)
+        model = WordFixedActiveSBoxesMILPModel(
+            Present(number_of_rounds=2),
+            active_sboxes=2,
+            nonzero_input="plaintext",
+            fixed_input_differences={"key": 0},
+        )
         formulation = model.milp_model()
         builds.append(monotonic() - started)
     assert model is not None and formulation is not None
     results = [GLPKSolver(timeout_seconds=30).solve(formulation) for _ in range(args.repeats)]
     if any(result.status is not MILPStatus.OPTIMAL for result in results):
         raise RuntimeError("GLPK did not prove the optimum")
-    trails = [model.decode_trail(result.assignment) for result in results]
+    trails = [model.decode_characteristic(result.assignment) for result in results]
     payload = {
         "schema_version": 1,
         "environment": {"platform": platform.platform(), "python": sys.version.split()[0]},
@@ -53,8 +57,7 @@ def main():
             "solver_status": MILPStatus.OPTIMAL.value,
             "objective_value": results[0].objective_value,
             "assignment_valid": all(
-                trail.total_weight == 4 and check_present_milp_trail(model.primitive, trail)
-                for trail in trails
+                trail.total_weight == 4 and model.check_characteristic(trail) for trail in trails
             ),
             "peak_memory_bytes_median": None,
             "peak_memory_status": "not_reported_by_glpk_driver",

@@ -18,8 +18,6 @@ from claasp.representations.constraints.cp import (
     ModularAddBoomerangCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddDeterministicTruncatedCPModel,
-    PresentActiveSBoxesCPModel,
-    PresentFixedActiveSBoxesCPModel,
     PresentHybridImpossibleCPModel,
     PresentProbabilisticKeyScheduleCPModel,
     PresentXorDifferentialCPModel,
@@ -34,8 +32,10 @@ from claasp.representations.constraints.cp import (
     SpeckProbabilisticTruncatedCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
+    WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
+    WordFixedActiveSBoxesCPModel,
     WordImpossibleCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
@@ -237,20 +237,22 @@ def test_minizinc_solves_exact_present_probabilistic_key_schedule():
     assert trail.total_weight == sum(trail.sbox_weights)
 
 
+def _active_present_sboxes(characteristic):
+    return sum(
+        step.component_id.startswith("sbox") and step.transition.input_pattern.value != 0
+        for step in characteristic.steps
+    )
+
+
 def test_minizinc_proves_present_two_round_active_sbox_optimum():
-    model = PresentActiveSBoxesCPModel(Present(number_of_rounds=2))
+    model = WordActiveSBoxesCPModel(
+        Present(number_of_rounds=2), nonzero_input="plaintext", fixed_input_differences={"key": 0}
+    )
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
-    trail = model.decode_trail(solved.assignment)
-    assert (
-        sum(
-            bool(solved.assignment[f"active_{round_number}_{nibble}"])
-            for round_number in range(1, 3)
-            for nibble in range(16)
-        )
-        == 2
-    )
-    assert len(trail.steps) == 32
+    characteristic = model.decode_characteristic(solved.assignment)
+    assert _active_present_sboxes(characteristic) == 2
+    assert model.check_characteristic(characteristic)
 
 
 def test_minizinc_solves_opt_in_speck_arx_window_search():
@@ -265,17 +267,17 @@ def test_minizinc_solves_opt_in_speck_arx_window_search():
 
 
 def test_minizinc_minimizes_weight_at_fixed_present_activity():
-    model = PresentFixedActiveSBoxesCPModel(Present(number_of_rounds=2), active_sboxes=2)
+    model = WordFixedActiveSBoxesCPModel(
+        Present(number_of_rounds=2),
+        active_sboxes=2,
+        nonzero_input="plaintext",
+        fixed_input_differences={"key": 0},
+    )
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
-    trail = model.decode_trail(solved.assignment)
-    active = sum(
-        bool(solved.assignment[f"active_{round_number}_{nibble}"])
-        for round_number in range(1, 3)
-        for nibble in range(16)
-    )
-    assert active == 2
-    assert trail.total_weight == 4
+    characteristic = model.decode_characteristic(solved.assignment)
+    assert _active_present_sboxes(characteristic) == 2
+    assert characteristic.total_weight == 4
 
 
 def test_minizinc_preserves_deterministic_truncated_modular_add_relation():

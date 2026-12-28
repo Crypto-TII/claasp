@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from claasp import Primitive, UnitArrayType
 from claasp.components import ModularAdd
 from claasp.primitives import Present, Speck, ToySpeck
@@ -9,8 +11,6 @@ from claasp.representations.constraints.cp import (
     ModularAddBoomerangCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddBoomerangTrailResult,
-    PresentActiveSBoxesCPModel,
-    PresentFixedActiveSBoxesCPModel,
     PresentHybridImpossibleCPModel,
     PresentProbabilisticKeyScheduleCPModel,
     PresentXorDifferentialCPModel,
@@ -22,8 +22,10 @@ from claasp.representations.constraints.cp import (
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
+    WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
+    WordFixedActiveSBoxesCPModel,
     WordImpossibleCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordXorDifferentialCPModel,
@@ -182,20 +184,49 @@ def test_present_probabilistic_key_schedule_uses_exact_ddt_weights():
     assert query.constraint_models[0].model == model.model_provenance
 
 
-def test_present_active_sboxes_cp_reuses_exact_tables():
-    query = PresentActiveSBoxesCPModel(Present(number_of_rounds=2)).cp_model()
-    assert (len(query.declarations), len(query.constraints)) == (288, 65)
-    assert query.solve.startswith("solve minimize")
-    assert query.constraint_models[0].model == PresentActiveSBoxesCPModel.model_provenance
-
-
-def test_present_fixed_activity_cp_restores_weight_objective():
-    model = PresentFixedActiveSBoxesCPModel(Present(number_of_rounds=2), active_sboxes=2)
+def test_generic_active_sboxes_cp_adds_one_indicator_per_sbox():
+    options = {"nonzero_input": "plaintext", "fixed_input_differences": {"key": 0}}
+    model = WordActiveSBoxesCPModel(Present(number_of_rounds=2), **options)
     query = model.cp_model()
-    assert (len(query.declarations), len(query.constraints)) == (288, 66)
+    assert query.provenance.count("active_sbox") == 34
+    assert query.solve.startswith("solve minimize sum([bool2int(active_sbox_0)")
+    assert query.constraint_models[0].model == WordActiveSBoxesCPModel.model_provenance
+
+
+def test_generic_fixed_activity_cp_minimizes_weight():
+    model = WordFixedActiveSBoxesCPModel(Present(number_of_rounds=2), active_sboxes=2)
+    query = model.cp_model()
+    assert query.provenance[-1] == "fixed_active_sbox_count"
     assert query.constraints[-1].endswith("= 2;")
-    assert query.solve.startswith("solve minimize round_1_sbox_0_weight")
+    assert query.solve.startswith("solve minimize bool2int(")
     assert query.constraint_models[0].model == model.model_provenance
+
+
+def test_generic_active_sboxes_cp_rejects_invalid_requests():
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        WordFixedActiveSBoxesCPModel(Present(number_of_rounds=1), active_sboxes=-1)
+    model = WordActiveSBoxesCPModel(ToySpeck(1))
+    with pytest.raises(NotImplementedError, match="primitive with S-boxes"):
+        model.cp_model()
+
+
+def test_generic_active_sboxes_cp_requires_integer_weight_tables(monkeypatch):
+    model = WordActiveSBoxesCPModel(Present(number_of_rounds=1))
+    with pytest.raises(ValueError, match="build the CP model"):
+        model.decode_characteristic({})
+    with pytest.raises(ValueError, match="build the CP model"):
+        model.check_characteristic(None)
+    shared = model._differential._sat_model._shared
+    original = shared.smt_formula
+
+    def without_tables():
+        formula = original()
+        shared._lookup_tables = shared._lookup_tables[1:]
+        return formula
+
+    monkeypatch.setattr(shared, "smt_formula", without_tables)
+    with pytest.raises(NotImplementedError, match="integer transition weights"):
+        model.cp_model()
 
 
 def test_windowed_probabilistic_truncated_cp_assembles_complete_speck_graph():
