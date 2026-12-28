@@ -288,9 +288,8 @@ def test_generic_cp_models_state_lookup_tables_and_weight_limits_redundantly():
     clauses = linear._sat_model.cnf_formula().clauses
     assert query.provenance.count("redundant_lookup_table") == 16
     assert query.provenance.count("redundant_weight_sum") == 1
-    assert query.constraints[-1].startswith("constraint 0 <= ") and query.constraints[-1].endswith(
-        "<= 2;"
-    )
+    assert query.constraints[-1].startswith("constraint 0 <= ")
+    assert query.constraints[-1].endswith("<= 2;")
     assert len(query.constraints) == len(clauses) + 17
     assert 'include "table.mzn";' in query.includes
     # Rows list the input bits, the output bits and two weight-threshold bits,
