@@ -33,11 +33,87 @@ def test_public_advanced_search_error_names_actual_primitive_and_capability():
         match="present.*deterministic_truncated_xor.*three-valued",
     ):
         primitive.analysis.propagate_truncated_xor_difference("0" * 64)
-    with pytest.raises(
-        NotImplementedError,
-        match="present.*impossible_xor_differential.*inverse",
-    ):
-        primitive.analysis.find_impossible_xor_differential(1)
+
+
+class _FixedSolver:
+    def __init__(self, result):
+        self.result = result
+
+    def solve(self, formulation):
+        return self.result
+
+
+def _unsolved(backend):
+    from claasp.drivers.solvers import (
+        CPResult,
+        CPStatus,
+        MILPResult,
+        MILPStatus,
+        SatResult,
+        SatStatus,
+    )
+
+    return {
+        "sat": SatResult(SatStatus.UNSATISFIABLE, None, 0.0, "", ""),
+        "milp": MILPResult(MILPStatus.INFEASIBLE, None, None, 0.0, "", ""),
+        "cp": CPResult(CPStatus.UNSATISFIABLE, None, 0.0, "fixed", "", ""),
+    }[backend]
+
+
+def test_impossible_search_validates_backend_inputs_and_solver():
+    analysis = Speck(number_of_rounds=2).analysis
+    not_a_solver = object()
+    with pytest.raises(ValueError, match="backend 'smt'; choose one of 'sat', 'milp', 'cp'"):
+        analysis.find_impossible_xor_differential(1, backend="smt")
+    with pytest.raises(ValueError, match="active_input"):
+        analysis.find_impossible_xor_differential(1, active_input="nonce")
+    with pytest.raises(TypeError, match="solve"):
+        analysis.find_impossible_xor_differential(1, solver=not_a_solver)
+
+
+@pytest.mark.parametrize("backend", ["sat", "milp", "cp"])
+def test_impossible_search_reports_proved_absence_for_every_backend(backend):
+    analysis = Speck(number_of_rounds=2).analysis
+    solver = _FixedSolver(_unsolved(backend))
+    with pytest.raises(RuntimeError, match=f"{backend.upper()} search returned"):
+        analysis.find_impossible_xor_differential(
+            1, input_pattern="0" * 31 + "1", backend=backend, solver=solver
+        )
+
+
+def test_impossible_search_rechecks_the_decoded_boundary(monkeypatch):
+    from types import SimpleNamespace
+
+    from claasp.drivers.solvers import SatResult, SatStatus
+    from claasp.representations.constraints.sat import WordImpossibleSATModel
+    from claasp.semantics.cryptanalysis import (
+        ImpossiblePropagationBoundary,
+        TruncatedXorDifference,
+    )
+
+    def boundary(backward):
+        return ImpossiblePropagationBoundary(
+            TruncatedXorDifference.parse("01?"), TruncatedXorDifference.parse(backward)
+        )
+
+    analysis = Speck(number_of_rounds=2).analysis
+    solver = _FixedSolver(SatResult(SatStatus.SATISFIABLE, {}, 0.5, "", ""))
+    decoded = {"boundary": boundary("00?")}
+    monkeypatch.setattr(
+        WordImpossibleSATModel,
+        "decode_trail",
+        lambda self, assignment: SimpleNamespace(boundary=decoded["boundary"]),
+    )
+    result = analysis.find_impossible_xor_differential(1, solver=solver)
+    assert result.characteristic.contradictory_positions == (1,)
+    assert (result.runtime_seconds, result.solver) == (0.5, "_FixedSolver")
+    assert result.provenance == (
+        "generic bitwise impossible-differential model, backend 'sat'",
+        "2 rounds, split after round 1",
+    )
+    decoded["boundary"] = boundary("01?")
+    with pytest.raises(ValueError, match="not independently contradictory"):
+        analysis.find_impossible_xor_differential(1, solver=solver)
 
 
 class _UnsatisfiedSolver:

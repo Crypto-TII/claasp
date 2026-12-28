@@ -7,7 +7,7 @@ from claasp import Primitive, UnitArrayType
 from claasp.analysis import AnalysisProblem
 from claasp.components import Add
 from claasp.drivers.solvers import KissatSolver, SatStatus
-from claasp.primitives import Speck
+from claasp.primitives import Simon, Speck
 from claasp.unit_types import Bit
 
 pytestmark = pytest.mark.external
@@ -72,3 +72,20 @@ def test_kissat_supports_generic_four_round_speck_search():
     assert result.is_optimal
     assert result.trail.total_weight == 5
     assert result.metadata.solver == "Kissat"
+
+
+def test_public_impossible_search_reproduces_legacy_simon_and_speck_fixtures():
+    simon = Simon(number_of_rounds=11).analysis.find_impossible_xor_differential(
+        6,
+        input_pattern="00000000000000000000000000000001",
+        output_pattern="000000?0?00000000000000000000000",
+    )
+    boundary = simon.characteristic
+    assert simon.independently_valid
+    assert str(boundary.forward).replace("?", "2") == "22222222222222220222222122222202"
+    assert str(boundary.backward).replace("?", "2") == "22222222002222202222222022222222"
+    assert boundary.contradictory_positions == (23,)
+    # The legacy seven-round Speck32/64 search has no contradiction after round 3.
+    speck = Speck(number_of_rounds=7).analysis
+    with pytest.raises(RuntimeError, match="SAT search returned unsatisfiable"):
+        speck.find_impossible_xor_differential(3)

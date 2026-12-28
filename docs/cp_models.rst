@@ -426,22 +426,25 @@ Backward ARX propagation uses ``truncated_modular_subtract`` and
 ``propagate_two_word_speck_inverse_round``. Both enumerate paired borrow states
 in pure Python, independently of the MiniZinc boundary encoding.
 
-``SpeckImpossibleCPModel`` composes the directional forward and inverse Speck
-dataflows around a selected middle round. Its Docker/Chuffed regression
-preserves the legacy Speck32/64 result: with seven rounds, a split after round
-three, zero key difference, and nonzero external differences, no contradictory
-deterministic-truncated middle boundary exists. The inverse dataflow is
-compiled explicitly because deterministic truncated propagation is not a
-reversible relation.
+The public ``find_impossible_xor_differential`` searches a selected round
+split with the generic bitwise impossible model, which composes the forward
+and inverse dataflows of any supported graph. Its ``backend`` argument selects
+``'sat'`` (the default), ``'milp'`` or ``'cp'``; ``WordImpossibleCPModel`` is
+the CP form. The SAT backend preserves both legacy results in its Kissat
+regression, each in under a second:
 
-``SimonImpossibleCPModel`` preserves the legacy fully-automatic Simon32/64
-fixture without relying on generated declaration counts. Starting from
-``00000000000000000000000000000001``, six forward rounds produce
-``22222222222222220222222122222202``; starting from the recorded inverse
-output ``00000020200000000000000000000000``, five inverse rounds produce
-``22222222002222202222222022222222``. Here ``2`` denotes unknown. The two
-middle patterns contradict at bit 23. MiniZinc reproduces both patterns, while
-the decoder recomputes them through independent Python semantics.
+* Speck32/64 with seven rounds, a split after round three, zero key
+  difference, and nonzero external differences has no contradictory
+  deterministic-truncated middle boundary.
+* For Simon32/64 with eleven rounds, starting from
+  ``00000000000000000000000000000001``, six forward rounds produce
+  ``22222222222222220222222122222202``; starting from the recorded output
+  ``00000020200000000000000000000000``, five inverse rounds produce
+  ``22222222002222202222222022222222``. Here ``2`` denotes unknown. The two
+  middle patterns contradict at bit 23.
+
+The CP form lowers the same clauses to MiniZinc, so it gives the same answers
+but is much slower: Gecode does not finish the Simon fixture within minutes.
 
 Table-level activity conditions
 -------------------------------

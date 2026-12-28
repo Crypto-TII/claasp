@@ -202,3 +202,11 @@ def test_glpk_direct_linear_wrapper_enforces_output_mask():
             assert trail.output_mask == mask and model.check_characteristic(trail)
         else:
             assert solved.status is MILPStatus.INFEASIBLE
+
+
+def test_public_impossible_search_solves_a_split_with_milp_backend():
+    result = Speck(number_of_rounds=3).analysis.find_impossible_xor_differential(
+        1, backend="milp", solver=GLPKSolver(timeout_seconds=30)
+    )
+    assert result.characteristic.is_impossible
+    assert result.solver == "GLPKSolver"
