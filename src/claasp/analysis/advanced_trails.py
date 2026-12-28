@@ -1,7 +1,6 @@
 """Public workflows for migrated truncated, impossible, and boomerang models."""
 
 from dataclasses import dataclass
-from enum import Enum
 from typing import Any
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
@@ -230,7 +229,6 @@ def find_impossible_xor_differential(
     """
 
     from claasp.analysis._impossible_capabilities import _require_impossible_capability
-    from claasp.drivers.solvers import KissatSolver, MILPStatus, SatStatus
 
     if backend not in _IMPOSSIBLE_BACKENDS:
         supported = ", ".join(repr(item) for item in _IMPOSSIBLE_BACKENDS)
@@ -250,32 +248,10 @@ def find_impossible_xor_differential(
         "input_pattern": None if input_pattern is None else _pattern(input_pattern),
         "output_pattern": None if output_pattern is None else _pattern(output_pattern),
     }
-    # The three generic models share the constructor and decode_trail().
-    model: Any
-    formulation: Any
-    found: tuple[Enum, ...]
-    if backend == "sat":
-        from claasp.representations.constraints.sat import WordImpossibleSATModel
-
-        model = WordImpossibleSATModel(primitive, middle_round, **options)
-        formulation = model.cnf_formula()
-        selected = KissatSolver() if solver is None else solver
-        found = (SatStatus.SATISFIABLE,)
-    elif backend == "milp":
-        from claasp.drivers.solvers import GLPKSolver
-        from claasp.representations.constraints.milp import WordImpossibleMILPModel
-
-        model = WordImpossibleMILPModel(primitive, middle_round, **options)
-        formulation = model.milp_model()
-        selected = GLPKSolver() if solver is None else solver
-        found = (MILPStatus.OPTIMAL, MILPStatus.FEASIBLE)
-    else:
-        from claasp.representations.constraints.cp import WordImpossibleCPModel
-
-        model = WordImpossibleCPModel(primitive, middle_round, **options)
-        formulation = model.cp_model()
-        selected = _solver(solver)
-        found = (CPStatus.SATISFIED,)
+    model, formulation, default_solver, found = _impossible_query(
+        primitive, middle_round, backend, options
+    )
+    selected = default_solver() if solver is None else solver
     if not hasattr(selected, "solve"):
         raise TypeError("solver must provide solve(model)")
     solved = selected.solve(formulation)
@@ -295,6 +271,29 @@ def find_impossible_xor_differential(
             f"{len(primitive.graph.rounds)} rounds, split after round {middle_round}",
         ),
     )
+
+
+def _impossible_query(primitive, middle_round, backend, options):
+    """Return the generic model, its formulation, default solver and success statuses."""
+
+    from claasp.drivers.solvers import GLPKSolver, KissatSolver, MILPStatus, SatStatus
+
+    # The three generic models share the constructor and decode_trail().
+    model: Any
+    if backend == "sat":
+        from claasp.representations.constraints.sat import WordImpossibleSATModel
+
+        model = WordImpossibleSATModel(primitive, middle_round, **options)
+        return model, model.cnf_formula(), KissatSolver, (SatStatus.SATISFIABLE,)
+    if backend == "milp":
+        from claasp.representations.constraints.milp import WordImpossibleMILPModel
+
+        model = WordImpossibleMILPModel(primitive, middle_round, **options)
+        return model, model.milp_model(), GLPKSolver, (MILPStatus.OPTIMAL, MILPStatus.FEASIBLE)
+    from claasp.representations.constraints.cp import WordImpossibleCPModel
+
+    model = WordImpossibleCPModel(primitive, middle_round, **options)
+    return model, model.cp_model(), MiniZincSolver, (CPStatus.SATISFIED,)
 
 
 def find_sbox_boomerang_transition(

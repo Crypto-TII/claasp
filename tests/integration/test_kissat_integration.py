@@ -86,5 +86,6 @@ def test_public_impossible_search_reproduces_legacy_simon_and_speck_fixtures():
     assert str(boundary.backward).replace("?", "2") == "22222222002222202222222022222222"
     assert boundary.contradictory_positions == (23,)
     # The legacy seven-round Speck32/64 search has no contradiction after round 3.
+    speck = Speck(number_of_rounds=7).analysis
     with pytest.raises(RuntimeError, match="SAT search returned unsatisfiable"):
-        Speck(number_of_rounds=7).analysis.find_impossible_xor_differential(3)
+        speck.find_impossible_xor_differential(3)
