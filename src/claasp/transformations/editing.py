@@ -557,7 +557,9 @@ def extract_key_schedule(primitive: Primitive) -> TransformationResult:
         family_name=f"{primitive.family_name}_key_schedule",
     )
     _record(result.primitive, source_primitive, "extract_key_schedule")
-    return replace(result, source_primitive=source_primitive)
+    return TransformationResult(
+        result.primitive, result.sources, result.input_boundaries, source_primitive
+    )
 
 
 def _linear_permutation(component):
