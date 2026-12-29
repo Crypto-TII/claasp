@@ -381,8 +381,10 @@ class WordProbabilisticTruncatedCPModel:
             active_input = next(
                 (name for name in graph.input_arrays if name not in graph.secret_inputs), None
             )
-        if active_input not in graph.input_arrays:
+        if active_input is None or active_input not in graph.input_arrays:
             raise ValueError("active_input must name a primitive input")
+        if graph.output is None:
+            raise ValueError("the primitive graph has no output")
         input_width = graph.input_arrays[active_input].array_type.encoded_bit_size
         output_width = graph.output.array_type.encoded_bit_size
         if len(input_pattern.bits) != input_width or len(output_pattern.bits) != output_width:
@@ -391,7 +393,8 @@ class WordProbabilisticTruncatedCPModel:
             )
         self.problem = problem
         self.primitive = problem.primitive
-        self.active_input = active_input
+        self.active_input: str = active_input
+        self._output = graph.output
         self.input_pattern = input_pattern
         self.output_pattern = output_pattern
         self._expressions: dict[tuple[str, int], str] = {}
@@ -423,7 +426,7 @@ class WordProbabilisticTruncatedCPModel:
             outputs = self._compile(component, operands, declarations, constraints, probabilities)
             for position, expression in enumerate(outputs):
                 expressions[component.component_id, position] = expression
-        output = [expressions.get(ref, "0") for ref in graph.selection_bit_sources(graph.output)]
+        output = [expressions.get(ref, "0") for ref in graph.selection_bit_sources(self._output)]
         constraints.extend(
             f"constraint {expression} = {bit.encoded};"
             for expression, bit in zip(output, self.output_pattern.bits)
@@ -505,7 +508,7 @@ class WordProbabilisticTruncatedCPModel:
             TruncatedXorDifference(
                 tuple(
                     bits.get(ref, TruncatedBit.ZERO)
-                    for ref in graph.selection_bit_sources(graph.output)
+                    for ref in graph.selection_bit_sources(self._output)
                 )
             ),
             tuple(transitions),
@@ -534,7 +537,7 @@ def _is_field_xor(component):
 def _truncated_xor_outputs(identifier, operands, declarations, constraints):
     """Nest ``truncated_xor2`` over each bit's active terms; zero terms drop out."""
 
-    outputs = []
+    outputs: list[str] = []
     for bit, terms in enumerate(zip(*operands)):
         active = [term for term in terms if term != "0"]
         if len(active) < 2:
@@ -589,7 +592,7 @@ def _decode_probabilistic_addition(component, operands, assignment, transitions)
 
     name = f"v_{component.component_id}"
     width = component.output_type.unit_type.encoded_bit_size
-    output = []
+    output: list[TruncatedBit] = []
     for unit in range(component.output_type.unit_count):
         span = slice(unit * width, (unit + 1) * width)
         transition = ProbabilisticTruncatedModularAddTransition(
