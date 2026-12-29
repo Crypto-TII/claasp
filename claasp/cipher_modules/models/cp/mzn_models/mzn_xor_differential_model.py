@@ -18,9 +18,11 @@
 
 import math
 import time as tm
+from contextlib import nullcontext
 
 from sage.crypto.sbox import SBox
 
+from claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log import create_progress_log
 from claasp.cipher_modules.models.cp.mzn_model import SOLVE_SATISFY, MznModel
 from claasp.cipher_modules.models.cp.solvers import SOLVER_DEFAULT
 from claasp.cipher_modules.models.utils import get_single_key_scenario_format_for_fixed_values
@@ -414,6 +416,7 @@ class MznXorDifferentialModel(MznModel):
         solve_with_API=False,
         milp_modadd=False,
         solve_external=False,
+        log=False,
     ):
         """
         Return the solution representing a differential trail with the lowest probability weight.
@@ -429,6 +432,16 @@ class MznXorDifferentialModel(MznModel):
         - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `chuffed`); the name of the solver.
           See also :meth:`MznModel.solver_names`.
+        - ``log`` -- **boolean** (default: `False`); if ``True``, while the solver runs, append to the file
+          ``<cipher_id>__cp_find_lowest_weight_xor_differential_trail__<solver_name>solver.log`` a line
+          describing the search, one line per trail found by the solver, each lighter than the previous one, the
+          lower bounds proved by the solver (only some solvers report them) and a final line with the conclusion of
+          the search; the best trail found so far is also saved, as JSON, in the file of the same name ending with
+          ``.best.json`` (see
+          :py:class:`~claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log.MznProgressLog`). If the search
+          is interrupted by SIGINT or SIGTERM, or fails by an exception, the final line says so. Only available with
+          the solvers of :py:data:`~claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log.LOGGED_SOLVERS`,
+          and not with ``solve_with_API=True``; otherwise, an error is raised before the model is built
 
         EXAMPLES::
 
@@ -464,23 +477,42 @@ class MznXorDifferentialModel(MznModel):
             '1.0'
         """
         start = tm.time()
-        self.build_xor_differential_trail_model(-1, fixed_values, milp_modadd)
-        end = tm.time()
-        build_time = end - start
-        if solve_with_API:
-            solution = self.solve_for_ARX(
-                solver_name=solver_name, timeout_in_seconds_=timelimit, processes_=num_of_processors
-            )
-        else:
-            solution = self.solve(
-                "xor_differential_one_solution",
-                solver_name=solver_name,
-                timeout_in_seconds_=timelimit,
-                processes_=num_of_processors,
+        progress_log = None
+        if log:
+            progress_log = create_progress_log(
+                self,
+                "find_lowest_weight_xor_differential_trail",
+                XOR_DIFFERENTIAL,
+                solver_name,
+                fixed_values,
+                start,
                 solve_external=solve_external,
+                solve_with_API=solve_with_API,
+                num_of_processors=num_of_processors,
+                timelimit=timelimit,
             )
-            solution["building_time_seconds"] = build_time
-            solution["test_name"] = "find_lowest_weight_xor_differential_trail"
+        # without log, progress_log is None and nullcontext() does nothing: the search is the one without logging
+        with progress_log or nullcontext():
+            self.build_xor_differential_trail_model(-1, fixed_values, milp_modadd)
+            end = tm.time()
+            build_time = end - start
+            if solve_with_API:
+                solution = self.solve_for_ARX(
+                    solver_name=solver_name, timeout_in_seconds_=timelimit, processes_=num_of_processors
+                )
+            else:
+                solution = self.solve(
+                    "xor_differential_one_solution",
+                    solver_name=solver_name,
+                    timeout_in_seconds_=timelimit,
+                    processes_=num_of_processors,
+                    solve_external=solve_external,
+                    progress_log=progress_log,
+                )
+                solution["building_time_seconds"] = build_time
+                solution["test_name"] = "find_lowest_weight_xor_differential_trail"
+        if progress_log is not None:
+            progress_log.write_final(solution)
         return solution
 
     def find_one_xor_differential_trail(

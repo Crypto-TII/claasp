@@ -15,17 +15,21 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ****************************************************************************
 
+import asyncio
 import itertools
 import math
+import os
 import re
+import signal
 import subprocess
+import tempfile
 import time
 import warnings
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from minizinc import Instance, Model, Solver, Status
+from minizinc import Instance, Model, Result, Solver, Status
 from sage.crypto.sbox import SBox
 
 from claasp.cipher_modules.component_analysis_tests import branch_number
@@ -72,6 +76,8 @@ UNKNOWN_STATUS = "=====UNKNOWN====="
 SEARCH_COMPLETE = "=========="
 SATISFIABLE_RESULTS = (Status.SATISFIED, Status.ALL_SOLUTIONS, Status.OPTIMAL_SOLUTION)
 OPTIMISATION_SOLVE_ITEM = re.compile(r"\bsolve\b[^;]*\b(?:minimize|maximize)\b")
+# the seconds that MiniZinc is given to stop its solver and terminate, when the search is interrupted
+MINIZINC_TERMINATION_SECONDS = 10
 
 
 def get_solver_status(solver_name, solver_process):
@@ -177,6 +183,111 @@ def set_solver_status(solutions, status):
         improved_on_later = status == Status.OPTIMAL_SOLUTION and position < len(entries)
         solution["solver_status"] = (Status.SATISFIED if improved_on_later else status).name
     return solutions
+
+
+def _run_and_stream_output(command, model, process_line):
+    """
+    Return the finished process of ``command``, run with ``model`` as input, passing each line of its output to
+    ``process_line`` while it runs.
+    """
+    # stderr goes to a file, so that the solver cannot block on a full stderr pipe while stdout is being read; the
+    # command runs in its own process group, so that it is stopped only as below, also when Ctrl-C is pressed
+    with tempfile.TemporaryFile(mode="w+") as errors_file:
+        with subprocess.Popen(
+            command,
+            text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=errors_file,
+            start_new_session=True,
+        ) as process:
+            output_lines = []
+            try:
+                try:
+                    process.stdin.write(model)
+                    process.stdin.close()
+                except BrokenPipeError:
+                    # MiniZinc ended before reading the whole model (e.g. because of a wrong option): its output and
+                    # its exit code tell why, as with subprocess.run
+                    pass
+                for line in process.stdout:
+                    output_lines.append(line)
+                    process_line(line)
+            except BaseException:
+                # the solver is stopped if the search is interrupted (e.g. by KeyboardInterrupt): MiniZinc is asked to
+                # terminate, since it then stops the solver it started, which runs in a process group of its own, and
+                # it is killed if it has not terminated after MINIZINC_TERMINATION_SECONDS
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=MINIZINC_TERMINATION_SECONDS)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+                raise
+        errors_file.seek(0)
+        return subprocess.CompletedProcess(command, process.returncode, "".join(output_lines), errors_file.read())
+
+
+def _without_intermediate_solutions(output):
+    r"""
+    Return the ``output`` of MiniZinc run with ``-i`` without the solutions printed before the last one, i.e. the
+    output it prints without ``-i``: the comments and the statistics (lines starting with ``%``) are kept.
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.cp.mzn_model import _without_intermediate_solutions
+        sage: output = "Trail weight = 500\n----------\n%%%mzn-stat: objective=500\nTrail weight = 400\n----------\n"
+        sage: print(_without_intermediate_solutions(output + "==========\n"), end="")
+        %%%mzn-stat: objective=500
+        Trail weight = 400
+        ----------
+        ==========
+    """
+    lines = output.splitlines(keepends=True)
+    separators = [index for index, line in enumerate(lines) if line.strip() == SOLUTION_SEPARATOR]
+    if len(separators) < 2:
+        return output
+    last_solution_start = separators[-2] + 1
+    return "".join(
+        line for index, line in enumerate(lines) if index >= last_solution_start or line.lstrip().startswith("%")
+    )
+
+
+async def _collect_solutions(instance, process_result, solve_arguments):
+    """
+    Return the ``Result`` of ``instance.solve(**solve_arguments)``, passing each result yielded by
+    ``instance.solutions`` to ``process_result``; the results are collected as ``Instance.solve_async`` of the
+    MiniZinc Python interface collects them, so that the ``Result`` is the same.
+    """
+    status = Status.UNKNOWN
+    solution = None
+    statistics = {}
+    multiple_solutions = (
+        solve_arguments.get("all_solutions")
+        or solve_arguments.get("intermediate_solutions")
+        or solve_arguments.get("nr_solutions") is not None
+    )
+    if multiple_solutions:
+        solution = []
+    async for result in instance.solutions(**solve_arguments):
+        process_result(result)
+        status = result.status
+        statistics.update(result.statistics)
+        if result.solution is not None:
+            if multiple_solutions:
+                solution.append(result.solution)
+            else:
+                solution = result.solution
+    return Result(status, solution, statistics)
+
+
+def _solve_and_stream_results(instance, process_result, solve_arguments):
+    """
+    Return the ``Result`` of ``instance.solve(**solve_arguments)``, passing to ``process_result`` each result
+    yielded by ``instance.solutions`` while the solver runs (the MiniZinc Python interface asks the solver for the
+    intermediate solutions whenever it supports them, also within ``instance.solve``).
+    """
+    return asyncio.run(_collect_solutions(instance, process_result, solve_arguments))
 
 
 @dataclass
@@ -939,6 +1050,7 @@ class MznModel(CandidateValidationMixin):
         intermediate_solutions_=False,
         free_search_=False,
         optimisation_level_=None,
+        progress_log=None,
     ):
         """
         Return the solution of the model.
@@ -961,6 +1073,10 @@ class MznModel(CandidateValidationMixin):
           See also :meth:`MznModel.solver_names`.
         - ``num_of_processors`` -- **integer**; the number of processors to be used
         - ``timelimit`` -- **integer**; time limit to output a result
+        - ``progress_log`` -- **MznProgressLog object** (default: None); if specified, the trails found by the solver
+          are passed to it while the solver runs (see
+          :py:func:`~claasp.cipher_modules.models.cp.minizinc_utils.mzn_progress_log.create_progress_log`); the
+          result is the same as without it
 
         OUTPUT: a solution dictionary, or a list of them. ``status`` is SATISFIABLE, UNSATISFIABLE or UNKNOWN, also
         when a time limit stopped the search; ``solver_status`` is OPTIMAL_SOLUTION only if the solver proved the
@@ -1004,7 +1120,18 @@ class MznModel(CandidateValidationMixin):
             )
             model = self.assemble_model()
             start = time.time()
-            solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
+            if progress_log is None:
+                solver_process = subprocess.run(command, input=model, capture_output=True, text=True)
+            else:
+                # the log needs the trails found before the last one, printed by MiniZinc with -i
+                command = self.get_command_for_solver_process(
+                    model_type, solver_name, processes_, timeout_in_seconds_, intermediate_solutions=True
+                )
+                progress_log.start_solver_run()
+                solver_process = _run_and_stream_output(command, model, progress_log.process_line)
+                if not intermediate_solutions_:
+                    # the intermediate solutions were only requested for the log
+                    solver_process.stdout = _without_intermediate_solutions(solver_process.stdout)
             end = time.time()
             solve_time = end - start
             # before parsing the output, which has no solution and no status if the solver gave no answer
@@ -1018,7 +1145,22 @@ class MznModel(CandidateValidationMixin):
             bit_mzn_model.add_string(mzn_model_string)
             instance = Instance(solver_name_mzn, bit_mzn_model)
             start = time.time()
-            if processes_ is not None and timeout_in_seconds_ is not None:
+            if progress_log is not None:
+                # the same arguments as the calls of instance.solve below
+                solve_arguments = {
+                    "nr_solutions": nr_solutions_,
+                    "random_seed": random_seed_,
+                    "all_solutions": all_solutions_,
+                    "intermediate_solutions": intermediate_solutions_,
+                    "free_search": free_search_,
+                    "optimisation_level": optimisation_level_,
+                }
+                if processes_ is not None and timeout_in_seconds_ is not None:
+                    solve_arguments["processes"] = processes_
+                    solve_arguments["timeout"] = timedelta(seconds=int(timeout_in_seconds_))
+                progress_log.start_solver_run()
+                solver_output = _solve_and_stream_results(instance, progress_log.process_result, solve_arguments)
+            elif processes_ is not None and timeout_in_seconds_ is not None:
                 solver_output = instance.solve(
                     processes=processes_,
                     timeout=timedelta(seconds=int(timeout_in_seconds_)),

@@ -1,5 +1,6 @@
 import re
 import subprocess
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -102,6 +103,52 @@ def test_parse_solver_output_time_stat_fallbacks(monkeypatch, solver_stats, expe
     )
 
     assert parsed["time"] == expected_time
+
+
+def test_without_intermediate_solutions():
+    output = (
+        "%%%mzn-stat: objective=700\n"
+        "Trail weight = 700\n"
+        "----------\n"
+        "% Pruned 10 learnt clauses\n"
+        "Trail weight = 500\n"
+        "----------\n"
+        "==========\n"
+        "%%%mzn-stat: solveTime=0.5\n"
+    )
+
+    assert mzn_model_module._without_intermediate_solutions(output) == (
+        "%%%mzn-stat: objective=700\n"
+        "% Pruned 10 learnt clauses\n"
+        "Trail weight = 500\n"
+        "----------\n"
+        "==========\n"
+        "%%%mzn-stat: solveTime=0.5\n"
+    )
+    single_solution = "Trail weight = 500\n----------\n==========\n"
+    assert mzn_model_module._without_intermediate_solutions(single_solution) == single_solution
+
+
+def test_run_and_stream_output():
+    lines = []
+    process = mzn_model_module._run_and_stream_output(
+        ["sh", "-c", "cat; echo error >&2; exit 3"], "first\nsecond\n", lines.append
+    )
+
+    assert lines == ["first\n", "second\n"]
+    assert (process.returncode, process.stdout, process.stderr) == (3, "first\nsecond\n", "error\n")
+
+
+def test_run_and_stream_output_stops_the_solver_when_interrupted():
+    def interrupt(line):
+        raise KeyboardInterrupt
+
+    start = time.time()
+    with pytest.raises(KeyboardInterrupt):
+        mzn_model_module._run_and_stream_output(["sh", "-c", "cat; sleep 60"], "first\n", interrupt)
+
+    # without being stopped, the command would run for 60 seconds before returning
+    assert time.time() - start < 30
 
 
 def test_solver_names():
