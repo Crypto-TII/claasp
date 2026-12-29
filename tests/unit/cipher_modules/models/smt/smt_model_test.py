@@ -1,8 +1,10 @@
 import itertools
 import shutil
+import time
 
 import pytest
 
+from claasp.cipher_modules.models.sat.utils import utils as sat_utils
 from claasp.cipher_modules.models.smt import solvers
 from claasp.cipher_modules.models.smt.smt_model import SmtModel
 from claasp.cipher_modules.models.smt.smt_models.smt_cipher_model import SmtCipherModel
@@ -97,6 +99,90 @@ def test_solve_with_a_solver_stopping_before_deciding(monkeypatch, solver_name):
     with pytest.raises(SolverInconclusiveError, match=f"{solver_name} answered 'UNKNOWN', neither SATISFIABLE nor "
                                                       "UNSATISFIABLE \\(unknown_reason: solver\\)"):
         smt.solve("xor_differential", solver_name=solver_name)
+
+
+def _record_killed_processes(monkeypatch):
+    """Record each solver cut off, with all the processes it started, when it is stopped."""
+    psutil = pytest.importorskip("psutil")
+    stop_process_tree = sat_utils._stop_process_tree
+    killed = []
+
+    def recording_stop_process_tree(process):
+        solver = psutil.Process(process.pid)
+        killed.append([solver] + solver.children(recursive=True))
+        stop_process_tree(process)
+
+    monkeypatch.setattr(sat_utils, "_stop_process_tree", recording_stop_process_tree)
+    return killed
+
+
+def _are_dead(processes, timeout=5):
+    # SIGKILL is delivered asynchronously: a killed process may still be listed as running for a short while
+    psutil = pytest.importorskip("psutil")
+
+    def is_dead(process):
+        try:
+            return process.status() == psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return True
+
+    deadline = time.time() + timeout
+    while not all(is_dead(process) for process in processes):
+        if time.time() > deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+@pytest.mark.parametrize("solver_name", [pytest.param(MATHSAT_EXT, marks=requires_mathsat), YICES_EXT, Z3_EXT])
+def test_solve_with_a_cut_off(monkeypatch, solver_name):
+    """
+    Goal: a solver still running after timeout_in_seconds is cut off: it is stopped, with every process it started,
+    and its answer is UNKNOWN, with the unknown_reason 'timeout', when it is allowed; otherwise it raises
+    SolverInconclusiveError.
+
+    Method: real solvers, cut off after 1 second, long before they decide whether a 7-round Speck32/64 trail of weight
+    at most 17 exists (none does: the lowest weight is 21).
+    """
+    killed = _record_killed_processes(monkeypatch)
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=7))
+    smt.build_xor_differential_trail_model(weight=17)
+
+    solution = smt.solve("xor_differential", solver_name=solver_name, allow_unknown=True, timeout_in_seconds=1)
+    assert solution["status"] == UNKNOWN
+    assert solution["unknown_reason"] == "timeout"
+    assert solution["components_values"] == {}
+    assert solution["total_weight"] is None
+    # a solver cut off reports nothing: the time is the wall-clock time, the memory is counted as 0
+    assert 1 <= solution["solving_time_seconds"] < 10
+    assert solution["memory_megabytes"] == 0
+    assert len(killed) == 1
+    assert _are_dead(killed[0])
+
+    with pytest.raises(SolverInconclusiveError, match=f"{solver_name} answered 'UNKNOWN', neither SATISFIABLE nor "
+                                                      "UNSATISFIABLE \\(unknown_reason: timeout\\)"):
+        smt.solve("xor_differential", solver_name=solver_name, timeout_in_seconds=1)
+    assert len(killed) == 2
+    assert _are_dead(killed[1])
+
+
+@pytest.mark.parametrize("solver_name", [pytest.param(MATHSAT_EXT, marks=requires_mathsat), YICES_EXT, Z3_EXT])
+def test_solve_with_a_cut_off_not_reached(solver_name):
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
+    smt.build_xor_differential_trail_model(weight=3)
+    solution = smt.solve("xor_differential", solver_name=solver_name, timeout_in_seconds=60)
+    assert solution["status"] == SATISFIABLE
+    assert "unknown_reason" not in solution
+    assert solution["total_weight"] == 3.0
+    assert solution["memory_megabytes"] > 0
+
+
+@pytest.mark.parametrize("timeout_in_seconds", [0, -1])
+def test_solve_with_a_wrong_cut_off(timeout_in_seconds):
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=1))
+    smt.build_xor_differential_trail_model()
+    with pytest.raises(ValueError, match="timeout_in_seconds must be positive"):
+        smt.solve("xor_differential", solver_name=Z3_EXT, timeout_in_seconds=timeout_in_seconds)
 
 
 def test_solver_names():

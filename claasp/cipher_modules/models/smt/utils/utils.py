@@ -16,6 +16,10 @@
 # ****************************************************************************
 import numpy as np
 import pickle
+import re
+
+from claasp.cipher_modules.models.sat.utils.utils import _run_solver_process
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 
 # ------------------------ #
 #    - Build formulae -    #
@@ -225,6 +229,57 @@ def smt_lipmaa(hw, alpha, beta, gamma, beta_1):
         '(or hw (not (xor alpha beta gamma beta_1)))'
     """
     return smt_or((hw, smt_not(smt_xor((alpha, beta, gamma, beta_1)))))
+
+
+# --------------------------- #
+#    - Running the solver -    #
+# --------------------------- #
+
+
+def run_smt_solver(solver_specs, smt_input, timeout=None):
+    """
+    Call the SMT solver specified in ``solver_specs``, giving it ``smt_input`` on its standard input, and return its
+    answer (``'sat'``, ``'unsat'`` or ``'unknown'``), its time, its memory and its whole output.
+
+    The answer is on the first line of the output: anything else (an error, or nothing when the solver crashed) is no
+    answer, and raises ``SolverCrashedError``. If ``timeout`` is not `None`, the solver is cut off after ``timeout``
+    seconds and :py:class:`~claasp.cipher_modules.models.sat.utils.utils.SolverCutOff` is raised (see
+    :py:func:`~claasp.cipher_modules.models.sat.utils.utils._run_solver_process`).
+
+    INPUT:
+
+    - ``solver_specs`` -- **dict**; the specifications of the solver, one of ``SMT_SOLVERS_EXTERNAL`` in
+      :py:mod:`claasp.cipher_modules.models.smt.solvers`
+    - ``smt_input`` -- **string**; the model, in SMT-LIB
+    - ``timeout`` -- **number** (default: `None`); the wall-clock time after which the solver is cut off
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.smt.solvers import SMT_SOLVERS_EXTERNAL
+        sage: from claasp.cipher_modules.models.smt.utils.utils import run_smt_solver
+        sage: z3_specs = [specs for specs in SMT_SOLVERS_EXTERNAL if specs['solver_name'] == 'Z3_EXT'][0]
+        sage: smt_input = '(declare-const a Bool)\n(assert a)\n(check-sat)\n(get-model)\n(exit)\n'
+        sage: answer, solver_time, solver_memory, solver_output = run_smt_solver(z3_specs, smt_input, timeout=60)
+        sage: answer
+        'sat'
+    """
+    solver_name = solver_specs["solver_name"]
+    command = [solver_specs["keywords"]["command"]["executable"]] + solver_specs["keywords"]["command"]["options"]
+    solver_process = _run_solver_process(solver_name, command, smt_input, timeout)
+    solver_output = solver_process.stdout
+    # the answer, sat, unsat or unknown (the solver stopped before deciding, e.g. at a limit), is on the first line;
+    # anything else (an error, or nothing when the solver crashed) is no answer, and the rest of the output is then
+    # possibly missing
+    answer = next(iter(solver_output.splitlines()), "").strip()
+    if answer not in ("sat", "unsat", "unknown"):
+        reason = f"answered {answer}" if answer else "printed no answer"
+        raise SolverCrashedError.from_process(solver_name, reason, solver_process)
+    solver_time = float(re.search(rf"{solver_specs['keywords']['time']}\s+(\d+(?:\.\d+)?)", solver_output).group(1))
+    solver_memory = float(
+        re.search(rf"{solver_specs['keywords']['memory']}\s+(\d+(?:\.\d+)?)", solver_output).group(1)
+    )
+
+    return answer, solver_time, solver_memory, solver_output
 
 
 # ---------------------------- #

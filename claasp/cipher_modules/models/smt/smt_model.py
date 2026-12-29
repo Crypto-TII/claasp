@@ -38,12 +38,11 @@ For any further information, refer to the file
 
 import math
 import re
-import subprocess
 
 from claasp.cipher_modules.models.candidate_validation import CandidateValidationMixin
+from claasp.cipher_modules.models.sat.utils.utils import SolverCutOff
 from claasp.cipher_modules.models.smt import solvers
 from claasp.cipher_modules.models.smt.utils import constants, utils
-from claasp.cipher_modules.models.solver_errors import SolverCrashedError
 from claasp.cipher_modules.models.utils import (
     convert_solver_solution_to_dictionary,
     is_satisfiable,
@@ -235,7 +234,8 @@ class SmtModel(CandidateValidationMixin):
     def calculate_component_weight(self, component, out_suffix, output_values_dict):
         weight = 0
         if (
-            "MODADD" in component.description
+            "MODSUB" in component.description
+            or "MODADD" in component.description
             or "AND" in component.description
             or "OR" in component.description
             or SBOX in component.type
@@ -386,7 +386,7 @@ class SmtModel(CandidateValidationMixin):
             solver_names.append({key: solver[key] for key in keys})
         return solver_names
 
-    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, allow_unknown=False):
+    def solve(self, model_type, solver_name=solvers.SOLVER_DEFAULT, allow_unknown=False, timeout_in_seconds=None):
         """
         Return the solution of the model using the ``solver_name`` SMT solver.
 
@@ -400,8 +400,16 @@ class SmtModel(CandidateValidationMixin):
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver
         - ``allow_unknown`` -- **boolean** (default: `False`); what to do when the solver stops before deciding (it
           answers ``unknown``): if `True`, return a solution whose status is ``UNKNOWN``, without values and weight,
-          and with the ``unknown_reason`` ``'solver'`` (the solver stopped by itself); otherwise raise
-          ``SolverInconclusiveError``, as the searches need an exact answer
+          and with the ``unknown_reason`` ``'solver'`` (the solver stopped by itself) or ``'timeout'`` (the solver
+          was cut off, see ``timeout_in_seconds``); otherwise raise ``SolverInconclusiveError``, as the searches need
+          an exact answer
+        - ``timeout_in_seconds`` -- **number** (default: `None`); if given, the solver is cut off when it is still
+          running after this wall-clock time: it is stopped, with all the processes it started (SIGTERM, then SIGKILL
+          if it is still running a second later), and its answer is UNKNOWN. A solver cut off reports nothing: its
+          time is the wall-clock time and its memory is counted as `0`. The solver runs in a session of its own: it
+          is also stopped if the run is interrupted by Ctrl+C, or by SIGTERM inside the trail searches, but not if
+          Python itself is killed (e.g. by SIGTERM outside the trail searches, or by SIGKILL), in which case the
+          solver keeps running until it decides
 
         .. SEEALSO::
 
@@ -417,24 +425,28 @@ class SmtModel(CandidateValidationMixin):
             sage: solution = smt.solve('xor_differential', solver_name='Z3_EXT')
             sage: solution['solver_name'], solution['status']
             ('Z3_EXT', 'SATISFIABLE')
+
+            # the solver is cut off if it is still running after 60 seconds
+            sage: solution = smt.solve('xor_differential', solver_name='Z3_EXT', timeout_in_seconds=60)
+            sage: solution['status']
+            'SATISFIABLE'
         """
+        if timeout_in_seconds is not None and timeout_in_seconds <= 0:
+            raise ValueError("timeout_in_seconds must be positive")
         solver_specs = [specs for specs in solvers.SMT_SOLVERS_EXTERNAL if specs["solver_name"] == solver_name.upper()][
             0
         ]
         solver_name = solver_specs["solver_name"]
-        command = [solver_specs["keywords"]["command"]["executable"]] + solver_specs["keywords"]["command"]["options"]
         smt_input = "\n".join(self._model_constraints) + "\n"
-        solver_process = subprocess.run(command, input=smt_input, capture_output=True, text=True)
-        solver_output = solver_process.stdout
-        # the answer, sat, unsat or unknown (the solver stopped before deciding, e.g. at a limit), is on the first
-        # line; anything else (an error, or nothing when the solver crashed) is no answer, and the rest of the output
-        # is then possibly missing
-        answer = next(iter(solver_output.splitlines()), "").strip()
-        if answer not in ("sat", "unsat", "unknown"):
-            reason = f"answered {answer}" if answer else "printed no answer"
-            raise SolverCrashedError.from_process(solver_name, reason, solver_process)
-        solve_time = float(re.search(rf"{solver_specs['keywords']['time']}\s+(\d+(?:\.\d+)?)", solver_output).group(1))
-        memory = float(re.search(rf"{solver_specs['keywords']['memory']}\s+(\d+(?:\.\d+)?)", solver_output).group(1))
+        unknown_reason = "solver"
+        try:
+            answer, solve_time, memory, solver_output = utils.run_smt_solver(
+                solver_specs, smt_input, timeout_in_seconds
+            )
+        except SolverCutOff as cut_off:
+            # a solver cut off reports nothing: its memory is unknown, counted as 0
+            answer, solve_time, memory, solver_output = "unknown", cut_off.elapsed_time, 0, ""
+            unknown_reason = "timeout"
         if answer == "sat":
             pattern = re.compile(r"\(define-fun\s+(\w+)\s+\(\)\s+(?:Bool\s+)?(true|false)\s*\)")
             variable2value = {
@@ -453,7 +465,7 @@ class SmtModel(CandidateValidationMixin):
         )
         solution["status"] = status
         if status == UNKNOWN:
-            solution["unknown_reason"] = "solver"
+            solution["unknown_reason"] = unknown_reason
             if not allow_unknown:
                 is_satisfiable(solution)  # raises SolverInconclusiveError
 
