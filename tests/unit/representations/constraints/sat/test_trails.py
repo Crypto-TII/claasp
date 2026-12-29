@@ -297,12 +297,11 @@ def test_word_probabilistic_truncated_sat_covers_shifts_constants_and_zero_opera
         assert sum("__xor_1_" in name for name in formula.variables) == 6
         assert len(model._additions) == 1
         assert len(model.output_pairs) == 4
+    graph = _shift_constant_and_zero_operand_graph()
     with pytest.raises(ValueError, match="active_input"):
-        WordProbabilisticTruncatedSATModel(
-            _shift_constant_and_zero_operand_graph(), None, None, active_input="y"
-        )
+        WordProbabilisticTruncatedSATModel(graph, None, None, active_input="y")
     with pytest.raises(TypeError, match="boundaries"):
-        WordProbabilisticTruncatedSATModel(_shift_constant_and_zero_operand_graph(), 1, None)
+        WordProbabilisticTruncatedSATModel(graph, 1, None)
     unsupported = Primitive("or", {"x": UnitArrayType(Word(4), (1,))})
     unsupported._builder.add_round()
     unsupported._builder.set_output(
@@ -310,8 +309,9 @@ def test_word_probabilistic_truncated_sat_covers_shifts_constants_and_zero_opera
             BitwiseOr((unsupported.graph.input("x"), unsupported.graph.input("x")))
         )
     )
+    unsupported_model = WordProbabilisticTruncatedSATModel(unsupported, None, None)
     with pytest.raises(NotImplementedError, match="BitwiseOr"):
-        WordProbabilisticTruncatedSATModel(unsupported, None, None).cnf_formula()
+        unsupported_model.cnf_formula()
 
 
 def test_speck_probabilistic_sat_assembles_local_round_relations():

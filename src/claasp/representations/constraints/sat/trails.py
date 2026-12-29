@@ -2621,6 +2621,62 @@ class WindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
 _CANONICAL_SYMBOLS = ((0, 0), (0, 1), (1, 0))
 
 
+class _TruncatedPairFormula:
+    """Collect canonical truncated pairs and clauses; canonical clauses lead the formula."""
+
+    def __init__(self):
+        self.variables: list[str] = []
+        self.indices: dict[str, int] = {}
+        self.clauses: list[tuple[int, ...]] = []
+        self.provenance: list[str] = []
+        self.canonical: list[tuple[int, ...]] = []
+        self.zero_pair: tuple[str, str] | None = None
+
+    def allocate(self, name):
+        if name not in self.indices:
+            self.variables.append(name)
+            self.indices[name] = len(self.variables)
+        return name
+
+    def add(self, literals, label):
+        self.clauses.append(tuple(literals))
+        self.provenance.append(label)
+
+    def new_pair(self, prefix):
+        pair = (self.allocate(f"{prefix}_unknown"), self.allocate(f"{prefix}_value"))
+        self.canonical.append((-self.indices[pair[0]], -self.indices[pair[1]]))
+        return pair
+
+    def materialize(self, pair):
+        """Return ``pair``, or the shared known-zero pair for a zero difference."""
+        if pair is not None:
+            return pair
+        if self.zero_pair is None:
+            self.zero_pair = (self.allocate("zero_unknown"), self.allocate("zero_value"))
+            for name in self.zero_pair:
+                self.add((-self.indices[name],), "truncated_zero")
+        return self.zero_pair
+
+    def formula(self, applications):
+        return CNFFormula(
+            tuple(self.variables),
+            (*self.canonical, *self.clauses),
+            ("truncated_canonical_unknown",) * len(self.canonical) + tuple(self.provenance),
+            applications,
+        )
+
+
+def _fix_truncated_boundary(pairs, pattern, indices, add, side):
+    """Fix each canonical pair of one boundary to its pattern symbol, if any."""
+
+    if pattern is None:
+        return
+    for pair, bit in zip(pairs, pattern.bits):
+        encoded = (1, 0) if bit is TruncatedBit.UNKNOWN else (0, int(bit.value))
+        for name, value in zip(pair, encoded):
+            add(((indices[name] if value else -indices[name]),), f"fixed_probabilistic_{side}")
+
+
 class WordProbabilisticTruncatedSATModel:
     """Compose counter-based probabilistic truncated additions over any Word graph.
 
@@ -2687,6 +2743,7 @@ class WordProbabilisticTruncatedSATModel:
         self.maximum_scaled_weight = maximum_scaled_weight
         self._formula: CNFFormula | None = None
         self._additions: list[tuple[Any, int, Any, dict[str, str]]] = []
+        self._pending_costs: list[tuple[dict[str, str], int, str]] = []
         self._pairs: dict[tuple[str, int], tuple[str, str]] = {}
         self._active: set[str] = set()
         self.input_pairs: tuple[tuple[str, str], ...] = ()
@@ -2710,38 +2767,9 @@ class WordProbabilisticTruncatedSATModel:
         from claasp.semantics.cryptanalysis.truncated_graph import active_components
 
         graph = self.primitive.graph
-        variables: list[str] = []
-        indices: dict[str, int] = {}
-        clauses: list[tuple[int, ...]] = []
-        provenance: list[str] = []
-
-        def allocate(name):
-            if name not in indices:
-                variables.append(name)
-                indices[name] = len(variables)
-            return name
-
-        def add(literals, label):
-            clauses.append(tuple(literals))
-            provenance.append(label)
-
-        def new_pair(prefix):
-            pair = (allocate(f"{prefix}_unknown"), allocate(f"{prefix}_value"))
-            add((-indices[pair[0]], -indices[pair[1]]), "truncated_canonical_unknown")
-            return pair
-
-        zero_pair: list[tuple[str, str]] = []
-
-        def materialize(pair):
-            """Return ``pair``, or the shared known-zero pair for a zero difference."""
-            if pair is not None:
-                return pair
-            if not zero_pair:
-                zero_pair.append((allocate("zero_unknown"), allocate("zero_value")))
-                add((-indices[zero_pair[0][0]],), "truncated_zero")
-                add((-indices[zero_pair[0][1]],), "truncated_zero")
-            return zero_pair[0]
-
+        builder = _TruncatedPairFormula()
+        allocate, indices, add = builder.allocate, builder.indices, builder.add
+        new_pair, materialize = builder.new_pair, builder.materialize
         pairs = {
             (self.active_input, bit): new_pair(f"{self.active_input}_{bit}")
             for bit in range(self._input_width)
@@ -2749,6 +2777,7 @@ class WordProbabilisticTruncatedSATModel:
         applications: list[ConstraintModelApplication] = []
         weighted_costs: list[str] = []
         self._additions = []
+        self._pending_costs = []
         active = active_components(self.primitive, self.active_input)
         self._active = active
         for component in graph.components:
@@ -2772,21 +2801,14 @@ class WordProbabilisticTruncatedSATModel:
             for position, pair in enumerate(outputs):
                 if pair is not None:
                     pairs[component.component_id, position] = pair
+        self._flush_costs(weighted_costs, allocate, indices, add)
         self.input_pairs = tuple(pairs[self.active_input, bit] for bit in range(self._input_width))
         self.output_pairs = tuple(
             materialize(pairs.get(ref)) for ref in graph.selection_bit_sources(graph.output)
         )
         self._pairs = pairs
-        for boundary, pattern, label in (
-            (self.input_pairs, self.input_pattern, "fixed_probabilistic_input"),
-            (self.output_pairs, self.output_pattern, "fixed_probabilistic_output"),
-        ):
-            if pattern is None:
-                continue
-            for pair, bit in zip(boundary, pattern.bits):
-                encoded = (1, 0) if bit is TruncatedBit.UNKNOWN else (0, int(bit.value))
-                for name, value in zip(pair, encoded):
-                    add(((indices[name] if value else -indices[name]),), label)
+        _fix_truncated_boundary(self.input_pairs, self.input_pattern, indices, add, "input")
+        _fix_truncated_boundary(self.output_pairs, self.output_pattern, indices, add, "output")
         add(
             (indices[name] for pair in self.input_pairs for name in pair),
             "probabilistic_nonzero_input",
@@ -2800,11 +2822,8 @@ class WordProbabilisticTruncatedSATModel:
                 add,
                 "__probabilistic_weight",
             )
-        self._formula = CNFFormula(
-            tuple(variables),
-            tuple(clauses),
-            tuple(provenance),
-            tuple(applications) + (ConstraintModelApplication(self.model_provenance),),
+        self._formula = builder.formula(
+            tuple(applications) + (ConstraintModelApplication(self.model_provenance),)
         )
         return self._formula
 
@@ -2836,20 +2855,7 @@ class WordProbabilisticTruncatedSATModel:
             isinstance(component, Add)
             and isinstance(component.output_type.unit_type, (Bit, BinaryExtensionField))
         ):
-            result = operands[0]
-            for number, operand in enumerate(operands[1:], 1):
-                last = number == len(operands) - 1
-                prefix = identifier if last else f"{identifier}__xor_{number}"
-                folded = []
-                for bit, (left, right) in enumerate(zip(result, operand)):
-                    if left is None or right is None:
-                        folded.append(right if left is None else left)
-                        continue
-                    output = new_pair(f"{prefix}_{bit}")
-                    self._xor_relation(left, right, output, indices, add)
-                    folded.append(output)
-                result = folded
-            return result
+            return self._xor_fold(identifier, operands, new_pair, indices, add)
         if isinstance(component, ModularAdd) and component.modulus is None and len(operands) == 2:
             operands = [[materialize(pair) for pair in operand] for operand in operands]
             return self._addition(
@@ -2859,6 +2865,23 @@ class WordProbabilisticTruncatedSATModel:
             "probabilistic truncated propagation has no rule for "
             f"{type(component).__name__} component {identifier}"
         )
+
+    def _xor_fold(self, identifier, operands, new_pair, indices, add):
+        """Fold XOR operands pairwise; a known-zero operand bit aliases the other."""
+
+        result = operands[0]
+        for number, operand in enumerate(operands[1:], 1):
+            prefix = identifier if number == len(operands) - 1 else f"{identifier}__xor_{number}"
+            folded = []
+            for bit, (left, right) in enumerate(zip(result, operand)):
+                if left is None or right is None:
+                    folded.append(right if left is None else left)
+                    continue
+                output = new_pair(f"{prefix}_{bit}")
+                self._xor_relation(left, right, output, indices, add)
+                folded.append(output)
+            result = folded
+        return result
 
     @staticmethod
     def _xor_relation(left, right, output, indices, add):
@@ -2886,6 +2909,7 @@ class WordProbabilisticTruncatedSATModel:
                     )
 
     def _addition(self, component, operands, new_pair, allocate, indices, add, applications, costs):
+        self._flush_costs(costs, allocate, indices, add)
         width = component.output_type.unit_type.encoded_bit_size
         outputs = []
         for unit in range(component.output_type.unit_count):
@@ -2915,9 +2939,18 @@ class WordProbabilisticTruncatedSATModel:
                     label,
                 )
             applications.extend(local.constraint_models)
-            costs.extend(self._weighted_cost_names(mapping, width, tag, allocate, indices, add))
             self._additions.append((component, unit, local_model, mapping))
+        # Each word's cost clauses follow the next relations, as in the legacy encoding.
+        self._pending_costs = [
+            (mapping, width, f"{component.component_id}_{unit}")
+            for _, unit, _, mapping in self._additions[-component.output_type.unit_count :]
+        ]
         return outputs
+
+    def _flush_costs(self, costs, allocate, indices, add):
+        for mapping, width, tag in self._pending_costs:
+            costs.extend(self._weighted_cost_names(mapping, width, tag, allocate, indices, add))
+        self._pending_costs = []
 
     def _weighted_cost_names(self, mapping, width, _tag, _allocate, _indices, _add):
         return (
@@ -2960,27 +2993,41 @@ class WordProbabilisticTruncatedSATModel:
                 for selection in component.inputs
             ]
             if identifier in additions:
-                width = component.output_type.unit_type.encoded_bit_size
-                output = []
-                for unit, local_model, mapping in additions[identifier]:
-                    local = {name: assignment[mapped] for name, mapped in mapping.items()}
-                    transition = self._transition(local_model, local)
-                    span = slice(unit * width, (unit + 1) * width)
-                    if (
-                        list(transition.left.bits) != operands[0][span]
-                        or list(transition.right.bits) != operands[1][span]
-                    ):
-                        raise ValueError(
-                            f"probabilistic trail violates the wiring into {identifier}"
-                        )
-                    transitions.append(transition)
-                    output.extend(transition.output.bits)
+                output = self._decode_addition(
+                    component, operands, additions[identifier], assignment, transitions
+                )
             else:
                 output = propagate_component(component, operands)
             for position, bit in enumerate(output):
                 if decoded.get((identifier, position), TruncatedBit.ZERO) is not bit:
                     raise ValueError(f"probabilistic trail violates component {identifier}")
                 bits[identifier, position] = bit
+        return self._checked_trail(bits, transitions)
+
+    def _decode_addition(self, component, operands, units, assignment, transitions):
+        """Decode one addition's words and check the wiring into each of them."""
+
+        width = component.output_type.unit_type.encoded_bit_size
+        output = []
+        for unit, local_model, mapping in units:
+            local = {name: assignment[mapped] for name, mapped in mapping.items()}
+            transition = self._transition(local_model, local)
+            span = slice(unit * width, (unit + 1) * width)
+            if (
+                list(transition.left.bits) != operands[0][span]
+                or list(transition.right.bits) != operands[1][span]
+            ):
+                raise ValueError(
+                    f"probabilistic trail violates the wiring into {component.component_id}"
+                )
+            transitions.append(transition)
+            output.extend(transition.output.bits)
+        return output
+
+    def _checked_trail(self, bits, transitions):
+        """Build the decoded trail and recheck both fixed boundaries."""
+
+        graph = self.primitive.graph
         trail = self._trail_type(
             TruncatedXorDifference(
                 tuple(bits[self.active_input, b] for b in range(self._input_width))
