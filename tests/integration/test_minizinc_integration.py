@@ -27,13 +27,13 @@ from claasp.representations.constraints.cp import (
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
-    SpeckProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
     WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
     WordFixedActiveSBoxesCPModel,
     WordImpossibleCPModel,
+    WordProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
@@ -794,7 +794,7 @@ def test_minizinc_preserves_legacy_speck_probabilistic_truncated_trails(
     rounds, input_pattern, output_pattern, expected_weight
 ):
     primitive = Speck(number_of_rounds=rounds)
-    model = SpeckProbabilisticTruncatedCPModel(
+    model = WordProbabilisticTruncatedCPModel(
         PropagationProblem(
             primitive,
             PROBABILISTIC_TRUNCATED_XOR,
@@ -811,6 +811,39 @@ def test_minizinc_preserves_legacy_speck_probabilistic_truncated_trails(
     assert str(trail.output_pattern) == output_pattern
     assert trail.weight == expected_weight
     assert len(trail.transitions) == rounds
+
+
+def test_minizinc_decodes_a_generic_probabilistic_truncated_word_graph():
+    from claasp.components import Constant, Rotate, Xor
+    from claasp.unit_types import Word
+
+    words = UnitArrayType(Word(4), (2,))
+    primitive = Primitive("rotated_words", {"x": words, "k": words})
+    builder, graph = primitive._builder, primitive.graph
+    builder.add_round()
+    rotated = builder.add_component(Rotate(graph.input("x"), 1, "right"))
+    constant = builder.add_component(Constant(words, [3, 5]))
+    added = builder.add_component(ModularAdd((graph.input("x"), graph.input("k"))))
+    builder.set_output(builder.add_component(Xor(added, rotated, constant)))
+    model = WordProbabilisticTruncatedCPModel(
+        PropagationProblem(primitive, PROBABILISTIC_TRUNCATED_XOR),
+        TruncatedXorDifference.parse("00100000"),
+        TruncatedXorDifference.parse("00110000"),
+    )
+
+    solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
+    trail = model.decode_trail(solved.assignment)
+
+    assert solved.status is CPStatus.SATISFIED
+    # adding a zero difference keeps each word, so the output is x XOR (x >>> 1)
+    assert [str(transition.output) for transition in trail.transitions] == ["0010", "0000"]
+    assert str(trail.output_pattern) == "00110000"
+    tampered = dict(solved.assignment, scaled_weight=solved.assignment["scaled_weight"] + 1)
+    with pytest.raises(ValueError, match="scaled weight"):
+        model.decode_trail(tampered)
+    xor = next(name for name in solved.assignment if name.startswith("v_xor_"))
+    with pytest.raises(ValueError, match="invalid probabilistic truncated component"):
+        model.decode_trail(dict(solved.assignment, **{xor: (solved.assignment[xor] + 1) % 3}))
 
 
 def test_minizinc_projects_native_wordwise_states_to_typed_values():

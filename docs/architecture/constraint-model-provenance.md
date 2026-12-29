@@ -16,7 +16,8 @@ repository-wide.
 
 After the modular-addition audit below there are 129 declarations on 126
 classes: 10 `VERIFIED`, 78 `N/A`, and 41 `TBD`. The additional declaration
-closes the missing provenance on `SpeckProbabilisticTruncatedCPModel`; the
+closes the missing provenance on `SpeckProbabilisticTruncatedCPModel` (since
+generalised as `WordProbabilisticTruncatedCPModel`); the
 status movement is `ModularAddNWindowSATModel` from `N/A` to `VERIFIED`.
 
 After the S-box and linear-layer MILP audit there are still 129 declarations

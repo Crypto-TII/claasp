@@ -35,7 +35,7 @@ from claasp.representations.constraints.cp.trails import (
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
-    SpeckProbabilisticTruncatedCPModel,
+    WordProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
@@ -177,7 +177,7 @@ def test_direct_and_audited_modular_add_models_declare_their_reference_status():
         ProbabilisticTruncatedModularAddCPModel,
         ProbabilisticTruncatedModularAddSATModel,
         ModularAddWindowedProbabilisticTruncatedSATModel,
-        SpeckProbabilisticTruncatedCPModel,
+        WordProbabilisticTruncatedCPModel,
         WordProbabilisticTruncatedSATModel,
     ):
         assert probabilistic_model.model_provenance.reference_status is (
@@ -209,7 +209,7 @@ def test_probabilistic_truncated_cp_composition_declares_and_emits_its_tbd_statu
     from claasp.semantics import PROBABILISTIC_TRUNCATED_XOR
     from claasp.semantics.cryptanalysis import PropagationProblem, TruncatedXorDifference
 
-    model = SpeckProbabilisticTruncatedCPModel(
+    model = WordProbabilisticTruncatedCPModel(
         PropagationProblem(Speck(number_of_rounds=1), PROBABILISTIC_TRUNCATED_XOR),
         TruncatedXorDifference.parse("0" * 32),
         TruncatedXorDifference.parse("?" * 32),

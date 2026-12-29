@@ -406,3 +406,78 @@ def test_generic_cp_models_state_lookup_tables_and_weight_limits_redundantly():
     speck = WordXorLinearCPModel(Speck(number_of_rounds=1), maximum_weight=1).cp_model()
     assert "redundant_lookup_table" not in speck.provenance
     assert 'include "table.mzn";' not in speck.includes
+
+
+def _rotated_two_word_graph():
+    """Two-word graph: a rotation, a constant, a three-input XOR and a zero-difference addend."""
+    from claasp.components import Constant, Rotate, Xor
+
+    words = UnitArrayType(Word(4), (2,))
+    primitive = Primitive("rotated_words", {"x": words, "k": words})
+    builder, graph = primitive._builder, primitive.graph
+    builder.add_round()
+    rotated = builder.add_component(Rotate(graph.input("x"), 1, "right"))
+    constant = builder.add_component(Constant(words, [3, 5]))
+    added = builder.add_component(ModularAdd((graph.input("x"), graph.input("k"))))
+    builder.set_output(builder.add_component(Xor(added, rotated, constant)))
+    return primitive
+
+
+def _probabilistic_truncated_problem(primitive):
+    from claasp.semantics import PROBABILISTIC_TRUNCATED_XOR
+
+    return PropagationProblem(primitive, PROBABILISTIC_TRUNCATED_XOR)
+
+
+def test_word_probabilistic_truncated_cp_composes_any_word_graph():
+    from claasp.representations.constraints.cp import WordProbabilisticTruncatedCPModel
+    from claasp.semantics.cryptanalysis import TruncatedXorDifference
+
+    model = WordProbabilisticTruncatedCPModel(
+        _probabilistic_truncated_problem(_rotated_two_word_graph()),
+        TruncatedXorDifference.parse("00100000"),
+        TruncatedXorDifference.parse("00110000"),
+    )
+    query = model.cp_model()
+    additions = [c for c in query.constraints if "counter_based" in c]
+    # one predicate per word; the secret addend has a literal zero difference
+    assert len(additions) == 2
+    assert all("array1d(0..3, [0, 0, 0, 0])" in addition for addition in additions)
+    # the constant drops out, so each bit XORs only the sum and the rotated input
+    xors = [c for c in query.constraints if "truncated_xor2(" in c]
+    assert len(xors) == 8
+    assert all(c.count("truncated_xor2(") == 1 for c in xors)
+    assert query.constraints[-1].startswith("constraint scaled_weight = sum([")
+
+
+def test_word_probabilistic_truncated_cp_validates_its_inputs():
+    from claasp.components import BitwiseOr
+    from claasp.representations.constraints.cp import WordProbabilisticTruncatedCPModel
+    from claasp.semantics.cryptanalysis import TruncatedXorDifference
+
+    problem = _probabilistic_truncated_problem(_rotated_two_word_graph())
+    pattern = TruncatedXorDifference.parse("0" * 8)
+    with pytest.raises(ValueError, match="probabilistic-truncated"):
+        WordProbabilisticTruncatedCPModel(
+            PropagationProblem(_rotated_two_word_graph(), XOR_DIFFERENTIAL), pattern, pattern
+        )
+    with pytest.raises(ValueError, match="active_input"):
+        WordProbabilisticTruncatedCPModel(problem, pattern, pattern, active_input="y")
+    short = TruncatedXorDifference.parse("0000")
+    with pytest.raises(ValueError, match="8 input and 8 output bits"):
+        WordProbabilisticTruncatedCPModel(problem, short, pattern)
+    model = WordProbabilisticTruncatedCPModel(problem, pattern, pattern)
+    with pytest.raises(ValueError, match="build the CP model"):
+        model.decode_trail({})
+    unsupported = Primitive("or", {"x": UnitArrayType(Word(4), (1,))})
+    unsupported._builder.add_round()
+    unsupported._builder.set_output(
+        unsupported._builder.add_component(
+            BitwiseOr((unsupported.graph.input("x"), unsupported.graph.input("x")))
+        )
+    )
+    short_model = WordProbabilisticTruncatedCPModel(
+        _probabilistic_truncated_problem(unsupported), short, short
+    )
+    with pytest.raises(NotImplementedError, match="BitwiseOr"):
+        short_model.cp_model()

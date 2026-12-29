@@ -141,9 +141,13 @@ def propagate_truncated_xor_difference(primitive, input_pattern):
 
 
 def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
-    primitive, input_pattern, output_pattern, *, solver=None
+    primitive, input_pattern, output_pattern, *, active_input=None, solver=None
 ):
-    """Optimize the migrated counter-based Speck truncated model.
+    """Optimize the counter-based probabilistic truncated model over a Word graph.
+
+    The graph may contain wiring, constants, XOR and modular additions; the
+    difference enters through ``active_input`` (the first public input by
+    default) and every other input keeps a zero difference.
 
     EXAMPLES::
 
@@ -151,7 +155,7 @@ def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
         True
     """
 
-    from claasp.representations.constraints.cp import SpeckProbabilisticTruncatedCPModel
+    from claasp.representations.constraints.cp import WordProbabilisticTruncatedCPModel
 
     problem = PropagationProblem(
         primitive,
@@ -159,15 +163,15 @@ def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
         provenance=("public probabilistic-truncated XOR search",),
     )
     try:
-        model = SpeckProbabilisticTruncatedCPModel(
-            problem, _pattern(input_pattern), _pattern(output_pattern)
+        model = WordProbabilisticTruncatedCPModel(
+            problem, _pattern(input_pattern), _pattern(output_pattern), active_input=active_input
         )
+        cp_model = model.cp_model()
     except NotImplementedError as error:
         raise NotImplementedError(
             f"primitive {primitive.family_name!r}, analysis "
             "'probabilistic_truncated_xor', backend 'cp': " + str(error)
         ) from error
-    cp_model = model.cp_model()
     solved = _solver(solver).solve(cp_model)
     if solved.status is not CPStatus.SATISFIED or solved.assignment is None:
         raise RuntimeError(f"probabilistic-truncated CP search returned {solved.status.value}")
