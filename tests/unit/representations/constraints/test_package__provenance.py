@@ -29,8 +29,8 @@ from claasp.representations.constraints.cp.components import (
 )
 from claasp.representations.constraints.cp.lowering import BooleanMiniZincLowerer
 from claasp.representations.constraints.cp.trails import (
+    HybridImpossibleCPModel,
     ModularAddBoomerangTrailCPModel,
-    PresentHybridImpossibleCPModel,
     SBoxBoomerangTrailCPModel,
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
@@ -249,7 +249,7 @@ def test_audited_hybrid_models_name_the_published_tagged_construction():
         HybridImpossibleBoundaryCPModel,
         HybridXorCPModel,
         HybridSBoxCPModel,
-        PresentHybridImpossibleCPModel,
+        HybridImpossibleCPModel,
     ):
         provenance = model.model_provenance
         assert provenance.reference_status is ConstraintReferenceStatus.VERIFIED
