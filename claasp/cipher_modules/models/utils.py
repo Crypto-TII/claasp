@@ -539,7 +539,7 @@ def _json_value(value):
 
 def best_trail_file_name(file_name):
     """
-    Return the name of the file with the best trail found so far by a trail search from above.
+    Return the name of the file with the best trail found so far by a lowest-weight trail search.
 
     It is ``file_name`` with the extension replaced by ``.best.json`` (see
     :py:func:`save_trail_upper_bounds_and_times`).
@@ -776,19 +776,27 @@ def save_trail_search_header(
     r"""
     Append to ``file_name`` a line describing a lowest-weight trail search, before its first step.
 
-    The line is ``<timestamp> | 0:00:00 | <cipher> <model> search from <search_from> s <solver> o <options> f <fixed
-    values> [start <start_weight>] [end <end_weight>] [cutoff <timeout_in_seconds>s]``: ``start`` is written only if
+    The line is ``<timestamp> | 0:00:00 | <cipher> <model> search <strategy> s <solver> o <options> f <fixed values>
+    [start <start_weight>] [end <end_weight>] [cutoff <timeout_in_seconds>s]``, the strategy being ``from below`` or
+    ``from above`` (``search_from``), or ``by minimization`` for a search made by a single run of a solver minimizing
+    the weight, which can prove lower bounds as well as find trails (MILP, CP): ``start`` is written only if
     ``start_weight`` is not `None`, ``end`` only if ``end_weight`` is not `0`, ``cutoff`` only if
     ``timeout_in_seconds`` is not `None`. The fixed values are written as ``<component_id>[<bit ranges>]=<value>``
     (``!=`` for ``not_equal``), the bit ranges being half-open, e.g. ``plaintext[0:64]=0
     cipher_output_5_73[64:128]!=0``; ``default`` means the default constraints of the model.
+
+    The name of a log file depends on the cipher, the search and the solver (for SAT, also on the options of the
+    solver), not on the fixed values: searches run at the same time in the same directory that differ only in their
+    fixed values write to the same files (the log, its ``.best.json`` and ``.forecast`` files), so they should be
+    run in different directories. Searches run one after the other append to the same log, each after its own line
+    describing the search.
 
     INPUT:
 
     - ``file_name`` -- **string**; the path of the log file; the content is appended
     - ``cipher_id`` -- **string**; the id of the cipher
     - ``model_type`` -- **string**; the type of the trails, e.g. ``xor_differential``
-    - ``search_from`` -- **string**; the search strategy, e.g. ``below`` or ``above``
+    - ``search_from`` -- **string**; the search strategy: ``below``, ``above`` or ``minimization``
     - ``solver_name`` -- **string**; the name of the solver
     - ``options`` -- **list of strings**; the options of the solver, or `None`
     - ``fixed_values`` -- **list**; the fixed values of the search (see ``set_fixed_variables``)
@@ -819,15 +827,21 @@ def save_trail_search_header(
         sage: with open(file_name) as f:
         ....:     f.read().splitlines()[-1].split(' f ')[1]
         'key[0:64]=0 cutoff 60s'
+        sage: save_trail_search_header(
+        ....:     file_name, 'speck_p32_k64_o32_r5', 'xor_differential', 'minimization', 'HIGHS_EXT', None, [key])
+        sage: with open(file_name) as f:
+        ....:     f.read().splitlines()[-1].split(' | ')[2]
+        'speck_p32_k64_o32_r5 xor_differential search by minimization s HIGHS_EXT o none f key[0:64]=0'
         sage: os.remove(file_name)
     """
     options_text = " ".join(options) if options else "none"
     start_text = "" if start_weight is None else f" start {int(start_weight)}"
     end_text = f" end {end_weight}" if end_weight else ""
     cutoff_text = "" if timeout_in_seconds is None else f" cutoff {timeout_in_seconds}s"
+    strategy_text = "by minimization" if search_from == "minimization" else f"from {search_from}"
     with open(file_name, "a") as f:
         f.write(
-            f"{_log_line_prefix(0)}{cipher_id} {model_type} search from {search_from} s {solver_name} "
+            f"{_log_line_prefix(0)}{cipher_id} {model_type} search {strategy_text} s {solver_name} "
             f"o {options_text} f {_format_fixed_values(fixed_values)}{start_text}{end_text}{cutoff_text}\n"
         )
 
@@ -917,6 +931,60 @@ def save_trail_upper_bounds_and_times(file_name, solution, searched_weight, sear
     if solution["status"] == SATISFIABLE:
         trail = json.dumps(solution, indent=2, default=_json_value)
         _replace_file_content(best_trail_file_name(file_name), f"{trail}\n")
+
+
+def save_trail_found_by_minimization(file_name, solution, search_time, elapsed_time):
+    """
+    Append to ``file_name`` the line with a trail found by a solver minimizing the weight of the trails (MILP, CP).
+
+    Such a search is a single run of the solver, which finds trails lighter and lighter, i.e. upper bounds for the
+    lowest weight, until it proves that the last one has the lowest weight. The line is ``<timestamp> | <elapsed> |
+    TRAIL wg <weight> t <time> pt <input> [k <key>] ct <output>``, where ``wg`` is the weight of the trail (with 2
+    decimals), ``t`` the time since the previous trail (with 2 decimals for the seconds) and ``elapsed`` the time
+    elapsed from the start of the search. As in :py:func:`save_trail_upper_bounds_and_times`, the key is written only
+    if it is not zero, and the whole solution is also written, as JSON, to the file named by
+    :py:func:`best_trail_file_name`, replacing the previous one.
+
+    INPUT:
+
+    - ``file_name`` -- **string**; the path of the log file; the content is appended
+    - ``solution`` -- **dictionary**; the solution with the trail, as returned by the ``solve`` method of the model
+    - ``search_time`` -- **float**; the elapsed wall-clock time (in seconds) since the previous trail was found
+    - ``elapsed_time`` -- **float**; the elapsed wall-clock time (in seconds) from the start of the search
+
+    EXAMPLES::
+
+        sage: import json
+        sage: import os
+        sage: from sage.misc.temporary_file import tmp_filename
+        sage: from claasp.cipher_modules.models.utils import best_trail_file_name, save_trail_found_by_minimization
+        sage: file_name = tmp_filename(ext='.log')
+        sage: solution = {'cipher': 'speck_p32_k64_o32_r5', 'model_type': 'xor_differential',
+        ....:             'solver_name': 'HIGHS_EXT', 'status': 'SATISFIABLE', 'total_weight': 9.0,
+        ....:             'components_values': {'plaintext': {'value': '0x0211'},
+        ....:                                   'key': {'value': '0x0000'},
+        ....:                                   'cipher_output_4_12': {'value': '0x8000', 'weight': 0}}}
+        sage: save_trail_found_by_minimization(file_name, solution, 1.234, 3.0)
+        sage: with open(file_name) as f:
+        ....:     f.read().split(' | ', 1)[1].strip()
+        '0:00:03 | TRAIL wg 9.00 t 0:00:01.23 pt 0x0211 ct 0x8000'
+        sage: with open(best_trail_file_name(file_name)) as f:
+        ....:     json.load(f)['total_weight']
+        9.0
+        sage: os.remove(file_name)
+        sage: os.remove(best_trail_file_name(file_name))
+    """
+    message = (
+        f"{_log_line_prefix(elapsed_time)}TRAIL wg {_format_weight(solution['total_weight'])} "
+        f"t {_format_duration(search_time, 2)}"
+    )
+    trail_text = _format_trail_inputs_and_output(solution)
+    if trail_text:
+        message += f" {trail_text}"
+    with open(file_name, "a") as f:
+        f.write(f"{message}\n")
+    trail = json.dumps(solution, indent=2, default=_json_value)
+    _replace_file_content(best_trail_file_name(file_name), f"{trail}\n")
 
 
 def _save_trail_search_conclusion(file_name, outcome, reason, solution, elapsed_time):
@@ -1083,6 +1151,9 @@ class TrailSearchInterruptionLog:
     - ``file_name`` -- **string**; the path of the log file; the content is appended
     - ``search_start_time`` -- **float**; the time (as returned by ``time.time()``) the search started
     - ``enabled`` -- **boolean** (default: `True`); if ``False``, nothing is logged and the handlers are unchanged
+    - ``handle_sigterm`` -- **boolean** (default: `True`); if ``False``, the SIGTERM handler is unchanged, so SIGTERM is
+      not logged: for a search running in a library that keeps the main thread (e.g. the GLPK library of Sage), where
+      a Python handler would only run, hence stop the process, when the library returns
 
     EXAMPLES::
 
@@ -1104,10 +1175,11 @@ class TrailSearchInterruptionLog:
         sage: os.remove(file_name)
     """
 
-    def __init__(self, file_name, search_start_time, enabled=True):
+    def __init__(self, file_name, search_start_time, enabled=True, handle_sigterm=True):
         self._file_name = file_name
         self._search_start_time = search_start_time
         self._enabled = enabled
+        self._handle_sigterm = handle_sigterm
         self._searched_weight = None
         self._step_start_time = search_start_time
         self._result = ""
@@ -1123,7 +1195,7 @@ class TrailSearchInterruptionLog:
         self._result = result
 
     def __enter__(self):
-        if self._enabled and threading.current_thread() is threading.main_thread():
+        if self._enabled and self._handle_sigterm and threading.current_thread() is threading.main_thread():
             self._previous_sigterm_handler = signal.signal(signal.SIGTERM, self._raise_sigterm_received)
         return self
 
@@ -1274,6 +1346,8 @@ def to_bias_for_xor_linear_trail(cipher, solution):
          'measure': 'bias',
          ...
          'total_weight': 4.0}
+        sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+        sage: remove_solver_log_files()
     """
     if solution.get("measure") in (None, "correlation"):
         return to_bias_for_correlation_measure(cipher, solution)
@@ -1344,6 +1418,8 @@ def to_probability_for_xor_linear_trail(cipher, solution):
          'measure': 'probability',
          ...
          'total_weight': 0.83}
+        sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+        sage: remove_solver_log_files()
     """
     if solution.get("measure") in (None, "correlation"):
         return to_probability_for_correlation_measure(cipher, solution)

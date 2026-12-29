@@ -414,6 +414,7 @@ class MilpModel(CandidateValidationMixin):
             solver_process = subprocess.run(command, capture_output=True, shell=True, text=True)
             peak_memory = tracemalloc.get_traced_memory()[1]
         else:
+            progress_log.start_solver_run()
             try:
                 solver_process = _run_and_stream_output(command, progress_log.process_line)
             finally:
@@ -448,6 +449,7 @@ class MilpModel(CandidateValidationMixin):
             if progress_log is None:
                 mip.solve()
             else:
+                progress_log.start_solver_run()
                 with progress_log.logging_glpk_output(mip.get_backend()):
                     mip.solve()
             status = SATISFIABLE
@@ -491,6 +493,8 @@ class MilpModel(CandidateValidationMixin):
             sage: milp.add_constraints_to_build_in_sage_milp_class()
             ...
             sage: solution = milp.solve("xor_differential") # random
+            sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+            sage: remove_solver_log_files()
         """
         if external_solver_name or (solver_name.upper().endswith("_EXT")):
             solver_choice = external_solver_name or solver_name

@@ -48,6 +48,7 @@ from claasp.cipher_modules.models.utils import (
     linear_checker_for_block_cipher_single_key,
     linear_checker_permutation,
     print_components_values,
+    save_trail_found_by_minimization,
     save_trail_lower_bounds_and_time_estimates,
     save_trail_search_from_above_conclusion,
     save_trail_search_header,
@@ -982,6 +983,9 @@ def test_save_trail_search_header(tmp_path):
         save_trail_search_header(
             file_name, "speck_p32_k64_o32_r5", "xor_linear", "below", "CADICAL_EXT", None, [], start_weight=3
         )
+        save_trail_search_header(
+            file_name, "speck_p32_k64_o32_r5", "xor_differential", "minimization", "chuffed", ["-p", "4"], []
+        )
         with open(file_name) as f:
             content = f.read()
     finally:
@@ -989,7 +993,7 @@ def test_save_trail_search_header(tmp_path):
             os.remove(file_name)
 
     lines = content.splitlines()
-    assert len(lines) == 3
+    assert len(lines) == 4
     assert lines[0].endswith(
         " | 0:00:00 | speck_p32_k64_o32_r5 xor_differential search from above s KISSAT_EXT o none f key[0:64]=0 "
         "plaintext[0:4,8:12]=0xa1 plaintext[4:7]=0b011 cipher_output_4_12[16:32]!=0"
@@ -1000,6 +1004,9 @@ def test_save_trail_search_header(tmp_path):
     )
     assert lines[2].endswith(
         " | 0:00:00 | speck_p32_k64_o32_r5 xor_linear search from below s CADICAL_EXT o none f default start 3"
+    )
+    assert lines[3].endswith(
+        " | 0:00:00 | speck_p32_k64_o32_r5 xor_differential search by minimization s chuffed o -p 4 f default"
     )
 
 
@@ -1090,6 +1097,47 @@ def test_save_trail_upper_bounds_and_times(tmp_path):
         " | 0:00:10 | SAT wc <=8 wg 3.00 t 0:00:03.00 pt 0x00000010 k key_0_2=0x0020 key_2_2=0x0001 ct 0x02050204"
     )
     assert lines[3].endswith(" | 1:00:11 | UNSAT wc <=2 t 1:00:01.00")
+
+
+# Goal: a trail found by a search minimizing the weight (MILP, CP) is written as a TRAIL line, without the weight
+# constraint of the steps of the SAT searches, the key only if it is not zero, and the trail replaces the best one.
+def test_save_trail_found_by_minimization(tmp_path):
+    file_name = str(tmp_path / "search_by_minimization.log")
+    solution = {
+        "cipher": "speck_p32_k64_o32_r5",
+        "model_type": "xor_differential",
+        "solver_name": "HIGHS_EXT",
+        "status": "SATISFIABLE",
+        "total_weight": np.float64(12.0),
+        "components_values": {
+            "plaintext": {"value": "0x00400000"},
+            "key": {"value": "0x0000000000000000"},
+            "cipher_output_4_12": {"value": "0x80008002", "weight": 0},
+        },
+    }
+    related_key_solution = dict(
+        solution,
+        total_weight=9.5,
+        components_values=dict(solution["components_values"], key={"value": "0x0000000000000040"}),
+    )
+    try:
+        save_trail_found_by_minimization(file_name, solution, 2.0, 2.5)
+        save_trail_found_by_minimization(file_name, related_key_solution, 4.249, 7.0)
+        with open(file_name) as f:
+            lines = f.read().splitlines()
+        with open(best_trail_file_name(file_name)) as f:
+            best_trail = json.load(f)
+    finally:
+        for name in (file_name, best_trail_file_name(file_name)):
+            if os.path.exists(name):
+                os.remove(name)
+
+    assert [line.split(" | ", 1)[1] for line in lines] == [
+        "0:00:02 | TRAIL wg 12.00 t 0:00:02.00 pt 0x00400000 ct 0x80008002",
+        "0:00:07 | TRAIL wg 9.50 t 0:00:04.25 pt 0x00400000 k 0x0000000000000040 ct 0x80008002",
+    ]
+    assert best_trail["total_weight"] == 9.5
+    assert best_trail["components_values"]["key"]["value"] == "0x0000000000000040"
 
 
 _TRAIL = {

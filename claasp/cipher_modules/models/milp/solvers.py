@@ -23,6 +23,29 @@ SOLVER_DEFAULT = "HIGHS_EXT"
 # searches that solve the models inside Sage
 SOLVER_INTERNAL_DEFAULT = "GLPK"
 MODEL_DEFAULT_PATH = os.getcwd()
+# the log files that solver executables write in the working directory at each run: HiGHS (Highs.log since HiGHS
+# 1.15) and gurobi_cl
+SOLVER_LOG_FILE_NAMES = ("HiGHS.log", "Highs.log", "gurobi.log")
+
+
+def remove_solver_log_files():
+    """
+    Remove the log files that the HiGHS and Gurobi executables write in the working directory at each run, if they
+    exist.
+
+    The examples running these solvers end with a call to this function, so that they leave no file behind. The
+    files may already have been removed, e.g. by another example run in parallel in the same directory.
+
+    EXAMPLES::
+
+        sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+        sage: remove_solver_log_files()
+    """
+    for file_name in SOLVER_LOG_FILE_NAMES:
+        try:
+            os.remove(file_name)
+        except FileNotFoundError:
+            pass
 
 
 MILP_SOLVERS_INTERNAL = [

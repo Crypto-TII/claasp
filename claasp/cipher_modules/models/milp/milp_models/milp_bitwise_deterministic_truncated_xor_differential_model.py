@@ -337,6 +337,8 @@ class MilpBitwiseDeterministicTruncatedXorDifferentialModel(MilpModel):
             sage: plaintext = set_fixed_variables(component_id='plaintext', constraint_type='equal', bit_positions=range(64), bit_values=[2,0,0,0] + [1,0,0,1] + [0,0,0,1] + [1,0,0,0] + [0] * 48)
             sage: trail = milp.find_one_bitwise_deterministic_truncated_xor_differential_trail(fixed_values=[plaintext, key]) # doctest: +SKIP
             ...
+            sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+            sage: remove_solver_log_files()
 
         """
         start = time.time()
@@ -376,6 +378,8 @@ class MilpBitwiseDeterministicTruncatedXorDifferentialModel(MilpModel):
             ...
             sage: trail['total_weight']
             14.0
+            sage: from claasp.cipher_modules.models.milp.solvers import remove_solver_log_files
+            sage: remove_solver_log_files()
 
 
         """
