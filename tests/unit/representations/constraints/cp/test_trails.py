@@ -16,7 +16,6 @@ from claasp.representations.constraints.cp import (
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxBoomerangTrailResult,
-    SpeckARXWindowXorDifferentialCPModel,
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
@@ -30,8 +29,7 @@ from claasp.representations.constraints.cp import (
     WordXorDifferentialCPModel,
     WordXorLinearCPModel,
 )
-from claasp.semantics import XOR_DIFFERENTIAL
-from claasp.semantics.cryptanalysis import PropagationProblem
+from claasp.representations.constraints.sat import NWindowSATStrategy
 from claasp.unit_types import Word
 
 
@@ -203,14 +201,20 @@ def test_generic_word_impossible_cp_preserves_complete_split_formula():
     assert query.constraint_models[0].model == model.model_provenance
 
 
-def test_speck_arx_window_cp_adds_one_pruning_constraint_per_round():
-    model = SpeckARXWindowXorDifferentialCPModel(
-        PropagationProblem(Speck(number_of_rounds=3), XOR_DIFFERENTIAL, maximum_weight=45),
-        window_sizes=(3, 3, 3),
-    )
-    query = model.cp_model()
-    assert (len(query.declarations), len(query.constraints)) == (15, 56)
-    assert query.constraint_models[0].model == model.model_provenance
+def test_word_xor_differential_cp_adds_the_opt_in_window_heuristic():
+    options = {
+        "maximum_weight": 6,
+        "nonzero_input": "plaintext",
+        "fixed_input_differences": {"key": 0},
+    }
+    exact = WordXorDifferentialCPModel(ToySpeck(2), **options).cp_model()
+    windowed = WordXorDifferentialCPModel(
+        ToySpeck(2), n_window=NWindowSATStrategy(by_round=(1, 1)), **options
+    ).cp_model()
+    added = len(windowed.constraints) - len(exact.constraints)
+    assert added == sum(label.startswith("n_window_") for label in windowed.provenance) == 96
+    with pytest.raises(TypeError, match="NWindowSATStrategy"):
+        WordXorDifferentialCPModel(ToySpeck(2), n_window=1, **options)
 
 
 def test_speck_continuous_cp_is_explicitly_heuristic_and_fixed_input():

@@ -34,7 +34,6 @@ __all__ = [
     "SBoxXorDifferentialCPModel",
     "SpeckBoomerangCPModel",
     "SpeckXorDifferentialCPModel",
-    "SpeckARXWindowXorDifferentialCPModel",
     "SpeckContinuousHeuristicCPModel",
     "SpeckContinuousMaskOptimizationCPModel",
     "ContinuousMaskOptimizationResult",
@@ -69,12 +68,6 @@ def __getattr__(name: str):
         from claasp.representations.constraints.cp.trails import SpeckXorDifferentialCPModel
 
         return SpeckXorDifferentialCPModel
-    if name == "SpeckARXWindowXorDifferentialCPModel":
-        from claasp.representations.constraints.cp.trails import (
-            SpeckARXWindowXorDifferentialCPModel,
-        )
-
-        return SpeckARXWindowXorDifferentialCPModel
     if name in {
         "ImpossibleBoundaryCPModel",
         "ModularAddDeterministicTruncatedCPModel",
