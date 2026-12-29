@@ -1,17 +1,33 @@
+import json
 import shutil
 from os import path, remove
 
 import pytest
 
+from claasp.cipher import Cipher
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model import SmtXorDifferentialModel
 from claasp.cipher_modules.models.smt.solvers import MATHSAT_EXT, YICES_EXT, Z3_EXT
-from claasp.cipher_modules.models.solver_errors import SolverInconclusiveError
-from claasp.cipher_modules.models.utils import forecast_file_name, set_fixed_variables
+from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
+from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
+    forecast_file_name,
+    integer_to_bit_list,
+    set_fixed_variables,
+)
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.block_ciphers.rc5_block_cipher import RC5BlockCipher
 from claasp.ciphers.single_component_ciphers.fsr_cipher import FsrCipher
 from claasp.ciphers.single_component_ciphers.sbox_cipher import SboxCipher
-from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE, XOR_DIFFERENTIAL
+from claasp.name_mappings import (
+    INPUT_KEY,
+    INPUT_PLAINTEXT,
+    OPTIMAL_SOLUTION,
+    SATISFIABLE,
+    SATISFIED,
+    UNKNOWN,
+    UNSATISFIABLE,
+    XOR_DIFFERENTIAL,
+)
 
 requires_mathsat = pytest.mark.skipif(shutil.which("mathsat") is None, reason="MathSAT not available in PATH")
 
@@ -262,18 +278,436 @@ def _answer_unknown_at_call(monkeypatch, model, call):
     "search, call",
     [
         (lambda smt, solver_name: smt.find_lowest_weight_xor_differential_trail(solver_name=solver_name), 1),
+        (
+            lambda smt, solver_name: smt.find_lowest_weight_xor_differential_trail(
+                solver_name=solver_name, search_from="above"
+            ),
+            2,
+        ),
         (lambda smt, solver: smt.find_all_xor_differential_trails_with_fixed_weight(3, solver_name=solver), 2),
     ],
-    ids=["lowest weight", "all with fixed weight"],
+    ids=["lowest weight", "lowest weight from above", "all with fixed weight"],
 )
 def test_exact_search_with_a_solver_answering_unknown(monkeypatch, search, call, solver_name):
     """
     Goal: an exact search raises when the solver answers neither SATISFIABLE nor UNSATISFIABLE.
 
     Method: a solver answer UNKNOWN has no weight, like UNSATISFIABLE. Read as UNSATISFIABLE, the search for the lowest
-    weight went on to the next weight, and the search for all the trails stopped early.
+    weight went on to the next weight, the search from above returned the previous trail as the best, and the search
+    for all the trails stopped early.
     """
     smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=3))
     _answer_unknown_at_call(monkeypatch, smt, call)
     with pytest.raises(SolverInconclusiveError, match="answered 'UNKNOWN', neither SATISFIABLE nor UNSATISFIABLE"):
         search(smt, solver_name)
+
+
+def test_find_lowest_weight_xor_differential_trail_from_above():
+    smt = SmtXorDifferentialModel(speck_5rounds)
+    trail = smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="above")
+
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 9.0
+    assert trail["test_name"] == "find_lowest_weight_xor_differential_trail"
+
+    # start_weight is an upper bound for the lowest weight
+    trail = smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="above", start_weight=12)
+    assert trail["total_weight"] == 9.0
+    trail = smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="above", start_weight=9)
+    assert trail["total_weight"] == 9.0
+    trail = smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="above", start_weight=8)
+    assert trail["status"] == UNSATISFIABLE
+    assert trail["total_weight"] is None
+
+
+@pytest.mark.parametrize("solver_name", [pytest.param(MATHSAT_EXT, marks=requires_mathsat), YICES_EXT])
+def test_find_lowest_weight_xor_differential_trail_from_above_with_other_solvers(solver_name):
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=4))
+    trail = smt.find_lowest_weight_xor_differential_trail(solver_name=solver_name, search_from="above")
+
+    assert trail["solver_name"] == solver_name
+    assert trail["total_weight"] == 5.0
+
+
+def test_find_lowest_weight_xor_differential_trail_with_wrong_search_from():
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
+    with pytest.raises(ValueError, match="search_from"):
+        smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="middle")
+
+
+def test_find_lowest_weight_xor_differential_trail_from_above_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    smt = SmtXorDifferentialModel(speck)
+    lowest_weight = 5
+    log_file_name = f"{speck.id}__smt_find_lowest_weight_xor_differential_trail_from_above__{Z3_EXT}solver.log"
+    try:
+        trail = smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="above", log=True)
+        with open(log_file_name) as f:
+            log_content = f.read()
+        with open(best_trail_file_name(log_file_name)) as f:
+            saved_trail = json.load(f)
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == lowest_weight
+    log_lines = log_content.splitlines()
+
+    # a line describing the search, then one line per searched weight bound, then the conclusion
+    assert log_lines[0].endswith(
+        f" | 0:00:00 | {speck.id} xor_differential search from above s {Z3_EXT} o none f default"
+    )
+    steps = [line.split(" | ")[2].split(" ") for line in log_lines[1:-1]]
+
+    # only the last search is UNSATISFIABLE, and it proves the lower bound
+    assert [step[0] for step in steps] == ["SAT"] * (len(steps) - 1) + ["UNSAT"]
+
+    # the first search has no weight bound, then the bound decreases strictly, down to lowest_weight - 1
+    assert steps[0][1:3] == ["wc", "none"]
+    searched_weights = [int(step[2].removeprefix("<=")) for step in steps[1:]]
+    assert searched_weights == sorted(searched_weights, reverse=True)
+    assert len(set(searched_weights)) == len(searched_weights)
+    assert searched_weights[-1] == lowest_weight - 1
+
+    # every SATISFIABLE search logs a trail lighter than the previous one, the last one being the returned trail
+    weights = [float(step[step.index("wg") + 1]) for step in steps[:-1]]
+    assert weights == sorted(weights, reverse=True)
+    assert weights[-1] == trail["total_weight"]
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    ciphertext = trail["components_values"]["cipher_output_3_12"]["value"]
+    # the input and output of the trail come last; single-key setting: the key is not written
+    assert log_lines[-3].endswith(f" pt {plaintext} ct {ciphertext}")
+    assert log_lines[-1].split(" | ")[2] == (
+        f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} ct {ciphertext}"
+    )
+    # the best trail found is saved in its own file
+    assert saved_trail["total_weight"] == trail["total_weight"]
+    assert saved_trail["components_values"] == trail["components_values"]
+
+
+# Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
+# from above of find_lowest_weight_xor_differential_trail, tested with it.
+def test_find_xor_differential_trail_down_to_weight():
+    smt = SmtXorDifferentialModel(speck_5rounds)
+
+    trail = smt.find_xor_differential_trail_down_to_weight(12, solver_name=Z3_EXT)
+    assert trail["status"] == SATISFIABLE
+    assert 9 <= trail["total_weight"] <= 12
+    assert trail["test_name"] == "find_xor_differential_trail_down_to_weight"
+
+    # the first trail, of weight at most start_weight, is enough
+    trail = smt.find_xor_differential_trail_down_to_weight(9, solver_name=Z3_EXT, start_weight=9)
+    assert trail["total_weight"] == 9.0
+
+
+def test_find_xor_differential_trail_down_to_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = speck_5rounds
+    smt = SmtXorDifferentialModel(speck)
+    log_file_names = [
+        f"{speck.id}__smt_find_xor_differential_trail_down_to_weight_{end_weight}__{Z3_EXT}solver.log"
+        for end_weight in (12, 5)
+    ]
+    try:
+        # the search stops at a trail of weight at most the end weight
+        trail = smt.find_xor_differential_trail_down_to_weight(12, solver_name=Z3_EXT, start_weight=20, log=True)
+        # no trail of weight at most start_weight
+        unsat_trail = smt.find_xor_differential_trail_down_to_weight(5, solver_name=Z3_EXT, start_weight=8, log=True)
+        log_contents = []
+        for log_file_name in log_file_names:
+            with open(log_file_name) as f:
+                log_contents.append(f.read().splitlines())
+    finally:
+        for log_file_name in log_file_names:
+            for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+                if path.exists(file_name):
+                    remove(file_name)
+
+    end_lines, unsat_lines = log_contents
+    assert end_lines[0].endswith(" o none f default start 20 end 12")
+    assert end_lines[-1].split(" | ")[2].startswith(f"END wg {trail['total_weight']:.2f} (<= end 12) pt ")
+    assert unsat_trail["total_weight"] is None
+    assert unsat_lines[0].endswith(" o none f default start 8 end 5")
+    assert unsat_lines[1].split(" | ")[2].startswith("UNSAT wc <=8 t ")
+    assert unsat_lines[2].split(" | ")[2] == "UNSAT (no trail <=8)"
+    assert len(unsat_lines) == 3
+
+
+def _interrupt_solve_at_call(smt, monkeypatch, call_to_interrupt, exception):
+    """Make the ``call_to_interrupt``-th call of ``smt.solve`` raise ``exception``, e.g. KeyboardInterrupt as Ctrl+C."""
+    solve = smt.solve
+    calls = []
+
+    def interrupted_solve(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == call_to_interrupt:
+            raise exception
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(smt, "solve", interrupted_solve)
+
+
+# Goal: when a search is interrupted by Ctrl+C or fails by an exception (e.g. from a solver that crashed), the log keeps
+# the steps completed and ends with a line saying so, with what the search had established.
+@pytest.mark.parametrize(
+    "error, outcome, cause, message_end",
+    [
+        pytest.param(KeyboardInterrupt(), "INTERRUPTED", "SIGINT", "", id="ctrl-c"),
+        pytest.param(
+            RuntimeError("the solver crashed"), "FAILED", "RuntimeError", " | the solver crashed", id="solver-crash"
+        ),
+    ],
+)
+@pytest.mark.parametrize("search_from", ["below", "above"])
+def test_find_lowest_weight_xor_differential_trail_interrupted_or_failing(
+    tmp_path, monkeypatch, search_from, error, outcome, cause, message_end
+):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    smt = SmtXorDifferentialModel(speck)
+    log_file_name = f"{speck.id}__smt_find_lowest_weight_xor_differential_trail_from_{search_from}__{Z3_EXT}solver.log"
+    _interrupt_solve_at_call(smt, monkeypatch, 3, error)
+    try:
+        with pytest.raises(type(error)):
+            smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, log=True, search_from=search_from)
+        with open(log_file_name) as f:
+            log_lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, forecast_file_name(log_file_name), best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    # the header, the two steps completed, then the step that was interrupted with what the search established
+    assert len(log_lines) == 4
+    last_line = log_lines[-1].split(" | ", 2)[2]
+    if search_from == "below":
+        assert last_line.startswith(f"{outcome} wc <=2 t ")
+        assert last_line.endswith(f" by {cause} no trail <=1{message_end}")
+    else:
+        best_weight = float(log_lines[2].split(" wg ")[1].split(" ")[0])
+        best_trail = log_lines[2].split(" pt ")[1]
+        assert last_line.startswith(f"{outcome} wc <={int(best_weight) - 1} t ")
+        assert last_line.endswith(f" by {cause} best wg {best_weight:.2f} pt {best_trail}{message_end}")
+
+
+def test_find_xor_differential_trail_down_to_weight_with_wrong_weights():
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2))
+    with pytest.raises(ValueError, match="end_weight"):
+        smt.find_xor_differential_trail_down_to_weight(-1, solver_name=Z3_EXT)
+    with pytest.raises(ValueError, match="start_weight"):
+        smt.find_xor_differential_trail_down_to_weight(5, solver_name=Z3_EXT, start_weight=4)
+
+
+def test_find_xor_differential_trail_down_to_weight_with_parallel_counter():
+    """
+    Goal: the search from above refuses the parallel counter.
+
+    Method: the parallel counter fixes the weight exactly instead of bounding it, so a step finding no trail of weight
+    exactly the bound would wrongly prove the last trail found optimal.
+    """
+    smt = SmtXorDifferentialModel(SpeckBlockCipher(number_of_rounds=2), counter="parallel")
+    with pytest.raises(ValueError, match="parallel counter"):
+        smt.find_xor_differential_trail_down_to_weight(0, solver_name=Z3_EXT)
+    with pytest.raises(ValueError, match="parallel counter"):
+        smt.find_lowest_weight_xor_differential_trail(solver_name=Z3_EXT, search_from="above")
+    with pytest.raises(ValueError, match="parallel counter"):
+        smt.search_xor_differential_trail_down_to_weight(0, 60, solver_name=Z3_EXT)
+
+
+def test_find_xor_differential_trail_down_to_weight_related_key():
+    smt = SmtXorDifferentialModel(speck_5rounds)
+    key = set_fixed_variables(
+        component_id=INPUT_KEY, constraint_type="not_equal", bit_positions=range(64), bit_values=[0] * 64
+    )
+    plaintext = set_fixed_variables(
+        component_id=INPUT_PLAINTEXT, constraint_type="equal", bit_positions=range(32), bit_values=[0] * 32
+    )
+    trail = smt.find_xor_differential_trail_down_to_weight(0, fixed_values=[key, plaintext], solver_name=Z3_EXT)
+    from_below = smt.find_lowest_weight_xor_differential_trail(fixed_values=[key, plaintext], solver_name=Z3_EXT)
+
+    assert trail["total_weight"] == from_below["total_weight"]
+
+
+def _cut_off_at_call(monkeypatch, model, call):
+    """
+    Make the ``call``-th call of ``model.solve`` (counted from 1) give a run cut off: UNKNOWN, with the unknown_reason
+    "timeout" and no trail. Return the list of the keyword arguments of every call.
+    """
+    solve = model.solve
+    calls = []
+
+    def solve_cut_off(*args, **kwargs):
+        calls.append(kwargs)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status=UNKNOWN, unknown_reason="timeout", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_cut_off)
+    return calls
+
+
+# Goal: with a cut-off time long enough, the search is the exact search from above, and it says whether its trail is
+# proved to have the lowest weight.
+def test_search_xor_differential_trail_down_to_weight():
+    smt = SmtXorDifferentialModel(speck_5rounds)
+
+    trail = smt.search_xor_differential_trail_down_to_weight(0, 60, solver_name=Z3_EXT)
+    assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (SATISFIABLE, OPTIMAL_SOLUTION, 9.0)
+    assert trail["test_name"] == "search_xor_differential_trail_down_to_weight"
+
+    # stopped at end_weight: a trail of weight at most 12, not proved to have the lowest weight
+    trail = smt.search_xor_differential_trail_down_to_weight(12, 60, solver_name=Z3_EXT)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 9 <= trail["total_weight"] <= 12
+
+    # no trail of weight at most start_weight
+    trail = smt.search_xor_differential_trail_down_to_weight(0, 60, solver_name=Z3_EXT, start_weight=8)
+    assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (UNSATISFIABLE, UNSATISFIABLE, None)
+
+
+@pytest.mark.parametrize(
+    "call, status, solver_status",
+    [(1, UNKNOWN, UNKNOWN), (2, SATISFIABLE, SATISFIED)],
+    ids=["first run cut off", "second run cut off"],
+)
+def test_search_xor_differential_trail_down_to_weight_cut_off(monkeypatch, call, status, solver_status):
+    """
+    Goal: the search stops at the first run cut off. It returns the best trail found, not proved to have the lowest
+    weight, or UNKNOWN if none was found. Each run of the solver has the whole cut-off time.
+
+    Method: a run of the solver cut off at a chosen step.
+    """
+    smt = SmtXorDifferentialModel(speck_5rounds)
+    calls = _cut_off_at_call(monkeypatch, smt, call)
+
+    trail = smt.search_xor_differential_trail_down_to_weight(0, 60, solver_name=Z3_EXT, start_weight=20)
+    assert (trail["status"], trail["solver_status"]) == (status, solver_status)
+    if call == 1:
+        assert trail["unknown_reason"] == "timeout"
+        assert trail["total_weight"] is None
+    else:  # the trail of the first run, of weight at most start_weight
+        assert 9 <= trail["total_weight"] <= 20
+        assert trail["components_values"]
+    assert len(calls) == call
+    assert all(kwargs["timeout_in_seconds"] == 60 and kwargs["allow_unknown"] for kwargs in calls)
+
+
+def test_search_from_above_counts_the_weight_of_modsub():
+    """
+    Goal: the weight of a trail counts its MODSUB components, which the weight bound of each step also counts.
+
+    Method: on one MODSUB of two 8-bit words, the lowest weight from the input difference 0x0300 is 2 (as SAT finds).
+    Without the weight of MODSUB every trail would weigh 0: the search from above would stop at its first trail and
+    return it as the lightest one.
+    """
+    cipher = Cipher("modsub_toy", "permutation", [INPUT_PLAINTEXT], [16], 8)
+    cipher.add_round()
+    modsub = cipher.add_modsub_component([INPUT_PLAINTEXT, INPUT_PLAINTEXT], [list(range(8)), list(range(8, 16))], 8)
+    cipher.add_cipher_output_component([modsub.id], [list(range(8))], 8)
+    plaintext = set_fixed_variables(
+        component_id=INPUT_PLAINTEXT,
+        constraint_type="equal",
+        bit_positions=range(16),
+        bit_values=integer_to_bit_list(0x0300, 16, "big"),
+    )
+    smt = SmtXorDifferentialModel(cipher)
+
+    trail = smt.find_one_xor_differential_trail([plaintext], lower_bound=3, upper_bound=3, solver_name=Z3_EXT)
+    assert trail["total_weight"] == 3.0
+    trail = smt.search_xor_differential_trail_down_to_weight(0, 60, [plaintext], solver_name=Z3_EXT, start_weight=8)
+    assert (trail["total_weight"], trail["solver_status"]) == (2.0, OPTIMAL_SOLUTION)
+
+
+@pytest.mark.parametrize("solver_name", [pytest.param(MATHSAT_EXT, marks=requires_mathsat), YICES_EXT, Z3_EXT])
+def test_search_xor_differential_trail_down_to_weight_on_a_hard_search(tmp_path, monkeypatch, solver_name):
+    """
+    Goal: on a search too long for the cut-off time, the solver is cut off and the search returns the best trail
+    found, logging the cut-off.
+
+    Method: the lowest weight of 9-round Speck32/64 is 30, which needs much longer than 3 seconds to prove; the first
+    trail, searched without weight bound, is found in less than a second.
+    """
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=9)
+    smt = SmtXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__smt_search_xor_differential_trail_down_to_weight_0_timeout_per_run_3__{solver_name}solver.log"
+    )
+    try:
+        trail = smt.search_xor_differential_trail_down_to_weight(0, 3, solver_name=solver_name, log=True)
+        with open(log_file_name) as f:
+            lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert trail["total_weight"] >= 30
+    assert lines[0].endswith(f" s {solver_name} o none f default cutoff 3s")
+    assert lines[-2].split(" | ")[2].startswith("UNKNOWN wc <=")
+    conclusion = lines[-1].split(" | ")[2]
+    last_bound = int(trail["total_weight"]) - 1
+    assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (cutoff at <={last_bound}) pt ")
+
+
+def _crash_at_call(monkeypatch, model, call):
+    """Make the ``call``-th call of ``model.solve`` (counted from 1) raise SolverCrashedError, as a solver killed."""
+    solve = model.solve
+    calls = []
+
+    def crashing_solve(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == call:
+            raise SolverCrashedError("Z3_EXT printed no answer (killed by SIGKILL)\nend of stdout: ...")
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(model, "solve", crashing_solve)
+
+
+def test_search_xor_differential_trail_down_to_weight_and_a_solver_crashing(tmp_path, monkeypatch):
+    """
+    Goal: with a cut-off, a solver failing after a trail was found stops the search, which returns the best trail
+    found instead of losing it; the exact search, and a failure of the first run, still raise.
+    """
+    monkeypatch.chdir(tmp_path)
+    speck = speck_5rounds
+    smt = SmtXorDifferentialModel(speck)
+    log_file_name = (
+        f"{speck.id}__smt_search_xor_differential_trail_down_to_weight_0_timeout_per_run_60__{Z3_EXT}solver.log"
+    )
+    _crash_at_call(monkeypatch, smt, 2)
+    try:
+        trail = smt.search_xor_differential_trail_down_to_weight(
+            0, 60, solver_name=Z3_EXT, start_weight=20, log=True
+        )
+        with open(log_file_name) as f:
+            conclusion = f.read().splitlines()[-1].split(" | ")[2]
+        # the best trail found is also in its own file, which would remain if Python itself were killed
+        with open(best_trail_file_name(log_file_name)) as f:
+            saved_trail = json.load(f)
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 9 <= trail["total_weight"] <= 20
+    assert trail["solver_error"] == "SolverCrashedError: Z3_EXT printed no answer (killed by SIGKILL)"
+    last_bound = int(trail["total_weight"]) - 1
+    assert conclusion.startswith(f"STOPPED wg {trail['total_weight']:.2f} (crash at <={last_bound}) pt ")
+    assert saved_trail["total_weight"] == trail["total_weight"]
+    assert saved_trail["components_values"] == trail["components_values"]
+
+    # the exact search raises
+    _crash_at_call(monkeypatch, smt, 2)
+    with pytest.raises(SolverCrashedError):
+        smt.find_xor_differential_trail_down_to_weight(0, solver_name=Z3_EXT, start_weight=20)
+
+    # no trail to return if the first run fails
+    _crash_at_call(monkeypatch, smt, 1)
+    with pytest.raises(SolverCrashedError):
+        smt.search_xor_differential_trail_down_to_weight(0, 60, solver_name=Z3_EXT)

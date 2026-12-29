@@ -11,8 +11,10 @@ from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model impo
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_quasidifferential_model import (
     SmtXorQuasidifferentialModel,
 )
+from claasp.cipher_modules.models.sat.utils.utils import SolverCutOff
 from claasp.cipher_modules.models.smt.solvers import YICES_EXT, Z3_EXT
 from claasp.cipher_modules.models.smt.utils import constants
+from claasp.cipher_modules.models.smt.utils import utils as smt_utils
 from claasp.cipher_modules.models.utils import integer_to_bit_list, set_fixed_variables
 from claasp.ciphers.block_ciphers.aradi_block_cipher_sbox import AradiBlockCipherSBox
 from claasp.ciphers.block_ciphers.des_block_cipher import DESBlockCipher
@@ -22,7 +24,7 @@ from claasp.ciphers.block_ciphers.simon_block_cipher import SimonBlockCipher
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
 from claasp.ciphers.toys.heys_block_cipher import HeysBlockCipher
 from claasp.ciphers.toys.toyspn1 import ToySPN1
-from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, XOR_QUASIDIFFERENTIAL
+from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, UNKNOWN, XOR_QUASIDIFFERENTIAL
 from published_results import (
     ARADI_2_ROUNDS_QUASIDIFFERENTIAL,
     RECTANGLE_3_ROUNDS_QUASIDIFFERENTIAL,
@@ -1468,3 +1470,25 @@ def test_aradi_weak_key_classes_of_a_differential_match_beyne_neyt_sajjad():
     assert result["distribution"] == {
         probability: Fraction(*share) for probability, share in published["distribution"].items()
     }
+
+
+def test_solve_passes_the_timeout_on(monkeypatch):
+    """
+    Goal: the solve of the quasidifferential model cuts off the solver like SmtModel.solve does.
+
+    Method: a run cut off is simulated, so that the test does not depend on how long the solver takes.
+    """
+    timeouts = []
+
+    def cut_off_solver(solver_specs, smt_input, timeout=None):
+        timeouts.append(timeout)
+        raise SolverCutOff(solver_specs["solver_name"], timeout, timeout)
+
+    monkeypatch.setattr(smt_utils, "run_smt_solver", cut_off_solver)
+    smt = SmtXorQuasidifferentialModel(SpeckBlockCipher(number_of_rounds=1))
+    smt.build_xor_quasidifferential_trail_model(weight=0)
+    solution = smt.solve(XOR_QUASIDIFFERENTIAL, solver_name=Z3_EXT, allow_unknown=True, timeout_in_seconds=5)
+
+    assert timeouts == [5]
+    assert (solution["status"], solution["unknown_reason"]) == (UNKNOWN, "timeout")
+    assert solution["qdt_variable_assignment"] == {}

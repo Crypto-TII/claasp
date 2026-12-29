@@ -4,15 +4,25 @@ from os import path, remove
 import pytest
 
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_linear_model import SmtXorLinearModel
-from claasp.cipher_modules.models.smt.solvers import Z3_EXT
+from claasp.cipher_modules.models.smt.solvers import YICES_EXT, Z3_EXT
 from claasp.cipher_modules.models.utils import (
+    best_trail_file_name,
     forecast_file_name,
     integer_to_bit_list,
     linear_checker_for_block_cipher_single_key,
     set_fixed_variables,
 )
 from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
-from claasp.name_mappings import INPUT_KEY, INPUT_PLAINTEXT, SATISFIABLE, XOR_LINEAR
+from claasp.name_mappings import (
+    INPUT_KEY,
+    INPUT_PLAINTEXT,
+    OPTIMAL_SOLUTION,
+    SATISFIABLE,
+    SATISFIED,
+    UNKNOWN,
+    UNSATISFIABLE,
+    XOR_LINEAR,
+)
 
 
 def test_branch_xor_linear_constraints():
@@ -238,3 +248,163 @@ def test_weight_xor_linear_constraints():
     smt.build_xor_linear_trail_model()
 
     assert smt.weight_xor_linear_constraints(7) == smt.weight_constraints(7)
+
+
+def test_find_lowest_weight_xor_linear_trail_from_above():
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
+    smt = SmtXorLinearModel(speck)
+    trail = smt.find_lowest_weight_xor_linear_trail(solver_name=Z3_EXT, search_from="above")
+
+    assert trail["status"] == SATISFIABLE
+    assert trail["total_weight"] == 3.0
+    assert trail["test_name"] == "find_lowest_weight_xor_linear_trail"
+    # start_weight is an upper bound for the lowest weight
+    trail = smt.find_lowest_weight_xor_linear_trail(solver_name=Z3_EXT, search_from="above", start_weight=6)
+    assert trail["total_weight"] == 3.0
+    trail = smt.find_lowest_weight_xor_linear_trail(solver_name=Z3_EXT, search_from="above", start_weight=2)
+    assert trail["status"] == UNSATISFIABLE
+
+
+def test_find_lowest_weight_xor_linear_trail_from_above_with_yices():
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
+    smt = SmtXorLinearModel(speck)
+    trail = smt.find_lowest_weight_xor_linear_trail(solver_name=YICES_EXT, search_from="above")
+
+    assert trail["solver_name"] == YICES_EXT
+    assert trail["total_weight"] == 3.0
+
+
+def test_find_lowest_weight_xor_linear_trail_with_wrong_search_from():
+    smt = SmtXorLinearModel(SpeckBlockCipher(number_of_rounds=2))
+    with pytest.raises(ValueError, match="search_from"):
+        smt.find_lowest_weight_xor_linear_trail(solver_name=Z3_EXT, search_from="middle")
+
+
+def test_find_lowest_weight_xor_linear_trail_from_above_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
+    smt = SmtXorLinearModel(speck)
+    lowest_weight = 3
+    log_file_name = f"{speck.id}__smt_find_lowest_weight_xor_linear_trail_from_above__{Z3_EXT}solver.log"
+    try:
+        trail = smt.find_lowest_weight_xor_linear_trail(solver_name=Z3_EXT, search_from="above", log=True)
+        with open(log_file_name) as f:
+            log_content = f.read()
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    assert trail["total_weight"] == lowest_weight
+    log_lines = log_content.splitlines()
+    assert log_lines[0].endswith(f" | 0:00:00 | {speck.id} xor_linear search from above s {Z3_EXT} o none f default")
+    unsat_lines = [line for line in log_lines if " | UNSAT " in line]
+    assert len(unsat_lines) == 1
+    assert f" | UNSAT wc <={lowest_weight - 1} t " in unsat_lines[0]
+    assert log_lines[-2] == unsat_lines[0]
+    assert " | SAT wc " in log_lines[-3]
+    assert f" wg {lowest_weight}.00 t " in log_lines[-3]
+    plaintext = trail["components_values"]["plaintext"]["value"]
+    ciphertext = trail["components_values"]["cipher_output_3_12_o"]["value"]
+    # the input, the key masks and the output mask of the trail come last
+    assert f" pt {plaintext} " in log_lines[-3]
+    assert log_lines[-3].endswith(f" ct {ciphertext}")
+    conclusion = log_lines[-1].split(" | ")[2]
+    assert conclusion.startswith(f"OPTIMAL wg {lowest_weight}.00 (no trail <={lowest_weight - 1}) pt {plaintext} ")
+    assert conclusion.endswith(f" ct {ciphertext}")
+
+
+# Goal: the search stops as soon as it finds a trail of weight at most end_weight. With end_weight 0, it is the search
+# from above of find_lowest_weight_xor_linear_trail, tested with it.
+def test_find_xor_linear_trail_down_to_weight():
+    speck = SpeckBlockCipher(block_bit_size=32, key_bit_size=64, number_of_rounds=4)
+    smt = SmtXorLinearModel(speck)
+
+    trail = smt.find_xor_linear_trail_down_to_weight(6, solver_name=Z3_EXT)
+    assert trail["status"] == SATISFIABLE
+    assert 3 <= trail["total_weight"] <= 6
+    assert trail["test_name"] == "find_xor_linear_trail_down_to_weight"
+    # no trail of weight at most start_weight
+    trail = smt.find_xor_linear_trail_down_to_weight(0, solver_name=Z3_EXT, start_weight=2)
+    assert (trail["status"], trail["total_weight"]) == (UNSATISFIABLE, None)
+
+
+def test_find_xor_linear_trail_down_to_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    smt = SmtXorLinearModel(speck)
+    log_file_name = f"{speck.id}__smt_find_xor_linear_trail_down_to_weight_6__{Z3_EXT}solver.log"
+    try:
+        trail = smt.find_xor_linear_trail_down_to_weight(6, solver_name=Z3_EXT, start_weight=10, log=True)
+        with open(log_file_name) as f:
+            lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    assert lines[0].endswith(f" xor_linear search from above s {Z3_EXT} o none f default start 10 end 6")
+    assert lines[1].split(" | ")[2].startswith("SAT wc <=10 wg ")
+    assert lines[-1].split(" | ")[2].startswith(f"END wg {trail['total_weight']:.2f} (<= end 6) pt ")
+
+
+def test_find_xor_linear_trail_down_to_weight_with_parallel_counter():
+    smt = SmtXorLinearModel(SpeckBlockCipher(number_of_rounds=2), counter="parallel")
+    with pytest.raises(ValueError, match="parallel counter"):
+        smt.find_xor_linear_trail_down_to_weight(0, solver_name=Z3_EXT)
+
+
+def _cut_off_at_call(monkeypatch, model, call):
+    """
+    Make the ``call``-th call of ``model.solve`` (counted from 1) give a run cut off: UNKNOWN, with the unknown_reason
+    "timeout" and no trail. Return the list of the keyword arguments of every call.
+    """
+    solve = model.solve
+    calls = []
+
+    def solve_cut_off(*args, **kwargs):
+        calls.append(kwargs)
+        solution = solve(*args, **kwargs)
+        if len(calls) == call:
+            solution.update(status=UNKNOWN, unknown_reason="timeout", components_values={}, total_weight=None)
+        return solution
+
+    monkeypatch.setattr(model, "solve", solve_cut_off)
+    return calls
+
+
+# Goal: with a cut-off time long enough, the search is the exact search from above and proves the lowest weight; when
+# a run is cut off, it returns the best trail found, not proved to have the lowest weight.
+def test_search_xor_linear_trail_down_to_weight(monkeypatch):
+    smt = SmtXorLinearModel(SpeckBlockCipher(number_of_rounds=4))
+    trail = smt.search_xor_linear_trail_down_to_weight(0, 60, solver_name=Z3_EXT)
+    assert (trail["status"], trail["solver_status"], trail["total_weight"]) == (SATISFIABLE, OPTIMAL_SOLUTION, 3.0)
+    assert trail["test_name"] == "search_xor_linear_trail_down_to_weight"
+
+    calls = _cut_off_at_call(monkeypatch, smt, 2)
+    trail = smt.search_xor_linear_trail_down_to_weight(0, 60, solver_name=Z3_EXT, start_weight=10)
+    assert (trail["status"], trail["solver_status"]) == (SATISFIABLE, SATISFIED)
+    assert 3 <= trail["total_weight"] <= 10
+    assert len(calls) == 2
+    assert all(kwargs["timeout_in_seconds"] == 60 and kwargs["allow_unknown"] for kwargs in calls)
+
+
+def test_search_xor_linear_trail_down_to_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=4)
+    smt = SmtXorLinearModel(speck)
+    log_file_name = (
+        f"{speck.id}__smt_search_xor_linear_trail_down_to_weight_0_timeout_per_run_60__{Z3_EXT}solver.log"
+    )
+    try:
+        trail = smt.search_xor_linear_trail_down_to_weight(0, 60, solver_name=Z3_EXT, log=True)
+        with open(log_file_name) as f:
+            lines = f.read().splitlines()
+    finally:
+        for file_name in (log_file_name, best_trail_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    assert trail["solver_status"] == OPTIMAL_SOLUTION
+    assert lines[0].endswith(f" xor_linear search from above s {Z3_EXT} o none f default cutoff 60s")
+    assert lines[-1].split(" | ")[2].startswith(f"OPTIMAL wg {trail['total_weight']:.2f} (no trail <=2) pt ")

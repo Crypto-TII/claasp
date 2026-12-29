@@ -16,18 +16,16 @@
 # ****************************************************************************
 
 import time
+from functools import partial
 
 from claasp.cipher_modules.models.smt import solvers
-from claasp.cipher_modules.models.smt.smt_model import SmtModel
+from claasp.cipher_modules.models.smt.smt_trail_search_model import SmtTrailSearchModel
 from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.smt.utils.constants import INPUT_BIT_ID_SUFFIX, OUTPUT_BIT_ID_SUFFIX
 from claasp.cipher_modules.models.utils import (
-    TrailSearchInterruptionLog,
     get_bit_bindings,
     get_single_key_scenario_format_for_fixed_values,
     is_satisfiable,
-    save_trail_lower_bounds_and_time_estimates,
-    save_trail_search_header,
     set_component_solution,
 )
 from claasp.name_mappings import (
@@ -44,7 +42,7 @@ from claasp.name_mappings import (
 )
 
 
-class SmtXorLinearModel(SmtModel):
+class SmtXorLinearModel(SmtTrailSearchModel):
     def __init__(self, cipher, counter="sequential"):
         """
         Initialise the XOR linear SMT model.
@@ -313,7 +311,7 @@ class SmtXorLinearModel(SmtModel):
         return solutions_list
 
     def find_lowest_weight_xor_linear_trail(
-        self, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, start_weight=0, log=False
+        self, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, start_weight=None, log=False, search_from="below"
     ):
         """
         Return the solution representing a XOR LINEAR trail with the lowest possible weight.
@@ -332,15 +330,35 @@ class SmtXorLinearModel(SmtModel):
           by :py:meth:`~cipher_modules.models.utils.set_fixed_variables`
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver, one of those listed in
           :ref:`smt-solvers`
-        - ``start_weight`` -- **integer** (default: `0`); the first weight to be searched. Use it to resume a search
-          from a known lower bound: if a trail is found at ``start_weight`` itself, it is only guaranteed to have weight
-          at most ``start_weight``
+        - ``start_weight`` -- **integer** (default: `None`); the meaning depends on ``search_from``:
+
+          * ``below``: the first weight to be searched (`0` if `None`), i.e. a known lower bound for the
+            lowest weight. Use it to resume a search: if a trail is found at ``start_weight`` itself, it is only
+            guaranteed to have weight at most ``start_weight``
+          * ``above``: an upper bound for the weight of the first trail (no bound if `None`), i.e. a weight
+            above the lowest one. If no trail of weight at most ``start_weight`` exists, the UNSATISFIABLE
+            solution is returned
+
         - ``log`` -- **boolean** (default: `False`); if ``True``, after each searched weight, append to the file
           ``<cipher_id>__smt_find_lowest_weight_xor_linear_trail_from_below__<solver_name>solver.log``
           a line describing the search, then the lower bound proved so far, the time spent and the expected time
           of the next weight, and finally the conclusion of the search; the estimates of the next 10 weights are
           kept up to date in a ``.forecast`` file
-          (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`)
+          (see :py:func:`~claasp.cipher_modules.models.utils.save_trail_lower_bounds_and_time_estimates`). When
+          searching from above, the file is
+          ``<cipher_id>__smt_find_lowest_weight_xor_linear_trail_from_above__<solver_name>solver.log``
+          and it contains a line describing the search and one line per searched weight bound (see
+          :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
+          in the file of the same name ending with ``.best.json``
+        - ``search_from`` -- **string** (default: `below`); the search strategy:
+
+          * ``below``: weights are tried in increasing order, starting from ``start_weight``, until a trail is found
+          * ``above``: a first trail of weight at most ``start_weight`` is found, then trails of lower and lower
+            weight are searched, until none is found ([BBDG+2026]_, Section 3.3; see
+            :py:meth:`~SmtXorLinearModel.find_xor_linear_trail_down_to_weight`).
+            Each step gives an upper bound, so stopping the search early still provides a trail. It needs the
+            sequential counter
 
         EXAMPLES::
 
@@ -348,7 +366,18 @@ class SmtXorLinearModel(SmtModel):
             sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
             sage: speck = SpeckBlockCipher(number_of_rounds=3)
             sage: smt = SmtXorLinearModel(speck)
-            sage: trail = smt.find_lowest_weight_xor_linear_trail()
+            sage: trail = smt.find_lowest_weight_xor_linear_trail(solver_name='Z3_EXT')
+            sage: trail['total_weight']
+            1.0
+
+            # search from above
+            sage: trail = smt.find_lowest_weight_xor_linear_trail(solver_name='Z3_EXT', search_from="above")
+            sage: trail['total_weight']
+            1.0
+
+            # search from above, starting from a trail of weight at most 4
+            sage: trail = smt.find_lowest_weight_xor_linear_trail(
+            ....:     solver_name='Z3_EXT', search_from="above", start_weight=4)
             sage: trail['total_weight']
             1.0
 
@@ -359,51 +388,163 @@ class SmtXorLinearModel(SmtModel):
             sage: speck = SpeckBlockCipher(block_bit_size=16, key_bit_size=32, number_of_rounds=4)
             sage: smt = SmtXorLinearModel(speck)
             sage: key = set_fixed_variables('key', 'not_equal', list(range(32)), [0] * 32)
-            sage: trail = smt.find_lowest_weight_xor_linear_trail(fixed_values=[key])
+            sage: trail = smt.find_lowest_weight_xor_linear_trail(fixed_values=[key], solver_name='Z3_EXT')
             sage: trail['total_weight']
             3.0
         """
-        log_file_name = f"{self._cipher}__smt_find_lowest_weight_xor_linear_trail_from_below__{solver_name}solver.log"
-        searched_weights, search_times = [], []
-        current_weight = start_weight
-        total_time = 0
-        max_memory = 0
-        search_start_time = time.time()
-        if log:
-            save_trail_search_header(
-                log_file_name,
-                self.cipher_id,
-                XOR_LINEAR,
-                "below",
-                solver_name,
-                None,
-                fixed_values,
-                start_weight=start_weight or None,
+        if search_from not in ("below", "above"):
+            raise ValueError("search_from must be 'below' or 'above'")
+        log_file_name = (
+            f"{self._cipher}__smt_find_lowest_weight_xor_linear_trail_from_{search_from}__{solver_name}solver.log"
+        )
+        build_model = partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values)
+        if search_from == "above":
+            solution = self._search_trail_down_to_weight(
+                build_model, XOR_LINEAR, 0, start_weight, log_file_name, solver_name, log, fixed_values
             )
-        with TrailSearchInterruptionLog(log_file_name, search_start_time, log) as interruption_log:
-            while True:
-                interruption_log.start_step(current_weight)
-                start_building_time = time.time()
-                self.build_xor_linear_trail_model(weight=current_weight, fixed_variables=fixed_values)
-                end_building_time = time.time()
-                solution = self.solve(XOR_LINEAR, solver_name=solver_name)
-                end_solving_time = time.time()
-                solution["building_time_seconds"] = end_building_time - start_building_time
-                total_time += solution["solving_time_seconds"]
-                max_memory = max((max_memory, solution["memory_megabytes"]))
-                if log:
-                    searched_weights.append(current_weight)
-                    search_times.append(end_solving_time - end_building_time)
-                    save_trail_lower_bounds_and_time_estimates(
-                        log_file_name, solution, searched_weights, search_times, end_solving_time - search_start_time
-                    )
-                if is_satisfiable(solution):
-                    break
-                interruption_log.set_result(f"no trail <={current_weight}")
-                current_weight += 1
-        solution["solving_time_seconds"] = total_time
-        solution["memory_megabytes"] = max_memory
+        else:
+            solution = self._search_trail_up_from_weight(
+                build_model, XOR_LINEAR, start_weight, log_file_name, solver_name, log, fixed_values
+            )
         solution["test_name"] = "find_lowest_weight_xor_linear_trail"
+
+        return solution
+
+    def find_xor_linear_trail_down_to_weight(
+        self, end_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, start_weight=None, log=False
+    ):
+        """
+        Return the lowest weight XOR linear trail found by a search from above, stopping at ``end_weight``.
+
+        This is the search from above of [BBDG+2026]_, Section 3.3.
+
+        First, a trail of weight at most ``start_weight`` is searched (any trail, if ``start_weight`` is `None`).
+        Then, as long as the last trail found weighs more than ``end_weight``, a trail of weight at most the weight of
+        the last trail minus 1 is searched. Therefore, the returned solution is:
+
+        * a trail of weight at most ``end_weight``, if it exists (not necessarily the lowest weight one)
+        * the lowest weight trail, otherwise
+        * the UNSATISFIABLE solution (``total_weight`` is `None`), if no trail of weight at most ``start_weight``
+          exists
+
+        With ``end_weight=0`` the search finds the lowest weight trail, as
+        :py:meth:`~SmtXorLinearModel.find_lowest_weight_xor_linear_trail` with ``search_from="above"``.
+        By default, the search removes the key schedule, if any. The model must use the sequential counter (the
+        default), which bounds the weight: the parallel counter fixes it exactly and raises ``ValueError``.
+
+        INPUT:
+
+        - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
+        - ``fixed_values`` -- **list** (default: `[]`); the variables to be fixed in standard format, as returned
+          by :py:meth:`~cipher_modules.models.utils.set_fixed_variables`
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver, one of those listed in
+          :ref:`smt-solvers`
+        - ``start_weight`` -- **integer** (default: `None`); an upper bound for the weight of the first trail. If
+          `None`, the first trail is searched without any weight bound
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__smt_find_xor_linear_trail_down_to_weight_<end_weight>__<solver_name>solver.log``
+          a line describing the search, then one line per searched weight bound (see
+          :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
+          in the file of the same name ending with ``.best.json``
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_linear_model import SmtXorLinearModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(number_of_rounds=4)
+            sage: smt = SmtXorLinearModel(speck)
+            sage: trail = smt.find_xor_linear_trail_down_to_weight(0, solver_name='Z3_EXT')
+            sage: trail['total_weight']
+            3.0
+
+            # no trail of weight at most 2 exists
+            sage: trail = smt.find_xor_linear_trail_down_to_weight(0, solver_name='Z3_EXT', start_weight=2)
+            sage: trail['status'], trail['total_weight']
+            ('UNSATISFIABLE', None)
+        """
+        log_file_name = (
+            f"{self._cipher}__smt_find_xor_linear_trail_down_to_weight_{end_weight}__{solver_name}solver.log"
+        )
+        solution = self._search_trail_down_to_weight(
+            partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values),
+            XOR_LINEAR,
+            end_weight,
+            start_weight,
+            log_file_name,
+            solver_name,
+            log,
+            fixed_values,
+        )
+        solution["test_name"] = "find_xor_linear_trail_down_to_weight"
+
+        return solution
+
+    def search_xor_linear_trail_down_to_weight(
+        self,
+        end_weight,
+        timeout_per_run_in_seconds,
+        fixed_values=[],
+        solver_name=solvers.SOLVER_DEFAULT,
+        start_weight=None,
+        log=False,
+    ):
+        """
+        Return the lowest weight XOR linear trail found by a search from above in which each solver run is cut off
+        after ``timeout_per_run_in_seconds`` seconds, stopping at ``end_weight``.
+
+        This is the time-based cutoff heuristic of [BBDG+2026]_, Section 3.3.1: the search of
+        :py:meth:`~SmtXorLinearModel.find_xor_linear_trail_down_to_weight`, where each run of the solver is cut off
+        and the search stops at the first run cut off, as in
+        :py:meth:`~claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model.SmtXorDifferentialModel.search_xor_differential_trail_down_to_weight`,
+        which describes the ``status`` and ``solver_status`` of the returned solution.
+
+        INPUT:
+
+        - ``end_weight`` -- **integer**; the search stops as soon as a trail of weight at most ``end_weight`` is found
+        - ``timeout_per_run_in_seconds`` -- **number**; the wall-clock time after which each run of the solver is cut
+          off; the whole search may take much longer
+        - ``fixed_values`` -- **list** (default: `[]`); the variables to be fixed in standard format, as returned
+          by :py:meth:`~cipher_modules.models.utils.set_fixed_variables`
+        - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver, one of those listed in
+          :ref:`smt-solvers`
+        - ``start_weight`` -- **integer** (default: `None`); an upper bound for the weight of the first trail. If
+          `None`, the first trail is searched without any weight bound
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__smt_search_xor_linear_trail_down_to_weight_<end_weight>``
+          ``_timeout_per_run_<timeout_per_run_in_seconds>__<solver_name>solver.log``
+          a line describing the search, then one line per searched weight bound (see
+          :py:func:`~claasp.cipher_modules.models.utils.save_trail_upper_bounds_and_times`)
+          and a final line with the conclusion of the search; the best trail found so far is also saved, as JSON,
+          in the file of the same name ending with ``.best.json``
+
+        EXAMPLES::
+
+            sage: from claasp.cipher_modules.models.smt.smt_models.smt_xor_linear_model import SmtXorLinearModel
+            sage: from claasp.ciphers.block_ciphers.speck_block_cipher import SpeckBlockCipher
+            sage: speck = SpeckBlockCipher(number_of_rounds=4)
+            sage: smt = SmtXorLinearModel(speck)
+            sage: trail = smt.search_xor_linear_trail_down_to_weight(
+            ....:     0, timeout_per_run_in_seconds=60, solver_name="Z3_EXT")
+            sage: trail['status'], trail['solver_status'], trail['total_weight']
+            ('SATISFIABLE', 'OPTIMAL_SOLUTION', 3.0)
+        """
+        log_file_name = (
+            f"{self._cipher}__smt_search_xor_linear_trail_down_to_weight_{end_weight}"
+            f"_timeout_per_run_{timeout_per_run_in_seconds}__{solver_name}solver.log"
+        )
+        solution = self._search_trail_down_to_weight(
+            partial(self.build_xor_linear_trail_model, fixed_variables=fixed_values),
+            XOR_LINEAR,
+            end_weight,
+            start_weight,
+            log_file_name,
+            solver_name,
+            log,
+            fixed_values,
+            timeout_per_run_in_seconds=timeout_per_run_in_seconds,
+        )
+        solution["test_name"] = "search_xor_linear_trail_down_to_weight"
 
         return solution
 
