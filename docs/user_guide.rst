@@ -59,3 +59,4 @@ analysis guides for your own work.
    :caption: Other
 
    statistical_tests
+   heys_tutorial

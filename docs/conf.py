@@ -151,6 +151,7 @@ else:
             "primitive_catalogue.rst",
             "transformations.rst",
             "serialization_and_source.rst",
+            "heys_tutorial.rst",
         ]
     )
 nitpicky = True
