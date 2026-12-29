@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.components import BitVectorSBox, Rotate, SBox
+from claasp.components import BitVectorSBox, ModularAdd, Rotate, SBox
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -1624,25 +1624,35 @@ class ModularAddBoomerangTrailCPModel:
         return ModularAddBoomerangTrailResult(upper, switch, lower)
 
 
-class SpeckBoomerangCPModel:
-    """Automatically partition Speck around one modular-add boomerang switch.
+class ModularAddBoomerangSplitCPModel:
+    """Split any graph around one modular-addition boomerang switch.
+
+    The switch is ``switch_component`` or, by default, the first two-operand
+    modular addition of ``switch_round`` that reads a public input. The upper
+    graph ends at the switch operands and the lower graph starts at the switch
+    output and right operand, so the composition links all four switch
+    differences. Secret inputs keep a zero difference in both halves, and the
+    upper characteristic starts from a nonzero ``nonzero_input`` difference.
+    The lower half must be computable from the switch values and whole
+    primitive inputs; keyed ARX ciphers such as Speck satisfy this, while a
+    switch reading words of an unkeyed permutation state is rejected.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckBoomerangCPModel(
+        >>> model = ModularAddBoomerangSplitCPModel(
         ...     Speck(number_of_rounds=3), switch_round=1,
         ...     upper_maximum_weight=20, lower_maximum_weight=20,
         ... )
-        >>> "switch_delta_right" in model.cp_model().source()
-        True
+        >>> model.switch.component_id, "switch_delta_right" in model.cp_model().source()
+        ('modular_add_1_1', True)
     """
 
     model_provenance = _verified_model(
         ConstraintBackend.CP,
-        "SpeckBoomerangCPModel",
+        "ModularAddBoomerangSplitCPModel",
         "boomerang",
-        "automatic immutable Speck graph partition around an exact modular-add switch",
+        "automatic immutable graph partition around an exact modular-add switch",
         "10.46586/tosc.v2023.i1.152-191",
         "SAT-aided Automatic Search of Boomerang Distinguishers for ARX Ciphers (Long Paper)",
         "section 5.1, first two paragraphs and Figure 4",
@@ -1652,47 +1662,53 @@ class SpeckBoomerangCPModel:
         self,
         primitive,
         *,
-        switch_round,
         upper_maximum_weight,
         lower_maximum_weight,
+        switch_round=None,
+        switch_component=None,
+        nonzero_input=None,
     ) -> None:
-        from claasp.transformations import slice_primitive
+        from claasp.transformations import TransformationError, slice_primitive
 
-        if primitive.family_name != "speck":
-            raise NotImplementedError("automatic boomerang partitioning currently supports Speck")
-        if (
-            not isinstance(switch_round, int)
-            or isinstance(switch_round, bool)
-            or not 0 <= switch_round < len(primitive.graph.rounds)
-        ):
-            raise ValueError("switch_round must select a Speck round")
-        component = primitive.graph._intermediate_components[switch_round]["modular_add"]
-        upper_graph = slice_primitive(
-            primitive,
-            component.inputs,
-            family_name=f"{primitive.family_name}_boomerang_upper_{switch_round}",
-        ).primitive
-        lower_graph = slice_primitive(
-            primitive,
-            primitive.graph.output,
-            inputs={"switch_output": component.output, "switch_right": component.inputs[1]},
-            family_name=f"{primitive.family_name}_boomerang_lower_{switch_round}",
-        ).primitive
-        upper_fixed = {"key": 0} if "key" in upper_graph.graph.input_arrays else {}
-        lower_fixed = {"key": 0} if "key" in lower_graph.graph.input_arrays else {}
+        component = _boomerang_switch(primitive, switch_round, switch_component)
+        secret = frozenset(primitive.graph.secret_inputs)
+        public = tuple(name for name in primitive.graph.input_arrays if name not in secret)
+        if nonzero_input is None:
+            if len(public) != 1:
+                raise ValueError("nonzero_input must name one of several public inputs")
+            nonzero_input = public[0]
+        if nonzero_input not in public:
+            raise ValueError("nonzero_input must name a public input")
+        try:
+            upper_graph = slice_primitive(
+                primitive,
+                component.inputs,
+                family_name=f"{primitive.family_name}_boomerang_upper_{component.component_id}",
+            ).primitive
+            lower_graph = slice_primitive(
+                primitive,
+                primitive.graph.output,
+                inputs={"switch_output": component.output, "switch_right": component.inputs[1]},
+                family_name=f"{primitive.family_name}_boomerang_lower_{component.component_id}",
+            ).primitive
+        except TransformationError as error:
+            raise ValueError(
+                "the graph cannot be split at this switch; the lower half must be computable "
+                "from the switch values and whole primitive inputs"
+            ) from error
         upper = WordXorDifferentialCPModel(
             upper_graph,
             maximum_weight=upper_maximum_weight,
-            nonzero_input="plaintext",
-            fixed_input_differences=upper_fixed,
+            nonzero_input=nonzero_input,
+            fixed_input_differences=_zero_secret_differences(upper_graph, secret),
         )
         lower = WordXorDifferentialCPModel(
             lower_graph,
             maximum_weight=lower_maximum_weight,
-            fixed_input_differences=lower_fixed,
+            fixed_input_differences=_zero_secret_differences(lower_graph, secret),
         )
         self.primitive = primitive
-        self.switch_round = switch_round
+        self.switch = component
         self.upper_graph = upper_graph
         self.lower_graph = lower_graph
         self._composition = ModularAddBoomerangTrailCPModel(
@@ -1713,7 +1729,7 @@ class SpeckBoomerangCPModel:
             query.solve,
             query.includes,
             query.outputs,
-            query.provenance + (f"automatic Speck switch round {self.switch_round}",),
+            query.provenance + (f"automatic switch {self.switch.component_id}",),
             query.name_mapping,
             query.constraint_models + (ConstraintModelApplication(self.model_provenance),),
         )
@@ -1722,6 +1738,49 @@ class SpeckBoomerangCPModel:
         """Decode the automatically partitioned upper, switch, and lower trail."""
 
         return self._composition.decode_trail(assignment)
+
+
+def _boomerang_switch(primitive, switch_round, switch_component):
+    """Return the selected two-operand modular addition of a boomerang split."""
+
+    if (switch_round is None) == (switch_component is None):
+        raise ValueError("choose switch_round or switch_component")
+    if switch_component is not None:
+        component = next(
+            (c for c in primitive.graph.components if c.component_id == switch_component), None
+        )
+        if not isinstance(component, ModularAdd) or len(component.inputs) != 2:
+            raise ValueError("switch_component must name a two-operand modular addition")
+        return component
+    if (
+        not isinstance(switch_round, int)
+        or isinstance(switch_round, bool)
+        or not 0 <= switch_round < len(primitive.graph.rounds)
+    ):
+        raise ValueError("switch_round must select a primitive round")
+    secret = frozenset(primitive.graph.secret_inputs)
+    public = {name for name in primitive.graph.input_arrays if name not in secret}
+    reads_public: set[str] = set()
+    for component in primitive.graph.components:
+        sources = {
+            name
+            for item in component.inputs
+            for name, _ in primitive.graph.selection_bit_sources(item)
+        }
+        if sources & (public | reads_public):
+            reads_public.add(component.component_id)
+    for component in primitive.graph.rounds[switch_round].components:
+        if (
+            isinstance(component, ModularAdd)
+            and len(component.inputs) == 2
+            and component.component_id in reads_public
+        ):
+            return component
+    raise ValueError("switch_round has no two-operand modular addition on the data path")
+
+
+def _zero_secret_differences(primitive, secret):
+    return {name: 0 for name in primitive.graph.input_arrays if name in secret}
 
 
 @dataclass(frozen=True, slots=True)
