@@ -29,10 +29,10 @@ from claasp.representations.constraints.cp.components import (
 )
 from claasp.representations.constraints.cp.lowering import BooleanMiniZincLowerer
 from claasp.representations.constraints.cp.trails import (
+    ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     PresentHybridImpossibleCPModel,
     SBoxBoomerangTrailCPModel,
-    SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     WordProbabilisticTruncatedCPModel,
@@ -233,7 +233,7 @@ def test_audited_modular_add_boomerang_models_name_the_arx_primary_source():
     for model in (
         ModularAddBoomerangCPModel,
         ModularAddBoomerangTrailCPModel,
-        SpeckBoomerangCPModel,
+        ModularAddBoomerangSplitCPModel,
     ):
         provenance = model.model_provenance
         assert provenance.reference_status is ConstraintReferenceStatus.VERIFIED
