@@ -38,7 +38,7 @@ from claasp.semantics.cryptanalysis.continuous import (
     continuous_variable_shift,
     continuous_xor,
 )
-from claasp.semantics.cryptanalysis.monomial import ComponentMonomialSemantics
+from claasp.semantics.cryptanalysis.monomial import BitMonomialRule, ComponentMonomialSemantics
 from claasp.semantics.cryptanalysis.problem import (
     ComponentSemanticsBinding,
     ComponentSemanticsRegistry,
@@ -100,6 +100,7 @@ __all__ = [
     "BoomerangSwitchBoundary",
     "BoomerangSwitchTable",
     "BoomerangTrail",
+    "BitMonomialRule",
     "ComponentMonomialSemantics",
     "ComponentSemanticsBinding",
     "ComponentSemanticsRegistry",

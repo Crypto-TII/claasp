@@ -34,7 +34,6 @@ from claasp.representations.constraints.milp.model import (
     ObjectiveSense,
     VariableKind,
 )
-from claasp.representations.constraints.polynomial.boolean import monomial_transition_table
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,8 +162,6 @@ class WordwiseBranchNumberActiveSBoxesMILPModel:
 
     def milp_model(self) -> MILPModel:
         """Return the portable wordwise activity optimization model."""
-
-        from claasp.components import BitVectorSBox
 
         if any(isinstance(c, BitVectorSBox) for c in self.primitive.graph.components):
             from claasp.representations.constraints.milp._word_activity import (
@@ -1282,34 +1279,19 @@ def _equal(terms, rhs):
     return LinearConstraint(LinearExpression.from_terms(terms), ConstraintSense.EQUAL, rhs)
 
 
-def _round_sboxes(primitive, round_number):
-    prefix = f"sbox_{round_number}_"
-    result = tuple(
-        component
-        for component in primitive.graph.components
-        if isinstance(component, BitVectorSBox) and component.component_id.startswith(prefix)
-    )
-    if len(result) != 16:
-        raise ValueError(f"PRESENT round {round_number} must contain 16 state S-boxes")
-    return result
+class MonomialTrailMILPModel:
+    """Compose exact local monomial transitions over any supported Boolean graph.
 
-
-def _component(primitive, component_id, expected_type):
-    component = next(
-        (item for item in primitive.graph.components if item.component_id == component_id), None
-    )
-    if not isinstance(component, expected_type):
-        raise ValueError(f"primitive is missing {component_id!r}")
-    return component
-
-
-class PresentMonomialTrailMILPModel:
-    """Compose exact local monomial transitions over reduced PRESENT rounds.
+    The model fixes the exponent of ``variable_input`` to ``input_mask`` and the
+    output exponent to ``output_mask``; every other input carries exponent 0.
+    Components follow :class:`~claasp.semantics.cryptanalysis.BitMonomialRule`,
+    and a value read by several components carries the union of their
+    exponents. A feasible assignment is a monomial trail.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Present
-        >>> lowering = PresentMonomialTrailMILPModel(
+        >>> lowering = MonomialTrailMILPModel(
         ...     Present(number_of_rounds=2), input_mask=1, output_mask=1
         ... )
         >>> model = lowering.milp_model()
@@ -1319,7 +1301,7 @@ class PresentMonomialTrailMILPModel:
 
     model_provenance = _verified_model(
         ConstraintBackend.MILP,
-        "PresentMonomialTrailMILPModel",
+        "MonomialTrailMILPModel",
         "division_property",
         "exhaustive monomial-transition row selection",
         "https://eprint.iacr.org/2020/1048",
@@ -1327,131 +1309,84 @@ class PresentMonomialTrailMILPModel:
         "section 3, Definition 1; section 4.2",
     )
 
-    def __init__(self, primitive, input_mask: int, output_mask: int) -> None:
-        from claasp.components import BitVectorSBox, Permutation
+    def __init__(
+        self, primitive, input_mask: int, output_mask: int, variable_input: str = "plaintext"
+    ) -> None:
+        from claasp.analysis.monomial import MonomialTrailSemantics
 
-        if primitive.family_name != "present":
-            raise ValueError("primitive must be a typed PRESENT graph")
-        for name, mask in (("input_mask", input_mask), ("output_mask", output_mask)):
-            if not isinstance(mask, int) or isinstance(mask, bool) or not 0 <= mask < 1 << 64:
-                raise ValueError(f"{name} must be a 64-bit exponent vector")
+        self.semantics = MonomialTrailSemantics(primitive, variable_input)
+        for name, mask, width in (
+            ("input_mask", input_mask, self.semantics.width),
+            ("output_mask", output_mask, len(self.semantics.output_reads)),
+        ):
+            if not isinstance(mask, int) or isinstance(mask, bool) or not 0 <= mask < 1 << width:
+                raise ValueError(f"{name} must be a {width}-bit exponent vector")
         self.primitive = primitive
+        self.variable_input = variable_input
         self.input_mask = input_mask
         self.output_mask = output_mask
-        self.round_count = len(primitive.graph.rounds)
-        first_sbox = next(
-            component
-            for component in primitive.graph.components
-            if isinstance(component, BitVectorSBox) and component.component_id == "sbox_1_0"
-        )
-        table = monomial_transition_table(first_sbox.table)
-        self.local_transitions = tuple(
-            (input_value, output_value)
-            for output_value, input_values in table.items()
-            for input_value in sorted(input_values)
-        )
-        self.permutations = tuple(
-            next(
-                component
-                for component in primitive.graph.components
-                if isinstance(component, Permutation)
-                and component.component_id == f"p_layer_{round_number}"
-            )
-            for round_number in range(1, self.round_count + 1)
-        )
+
+    @staticmethod
+    def _wire(name, bit):
+        return f"wire_{name}_{bit}"
+
+    @staticmethod
+    def _edge(index, operand, bit):
+        return f"edge_{index}_{operand}_{bit}"
 
     def milp_model(self) -> MILPModel:
         """Return the complete fixed-boundary portable MILP query."""
 
-        variables = []
-        constraints = []
-        for boundary in range(self.round_count + 1):
-            variables.extend(
-                LinearVariable(f"state_{boundary}_{bit}", VariableKind.BINARY) for bit in range(64)
-            )
-        for round_index in range(self.round_count):
-            variables.extend(
-                LinearVariable(f"sub_{round_index}_{bit}", VariableKind.BINARY) for bit in range(64)
-            )
-            for nibble in range(16):
-                selectors = tuple(
-                    f"select_{round_index}_{nibble}_{index}"
-                    for index in range(len(self.local_transitions))
-                )
-                variables.extend(LinearVariable(name, VariableKind.BINARY) for name in selectors)
-                constraints.append(
-                    LinearConstraint(
-                        LinearExpression.from_terms({name: 1 for name in selectors}),
-                        ConstraintSense.EQUAL,
-                        1,
-                        f"one_{round_index}_{nibble}",
-                    )
-                )
-                for local_bit in range(4):
-                    position = 4 * nibble + local_bit
-                    input_terms = {f"state_{round_index}_{position}": 1}
-                    output_terms = {f"sub_{round_index}_{position}": 1}
-                    for index, (input_value, output_value) in enumerate(self.local_transitions):
-                        shift = 3 - local_bit
-                        if (input_value >> shift) & 1:
-                            input_terms[selectors[index]] = -1
-                        if (output_value >> shift) & 1:
-                            output_terms[selectors[index]] = -1
-                    constraints.extend(
-                        (
-                            LinearConstraint(
-                                LinearExpression.from_terms(input_terms), ConstraintSense.EQUAL, 0
-                            ),
-                            LinearConstraint(
-                                LinearExpression.from_terms(output_terms), ConstraintSense.EQUAL, 0
-                            ),
-                        )
-                    )
-            for output_position, input_position in enumerate(
-                self.permutations[round_index].mapping
-            ):
-                constraints.append(
-                    LinearConstraint(
-                        LinearExpression.from_terms(
-                            {
-                                f"state_{round_index + 1}_{output_position}": 1,
-                                f"sub_{round_index}_{input_position}": -1,
-                            }
-                        ),
-                        ConstraintSense.EQUAL,
-                        0,
-                        f"permute_{round_index}_{output_position}",
-                    )
-                )
-        for bit in range(64):
-            shift = 63 - bit
+        variables: list[LinearVariable] = []
+        constraints: list[LinearConstraint] = []
+
+        def allocate(name):
+            variables.append(LinearVariable(name, VariableKind.BINARY))
+            return name
+
+        plan = GraphPropagation(self.primitive)
+        index = {c.component_id: i for i, c in enumerate(plan.components)}
+        sources, operands, output, consumers = plan.bit_wiring(
+            allocate,
+            source_names=lambda name, vt: tuple(
+                self._wire(name, bit) for bit in range(vt.encoded_bit_size)
+            ),
+            edge_names=lambda c, i, selection: tuple(
+                self._edge(index[c.component_id], i, bit)
+                for bit in range(selection.array_type.encoded_bit_size)
+            ),
+            output_names=lambda vt: tuple(f"output_{bit}" for bit in range(vt.encoded_bit_size)),
+        )
+        for component in plan.components:
+            identifier = cast(str, component.component_id)
+            edges = tuple(edge for group in operands[identifier] for edge in group)
             constraints.extend(
-                (
-                    LinearConstraint(
-                        LinearExpression.from_terms({f"state_0_{bit}": 1}),
-                        ConstraintSense.EQUAL,
-                        (self.input_mask >> shift) & 1,
-                        f"fix_input_{bit}",
-                    ),
-                    LinearConstraint(
-                        LinearExpression.from_terms({f"state_{self.round_count}_{bit}": 1}),
-                        ConstraintSense.EQUAL,
-                        (self.output_mask >> shift) & 1,
-                        f"fix_output_{bit}",
-                    ),
+                _monomial_rule_rows(
+                    self.semantics.rules[identifier],
+                    edges,
+                    sources[identifier],
+                    allocate,
+                    f"component_{index[identifier]}",
                 )
             )
+        constraints.extend(_copy_rows(sources, consumers))
+        boundary = {name: (0,) * len(sources[name]) for name in self.primitive.graph.input_arrays}
+        boundary[self.variable_input] = _mask_bits(
+            self.input_mask, len(sources[self.variable_input])
+        )
+        for name, bits in boundary.items():
+            constraints.extend(_equal({wire: 1}, bit) for wire, bit in zip(sources[name], bits))
+        constraints.extend(
+            _equal({edge: 1}, bit)
+            for edge, bit in zip(output, _mask_bits(self.output_mask, len(output)))
+        )
         return MILPModel(
             tuple(variables),
             tuple(constraints),
             constraint_models=(
                 ConstraintModelApplication(
                     self.model_provenance,
-                    tuple(
-                        cast(str, component.component_id)
-                        for round_number in range(1, self.round_count + 1)
-                        for component in _round_sboxes(self.primitive, round_number)
-                    ),
+                    tuple(cast(str, component.component_id) for component in plan.components),
                 ),
             ),
         )
@@ -1459,43 +1394,100 @@ class PresentMonomialTrailMILPModel:
     def decode_trail(self, assignment):
         """Decode a solver witness and validate it with independent semantics."""
 
-        from claasp.analysis.monomial import (
-            MonomialTrail,
-            MonomialTrailStep,
-            MultiRoundMonomialTrail,
-            PresentMonomialSemantics,
-        )
+        from claasp.analysis.monomial import MonomialTrail, MonomialTrailStep
 
-        def mask(prefix):
+        def mask(names):
             value = 0
-            for bit in range(64):
-                value = (value << 1) | int(round(assignment[f"{prefix}_{bit}"]))
+            for name in names:
+                value = (value << 1) | int(round(assignment[name]))
             return value
 
-        rounds = []
-        for round_index in range(self.round_count):
-            source = mask(f"state_{round_index}")
-            substituted = mask(f"sub_{round_index}")
-            target = mask(f"state_{round_index + 1}")
-            steps = tuple(
-                MonomialTrailStep(
-                    f"sbox_{round_index + 1}_{nibble}",
-                    (source >> (4 * (15 - nibble))) & 0xF,
-                    (substituted >> (4 * (15 - nibble))) & 0xF,
-                )
-                for nibble in range(16)
-            ) + (MonomialTrailStep(f"p_layer_{round_index + 1}", substituted, target),)
-            rounds.append(
-                MonomialTrail(
-                    source, target, 64, steps, "plaintext", f"typed PRESENT round {round_index + 1}"
-                )
+        plan = GraphPropagation(self.primitive)
+        steps = []
+        for position, component in enumerate(plan.components):
+            identifier = cast(str, component.component_id)
+            edges = tuple(
+                self._edge(position, operand, bit)
+                for operand, selection in enumerate(component.inputs)
+                for bit in range(selection.array_type.encoded_bit_size or 0)
             )
-        trail = MultiRoundMonomialTrail(
+            wires = tuple(
+                self._wire(identifier, bit) for bit in range(self.semantics.widths[identifier])
+            )
+            steps.append(MonomialTrailStep(identifier, mask(edges), mask(wires)))
+        trail = MonomialTrail(
             self.input_mask,
             self.output_mask,
-            tuple(rounds),
-            "portable MILP monomial witness through typed PRESENT graph",
+            self.semantics.width,
+            tuple(steps),
+            self.variable_input,
+            "portable MILP monomial witness through the typed graph",
         )
-        if not PresentMonomialSemantics(self.primitive).check(trail):
-            raise ValueError("solver returned an invalid PRESENT monomial trail")
+        if not self.semantics.check(trail):
+            raise ValueError("solver returned an invalid monomial trail")
         return trail
+
+
+def _mask_bits(mask, width):
+    return tuple(mask >> (width - 1 - bit) & 1 for bit in range(width))
+
+
+def _monomial_rule_rows(rule, inputs, outputs, allocate, prefix):
+    """Encode one component's bit monomial rule over its edge and output variables."""
+
+    if rule.kind == "lookup":
+        transitions = sorted(rule.transitions)
+        selectors = [allocate(f"{prefix}_transition_{i}") for i in range(len(transitions))]
+        rows = [_equal(dict.fromkeys(selectors, 1), 1)]
+        for column, names in enumerate((inputs, outputs)):
+            for bit, name in enumerate(names):
+                shift = len(names) - 1 - bit
+                terms = {name: 1}
+                terms.update(
+                    (selector, -1)
+                    for selector, transition in zip(selectors, transitions)
+                    if transition[column] >> shift & 1
+                )
+                rows.append(_equal(terms, 0))
+        return rows
+    if rule.kind == "and":
+        width = len(outputs)
+        return [
+            _equal({inputs[operand * width + bit]: 1, outputs[bit]: -1}, 0)
+            for operand in range(rule.operands)
+            for bit in range(width)
+        ]
+    if rule.kind == "constant":
+        return [_equal({name: 1}, 0) for name, bit in zip(outputs, rule.constant) if not bit]
+    used = {column for row in rule.rows for column in row}
+    rows = [_equal({inputs[column]: 1}, 0) for column in range(len(inputs)) if column not in used]
+    for row, target in zip(rule.rows, outputs):
+        terms = Counter({target: 1})
+        terms.subtract(inputs[column] for column in row)
+        rows.append(_equal(terms, 0))
+    return rows
+
+
+def _copy_rows(sources, consumers):
+    """A source bit carries the union of the exponents its consumers read."""
+
+    rows = []
+    for name, wires in sources.items():
+        for wire, readers in zip(wires, consumers[name]):
+            if not readers:
+                rows.append(_equal({wire: 1}, 0))
+                continue
+            rows.extend(
+                LinearConstraint(
+                    LinearExpression.from_terms({wire: 1, reader: -1}),
+                    ConstraintSense.GREATER_EQUAL,
+                    0,
+                )
+                for reader in readers
+            )
+            terms = Counter({wire: 1})
+            terms.subtract(readers)
+            rows.append(
+                LinearConstraint(LinearExpression.from_terms(terms), ConstraintSense.LESS_EQUAL, 0)
+            )
+    return rows

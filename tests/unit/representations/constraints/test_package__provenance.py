@@ -70,7 +70,7 @@ from claasp.representations.constraints.milp.queries import (
     MonomialDegreeMILPModel,
 )
 from claasp.representations.constraints.milp.trails import (
-    PresentMonomialTrailMILPModel,
+    MonomialTrailMILPModel,
     SpeckWindowedProbabilisticTruncatedMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseDeterministicTruncatedMILPModel,
@@ -298,7 +298,7 @@ def test_audited_monomial_models_name_the_monomial_prediction_construction():
     models = (
         MonomialTransitionMILPModel,
         BooleanMonomialGraphMILPModel,
-        PresentMonomialTrailMILPModel,
+        MonomialTrailMILPModel,
     )
 
     for model in models:
