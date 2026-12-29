@@ -16,10 +16,10 @@ from claasp.drivers.solvers import CPStatus, MiniZincSolver
 from claasp.primitives import Present, Speck
 from claasp.representations.constraints.cp import (
     ModularAddBoomerangCPModel,
+    ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
-    SpeckBoomerangCPModel,
     WordXorDifferentialCPModel,
 )
 from claasp.unit_types import Word
@@ -71,7 +71,7 @@ def _sbox_model():
 
 
 def _speck_model():
-    return SpeckBoomerangCPModel(
+    return ModularAddBoomerangSplitCPModel(
         Speck(number_of_rounds=3),
         switch_round=1,
         upper_maximum_weight=20,
