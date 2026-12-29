@@ -176,22 +176,29 @@ class BitMonomialRule:
         """Return the least input exponent using only ``live`` input bits, or None."""
 
         if self.kind == "lookup":
-            target = _to_mask(outputs)
-            allowed = _to_mask(live)
-            masks = [i for i, o in self.transitions if o == target and i & ~allowed == 0]
-            return _to_bits(min(masks), len(live)) if masks else None
+            return self._lookup_predecessor(outputs, live)
         if self.kind == "and":
             inputs = tuple(outputs) * self.operands
             return inputs if all(l or not b for b, l in zip(inputs, live)) else None
         if self.kind == "constant":
             return () if self.allows((), tuple(outputs)) else None
+        return self._linear_predecessor(outputs, live)
+
+    def _lookup_predecessor(self, outputs, live) -> tuple[int, ...] | None:
+        target = _to_mask(outputs)
+        allowed = _to_mask(live)
+        masks = [i for i, o in self.transitions if o == target and i & ~allowed == 0]
+        return _to_bits(min(masks), len(live)) if masks else None
+
+    def _linear_predecessor(self, outputs, live) -> tuple[int, ...] | None:
         chosen_bits = [0] * len(live)
         for row, out in zip(self.rows, outputs):
-            if out:
-                chosen = next((column for column in row if live[column]), None)
-                if chosen is None:
-                    return None
-                chosen_bits[chosen] = 1
+            if not out:
+                continue
+            chosen = next((column for column in row if live[column]), None)
+            if chosen is None:
+                return None
+            chosen_bits[chosen] = 1
         return tuple(chosen_bits)
 
     def live_outputs(self, live, width) -> tuple[bool, ...]:
@@ -223,27 +230,34 @@ def _positional_rows(component, total):
         isinstance(component, Add)
         and isinstance(component.output_type.unit_type, (Bit, BinaryExtensionField))
     ):
-        count = len(component.inputs)
-        width = total // count
-        return tuple(
-            tuple(operand * width + bit for operand in range(count)) for bit in range(width)
-        )
+        return _xor_rows(len(component.inputs), total)
     if isinstance(component, Permutation):
         unit = total // len(component.mapping)
         return tuple((source * unit + bit,) for source in component.mapping for bit in range(unit))
     if isinstance(component, (Rotate, Shift)):
-        width = _size(component.output_type.unit_type)
-        amount = component.amount if component.direction == "left" else -component.amount
-        rows: list[tuple[int, ...]] = []
-        for start in range(0, total, width):
-            for bit in range(width):
-                source = bit + amount
-                if isinstance(component, Rotate):
-                    rows.append((start + source % width,))
-                else:
-                    rows.append((start + source,) if 0 <= source < width else ())
-        return tuple(rows)
+        return _moved_rows(component, total)
     return None
+
+
+def _xor_rows(count, total):
+    width = total // count
+    return tuple(tuple(operand * width + bit for operand in range(count)) for bit in range(width))
+
+
+def _moved_rows(component, total):
+    width = _size(component.output_type.unit_type)
+    amount = component.amount if component.direction == "left" else -component.amount
+    rotate = isinstance(component, Rotate)
+    rows: list[tuple[int, ...]] = []
+    for start in range(0, total, width):
+        rows.extend(_moved_bit(start, bit + amount, width, rotate) for bit in range(width))
+    return tuple(rows)
+
+
+def _moved_bit(start, source, width, rotate):
+    if rotate:
+        return (start + source % width,)
+    return (start + source,) if 0 <= source < width else ()
 
 
 def _size(encoded) -> int:
