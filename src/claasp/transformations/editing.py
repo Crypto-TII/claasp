@@ -509,6 +509,59 @@ def remove_key_schedule(
     )
 
 
+def extract_key_schedule(primitive: Primitive) -> TransformationResult:
+    """Return the key schedule alone, from the secret inputs to its round keys.
+
+    The output joins every round-key injection in the order the round function
+    first reads it. These are the values ``remove_key_schedule`` turns into
+    ``round_key_*`` inputs, so any trail model run on the result describes the
+    key schedule and nothing else.
+
+    EXAMPLES::
+
+        >>> from claasp.primitives import Present
+        >>> schedule = extract_key_schedule(Present(number_of_rounds=2)).primitive
+        >>> tuple(schedule.graph.input_arrays)
+        ('key',)
+        >>> schedule.graph.output.array_type.encoded_bit_size
+        192
+    """
+
+    if not isinstance(primitive, Primitive):
+        raise TypeError("extract_key_schedule requires a Primitive")
+    secret_inputs = frozenset(primitive.graph.secret_inputs)
+    if not secret_inputs:
+        raise TransformationError(
+            TransformationFailureReason.AMBIGUOUS_BOUNDARY,
+            "primitive declares no secret key input",
+        )
+    source_primitive = primitive
+    index = DependencyIndex(primitive)
+    dependencies = _input_dependencies(primitive, index)
+    primitive, _ = _canonical_binary_wiring(primitive, dependencies)
+    if primitive is not source_primitive:
+        index = DependencyIndex(primitive)
+        dependencies = _input_dependencies(primitive, index)
+    boundaries = _round_key_boundaries(primitive, index, dependencies, secret_inputs)
+    if not boundaries:
+        raise TransformationError(
+            TransformationFailureReason.DISCONNECTED_DEPENDENCY,
+            "no key-derived round injection reaches a data-dependent component",
+        )
+    result = slice_primitive(
+        primitive,
+        tuple(
+            primitive.graph.unit_array(source_id)[positions] for source_id, positions in boundaries
+        ),
+        inputs={name: primitive.graph.input(name) for name in sorted(secret_inputs)},
+        family_name=f"{primitive.family_name}_key_schedule",
+    )
+    _record(result.primitive, source_primitive, "extract_key_schedule")
+    return TransformationResult(
+        result.primitive, result.sources, result.input_boundaries, source_primitive
+    )
+
+
 def _linear_permutation(component):
     if not isinstance(component, LinearMap):
         return None
