@@ -526,7 +526,6 @@ def _view(result: Any) -> _View:
     from claasp.analysis.division_property import _DivisionPropertyTrail
     from claasp.representations.constraints.cp.trails import (
         ModularAddBoomerangTrailResult,
-        PresentKeyScheduleXorDifferentialTrail,
         SBoxBoomerangTrailResult,
     )
     from claasp.representations.constraints.milp.trails import WordwiseActivityResult
@@ -582,19 +581,6 @@ def _view(result: Any) -> _View:
                     (step.transition.weight for step in result.steps),
                     (step.component_id for step in result.steps),
                     "Absolute correlation weights" if linear else "Probability weights",
-                ),
-            ),
-        )
-    if isinstance(result, PresentKeyScheduleXorDifferentialTrail):
-        return _View(
-            "PRESENT key-schedule characteristic",
-            (f"total weight: {result.total_weight}",),
-            (
-                _weights(
-                    result.sbox_weights,
-                    map(str, range(len(result.sbox_weights))),
-                    "Key-schedule S-box weights",
-                    xlabel="S-box transition",
                 ),
             ),
         )

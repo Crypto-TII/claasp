@@ -32,7 +32,6 @@ from claasp.analysis.wordwise_activity import ActiveSBoxResult
 from claasp.presentation._search_results import _view
 from claasp.representations.constraints.cp.trails import (
     ModularAddBoomerangTrailResult,
-    PresentKeyScheduleXorDifferentialTrail,
     SBoxBoomerangTrailResult,
 )
 from claasp.representations.constraints.milp.trails import WordwiseActivityResult
@@ -205,7 +204,6 @@ def _fixtures():
         "continuous": ContinuousCorrelationResult({}, (-0.5, 0.25, 0.75), 0b101, False, "analytic"),
         "activity": ActiveSBoxResult("feasible", 5, False),
         "activity_witness": WordwiseActivityResult(1, (("sbox_0", 1),)),
-        "key_schedule": PresentKeyScheduleXorDifferentialTrail(1, (1, 2), (2,), 2),
         "cp_add_boomerang": ModularAddBoomerangTrailResult(
             differential, SimpleNamespace(weight=1), differential
         ),

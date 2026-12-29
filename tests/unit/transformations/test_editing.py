@@ -1,7 +1,11 @@
+import pytest
+
 from claasp import (
     Primitive,
     PrimitiveKind,
+    TransformationError,
     UnitArrayType,
+    extract_key_schedule,
     inline_reorderings,
     prune_orphans,
     remove_key_schedule,
@@ -9,6 +13,7 @@ from claasp import (
 from claasp.components import Identity, LinearMap, Permutation, Rotate, Shift, Xor
 from claasp.graph import as_selection
 from claasp.primitives import Present, Speck
+from claasp.provenance import TransformationRecord
 from claasp.unit_types import Bit, Word
 
 PLAINTEXT = 0x6574694C
@@ -135,3 +140,35 @@ def test_public_round_reduction_method_uses_published_round_boundaries():
     assert reduced.evaluate(PLAINTEXT, KEY) == primitive.edit.slice(
         primitive.graph.round_outputs[1]
     ).primitive.evaluate(PLAINTEXT, KEY)
+
+
+def test_extracted_key_schedule_computes_the_published_round_keys():
+    primitive = Speck(number_of_rounds=2)
+    trace = primitive.evaluate_with_trace(PLAINTEXT, KEY)
+    round_keys = _published_values(primitive, primitive.graph.round_keys, trace)
+
+    schedule = extract_key_schedule(primitive).primitive
+
+    assert tuple(schedule.graph.input_arrays) == ("key",)
+    assert schedule.evaluate(key=KEY) == (round_keys[0][0] << 16) | round_keys[1][0]
+    record = schedule.transformation_provenance[-1]
+    assert isinstance(record, TransformationRecord)
+    assert record.operation == "extract_key_schedule"
+    assert (
+        Present(number_of_rounds=2)
+        .edit.extract_key_schedule()
+        .primitive.graph.output.array_type.encoded_bit_size
+        == 192
+    )
+
+
+def test_extracting_a_key_schedule_requires_a_secret_input():
+    primitive = Primitive("unkeyed", {"x": UnitArrayType(Word(4), (1,))})
+    primitive._builder.add_round()
+    primitive._builder.set_output(
+        primitive._builder.add_component(
+            Identity(primitive.graph.input("x")), primitive_round=primitive.graph.rounds[-1]
+        )
+    )
+    with pytest.raises(TransformationError, match="no secret key input"):
+        extract_key_schedule(primitive)
