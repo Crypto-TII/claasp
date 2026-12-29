@@ -66,10 +66,12 @@ def test_solver_outcomes_are_reported_explicitly():
         Speck(number_of_rounds=2), exact_rounds=1, input_difference=1
     )
     assert problem.solve(_ZeroSolver(problem, CPStatus.UNSATISFIABLE)) is None
+    unknown = _ZeroSolver(problem, CPStatus.UNKNOWN)
     with pytest.raises(RuntimeError, match="did not complete"):
-        problem.solve(_ZeroSolver(problem, CPStatus.UNKNOWN))
+        problem.solve(unknown)
+    satisfied = _ZeroSolver(problem)
     with pytest.raises(ValueError, match="invalid word differential"):
-        problem.solve(_ZeroSolver(problem))
+        problem.solve(satisfied)
 
 
 @pytest.mark.parametrize("rounds", [0, 3, True, 1.5])
