@@ -1284,7 +1284,7 @@ class MonomialTrailMILPModel:
 
     The model fixes the exponent of ``variable_input`` to ``input_mask`` and the
     output exponent to ``output_mask``; every other input carries exponent 0.
-    Components follow :class:`~claasp.semantics.cryptanalysis.BitMonomialRule`,
+    Components follow ``BitMonomialRule``,
     and a value read by several components carries the union of their
     exponents. A feasible assignment is a monomial trail.
 

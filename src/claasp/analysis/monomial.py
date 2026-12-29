@@ -53,7 +53,7 @@ class MonomialTrailSemantics:
 
     Monomials are tracked in ``variable_input``; every other input only
     contributes its constant term, so XOR with a key selects the state term.
-    Each component follows :class:`BitMonomialRule`, and a value read by several
+    Each component follows ``BitMonomialRule``, and a value read by several
     components carries the union of their exponents (Boolean COPY). This is
     monomial-trail reachability; parity-based cancellation is a separate
     analysis. A trail lists one step per component, in graph order, whose
