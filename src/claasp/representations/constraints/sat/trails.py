@@ -2983,7 +2983,7 @@ class WordProbabilisticTruncatedSATModel:
         bits = {
             (self.active_input, b): decoded[self.active_input, b] for b in range(self._input_width)
         }
-        transitions = []
+        transitions: list[Any] = []
         for component in graph.components:
             identifier = component.component_id
             if identifier not in self._active:
