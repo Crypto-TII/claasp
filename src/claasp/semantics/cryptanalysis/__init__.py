@@ -2,9 +2,7 @@
 
 from claasp._catalogue_metadata import _entry
 from claasp.semantics.cryptanalysis.activity import (
-    AESTwoRoundXorDifferentialEvidence,
     WordwiseActiveSBoxEvidence,
-    aes_two_round_differential_evidence,
     branch_number_activity_table,
     legacy_wordwise_active_sbox_evidence,
     possible_active_sbox_counts,
@@ -95,7 +93,6 @@ __all__ = [
     "CircleComponentRelation",
     "QuasidifferentialSemantics",
     "QuasidifferentialTransition",
-    "AESTwoRoundXorDifferentialEvidence",
     "BitPattern",
     "BitwiseAndSemantics",
     "BitwiseOrSemantics",
@@ -139,7 +136,6 @@ __all__ = [
     "WordwiseXorDifference",
     "XorDifference",
     "XorMask",
-    "aes_two_round_differential_evidence",
     "branch_number_activity_table",
     "check_probabilistic_truncated_modular_add",
     "continuous_modular_add",

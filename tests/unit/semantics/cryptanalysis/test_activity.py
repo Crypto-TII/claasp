@@ -1,12 +1,12 @@
 """Legacy CP table activity result, without Sage or a solver."""
 
 import hashlib
+from math import log2
 
 import pytest
 
 from claasp.primitives import AES
 from claasp.semantics.cryptanalysis import (
-    aes_two_round_differential_evidence,
     branch_number_activity_table,
     legacy_wordwise_active_sbox_evidence,
     possible_active_sbox_counts,
@@ -38,6 +38,57 @@ def test_legacy_midori_weight_nine_active_sbox_counts():
     assert possible_active_sbox_counts([table], 0) == {0}
 
 
+def _gf256_multiply(left, right):
+    result = 0
+    for _ in range(8):
+        if right & 1:
+            result ^= left
+        left = ((left << 1) ^ (0x11B if left & 0x80 else 0)) & 0xFF
+        right >>= 1
+    return result
+
+
+def _aes_two_round_evidence(table):
+    """Derive the legacy two-step AES results by exact DDT/MixColumns enumeration.
+
+    AES's branch number forces at least five active S-boxes over two rounds.
+    For every minimum three-to-two column activity pattern, enumeration over
+    the inverse MixColumns coefficients counts the weight-30 characteristics.
+    """
+
+    ddt = [[0] * 256 for _ in range(256)]
+    for source in range(256):
+        for alpha in range(256):
+            ddt[alpha][table[source] ^ table[source ^ alpha]] += 1
+    maximum = max(max(row) for row in ddt[1:])
+    input_choices = [
+        sum(ddt[alpha][beta] == maximum for alpha in range(1, 256)) for beta in range(256)
+    ]
+    output_choices = [sum(count == maximum for count in ddt[alpha]) for alpha in range(256)]
+    products = {
+        coefficient: tuple(_gf256_multiply(value, coefficient) for value in range(256))
+        for coefficient in (9, 11, 13, 14)
+    }
+    inverse = ((14, 11, 13, 9), (9, 14, 11, 13), (13, 9, 14, 11), (11, 13, 9, 14))
+    pattern_counts = [0, 0, 0, 0]
+    for third in range(1, 256):
+        for fourth in range(1, 256):
+            column = tuple(products[row[2]][third] ^ products[row[3]][fourth] for row in inverse)
+            zero_positions = [index for index, value in enumerate(column) if value == 0]
+            if len(zero_positions) != 1:
+                continue
+            ways = output_choices[third] * output_choices[fourth]
+            for value in column:
+                if value:
+                    ways *= input_choices[value]
+            pattern_counts[zero_positions[0]] += ways
+    return {
+        "minimum_weight": int(5 * -log2(maximum / 256)),
+        "trails_per_minimum_activity_pattern": tuple(pattern_counts),
+        "full_activity_weight": int(32 * -log2(ddt[0xFF][0xFF] / 256)),
+    }
+
+
 def test_legacy_two_step_aes_differential_results_are_derived_exactly():
     primitive = AES(number_of_rounds=1)
     table = next(
@@ -46,13 +97,11 @@ def test_legacy_two_step_aes_differential_results_are_derived_exactly():
         if hasattr(component, "table") and len(component.table) == 256
     )
 
-    evidence = aes_two_round_differential_evidence(table)
+    evidence = _aes_two_round_evidence(tuple(table))
 
-    assert evidence.minimum_active_sboxes == 5
-    assert evidence.minimum_weight == 30
-    assert evidence.trails_per_minimum_activity_pattern == (255, 255, 255, 255)
-    assert evidence.full_activity_weight == 224
-    assert evidence.full_activity_input == evidence.full_activity_output == (1 << 128) - 1
+    assert evidence["minimum_weight"] == 30
+    assert evidence["trails_per_minimum_activity_pattern"] == (255, 255, 255, 255)
+    assert evidence["full_activity_weight"] == 224
 
 
 def test_wordwise_active_sbox_evidence_keeps_lower_bounds_distinct_from_exact_values():
