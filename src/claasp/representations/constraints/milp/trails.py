@@ -6,19 +6,10 @@ from typing import cast
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.analysis.linear_properties import exact_branch_number, matrix_rank
 from claasp.components import (
-    Add,
     BitVectorSBox,
-    Constant,
-    Identity,
-    LinearMap,
     Permutation,
-    Rotate,
-    SBox,
-    Xor,
 )
-from claasp.graph import GraphPropagation
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -81,14 +72,18 @@ class WordwiseActivityResult(_TerminalMixin, _PlotMixin):
 
 
 class WordwiseBranchNumberActiveSBoxesMILPModel:
-    """Minimize active S-box units using wordwise branch-number relations.
+    """Minimize active S-box units of any SPN with branch-number relations.
 
-    The model keeps one activity bit per scalar field unit or S-box-sized word.
-    Mixed bit/word graphs use aligned encoded words and exact supplied branch
-    results; ``WordwiseActivityAnalysis(primitive).model()`` resolves those properties.
-    Bijective S-boxes,
-    permutations, rotations, and identities propagate activity exactly. XOR
-    and invertible linear maps use their reviewed branch-number relaxation.
+    Each value's bits are split into parts that follow how the S-boxes read it,
+    with one activity bit per part, so bitsliced S-box layers get column parts.
+    S-boxes, constants and every GF(2)-linear component are supported on bit,
+    word and binary-field graphs. Components that only see zero-difference
+    inputs, such as a key schedule under a zero key difference, are left out.
+    Each linear component is split into independent blocks that link their
+    input and output parts and state the block's exact branch number.
+    Large dense binary linear maps need an exact branch-number certificate;
+    ``WordwiseActivityAnalysis(primitive).model()`` computes those. The optimum
+    is a lower bound on the active S-boxes of every concrete differential.
 
     EXAMPLES::
 
@@ -99,7 +94,7 @@ class WordwiseBranchNumberActiveSBoxesMILPModel:
         ... )
         >>> formulation = model.milp_model()
         >>> (formulation.objective_sense.value, len(formulation.objective.terms))
-        ('minimize', 40)
+        ('minimize', 32)
     """
 
     model_provenance = _direct_model(
@@ -164,196 +159,11 @@ class WordwiseBranchNumberActiveSBoxesMILPModel:
     def milp_model(self) -> MILPModel:
         """Return the portable wordwise activity optimization model."""
 
-        from claasp.components import BitVectorSBox
-
-        if any(isinstance(c, BitVectorSBox) for c in self.primitive.graph.components):
-            from claasp.representations.constraints.milp._word_activity import (
-                _BitWordActivityCompiler,
-            )
-
-            self._model = _BitWordActivityCompiler(self).build()
-            return self._model
-
-        variables = []
-        constraints = []
-        names = set()
-
-        def binary(name):
-            if name not in names:
-                names.add(name)
-                variables.append(LinearVariable(name, VariableKind.BINARY))
-            return name
-
-        propagation = GraphPropagation(self.primitive)
-        source_variables = {
-            owner: tuple(binary(self._name(owner, i)) for i in range(vt.unit_count))
-            for owner, vt in propagation.sources
-        }
-
-        def unsupported_conversion(*args):
-            raise NotImplementedError("wordwise activity does not support pack/unpack bindings")
-
-        operand_variables, _ = propagation.unit_wiring(
-            source_variables, pack=unsupported_conversion, unpack=unsupported_conversion
+        from claasp.representations.constraints.milp._word_activity import (
+            _WordActivityCompiler,
         )
 
-        def equality(left, right, label):
-            constraints.append(
-                LinearConstraint(
-                    LinearExpression.from_terms({left: 1, right: -1}),
-                    ConstraintSense.EQUAL,
-                    0,
-                    label,
-                )
-            )
-
-        sbox_variables = []
-
-        def rule(component, operands, output):
-            if isinstance(component, SBox):
-                if sorted(component.table) != list(range(len(component.table))):
-                    raise NotImplementedError("wordwise activity requires bijective S-boxes")
-                for position, (source, target) in enumerate(zip(operands[0], output)):
-                    equality(source, target, f"sbox_{component.component_id}_{position}")
-                    sbox_variables.append(target)
-            elif isinstance(component, Constant):
-                for position, target in enumerate(output):
-                    constraints.append(
-                        LinearConstraint(
-                            LinearExpression.from_terms({target: 1}),
-                            ConstraintSense.EQUAL,
-                            0,
-                            f"constant_zero_difference_{component.component_id}_{position}",
-                        )
-                    )
-            elif isinstance(component, (Identity, Rotate)):
-                for position, (source, target) in enumerate(zip(operands[0], output)):
-                    equality(source, target, f"wiring_{component.component_id}_{position}")
-            elif isinstance(component, Permutation):
-                for output_position, (target, position) in enumerate(
-                    zip(output, component.mapping)
-                ):
-                    equality(
-                        operands[0][position],
-                        target,
-                        f"permutation_{component.component_id}_{output_position}",
-                    )
-            elif isinstance(component, (Add, Xor)):
-                if any(len(items) != len(output) for items in operands):
-                    raise NotImplementedError("wordwise XOR operands must align by unit")
-                for position, target in enumerate(output):
-                    local = tuple(items[position] for items in operands) + (target,)
-                    indicator = binary(f"active_relation_{component.component_id}_{position}")
-                    coefficients = {}
-                    for occurrence, name in enumerate(local):
-                        coefficients[name] = coefficients.get(name, 0) + 1
-                        constraints.append(
-                            LinearConstraint(
-                                LinearExpression.from_terms({name: 1, indicator: -1}),
-                                ConstraintSense.LESS_EQUAL,
-                                0,
-                                f"xor_activation_{component.component_id}_{position}_{occurrence}",
-                            )
-                        )
-                    coefficients[indicator] = -2
-                    constraints.append(
-                        LinearConstraint(
-                            LinearExpression.from_terms(coefficients),
-                            ConstraintSense.GREATER_EQUAL,
-                            0,
-                            f"xor_branch_{component.component_id}_{position}",
-                        )
-                    )
-            elif isinstance(component, LinearMap):
-                source = operands[0]
-                unit_type = component.inputs[0].array_type.unit_type
-                if len(source) != len(output) or matrix_rank(component.matrix, unit_type) != len(
-                    source
-                ):
-                    raise NotImplementedError("wordwise linear maps must be square and invertible")
-                branch_number = exact_branch_number(component.matrix, unit_type)
-                if branch_number is None:
-                    raise NotImplementedError("exact word branch number exceeds the safe budget")
-                indicator = binary(f"active_relation_{component.component_id}")
-                local = source + output
-                constraints.extend(
-                    LinearConstraint(
-                        LinearExpression.from_terms({name: 1, indicator: -1}),
-                        ConstraintSense.LESS_EQUAL,
-                        0,
-                        f"linear_activation_{component.component_id}_{position}",
-                    )
-                    for position, name in enumerate(local)
-                )
-                constraints.extend(
-                    (
-                        LinearConstraint(
-                            LinearExpression.from_terms(
-                                {**{name: 1 for name in local}, indicator: -branch_number}
-                            ),
-                            ConstraintSense.GREATER_EQUAL,
-                            0,
-                            f"linear_branch_{component.component_id}",
-                        ),
-                        LinearConstraint(
-                            LinearExpression.from_terms(
-                                {**{name: 1 for name in source}, indicator: -1}
-                            ),
-                            ConstraintSense.GREATER_EQUAL,
-                            0,
-                            f"linear_input_{component.component_id}",
-                        ),
-                        LinearConstraint(
-                            LinearExpression.from_terms(
-                                {**{name: 1 for name in output}, indicator: -1}
-                            ),
-                            ConstraintSense.GREATER_EQUAL,
-                            0,
-                            f"linear_output_{component.component_id}",
-                        ),
-                    )
-                )
-            else:
-                raise NotImplementedError(
-                    f"no wordwise activity semantics for {type(component).__name__}"
-                )
-
-        propagation.relations(rule, source_variables, operand_variables)
-
-        for owner in self.zero_difference_inputs:
-            for position in range(self.primitive.graph.input_arrays[owner].array_type.unit_count):
-                constraints.append(
-                    LinearConstraint(
-                        LinearExpression.from_terms({self._name(owner, position): 1}),
-                        ConstraintSense.EQUAL,
-                        0,
-                        f"zero_{owner}_{position}",
-                    )
-                )
-        active_names = tuple(
-            self._name(self.active_input, position)
-            for position in range(
-                self.primitive.graph.input_arrays[self.active_input].array_type.unit_count
-            )
-        )
-        constraints.append(
-            LinearConstraint(
-                LinearExpression.from_terms({name: 1 for name in active_names}),
-                ConstraintSense.GREATER_EQUAL,
-                1,
-                "nonzero_active_input",
-            )
-        )
-        if not sbox_variables:
-            raise ValueError("primitive has no supported S-box units")
-        self._sbox_variables = tuple(sbox_variables)
-        self._model = MILPModel(
-            tuple(variables),
-            tuple(constraints),
-            LinearExpression.from_terms({name: 1 for name in sbox_variables}),
-            ObjectiveSense.MINIMIZE,
-            (ConstraintModelApplication(self.model_provenance),),
-        )
+        self._model = _WordActivityCompiler(self).build()
         return self._model
 
     def decode_activity(self, assignment) -> WordwiseActivityResult:
@@ -1328,7 +1138,7 @@ class PresentMonomialTrailMILPModel:
     )
 
     def __init__(self, primitive, input_mask: int, output_mask: int) -> None:
-        from claasp.components import BitVectorSBox, Permutation
+        from claasp.components import BitVectorSBox
 
         if primitive.family_name != "present":
             raise ValueError("primitive must be a typed PRESENT graph")

@@ -15,15 +15,15 @@
     "return-value": 1,
     "type-var": 2,
     "union-attr": 60,
-    "var-annotated": 106
+    "var-annotated": 105
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 595,
+    "src/claasp": 594,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 753,
+  "diagnostic_count": 752,
   "diagnostics": [
     {
       "code": "operator",
@@ -3008,23 +3008,16 @@
       "path": "src/claasp/representations/constraints/milp/lowering.py"
     },
     {
-      "code": "var-annotated",
-      "column": 21,
-      "line": 247,
-      "message": "Need type annotation for \"coefficients\" (hint: \"coefficients: dict[<type>, <type>] = ...\")",
-      "path": "src/claasp/representations/constraints/milp/trails.py"
-    },
-    {
       "code": "union-attr",
       "column": 53,
-      "line": 1290,
+      "line": 1100,
       "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
       "path": "src/claasp/representations/constraints/milp/trails.py"
     },
     {
       "code": "var-annotated",
       "column": 9,
-      "line": 1366,
+      "line": 1176,
       "message": "Need type annotation for \"variables\" (hint: \"variables: list[<type>] = ...\")",
       "path": "src/claasp/representations/constraints/milp/trails.py"
     },
