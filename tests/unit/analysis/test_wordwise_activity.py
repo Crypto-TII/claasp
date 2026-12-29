@@ -5,8 +5,8 @@ import pytest
 
 from claasp.analysis import ActiveSBoxResult
 from claasp.analysis.wordwise_activity import WordwiseActivityAnalysis
-from claasp.primitives import Ublock, UblockSingleLinearLayer
-from claasp.representations.constraints.milp._word_activity import _BitWordActivityCompiler
+from claasp.primitives import UblockSingleLinearLayer
+from claasp.representations.constraints.milp._word_activity import _WordActivityCompiler
 
 
 def test_incomplete_objectives_never_become_primitive_lower_bounds():
@@ -41,39 +41,59 @@ def test_malformed_word_sizes_fail_before_attempting_an_external_solver():
             analysis.model(word_size=size)
 
 
-def test_decomposed_activity_relaxation_admits_concrete_seeded_differentials():
-    primitive = Ublock(number_of_rounds=2)
-    owner = WordwiseActivityAnalysis(primitive).model()
-    compiler = _BitWordActivityCompiler(owner)
-    model = compiler.build()
-    for plaintext, difference, key in (
-        (0, 1, 0),
-        (0x123456, 0x100, 0xABCD),
-        ((1 << 128) - 1, 1 << 80, 0x9876),
-    ):
-        first = primitive.evaluate_with_trace(plaintext, key)
-        second = primitive.evaluate_with_trace(plaintext ^ difference, key)
-        assignment = {}
-        for source, names in compiler.names.items():
+def _seeded_activity(primitive, compiler, first, second):
+    """Return the concrete activity of every part and gathered S-box input."""
+
+    deltas = {}
+
+    def active(source, bit):
+        if source not in deltas:
             array = primitive.graph.unit_array(source).array_type
             a = primitive._encode_boundary(first.values[source], array)
             b = primitive._encode_boundary(second.values[source], array)
             assert isinstance(a, int) and isinstance(b, int)
-            delta = a ^ b
-            for position, name in enumerate(names):
-                assignment[name] = int(
-                    bool(
-                        (delta >> (compiler.width * (len(names) - 1 - position)))
-                        & ((1 << compiler.width) - 1)
-                    )
-                )
-        for constraint in model.constraints:
-            if not constraint.name.startswith("activate_"):
-                continue
+            deltas[source] = (a ^ b, array.encoded_bit_size)
+        delta, size = deltas[source]
+        return delta >> (size - 1 - bit) & 1
+
+    assignment = {
+        name: int(any(active(*bit) for bit in bits))
+        for name, bits in zip(compiler.part_names, compiler.part_bits)
+    }
+    for bit, readers in compiler._readers.items():
+        for name in readers:
+            assignment[name] = assignment.get(name, 0) | active(*bit)
+    for constraint in compiler.constraints:
+        if constraint.name.startswith("activate_"):
             terms = dict(constraint.expression.terms)
             indicator = next(name for name, value in terms.items() if value < 0)
             source = next(name for name, value in terms.items() if value > 0)
             assignment[indicator] = max(assignment.get(indicator, 0), assignment[source])
+    return assignment
+
+
+@pytest.mark.parametrize(
+    ("family", "rounds"), (("Ublock", 2), ("Rectangle", 2), ("Present", 2), ("AES", 1))
+)
+def test_activity_relaxation_admits_concrete_seeded_differentials(family, rounds):
+    from claasp import primitives
+
+    primitive = getattr(primitives, family)(number_of_rounds=rounds)
+    owner = WordwiseActivityAnalysis(primitive).model()
+    compiler = _WordActivityCompiler(owner)
+    model = compiler.build()
+    size = primitive.graph.input_arrays["plaintext"].array_type.encoded_bit_size
+    for plaintext, difference, key in (
+        (0, 1, 0),
+        (0x123456, 0x100, 0xABCD),
+        ((1 << size) - 1, 1 << (size - 3), 0x9876),
+    ):
+        inputs = {name: 0 for name in primitive.graph.input_arrays}
+        inputs.update(plaintext=plaintext, key=key)
+        first = primitive.evaluate_with_trace(**inputs)
+        inputs["plaintext"] ^= difference
+        second = primitive.evaluate_with_trace(**inputs)
+        assignment = _seeded_activity(primitive, compiler, first, second)
         assert model.is_feasible(assignment)
 
 

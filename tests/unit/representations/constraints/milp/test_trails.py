@@ -112,8 +112,9 @@ def test_wordwise_branch_activity_builds_typed_toyaes_relaxation():
         zero_difference_inputs=("key",),
     )
     formulation = model.milp_model()
-    assert (len(formulation.variables), len(formulation.constraints)) == (292, 469)
-    assert len(formulation.objective.terms) == 40
+    # The key schedule never carries a difference, so its S-boxes are left out.
+    assert (len(formulation.variables), len(formulation.constraints)) == (148, 191)
+    assert len(formulation.objective.terms) == 32
     assert formulation.constraint_models[0].model == model.model_provenance
 
 
