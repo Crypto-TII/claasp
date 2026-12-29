@@ -873,6 +873,7 @@ def test_exponential_predict_rejects_invalid_quantiles(prediction_quantile):
 def test_save_trail_lower_bounds_and_time_estimates(tmp_path):
     file_name = str(tmp_path / "lowest_weight_search.log")
     forecast = forecast_file_name(file_name)
+    best_file_name = best_trail_file_name(file_name)
     unsat_solution = {
         "cipher": "speck_p32_k64_o32_r5",
         "model_type": "xor_differential",
@@ -901,12 +902,15 @@ def test_save_trail_lower_bounds_and_time_estimates(tmp_path):
         save_trail_lower_bounds_and_time_estimates(file_name, unsat_solution, searched_weights[:3], search_times[:3])
         with open(forecast) as f:
             forecast_content = f.read()
+        best_trail_before_last_step = os.path.exists(best_file_name)
         save_trail_lower_bounds_and_time_estimates(file_name, sat_solution, searched_weights, search_times)
         forecast_after_last_step = os.path.exists(forecast)
         with open(file_name) as f:
             content = f.read()
+        with open(best_file_name) as f:
+            best_trail = json.load(f)
     finally:
-        for file_to_remove in (file_name, forecast):
+        for file_to_remove in (file_name, forecast, best_file_name):
             if os.path.exists(file_to_remove):
                 os.remove(file_to_remove)
 
@@ -924,6 +928,10 @@ def test_save_trail_lower_bounds_and_time_estimates(tmp_path):
     assert "obs_weights = [0, 1, 2]\n" in forecast_content
     assert "next_weights = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n" in forecast_content
     assert not forecast_after_last_step
+    # the trail found is written to the best trail file, as in the searches from above
+    assert not best_trail_before_last_step
+    assert best_trail["total_weight"] == 3.0
+    assert best_trail["components_values"] == sat_solution["components_values"]
 
 
 @pytest.mark.parametrize(
@@ -950,11 +958,14 @@ def test_save_trail_lower_bounds_and_time_estimates_first_step(
         save_trail_lower_bounds_and_time_estimates(file_name, sat_solution, searched_weights, [1.0], 1.0, lower_bound)
         with open(file_name) as f:
             content = f.read()
+        best_trail_written = os.path.exists(best_trail_file_name(file_name))
     finally:
-        if os.path.exists(file_name):
-            os.remove(file_name)
+        for file_to_remove in (file_name, best_trail_file_name(file_name)):
+            if os.path.exists(file_to_remove):
+                os.remove(file_to_remove)
 
     assert content.splitlines()[-1].endswith(f" | 0:00:01 | {expected_conclusion}")
+    assert best_trail_written
 
 
 def test_save_trail_search_header(tmp_path):
