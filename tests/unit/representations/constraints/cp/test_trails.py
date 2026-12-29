@@ -12,7 +12,6 @@ from claasp.representations.constraints.cp import (
     ModularAddBoomerangCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddBoomerangTrailResult,
-    PresentProbabilisticKeyScheduleCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxBoomerangTrailResult,
@@ -279,14 +278,16 @@ def test_hybrid_impossible_cp_rejects_bad_cuts_inputs_and_patterns():
         model.cp_model(input_pattern=(1,))
 
 
-def test_present_probabilistic_key_schedule_uses_exact_ddt_weights():
-    model = PresentProbabilisticKeyScheduleCPModel(
-        Present(number_of_rounds=2), input_difference=1 << 18
+def test_generic_differential_model_runs_on_an_extracted_key_schedule():
+    schedule = Present(number_of_rounds=2).edit.extract_key_schedule().primitive
+    model = WordXorDifferentialCPModel(
+        schedule, maximum_weight=1, fixed_input_differences={"key": 1 << 18}
     )
     query = model.cp_model()
-    assert (len(query.declarations), len(query.constraints)) == (6, 234)
-    assert query.solve == "solve minimize key_sbox_1_weight + key_sbox_2_weight;"
-    assert query.constraint_models[0].model == model.model_provenance
+    sboxes = [c for c in schedule.graph.components if type(c).__name__ == "BitVectorSBox"]
+    assert len(sboxes) == 2
+    assert query.solve == "solve satisfy;"
+    assert any("<= 1" in constraint for constraint in query.constraints)
 
 
 def test_generic_active_sboxes_cp_adds_one_indicator_per_sbox():

@@ -28,20 +28,26 @@ def _wiring(component, input_bits):
         width = input_bits // len(component.mapping)
         return [unit * width + bit for unit in component.mapping for bit in range(width)]
     if isinstance(component, (Rotate, Shift)):
-        width = component.output_type.unit_type.encoded_bit_size
-        if width is None:
-            return None
-        amount = component.amount if component.direction == "left" else -component.amount
-        wiring: list[int | None] = []
-        for start in range(0, input_bits, width):
-            for bit in range(width):
-                source = bit + amount
-                if isinstance(component, Rotate):
-                    wiring.append(start + source % width)
-                else:
-                    wiring.append(start + source if 0 <= source < width else None)
-        return wiring
+        return _moved_wiring(component, input_bits)
     return None
+
+
+def _moved_wiring(component, input_bits):
+    width = component.output_type.unit_type.encoded_bit_size
+    if width is None:
+        return None
+    amount = component.amount if component.direction == "left" else -component.amount
+    rotate = isinstance(component, Rotate)
+    wiring: list[int | None] = []
+    for start in range(0, input_bits, width):
+        wiring.extend(_moved_source(start, bit + amount, width, rotate) for bit in range(width))
+    return wiring
+
+
+def _moved_source(start, source, width, rotate):
+    if rotate:
+        return start + source % width
+    return start + source if 0 <= source < width else None
 
 
 def _is_xor(component):
