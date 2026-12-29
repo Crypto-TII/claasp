@@ -555,6 +555,21 @@ class PrimitiveEditor:
 
         return reduce_rounds(self._primitive, number_of_rounds)
 
+    def extract_key_schedule(self):
+        """Return the key schedule alone, from the secret inputs to its round keys.
+
+        EXAMPLES::
+
+            >>> from claasp.primitives import Present
+            >>> schedule = Present(number_of_rounds=1).edit.extract_key_schedule().primitive
+            >>> tuple(schedule.graph.input_arrays)
+            ('key',)
+        """
+
+        from claasp.transformations import extract_key_schedule
+
+        return extract_key_schedule(self._primitive)
+
     def remove_key_schedule(self, *, keep_round_key_injection: bool = True):
         """Return a graph without its computed key schedule.
 

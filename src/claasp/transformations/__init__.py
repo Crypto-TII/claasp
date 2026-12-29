@@ -6,6 +6,7 @@ from claasp.transformations.contracts import (
     TransformationResult,
 )
 from claasp.transformations.editing import (
+    extract_key_schedule,
     inline_reorderings,
     prune_orphans,
     remove_key_schedule,
@@ -52,6 +53,7 @@ __all__ = [
     "TransformationError",
     "TransformationFailureReason",
     "TransformationResult",
+    "extract_key_schedule",
     "inline_reorderings",
     "invert_component",
     "invert_primitive",
