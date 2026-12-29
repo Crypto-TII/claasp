@@ -435,12 +435,17 @@ class _WordActivityCompiler:
             if owner is not None:
                 output_parts.setdefault(owner, []).append(index)
         for indices in output_parts.values():
-            operands: dict[int, list[tuple[str, int]]] = {}
-            for index in indices:
-                for order, position in enumerate(sorted(rows[index])):
-                    operands.setdefault(order, []).append(bits[position])
-            for group in operands.values():
-                self._claim(group)
+            self._claim_operands(bits, rows, indices)
+
+    def _claim_operands(self, bits, rows, indices):
+        """Claim, for each operand, the bits one output part reads from it."""
+
+        operands: dict[int, list[tuple[str, int]]] = {}
+        for index in indices:
+            for order, position in enumerate(sorted(rows[index])):
+                operands.setdefault(order, []).append(bits[position])
+        for group in operands.values():
+            self._claim(group)
 
     def binary(self, name):
         self.variables.append(LinearVariable(name, VariableKind.BINARY))
