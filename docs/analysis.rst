@@ -342,8 +342,10 @@ the graph facade:
    False
 
 The public facade also exposes multi-round workflows. Sound
-deterministic propagation is dependency-free for the supported Speck and
-Simon graphs; probabilistic-truncated Speck optimization, impossible middle
+deterministic propagation is dependency-free for any graph built from wiring,
+XOR, AND, OR, NOT, modular addition or subtraction, and S-boxes, such as
+Speck, Simon, PRESENT and ChaCha; each boundary is the active state after one
+more round. Probabilistic-truncated Speck optimization, impossible middle
 boundaries, and exact S-box boomerang transitions use the CP driver and decode
 through independent semantic checkers::
 
