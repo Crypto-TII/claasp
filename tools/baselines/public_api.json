@@ -799,6 +799,12 @@
       "qualified_name": "claasp.analysis.HammingWeight"
     },
     {
+      "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem",
+      "defined_in": "claasp.analysis.hybrid",
+      "kind": "class",
+      "qualified_name": "claasp.analysis.HybridXorDifferentialProblem"
+    },
+    {
       "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialResult",
       "defined_in": "claasp.analysis.hybrid",
       "kind": "dataclass",
@@ -1115,12 +1121,6 @@
       "defined_in": "claasp.analysis.monomial",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.SolutionPoolMonomialParityResult"
-    },
-    {
-      "canonical_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem",
-      "defined_in": "claasp.analysis.hybrid",
-      "kind": "class",
-      "qualified_name": "claasp.analysis.SpeckHybridXorDifferentialProblem"
     },
     {
       "canonical_name": "claasp.analysis.spn_structure.SpnStructure",
@@ -5802,6 +5802,31 @@
       "qualified_name": "claasp.analysis.high_density_dataset"
     },
     {
+      "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.__init__",
+      "defined_in": "claasp.analysis.hybrid",
+      "documented_by": "claasp.analysis.hybrid.HybridXorDifferentialProblem",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.check",
+      "defined_in": "claasp.analysis.hybrid",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.check"
+    },
+    {
+      "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.propagate_suffix",
+      "defined_in": "claasp.analysis.hybrid",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.propagate_suffix"
+    },
+    {
+      "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.solve",
+      "defined_in": "claasp.analysis.hybrid",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.hybrid.HybridXorDifferentialProblem.solve"
+    },
+    {
       "canonical_name": "claasp.analysis.hybrid.HybridXorDifferentialResult.__init__",
       "defined_in": "claasp.analysis.hybrid",
       "documented_by": "claasp.analysis.hybrid.HybridXorDifferentialResult",
@@ -5828,25 +5853,6 @@
       "documented_by": "claasp.analysis.hybrid.HybridXorDifferentialResult",
       "kind": "dataclass_field",
       "qualified_name": "claasp.analysis.hybrid.HybridXorDifferentialResult.truncated_boundaries"
-    },
-    {
-      "canonical_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.__init__",
-      "defined_in": "claasp.analysis.hybrid",
-      "documented_by": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem",
-      "kind": "constructor",
-      "qualified_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.__init__"
-    },
-    {
-      "canonical_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.check",
-      "defined_in": "claasp.analysis.hybrid",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.check"
-    },
-    {
-      "canonical_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.solve",
-      "defined_in": "claasp.analysis.hybrid",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.hybrid.SpeckHybridXorDifferentialProblem.solve"
     },
     {
       "canonical_name": "claasp.analysis.impossible_zero.ClusterSearchResult.__init__",
@@ -38632,6 +38638,12 @@
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
       "qualified_name": "claasp.semantics.cryptanalysis.propagate_single_active_aes_byte"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated_graph.propagate_truncated_rounds",
+      "defined_in": "claasp.semantics.cryptanalysis.truncated_graph",
+      "kind": "function",
+      "qualified_name": "claasp.semantics.cryptanalysis.propagate_truncated_rounds"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_simon_inverse_round",

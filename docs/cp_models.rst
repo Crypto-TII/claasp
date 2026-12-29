@@ -62,23 +62,25 @@ equal fixed boundaries are required to differ.
 Typed exact/truncated composition
 ---------------------------------
 
-``SpeckHybridXorDifferentialProblem`` replaces mutable per-component method-name
-dictionaries with an explicit phase boundary. A separate CP solver searches
-the exact prefix; solver-independent paired-carry semantics derive a sound
-truncated suffix. The result keeps those meanings distinct: suffix unknowns
-are not exact witnesses and no combined probability or optimum is claimed.
+``HybridXorDifferentialProblem`` replaces mutable per-component method-name
+dictionaries with an explicit phase boundary. The first rounds are sliced at a
+round output and searched exactly with ``WordXorDifferentialCPModel``; the
+dependency-free three-valued graph semantics then derive a sound truncated
+suffix through the remaining rounds of any supported graph. The result keeps
+those meanings distinct: suffix unknowns are not exact witnesses and no
+combined probability or optimum is claimed.
 
 .. doctest::
 
-   >>> from claasp.analysis import SpeckHybridXorDifferentialProblem
-   >>> hybrid = SpeckHybridXorDifferentialProblem(Speck(number_of_rounds=3), exact_rounds=2, input_difference=0x00400000)
-   >>> hybrid.prefix_model.round_count
+   >>> from claasp.analysis import HybridXorDifferentialProblem
+   >>> hybrid = HybridXorDifferentialProblem(Speck(number_of_rounds=3), exact_rounds=2, input_difference=0x00400000)
+   >>> len(hybrid.prefix_model.primitive.graph.rounds)
    2
-   >>> "x_3" in hybrid.prefix_model.cp_model().source()
-   False
+   >>> len(hybrid.propagate_suffix(0x80008000))
+   2
 
-The legacy mixed Speck SAT-feasibility fixture is preserved by a real Chuffed
-prefix solve and independent transition, wiring, and abstraction checks.
+The legacy mixed Speck SAT-feasibility fixture is preserved by a real
+MiniZinc prefix solve and independent transition, wiring, and abstraction checks.
 
 .. doctest::
 

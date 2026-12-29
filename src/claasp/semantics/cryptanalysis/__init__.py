@@ -89,6 +89,8 @@ from claasp.semantics.cryptanalysis.truncated import (
     truncated_modular_subtract,
 )
 
+from .truncated_graph import propagate_truncated_rounds
+
 __all__ = [
     "CircleComponentRelation",
     "QuasidifferentialSemantics",
@@ -158,6 +160,7 @@ __all__ = [
     "possible_active_sbox_counts",
     "propagate_dense_wordwise_activity",
     "propagate_single_active_aes_byte",
+    "propagate_truncated_rounds",
     "propagate_two_word_simon_inverse_round",
     "propagate_two_word_simon_round",
     "propagate_two_word_speck_inverse_round",

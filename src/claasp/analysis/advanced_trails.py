@@ -13,8 +13,6 @@ from claasp.semantics.cryptanalysis import (
     ProbabilisticTruncatedTrail,
     PropagationProblem,
     TruncatedXorDifference,
-    propagate_two_word_simon_round,
-    propagate_two_word_speck_round,
 )
 
 
@@ -116,7 +114,11 @@ class CPCharacteristicResult(_TerminalMixin, _PlotMixin):
 
 
 def propagate_truncated_xor_difference(primitive, input_pattern):
-    """Propagate a three-valued XOR difference over supported round graphs.
+    """Propagate a three-valued XOR difference over every round of a graph.
+
+    The pattern is applied to the first public input; every other input and
+    every constant has zero difference. Each boundary is the active state
+    after one more round, and the last one is the primitive output.
 
     EXAMPLES::
 
@@ -126,21 +128,16 @@ def propagate_truncated_xor_difference(primitive, input_pattern):
         2
     """
 
-    pattern = _pattern(input_pattern)
-    boundaries = [pattern]
-    if primitive.family_name == "speck":
-        operation = lambda value: propagate_two_word_speck_round(primitive, value)
-    elif primitive.family_name == "simon":
-        operation = propagate_two_word_simon_round
-    else:
+    from claasp.semantics.cryptanalysis.truncated_graph import propagate_truncated_rounds
+
+    try:
+        boundaries = propagate_truncated_rounds(primitive, _pattern(input_pattern))
+    except NotImplementedError as error:
         raise NotImplementedError(
             f"primitive {primitive.family_name!r}, analysis 'deterministic_truncated_xor', "
-            "backend 'dependency_free': first unsupported component/unit_type has no "
-            "sound three-valued propagation rule"
-        )
-    for _ in primitive.graph.rounds:
-        boundaries.append(operation(boundaries[-1]))
-    return TruncatedPropagationResult(tuple(boundaries), primitive.family_name)
+            f"backend 'dependency_free': {error}"
+        ) from error
+    return TruncatedPropagationResult(boundaries, primitive.family_name)
 
 
 def find_lowest_weight_probabilistic_truncated_xor_differential_trail(
