@@ -1,6 +1,6 @@
 import pytest
 
-from claasp.primitives import Present, Simon, Speck
+from claasp.primitives import AES, Present, Simon, Speck
 
 
 def test_public_deterministic_truncated_speck_propagates_every_round():
@@ -25,14 +25,21 @@ def test_public_deterministic_truncated_simon_propagates_every_round():
     assert all(len(boundary.bits) == 32 for boundary in result.boundaries)
 
 
+def test_public_deterministic_truncated_propagation_covers_spn_graphs():
+    result = Present(number_of_rounds=2).analysis.propagate_truncated_xor_difference("0" * 63 + "1")
+
+    assert result.primitive == "present"
+    assert [str(boundary).count("?") for boundary in result.boundaries] == [0, 3, 15]
+
+
 def test_public_advanced_search_error_names_actual_primitive_and_capability():
-    primitive = Present(number_of_rounds=2)
+    primitive = AES(number_of_rounds=1)
 
     with pytest.raises(
         NotImplementedError,
-        match="present.*deterministic_truncated_xor.*three-valued",
+        match="aes.*deterministic_truncated_xor.*three-valued.*LinearMap",
     ):
-        primitive.analysis.propagate_truncated_xor_difference("0" * 64)
+        primitive.analysis.propagate_truncated_xor_difference("0" * 128)
 
 
 class _FixedSolver:

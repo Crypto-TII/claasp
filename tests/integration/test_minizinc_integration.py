@@ -19,7 +19,6 @@ from claasp.representations.constraints.cp import (
     ModularAddBoomerangTrailCPModel,
     ModularAddDeterministicTruncatedCPModel,
     PresentHybridImpossibleCPModel,
-    PresentProbabilisticKeyScheduleCPModel,
     ProbabilisticTruncatedModularAddCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
@@ -197,16 +196,28 @@ def test_minizinc_solves_complete_present_hybrid_impossible_graph():
     assert boundary.bitwise_positions or boundary.tagged_groups
 
 
-def test_minizinc_solves_exact_present_probabilistic_key_schedule():
-    model = PresentProbabilisticKeyScheduleCPModel(
-        Present(number_of_rounds=2), input_difference=1 << 18
+@pytest.mark.parametrize(
+    ("rounds", "difference", "weight"),
+    # Optima recorded from the former PRESENT-80 key-schedule CP model.
+    ((2, 1 << 18, 2), (3, (1 << 18) | (1 << 40), 2), (4, 1 << 79, 0)),
+)
+def test_minizinc_solves_the_extracted_present_key_schedule(rounds, difference, weight):
+    schedule = Present(number_of_rounds=rounds).edit.extract_key_schedule().primitive
+    solver = MiniZincSolver(solver=_test_solver(), timeout_seconds=30)
+    fixed = {"key": difference}
+    model = WordXorDifferentialCPModel(
+        schedule, maximum_weight=weight, fixed_input_differences=fixed
     )
-    solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
+    solved = solver.solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
-    trail = model.decode_trail(solved.assignment)
-    assert trail.input_difference == 1 << 18
-    assert trail.total_weight == 2
-    assert trail.total_weight == sum(trail.sbox_weights)
+    characteristic = model.decode_characteristic(solved.assignment)
+    assert dict(characteristic.input_differences)["key"] == difference
+    assert characteristic.total_weight <= weight
+    if weight:
+        lighter = WordXorDifferentialCPModel(
+            schedule, maximum_weight=weight - 1, fixed_input_differences=fixed
+        )
+        assert solver.solve(lighter.cp_model()).status is CPStatus.UNSATISFIABLE
 
 
 def _active_present_sboxes(characteristic):

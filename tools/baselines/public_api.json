@@ -15115,6 +15115,12 @@
       "qualified_name": "claasp.drivers.write_source"
     },
     {
+      "canonical_name": "claasp.transformations.editing.extract_key_schedule",
+      "defined_in": "claasp.transformations.editing",
+      "kind": "function",
+      "qualified_name": "claasp.extract_key_schedule"
+    },
+    {
       "canonical_name": "claasp.graph",
       "defined_in": "claasp.graph",
       "kind": "module",
@@ -19177,6 +19183,12 @@
       "documented_by": "claasp.graph.primitive.PrimitiveEditor",
       "kind": "constructor",
       "qualified_name": "claasp.graph.primitive.PrimitiveEditor.__init__"
+    },
+    {
+      "canonical_name": "claasp.graph.primitive.PrimitiveEditor.extract_key_schedule",
+      "defined_in": "claasp.graph.primitive",
+      "kind": "method",
+      "qualified_name": "claasp.graph.primitive.PrimitiveEditor.extract_key_schedule"
     },
     {
       "canonical_name": "claasp.graph.primitive.PrimitiveEditor.inline_reorderings",
@@ -28136,18 +28148,6 @@
       "qualified_name": "claasp.representations.constraints.cp.PresentHybridImpossibleCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.cp.PresentKeyScheduleXorDifferentialTrail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.PresentProbabilisticKeyScheduleCPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.components.modular_add.ProbabilisticTruncatedModularAddCPModel",
       "defined_in": "claasp.representations.constraints.cp.components.modular_add",
       "kind": "class",
@@ -28821,74 +28821,6 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.decode_boundary"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.input_difference",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.input_difference"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.plot",
-      "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.plot"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.round_key_differences",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.round_key_differences"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.sbox_weights",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.sbox_weights"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.to_terminal",
-      "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.to_terminal"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.total_weight",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentKeyScheduleXorDifferentialTrail.total_weight"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentProbabilisticKeyScheduleCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SBoxBoomerangTrailCPModel.__init__",
@@ -38562,6 +38494,12 @@
       "qualified_name": "claasp.semantics.cryptanalysis.propagate_single_active_aes_byte"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated_graph.propagate_truncated_rounds",
+      "defined_in": "claasp.semantics.cryptanalysis.truncated_graph",
+      "kind": "function",
+      "qualified_name": "claasp.semantics.cryptanalysis.propagate_truncated_rounds"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_simon_inverse_round",
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
@@ -40458,6 +40396,12 @@
       "defined_in": "claasp.transformations.editing",
       "kind": "function",
       "qualified_name": "claasp.transformations.editing.remove_key_schedule"
+    },
+    {
+      "canonical_name": "claasp.transformations.editing.extract_key_schedule",
+      "defined_in": "claasp.transformations.editing",
+      "kind": "function",
+      "qualified_name": "claasp.transformations.extract_key_schedule"
     },
     {
       "canonical_name": "claasp.transformations.editing.inline_reorderings",
