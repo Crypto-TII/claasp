@@ -283,6 +283,10 @@ class SatTrailSearchModel(SatModel):
 
         If no trail of weight at most ``start_weight`` exists, the UNSATISFIABLE solution is returned.
 
+        The weight bound must be an upper bound, as given by the sequential counter: the parallel counter fixes the
+        weight exactly, so a step finding no trail of weight exactly ``w`` would not prove that no lighter trail
+        exists. A model with the parallel counter raises ``ValueError``.
+
         If ``timeout_per_run_in_seconds`` is not `None`, each run of the solver is cut off after
         ``timeout_per_run_in_seconds`` seconds (the time starts again at each run, i.e. after each trail found), and
         the search stops at the first run cut off: this is the time-based cutoff heuristic of [BBDG+2026]_,
@@ -315,6 +319,8 @@ class SatTrailSearchModel(SatModel):
             raise ValueError("end_weight must be non-negative")
         if start_weight is not None and start_weight < end_weight:
             raise ValueError("start_weight must be greater than or equal to end_weight")
+        if self._counter == self._parallel_counter:
+            raise ValueError("No search from above allowed using parallel counter: it fixes the weight exactly.")
         cut_off = timeout_per_run_in_seconds is not None
         solve_arguments = {"allow_unknown": True, "timeout_in_seconds": timeout_per_run_in_seconds} if cut_off else {}
 
