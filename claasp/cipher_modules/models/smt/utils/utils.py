@@ -237,7 +237,7 @@ def smt_lipmaa(hw, alpha, beta, gamma, beta_1):
 
 
 def run_smt_solver(solver_specs, smt_input, timeout=None):
-    """
+    r"""
     Call the SMT solver specified in ``solver_specs``, giving it ``smt_input`` on its standard input, and return its
     answer (``'sat'``, ``'unsat'`` or ``'unknown'``), its time, its memory and its whole output.
 
