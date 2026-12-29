@@ -16,6 +16,7 @@ from claasp.representations.constraints.cp import (
     ImpossibleBoundaryCPModel,
     MiniZincModel,
     ModularAddBoomerangCPModel,
+    ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddDeterministicTruncatedCPModel,
     PresentHybridImpossibleCPModel,
@@ -23,7 +24,6 @@ from claasp.representations.constraints.cp import (
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxDifferenceCPModel,
-    SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     SpeckProbabilisticTruncatedCPModel,
@@ -113,12 +113,19 @@ def test_minizinc_solves_and_decodes_complete_modadd_boomerang_composition():
     assert trail.total_weight >= trail.search_weight
 
 
-def test_minizinc_solves_automatically_partitioned_speck_boomerang_composition():
-    model = SpeckBoomerangCPModel(
-        Speck(number_of_rounds=3),
-        switch_round=1,
+@pytest.mark.parametrize(
+    ("primitive", "switch"),
+    (
+        (Speck(number_of_rounds=3), {"switch_round": 1}),
+        (ToySpeck(3), {"switch_component": "modular_add_1_1"}),
+    ),
+)
+def test_minizinc_solves_automatically_partitioned_boomerang_compositions(primitive, switch):
+    model = ModularAddBoomerangSplitCPModel(
+        primitive,
         upper_maximum_weight=20,
         lower_maximum_weight=20,
+        **switch,
     )
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED

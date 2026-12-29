@@ -9,13 +9,13 @@ from claasp.components import ModularAdd
 from claasp.primitives import Present, Speck, ToySpeck
 from claasp.representations.constraints.cp import (
     ModularAddBoomerangCPModel,
+    ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddBoomerangTrailResult,
     PresentHybridImpossibleCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxBoomerangTrailResult,
-    SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
@@ -173,7 +173,7 @@ def test_sbox_boomerang_cp_decoding_checks_both_switch_boundaries(monkeypatch):
 
 
 def test_speck_boomerang_cp_automatically_partitions_and_links_all_switch_words():
-    model = SpeckBoomerangCPModel(
+    model = ModularAddBoomerangSplitCPModel(
         Speck(number_of_rounds=3),
         switch_round=1,
         upper_maximum_weight=20,
@@ -181,11 +181,30 @@ def test_speck_boomerang_cp_automatically_partitions_and_links_all_switch_words(
     )
     query = model.cp_model()
     source = query.source()
+    assert model.switch.component_id == "modular_add_1_1"
     assert model.upper_graph.graph.output.array_type.unit_count == 2
     assert tuple(model.lower_graph.graph.input_arrays) == ("switch_output", "switch_right", "key")
     assert "constraint switch_delta_right[0]" in source
     assert "constraint switch_nabla_output[0]" in source
     assert query.constraint_models[-1].model == model.model_provenance
+
+
+def test_boomerang_split_selects_named_switches_and_rejects_bad_choices():
+    explicit = ModularAddBoomerangSplitCPModel(
+        ToySpeck(3),
+        switch_component="modular_add_1_1",
+        upper_maximum_weight=10,
+        lower_maximum_weight=10,
+    )
+    assert explicit.switch.component_id == "modular_add_1_1"
+    speck = Speck(number_of_rounds=2)
+    weights = {"upper_maximum_weight": 1, "lower_maximum_weight": 1}
+    with pytest.raises(ValueError, match="choose switch_round or switch_component"):
+        ModularAddBoomerangSplitCPModel(speck, **weights)
+    with pytest.raises(ValueError, match="must select a primitive round"):
+        ModularAddBoomerangSplitCPModel(speck, switch_round=9, **weights)
+    with pytest.raises(ValueError, match="two-operand modular addition"):
+        ModularAddBoomerangSplitCPModel(speck, switch_component="rotate_0_0", **weights)
 
 
 def test_generic_word_impossible_cp_preserves_complete_split_formula():
