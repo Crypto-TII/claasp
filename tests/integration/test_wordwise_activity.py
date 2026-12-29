@@ -42,7 +42,8 @@ def test_binary_word_branch_number_restores_the_legacy_ublock_eight_fixture():
 @pytest.mark.parametrize("rounds,expected", [(1, 1), (2, 6)])
 def test_decomposed_ublock_preserves_legacy_relaxation_bounds(rounds, expected):
     result = Ublock(number_of_rounds=rounds).analysis.find_lowest_number_of_active_sboxes()
-    assert result.complete and result.lower_bound == expected
+    assert result.complete
+    assert result.lower_bound == expected
 
 
 # The legacy model gives 9 at three rounds. The consolidated layer splits into two
@@ -53,7 +54,8 @@ def test_consolidated_ublock_preserves_legacy_relaxation_bounds_and_branch_cache
         UblockSingleLinearLayer(number_of_rounds=rounds, use_mix_column=False)
     )
     result = analysis.find_lowest_number_of_active_sboxes(branch_driver=_branch_driver())
-    assert result.complete and result.lower_bound == expected
+    assert result.complete
+    assert result.lower_bound == expected
     assert len(analysis._branches) == 1
     # The published three-round exact count is 13; ten remains a model lower bound.
     if rounds == 3:
@@ -62,7 +64,8 @@ def test_consolidated_ublock_preserves_legacy_relaxation_bounds_and_branch_cache
 
 def test_existing_field_wordwise_aes_still_has_the_same_public_workflow():
     result = ToyAES(number_of_rounds=2).analysis.find_lowest_number_of_active_sboxes()
-    assert result.complete and result.lower_bound == 5
+    assert result.complete
+    assert result.lower_bound == 5
 
 
 @pytest.mark.parametrize("family", ("Craft", "Midori"))
@@ -124,7 +127,8 @@ def test_generic_spn_model_proves_the_two_round_aes_bound():
 
     result = AES(number_of_rounds=2).analysis.find_lowest_number_of_active_sboxes()
     # Five active S-boxes: the MixColumns branch number, now derived from AES itself.
-    assert result.complete and result.lower_bound == 5
+    assert result.complete
+    assert result.lower_bound == 5
 
 
 @pytest.mark.parametrize(
@@ -142,7 +146,8 @@ def test_generic_spn_model_reaches_known_small_optima(family, rounds, expected):
 
     primitive = getattr(primitives, family)(number_of_rounds=rounds)
     result = primitive.analysis.find_lowest_number_of_active_sboxes()
-    assert result.complete and result.lower_bound == expected
+    assert result.complete
+    assert result.lower_bound == expected
 
 
 def test_generic_spn_bound_never_exceeds_the_exact_three_round_minimum():
@@ -152,7 +157,8 @@ def test_generic_spn_bound_never_exceeds_the_exact_three_round_minimum():
 
     for primitive, relaxed in ((ToySPN1(number_of_rounds=3), 3), (Present(number_of_rounds=3), 3)):
         result = primitive.analysis.find_lowest_number_of_active_sboxes()
-        assert result.complete and result.lower_bound == relaxed
+        assert result.complete
+        assert result.lower_bound == relaxed
         others = {name: 0 for name in primitive.graph.input_arrays if name != "plaintext"}
         exact = WordActiveSBoxesMILPModel(
             primitive, nonzero_input="plaintext", fixed_input_differences=others

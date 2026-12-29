@@ -386,55 +386,61 @@ class _WordActivityCompiler:
     def _infer_parts(self):
         """Split every live value into parts following how S-boxes read it."""
 
-        assigned: dict[tuple[str, int], int] = {}
-        parts: list[tuple[tuple[str, int], ...]] = []
-
-        def claim(bits):
-            by_source: dict[str, list[tuple[str, int]]] = {}
-            for bit in dict.fromkeys(bits):
-                if bit[0] not in self._fixed:
-                    by_source.setdefault(bit[0], []).append(bit)
-            for group in by_source.values():
-                if not any(bit in assigned for bit in group):
-                    for bit in group:
-                        assigned[bit] = len(parts)
-                    parts.append(tuple(sorted(group, key=lambda item: item[1])))
-
+        self._assigned: dict[tuple[str, int], int] = {}
+        self._parts: list[tuple[tuple[str, int], ...]] = []
         for component in reversed(self.graph.components):
-            identifier = component.component_id
-            if identifier in self._fixed:
-                continue
-            bits = self._inputs[identifier]
-            if _is_sbox(component):
-                for start in range(0, len(bits), self.width):
-                    claim(bits[start : start + self.width])
-                continue
-            rows = _linear_rows(component, tuple(range(len(bits))))
-            if rows is None or not _positional(component, rows):
-                continue
-            output_parts: dict[int, list[int]] = {}
-            for index in range(len(rows)):
-                if (identifier, index) in assigned:
-                    output_parts.setdefault(assigned[(identifier, index)], []).append(index)
-            for indices in output_parts.values():
-                operands: dict[int, list[tuple[str, int]]] = {}
-                for index in indices:
-                    for order, position in enumerate(sorted(rows[index])):
-                        operands.setdefault(order, []).append(bits[position])
-                for group in operands.values():
-                    claim(group)
+            if component.component_id not in self._fixed:
+                self._claim_reads(component)
         for name, size in self._sizes():
             if name in self._fixed:
                 continue
             if size is None:
                 raise NotImplementedError("wordwise activity requires fixed-size values")
             for start in range(0, size, self.width):
-                claim(
+                self._claim(
                     (name, bit)
                     for bit in range(start, min(start + self.width, size))
-                    if (name, bit) not in assigned
+                    if (name, bit) not in self._assigned
                 )
-        return tuple(parts)
+        return tuple(self._parts)
+
+    def _claim(self, bits):
+        """Make the unassigned live ``bits`` of each source value one part."""
+
+        by_source: dict[str, list[tuple[str, int]]] = {}
+        for bit in dict.fromkeys(bits):
+            if bit[0] not in self._fixed:
+                by_source.setdefault(bit[0], []).append(bit)
+        for group in by_source.values():
+            if any(bit in self._assigned for bit in group):
+                continue
+            for bit in group:
+                self._assigned[bit] = len(self._parts)
+            self._parts.append(tuple(sorted(group, key=lambda item: item[1])))
+
+    def _claim_reads(self, component):
+        """Claim the bits one component reads: S-box words, or operands of its parts."""
+
+        bits = self._inputs[component.component_id]
+        if _is_sbox(component):
+            for start in range(0, len(bits), self.width):
+                self._claim(bits[start : start + self.width])
+            return
+        rows = _linear_rows(component, tuple(range(len(bits))))
+        if rows is None or not _positional(component, rows):
+            return
+        output_parts: dict[int, list[int]] = {}
+        for index in range(len(rows)):
+            owner = self._assigned.get((component.component_id, index))
+            if owner is not None:
+                output_parts.setdefault(owner, []).append(index)
+        for indices in output_parts.values():
+            operands: dict[int, list[tuple[str, int]]] = {}
+            for index in indices:
+                for order, position in enumerate(sorted(rows[index])):
+                    operands.setdefault(order, []).append(bits[position])
+            for group in operands.values():
+                self._claim(group)
 
     def binary(self, name):
         self.variables.append(LinearVariable(name, VariableKind.BINARY))
@@ -593,8 +599,13 @@ class _WordActivityCompiler:
                 self.equal(name, sources[0])
             else:
                 self.at_most(name, sources, f"sbox_link_{len(self.constraints)}")
-        if not bijective:
-            return
+        if bijective:
+            self._link_sbox_inputs(units, outputs)
+
+    def _link_sbox_inputs(self, units, outputs):
+        """A bijective S-box with an active input word has an active output part."""
+
+        width = self.width
         for unit, source in enumerate(units):
             touched = tuple(part for part, owners in outputs.items() if unit in owners)
             if source is not None and not (
