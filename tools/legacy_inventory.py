@@ -744,7 +744,7 @@ MIGRATION_OVERRIDES = {
         "rationale": "CNF literal order and generated fixed-value strings are representation details. Complete semantic assignments exclude auxiliary-counter multiplicity and retain signed correlations.",
     },
     "claasp/cipher_modules/models/cp/mzn_models/mzn_xor_differential_number_of_active_sboxes_model.py": {
-        "v5_destination": "src/claasp/semantics/cryptanalysis/activity.py",
+        "v5_destination": "tests/unit/semantics/cryptanalysis/test_activity.py",
         "prerequisites": [],
         "disposition": "supersede",
         "status": "superseded-in-m10.8d",
@@ -760,7 +760,7 @@ MIGRATION_OVERRIDES = {
         "rationale": "The sole assertion, 188 synthesized XOR components, measures one repetition of an internal redundancy heuristic and carries no mathematical result.",
     },
     "claasp/cipher_modules/models/cp/mzn_models/mzn_xor_differential_trail_search_fixing_number_of_active_sboxes_model.py": {
-        "v5_destination": "src/claasp/semantics/cryptanalysis/activity.py; src/claasp/semantics/cryptanalysis/trails.py",
+        "v5_destination": "tests/unit/semantics/cryptanalysis/test_activity.py",
         "prerequisites": [],
         "disposition": "supersede",
         "status": "superseded-in-m10.8d",
