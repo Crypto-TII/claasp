@@ -12,7 +12,7 @@ from time import monotonic
 from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Speck
 from claasp.representations.constraints.milp import (
-    SpeckWindowedProbabilisticTruncatedMILPModel,
+    WordWindowedProbabilisticTruncatedMILPModel,
 )
 
 
@@ -27,7 +27,7 @@ def main():
     model = formulation = None
     for _ in range(args.repeats):
         started = monotonic()
-        model = SpeckWindowedProbabilisticTruncatedMILPModel(
+        model = WordWindowedProbabilisticTruncatedMILPModel(
             Speck(number_of_rounds=2),
             "00000000011111001110000000000000",
             "???????????????1???????????????1",

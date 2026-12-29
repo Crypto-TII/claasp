@@ -20,12 +20,12 @@ from claasp.representations.constraints.cp import (
     SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
-    SpeckWindowedProbabilisticTruncatedCPModel,
     WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
     WordFixedActiveSBoxesCPModel,
     WordImpossibleCPModel,
+    WordWindowedProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordXorDifferentialCPModel,
     WordXorLinearCPModel,
@@ -296,7 +296,7 @@ def test_generic_active_sboxes_cp_requires_integer_weight_tables(monkeypatch):
 
 
 def test_windowed_probabilistic_truncated_cp_assembles_complete_speck_graph():
-    model = SpeckWindowedProbabilisticTruncatedCPModel(
+    model = WordWindowedProbabilisticTruncatedCPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",

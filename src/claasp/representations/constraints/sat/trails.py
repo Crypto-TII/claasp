@@ -32,7 +32,6 @@ from claasp.components import (
 )
 from claasp.drivers.solvers import SatStatus
 from claasp.graph import GraphPropagation
-from claasp.primitives import Speck
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -2556,12 +2555,12 @@ class WindowedProbabilisticTruncatedModularAddTransition:
 
 
 @dataclass(frozen=True, slots=True)
-class SpeckWindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
-    """A decoded Speck trail using recovered look-ahead-window additions.
+class WindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
+    """A decoded trail using recovered look-ahead-window additions.
 
     EXAMPLES::
 
-        >>> empty = SpeckWindowedProbabilisticTruncatedTrail(
+        >>> empty = WindowedProbabilisticTruncatedTrail(
         ...     TruncatedXorDifference.parse("00"),
         ...     TruncatedXorDifference.parse("00"),
         ...     (),
@@ -2578,7 +2577,7 @@ class SpeckWindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
 
         >>> from claasp.semantics.cryptanalysis import TruncatedXorDifference
         >>> p = TruncatedXorDifference.parse('01?')
-        >>> result = SpeckWindowedProbabilisticTruncatedTrail(p, p, ())
+        >>> result = WindowedProbabilisticTruncatedTrail(p, p, ())
         >>> from io import StringIO
         >>> output = StringIO()
         >>> result.to_terminal(file=output)
@@ -2594,7 +2593,7 @@ class SpeckWindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
 
         >>> from claasp.semantics.cryptanalysis import TruncatedXorDifference
         >>> p = TruncatedXorDifference.parse('01?')
-        >>> result = SpeckWindowedProbabilisticTruncatedTrail(p, p, ())
+        >>> result = WindowedProbabilisticTruncatedTrail(p, p, ())
         >>> artifact = result.plot(show=False)
         >>> artifact.kind
         'search_evidence'
@@ -2619,18 +2618,24 @@ class SpeckWindowedProbabilisticTruncatedTrail(_TerminalMixin, _PlotMixin):
         return self.scaled_weight / 100
 
 
-class SpeckProbabilisticTruncatedSATModel:
-    """Compose counter-based probabilistic truncated SAT over Speck32/64.
+_CANONICAL_SYMBOLS = ((0, 0), (0, 1), (1, 0))
 
-    Each round reuses :class:`ProbabilisticTruncatedModularAddSATModel`; the
-    remaining rotations and XOR are wired directly in canonical ternary form.
-    Solver assignments decode to typed transitions whose costs and state
-    propagation are independently rechecked.
+
+class WordProbabilisticTruncatedSATModel:
+    """Compose counter-based probabilistic truncated additions over any Word graph.
+
+    Every active bit is a canonical ``(unknown, value)`` pair. Wiring aliases
+    pairs, XOR uses the canonical three-valued relation, and each modular
+    addition word reuses :class:`ProbabilisticTruncatedModularAddSATModel`.
+    ``input_pattern`` applies to ``active_input`` (the first public input by
+    default); every other input and every constant has zero difference.
+    Decoding rechecks every addition with its local model and recomputes every
+    other component with the deterministic truncated rules.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckProbabilisticTruncatedSATModel(
+        >>> model = WordProbabilisticTruncatedSATModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -2642,28 +2647,37 @@ class SpeckProbabilisticTruncatedSATModel:
 
     model_provenance = _unaudited_model(
         ConstraintBackend.SAT,
-        "SpeckProbabilisticTruncatedSATModel",
+        "WordProbabilisticTruncatedSATModel",
         "probabilistic_truncated_xor",
-        "counter-based Speck round composition in ordinary CNF",
-        "The composed addition uses the unresolved legacy counter recurrence and scaled costs.",
+        "counter-based partial additions composed over any Word graph in ordinary CNF",
+        "The composed additions use the unresolved legacy counter recurrence and scaled costs.",
     )
     _addition_model_type: type[Any] = ProbabilisticTruncatedModularAddSATModel
+    _trail_type: type[Any] = ProbabilisticTruncatedTrail
+    _witness_error = "invalid probabilistic truncated SAT witness"
 
     def __init__(
-        self, primitive, input_pattern, output_pattern, *, maximum_scaled_weight=None
+        self,
+        primitive,
+        input_pattern,
+        output_pattern,
+        *,
+        maximum_scaled_weight=None,
+        active_input=None,
     ) -> None:
-        plaintext = primitive.graph.input_arrays.get("plaintext")
-        if (
-            primitive.family_name != "speck"
-            or plaintext is None
-            or not isinstance(plaintext.array_type.unit_type, Word)
-            or plaintext.array_type.unit_type.width != 16
-        ):
-            raise NotImplementedError("the reviewed probabilistic slice supports Speck32/64")
+        graph = primitive.graph
+        if active_input is None:
+            active_input = next(
+                (name for name in graph.input_arrays if name not in graph.secret_inputs), None
+            )
+        if active_input not in graph.input_arrays:
+            raise ValueError("active_input must name a primitive input")
         self.primitive = primitive
-        self.width = 16
-        self.input_pattern = None if input_pattern is None else self._coerce(input_pattern)
-        self.output_pattern = None if output_pattern is None else self._coerce(output_pattern)
+        self.active_input = active_input
+        self._input_width = graph.input_arrays[active_input].array_type.encoded_bit_size
+        self._output_width = graph.output.array_type.encoded_bit_size
+        self.input_pattern = self._coerce(input_pattern, self._input_width)
+        self.output_pattern = self._coerce(output_pattern, self._output_width)
         if maximum_scaled_weight is not None and (
             not isinstance(maximum_scaled_weight, int)
             or isinstance(maximum_scaled_weight, bool)
@@ -2672,22 +2686,30 @@ class SpeckProbabilisticTruncatedSATModel:
             raise ValueError("maximum_scaled_weight must be a nonnegative integer")
         self.maximum_scaled_weight = maximum_scaled_weight
         self._formula: CNFFormula | None = None
-        self._round_models: list[Any] = []
-        self._round_maps: list[dict[str, str]] = []
-        self._states: tuple[tuple[tuple[tuple[str, str], ...], ...], ...] = ()
+        self._additions: list[tuple[Any, int, Any, dict[str, str]]] = []
+        self._pairs: dict[tuple[str, int], tuple[str, str]] = {}
+        self._active: set[str] = set()
+        self.input_pairs: tuple[tuple[str, str], ...] = ()
+        self.output_pairs: tuple[tuple[str, str], ...] = ()
 
-    def _coerce(self, pattern):
+    @staticmethod
+    def _coerce(pattern, width):
+        if pattern is None:
+            return None
         if isinstance(pattern, str):
             pattern = TruncatedXorDifference.parse(pattern)
         if not isinstance(pattern, TruncatedXorDifference):
             raise TypeError("boundaries must be strings or TruncatedXorDifference values")
-        if len(pattern.bits) != 2 * self.width:
-            raise ValueError("Speck32 boundaries must contain 32 bits")
+        if len(pattern.bits) != width:
+            raise ValueError(f"boundaries must contain {width} bits")
         return pattern
 
     def cnf_formula(self) -> CNFFormula:
-        """Return fixed boundaries and every probabilistic Speck round in CNF."""
+        """Return the boundaries and every probabilistic component relation in CNF."""
 
+        from claasp.semantics.cryptanalysis.truncated_graph import active_components
+
+        graph = self.primitive.graph
         variables: list[str] = []
         indices: dict[str, int] = {}
         clauses: list[tuple[int, ...]] = []
@@ -2703,109 +2725,70 @@ class SpeckProbabilisticTruncatedSATModel:
             clauses.append(tuple(literals))
             provenance.append(label)
 
-        states = tuple(
-            tuple(
-                tuple(
-                    (
-                        allocate(f"state_{boundary}_{word}_{bit}_unknown"),
-                        allocate(f"state_{boundary}_{word}_{bit}_value"),
-                    )
-                    for bit in range(self.width)
-                )
-                for word in range(2)
-            )
-            for boundary in range(len(self.primitive.graph.rounds) + 1)
-        )
-        for boundary in states:
-            for word in boundary:
-                for unknown, value in word:
-                    add((-indices[unknown], -indices[value]), "truncated_canonical_unknown")
+        def new_pair(prefix):
+            pair = (allocate(f"{prefix}_unknown"), allocate(f"{prefix}_value"))
+            add((-indices[pair[0]], -indices[pair[1]]), "truncated_canonical_unknown")
+            return pair
 
-        symbols = ((0, 0), (0, 1), (1, 0))
+        zero_pair: list[tuple[str, str]] = []
 
-        def xor_relation(left, right, output):
-            for left_value in symbols:
-                for right_value in symbols:
-                    expected = (
-                        (1, 0)
-                        if (1, 0) in (left_value, right_value)
-                        else (0, left_value[1] ^ right_value[1])
-                    )
-                    for candidate in symbols:
-                        if candidate == expected:
-                            continue
-                        add(
-                            tuple(
-                                -indices[name] if bit else indices[name]
-                                for pair, encoded in (
-                                    (left, left_value),
-                                    (right, right_value),
-                                    (output, candidate),
-                                )
-                                for name, bit in zip(pair, encoded)
-                            ),
-                            "probabilistic_truncated_xor",
-                        )
+        def materialize(pair):
+            """Return ``pair``, or the shared known-zero pair for a zero difference."""
+            if pair is not None:
+                return pair
+            if not zero_pair:
+                zero_pair.append((allocate("zero_unknown"), allocate("zero_value")))
+                add((-indices[zero_pair[0][0]],), "truncated_zero")
+                add((-indices[zero_pair[0][1]],), "truncated_zero")
+            return zero_pair[0]
 
-        round_models = []
-        round_maps = []
+        pairs = {
+            (self.active_input, bit): new_pair(f"{self.active_input}_{bit}")
+            for bit in range(self._input_width)
+        }
         applications: list[ConstraintModelApplication] = []
         weighted_costs: list[str] = []
-        for round_number in range(len(self.primitive.graph.rounds)):
-            operations = self.primitive.graph._intermediate_components[round_number]
-            alpha = operations["rotate_right"].amount
-            beta = operations["rotate_left"].amount
-            local_model = self._addition_model_type(self.width)
-            local = local_model.cnf_formula()
-            mapping = {}
-            for bit in range(self.width):
-                for field_number, field in enumerate(("unknown", "value")):
-                    mapping[f"left_{bit}_{field}"] = states[round_number][0][
-                        (bit - alpha) % self.width
-                    ][field_number]
-                    mapping[f"right_{bit}_{field}"] = states[round_number][1][bit][field_number]
-                    mapping[f"output_{bit}_{field}"] = states[round_number + 1][0][bit][
-                        field_number
-                    ]
-            for name in local.variables:
-                mapping.setdefault(name, allocate(f"round_{round_number}__{name}"))
-            local_indices = {
-                position: indices[mapping[name]] for position, name in enumerate(local.variables, 1)
-            }
-            for clause, label in zip(local.clauses, local.provenance):
-                add(
-                    tuple(
-                        local_indices[abs(literal)] * (1 if literal > 0 else -1)
-                        for literal in clause
-                    ),
-                    label,
-                )
-            for bit in range(self.width):
-                xor_relation(
-                    states[round_number][1][(bit + beta) % self.width],
-                    states[round_number + 1][0][bit],
-                    states[round_number + 1][1][bit],
-                )
-            round_models.append(local_model)
-            round_maps.append(mapping)
-            applications.extend(local.constraint_models)
-            weighted_costs.extend(
-                self._weighted_cost_names(mapping, round_number, allocate, indices, add)
+        self._additions = []
+        active = active_components(self.primitive, self.active_input)
+        self._active = active
+        for component in graph.components:
+            if component.component_id not in active:
+                continue
+            operands = [
+                [pairs.get(ref) for ref in graph.selection_bit_sources(selection)]
+                for selection in component.inputs
+            ]
+            outputs = self._component(
+                component,
+                operands,
+                materialize,
+                new_pair,
+                allocate,
+                indices,
+                add,
+                applications,
+                weighted_costs,
             )
-
-        def fix(boundary, pattern, label):
-            pairs = states[boundary][0] + states[boundary][1]
-            for pair, bit in zip(pairs, pattern.bits):
+            for position, pair in enumerate(outputs):
+                if pair is not None:
+                    pairs[component.component_id, position] = pair
+        self.input_pairs = tuple(pairs[self.active_input, bit] for bit in range(self._input_width))
+        self.output_pairs = tuple(
+            materialize(pairs.get(ref)) for ref in graph.selection_bit_sources(graph.output)
+        )
+        self._pairs = pairs
+        for boundary, pattern, label in (
+            (self.input_pairs, self.input_pattern, "fixed_probabilistic_input"),
+            (self.output_pairs, self.output_pattern, "fixed_probabilistic_output"),
+        ):
+            if pattern is None:
+                continue
+            for pair, bit in zip(boundary, pattern.bits):
                 encoded = (1, 0) if bit is TruncatedBit.UNKNOWN else (0, int(bit.value))
                 for name, value in zip(pair, encoded):
                     add(((indices[name] if value else -indices[name]),), label)
-
-        if self.input_pattern is not None:
-            fix(0, self.input_pattern, "fixed_probabilistic_input")
-        if self.output_pattern is not None:
-            fix(-1, self.output_pattern, "fixed_probabilistic_output")
         add(
-            (indices[name] for pair in states[0][0] + states[0][1] for name in pair),
+            (indices[name] for pair in self.input_pairs for name in pair),
             "probabilistic_nonzero_input",
         )
         if self.maximum_scaled_weight is not None:
@@ -2817,9 +2800,6 @@ class SpeckProbabilisticTruncatedSATModel:
                 add,
                 "__probabilistic_weight",
             )
-        self._round_models = round_models
-        self._round_maps = round_maps
-        self._states = states
         self._formula = CNFFormula(
             tuple(variables),
             tuple(clauses),
@@ -2828,51 +2808,191 @@ class SpeckProbabilisticTruncatedSATModel:
         )
         return self._formula
 
-    def _weighted_cost_names(self, mapping, _round_number, _allocate, _indices, _add):
+    def _component(
+        self,
+        component,
+        operands,
+        materialize,
+        new_pair,
+        allocate,
+        indices,
+        add,
+        applications,
+        costs,
+    ):
+        """Return output pairs for one component; ``None`` marks a known-zero difference."""
+        from claasp.semantics.cryptanalysis.truncated_graph import propagate_component
+
+        identifier = component.component_id
+        if isinstance(component, Constant):
+            size = component.output_type.encoded_bit_size
+            if size is None:
+                raise NotImplementedError(f"constant {identifier} has no finite bit encoding")
+            return [None] * size
+        if isinstance(component, (Identity, BitwiseNot, Permutation, Rotate, Shift)):
+            moved = propagate_component(component, operands)
+            return [None if pair is TruncatedBit.ZERO else pair for pair in moved]
+        if isinstance(component, Xor) or (
+            isinstance(component, Add)
+            and isinstance(component.output_type.unit_type, (Bit, BinaryExtensionField))
+        ):
+            result = operands[0]
+            for number, operand in enumerate(operands[1:], 1):
+                last = number == len(operands) - 1
+                prefix = identifier if last else f"{identifier}__xor_{number}"
+                folded = []
+                for bit, (left, right) in enumerate(zip(result, operand)):
+                    if left is None or right is None:
+                        folded.append(right if left is None else left)
+                        continue
+                    output = new_pair(f"{prefix}_{bit}")
+                    self._xor_relation(left, right, output, indices, add)
+                    folded.append(output)
+                result = folded
+            return result
+        if isinstance(component, ModularAdd) and component.modulus is None and len(operands) == 2:
+            operands = [[materialize(pair) for pair in operand] for operand in operands]
+            return self._addition(
+                component, operands, new_pair, allocate, indices, add, applications, costs
+            )
+        raise NotImplementedError(
+            "probabilistic truncated propagation has no rule for "
+            f"{type(component).__name__} component {identifier}"
+        )
+
+    @staticmethod
+    def _xor_relation(left, right, output, indices, add):
+        for left_value in _CANONICAL_SYMBOLS:
+            for right_value in _CANONICAL_SYMBOLS:
+                expected = (
+                    (1, 0)
+                    if (1, 0) in (left_value, right_value)
+                    else (0, left_value[1] ^ right_value[1])
+                )
+                for candidate in _CANONICAL_SYMBOLS:
+                    if candidate == expected:
+                        continue
+                    add(
+                        tuple(
+                            -indices[name] if bit else indices[name]
+                            for pair, encoded in (
+                                (left, left_value),
+                                (right, right_value),
+                                (output, candidate),
+                            )
+                            for name, bit in zip(pair, encoded)
+                        ),
+                        "probabilistic_truncated_xor",
+                    )
+
+    def _addition(self, component, operands, new_pair, allocate, indices, add, applications, costs):
+        width = component.output_type.unit_type.encoded_bit_size
+        outputs = []
+        for unit in range(component.output_type.unit_count):
+            local_model = self._addition_model_type(width)
+            local = local_model.cnf_formula()
+            tag = f"{component.component_id}_{unit}"
+            mapping = {}
+            for bit in range(width):
+                position = unit * width + bit
+                output = new_pair(f"{component.component_id}_{position}")
+                outputs.append(output)
+                for field_number, field in enumerate(("unknown", "value")):
+                    mapping[f"left_{bit}_{field}"] = operands[0][position][field_number]
+                    mapping[f"right_{bit}_{field}"] = operands[1][position][field_number]
+                    mapping[f"output_{bit}_{field}"] = output[field_number]
+            for name in local.variables:
+                mapping.setdefault(name, allocate(f"{tag}__{name}"))
+            local_indices = {
+                position: indices[mapping[name]] for position, name in enumerate(local.variables, 1)
+            }
+            for clause, label in zip(local.clauses, local.provenance):
+                add(
+                    tuple(
+                        local_indices[abs(literal)] * (1 if literal > 0 else -1)
+                        for literal in clause
+                    ),
+                    label,
+                )
+            applications.extend(local.constraint_models)
+            costs.extend(self._weighted_cost_names(mapping, width, tag, allocate, indices, add))
+            self._additions.append((component, unit, local_model, mapping))
+        return outputs
+
+    def _weighted_cost_names(self, mapping, width, _tag, _allocate, _indices, _add):
         return (
             mapping[f"cost_{bit}_{cost}"]
-            for bit in range(self.width)
+            for bit in range(width)
             for cost in (4, 9, 19, 41, 100)
             for _ in range(cost)
         )
 
-    def decode_trail(
-        self, assignment
-    ) -> ProbabilisticTruncatedTrail | SpeckWindowedProbabilisticTruncatedTrail:
-        """Decode and independently validate every round and state boundary."""
+    def _transition(self, local_model, local_assignment):
+        return local_model.decode_transition(local_assignment)
+
+    def decode_trail(self, assignment):
+        """Decode and independently recheck every component and boundary."""
+
+        from claasp.semantics.cryptanalysis.truncated_graph import propagate_component
 
         if self._formula is None:
             raise ValueError("build the formula before decoding")
         if not self._formula.is_satisfied(assignment):
-            raise ValueError("invalid probabilistic truncated SAT witness")
-        input_pattern = TruncatedXorDifference(
-            _truncated_pattern(self._states[0][0], assignment).bits
-            + _truncated_pattern(self._states[0][1], assignment).bits
-        )
+            raise ValueError(self._witness_error)
+        graph = self.primitive.graph
+        decoded = {
+            ref: _truncated_pattern((pair,), assignment).bits[0]
+            for ref, pair in self._pairs.items()
+        }
+        additions: dict[str, list[tuple[int, Any, dict[str, str]]]] = {}
+        for component, unit, local_model, mapping in self._additions:
+            additions.setdefault(component.component_id, []).append((unit, local_model, mapping))
+        bits = {
+            (self.active_input, b): decoded[self.active_input, b] for b in range(self._input_width)
+        }
         transitions = []
-        for local_model, mapping in zip(self._round_models, self._round_maps):
-            local_assignment = {name: assignment[mapped] for name, mapped in mapping.items()}
-            transitions.append(local_model.decode_transition(local_assignment))
-        for round_number, transition in enumerate(transitions):
-            operations = self.primitive.graph._intermediate_components[round_number]
-            expected_left = (
-                input_pattern.bits[: self.width]
-                if round_number == 0
-                else transitions[round_number - 1].output.bits
-            )
-            if transition.left != TruncatedXorDifference(expected_left).rotate_right(
-                operations["rotate_right"].amount
-            ):
-                raise ValueError("probabilistic trail violates the Speck left rotation")
-            right = _truncated_pattern(self._states[round_number][1], assignment)
-            next_right = right.rotate_left(operations["rotate_left"].amount).xor(transition.output)
-            if next_right != _truncated_pattern(self._states[round_number + 1][1], assignment):
-                raise ValueError("probabilistic trail violates the Speck XOR wiring")
-        output = TruncatedXorDifference(
-            _truncated_pattern(self._states[-1][0], assignment).bits
-            + _truncated_pattern(self._states[-1][1], assignment).bits
+        for component in graph.components:
+            identifier = component.component_id
+            if identifier not in self._active:
+                continue
+            operands = [
+                [bits.get(ref, TruncatedBit.ZERO) for ref in graph.selection_bit_sources(selection)]
+                for selection in component.inputs
+            ]
+            if identifier in additions:
+                width = component.output_type.unit_type.encoded_bit_size
+                output = []
+                for unit, local_model, mapping in additions[identifier]:
+                    local = {name: assignment[mapped] for name, mapped in mapping.items()}
+                    transition = self._transition(local_model, local)
+                    span = slice(unit * width, (unit + 1) * width)
+                    if (
+                        list(transition.left.bits) != operands[0][span]
+                        or list(transition.right.bits) != operands[1][span]
+                    ):
+                        raise ValueError(
+                            f"probabilistic trail violates the wiring into {identifier}"
+                        )
+                    transitions.append(transition)
+                    output.extend(transition.output.bits)
+            else:
+                output = propagate_component(component, operands)
+            for position, bit in enumerate(output):
+                if decoded.get((identifier, position), TruncatedBit.ZERO) is not bit:
+                    raise ValueError(f"probabilistic trail violates component {identifier}")
+                bits[identifier, position] = bit
+        trail = self._trail_type(
+            TruncatedXorDifference(
+                tuple(bits[self.active_input, b] for b in range(self._input_width))
+            ),
+            TruncatedXorDifference(
+                tuple(
+                    bits.get(ref, TruncatedBit.ZERO)
+                    for ref in graph.selection_bit_sources(graph.output)
+                )
+            ),
+            tuple(transitions),
         )
-        trail = ProbabilisticTruncatedTrail(input_pattern, output, tuple(transitions))
         if self.input_pattern is not None and trail.input_pattern != self.input_pattern:
             raise ValueError("decoded probabilistic trail changed its input boundary")
         if self.output_pattern is not None and trail.output_pattern != self.output_pattern:
@@ -2880,17 +3000,17 @@ class SpeckProbabilisticTruncatedSATModel:
         return trail
 
 
-class SpeckWindowedProbabilisticTruncatedSATModel(SpeckProbabilisticTruncatedSATModel):
-    """Compose recovered look-ahead-window additions over Speck32/64.
+class WordWindowedProbabilisticTruncatedSATModel(WordProbabilisticTruncatedSATModel):
+    """Compose recovered look-ahead-window additions over any Word graph.
 
     This formulation keeps the same graph wiring, boundaries, and scaled-weight
-    interface as :class:`SpeckProbabilisticTruncatedSATModel`, making the two
+    interface as :class:`WordProbabilisticTruncatedSATModel`, making the two
     encodings directly comparable without changing the selected SAT solver.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckWindowedProbabilisticTruncatedSATModel(
+        >>> model = WordWindowedProbabilisticTruncatedSATModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -2903,20 +3023,22 @@ class SpeckWindowedProbabilisticTruncatedSATModel(SpeckProbabilisticTruncatedSAT
 
     model_provenance = _direct_model(
         ConstraintBackend.SAT,
-        "SpeckWindowedProbabilisticTruncatedSATModel",
+        "WordWindowedProbabilisticTruncatedSATModel",
         "windowed_probabilistic_truncated_xor",
-        "recovered look-ahead-window Speck round composition in ordinary CNF",
-        "Direct Speck wiring; nested modular-add applications retain the unresolved source status.",
+        "recovered look-ahead-window additions composed over any Word graph in ordinary CNF",
+        "Direct graph wiring; nested modular-add applications retain the unresolved source status.",
     )
     _addition_model_type = ModularAddWindowedProbabilisticTruncatedSATModel
+    _trail_type = WindowedProbabilisticTruncatedTrail
+    _witness_error = "invalid windowed probabilistic truncated SAT witness"
 
-    def _weighted_cost_names(self, mapping, round_number, allocate, indices, add):
+    def _weighted_cost_names(self, mapping, width, tag, allocate, indices, add):
         weighted: list[str] = []
         weights = (0, 4, 9, 19, 41, 100)
-        for bit in range(self.width):
+        for bit in range(width):
             selectors = []
             for code, weight in enumerate(weights):
-                selector = allocate(f"round_{round_number}__weight_{bit}_{weight}")
+                selector = allocate(f"{tag}__weight_{bit}_{weight}")
                 selectors.append(selector)
                 desired = tuple(
                     indices[mapping[f"weight_{field}_{bit}"]] * (1 if code & mask else -1)
@@ -2938,59 +3060,11 @@ class SpeckWindowedProbabilisticTruncatedSATModel(SpeckProbabilisticTruncatedSAT
             )
         return weighted
 
-    def decode_trail(self, assignment) -> SpeckWindowedProbabilisticTruncatedTrail:
-        """Decode and independently validate recovered round transitions."""
-
-        if self._formula is None:
-            raise ValueError("build the formula before decoding")
-        if not self._formula.is_satisfied(assignment):
-            raise ValueError("invalid windowed probabilistic truncated SAT witness")
-        input_pattern = TruncatedXorDifference(
-            _truncated_pattern(self._states[0][0], assignment).bits
-            + _truncated_pattern(self._states[0][1], assignment).bits
+    def _transition(self, local_model, local_assignment):
+        left, right, output, scaled_weight = local_model.decode_transition(local_assignment)
+        return WindowedProbabilisticTruncatedModularAddTransition(
+            left, right, output, scaled_weight
         )
-        transitions = []
-        for local_model, mapping in zip(self._round_models, self._round_maps):
-            local_assignment = {name: assignment[mapped] for name, mapped in mapping.items()}
-            left, right, output, scaled_weight = local_model.decode_transition(local_assignment)
-            transitions.append(
-                WindowedProbabilisticTruncatedModularAddTransition(
-                    left, right, output, scaled_weight
-                )
-            )
-        for round_number, transition in enumerate(transitions):
-            operations = self.primitive.graph._intermediate_components[round_number]
-            expected_left = (
-                input_pattern.bits[: self.width]
-                if round_number == 0
-                else transitions[round_number - 1].output.bits
-            )
-            if transition.left != TruncatedXorDifference(expected_left).rotate_right(
-                operations["rotate_right"].amount
-            ):
-                raise ValueError(
-                    "windowed probabilistic truncated trail violates the Speck left rotation"
-                )
-            right = _truncated_pattern(self._states[round_number][1], assignment)
-            next_right = right.rotate_left(operations["rotate_left"].amount).xor(transition.output)
-            if next_right != _truncated_pattern(self._states[round_number + 1][1], assignment):
-                raise ValueError(
-                    "windowed probabilistic truncated trail violates the Speck XOR wiring"
-                )
-        output = TruncatedXorDifference(
-            _truncated_pattern(self._states[-1][0], assignment).bits
-            + _truncated_pattern(self._states[-1][1], assignment).bits
-        )
-        trail = SpeckWindowedProbabilisticTruncatedTrail(input_pattern, output, tuple(transitions))
-        if self.input_pattern is not None and trail.input_pattern != self.input_pattern:
-            raise ValueError(
-                "decoded windowed probabilistic truncated trail changed its input boundary"
-            )
-        if self.output_pattern is not None and trail.output_pattern != self.output_pattern:
-            raise ValueError(
-                "decoded windowed probabilistic truncated trail changed its output boundary"
-            )
-        return trail
 
 
 class WordXorDifferentialSATModel:
@@ -3839,7 +3913,7 @@ class WordWindowedProbabilisticXorDifferentialLinearSATTrail(_TerminalMixin, _Pl
     """
 
     differential: Any
-    middle: SpeckWindowedProbabilisticTruncatedTrail
+    middle: WindowedProbabilisticTruncatedTrail
     linear: Any
 
     @property
@@ -3856,7 +3930,7 @@ class WordWindowedProbabilisticXorDifferentialLinearSATTrail(_TerminalMixin, _Pl
 
 
 class WordWindowedProbabilisticXorDifferentialLinearSATModel:
-    """Compose exact, windowed probabilistic truncated, and linear Speck SAT searches.
+    """Compose exact, windowed probabilistic truncated, and linear Word-graph SAT searches.
 
     The middle uses the recovered look-ahead-window modular-add encoding. Its
     estimated weight is reported separately because the legacy objective did
@@ -3864,6 +3938,7 @@ class WordWindowedProbabilisticXorDifferentialLinearSATModel:
 
     EXAMPLES::
 
+        >>> from claasp.primitives import Speck
         >>> model = WordWindowedProbabilisticXorDifferentialLinearSATModel(
         ...     Speck(number_of_rounds=3), prefix_rounds=1, middle_rounds=1,
         ...     differential_maximum_weight=16,
@@ -3895,10 +3970,6 @@ class WordWindowedProbabilisticXorDifferentialLinearSATModel:
         input_difference: int | None = None,
         output_mask: int | None = None,
     ) -> None:
-        if primitive.family_name != "speck":
-            raise NotImplementedError(
-                "the reviewed windowed probabilistic truncated composition supports Speck"
-            )
         counts = (prefix_rounds, middle_rounds)
         if any(
             not isinstance(value, int) or isinstance(value, bool) or value <= 0 for value in counts
@@ -3955,8 +4026,9 @@ class WordWindowedProbabilisticXorDifferentialLinearSATModel:
             nonzero_input="plaintext" if self.input_difference is None else None,
             fixed_input_differences=fixed_differences,
         )
-        self._middle = SpeckWindowedProbabilisticTruncatedSATModel(
-            Speck(number_of_rounds=self.middle_rounds),
+        middle = slice_rounds(self.primitive, prefix_end + 1, middle_end).primitive
+        self._middle = WordWindowedProbabilisticTruncatedSATModel(
+            middle,
             None,
             None,
             maximum_scaled_weight=self.middle_maximum_scaled_weight,
@@ -4003,7 +4075,7 @@ class WordWindowedProbabilisticXorDifferentialLinearSATModel:
             applications.extend(formula.constraint_models)
             maps[namespace] = mapping
 
-        middle_input = self._middle._states[0][0] + self._middle._states[0][1]
+        middle_input = self._middle.input_pairs
         prefix_output = self._prefix._shared._output
         if len(prefix_output) != len(middle_input):
             raise ValueError("upper windowed probabilistic truncated boundary widths disagree")
@@ -4021,7 +4093,7 @@ class WordWindowedProbabilisticXorDifferentialLinearSATModel:
         }
         self._append_connector(upper, upper_mapping, indices, add, applications)
 
-        middle_output = self._middle._states[-1][0] + self._middle._states[-1][1]
+        middle_output = self._middle.output_pairs
         linear_input = self._linear._shared._unit_arrays["state"]
         if len(middle_output) != len(linear_input):
             raise ValueError("lower windowed probabilistic truncated boundary widths disagree")
@@ -4506,18 +4578,18 @@ class WordXorLinearNativeXorSATModel(WordXorLinearSATModel):
 __all__ = [
     "NWindowSATStrategy",
     "SpeckImpossibleSATTrail",
-    "SpeckProbabilisticTruncatedSATModel",
     "WindowedProbabilisticTruncatedModularAddTransition",
     "SharedDifferencePairedSATTrail",
     "SharedDifferencePairedXorDifferentialLinearSATTrail",
     "SharedDifferencePairedWordXorDifferentialLinearSATModel",
     "SharedDifferencePairedWordXorDifferentialSATModel",
-    "SpeckWindowedProbabilisticTruncatedSATModel",
-    "SpeckWindowedProbabilisticTruncatedTrail",
+    "WindowedProbabilisticTruncatedTrail",
     "WordDeterministicTruncatedCharacteristic",
     "WordDeterministicTruncatedEnumeration",
     "WordDeterministicTruncatedNativeXorSATModel",
     "WordDeterministicTruncatedSATModel",
+    "WordProbabilisticTruncatedSATModel",
+    "WordWindowedProbabilisticTruncatedSATModel",
     "WordXorDifferentialNativeXorSATModel",
     "WordXorDifferentialSATModel",
     "WordXorLinearNativeXorSATModel",

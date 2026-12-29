@@ -2697,13 +2697,13 @@ class WordwiseImpossibleCPModel:
         return self._sat_model.decode_trail(assignment)
 
 
-class SpeckWindowedProbabilisticTruncatedCPModel:
-    """Assemble recovered look-ahead-window Speck trails as MiniZinc.
+class WordWindowedProbabilisticTruncatedCPModel:
+    """Assemble recovered look-ahead-window trails over any Word graph as MiniZinc.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckWindowedProbabilisticTruncatedCPModel(
+        >>> model = WordWindowedProbabilisticTruncatedCPModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -2715,24 +2715,31 @@ class SpeckWindowedProbabilisticTruncatedCPModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.CP,
-        "SpeckWindowedProbabilisticTruncatedCPModel",
+        "WordWindowedProbabilisticTruncatedCPModel",
         "windowed_probabilistic_truncated_xor",
-        "exact MiniZinc translation of the recovered look-ahead-window Speck model",
+        "exact MiniZinc translation of the recovered look-ahead-window Word-graph model",
         "Mechanical MiniZinc lowering; the nested modular-add declaration retains the unresolved source status.",
     )
 
     def __init__(
-        self, primitive, input_pattern, output_pattern, *, maximum_scaled_weight=None
+        self,
+        primitive,
+        input_pattern,
+        output_pattern,
+        *,
+        maximum_scaled_weight=None,
+        active_input=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import (
-            SpeckWindowedProbabilisticTruncatedSATModel,
+            WordWindowedProbabilisticTruncatedSATModel,
         )
 
-        self._sat_model = SpeckWindowedProbabilisticTruncatedSATModel(
+        self._sat_model = WordWindowedProbabilisticTruncatedSATModel(
             primitive,
             input_pattern,
             output_pattern,
             maximum_scaled_weight=maximum_scaled_weight,
+            active_input=active_input,
         )
         self.primitive = primitive
         self._query: MiniZincModel | None = None
@@ -2754,7 +2761,7 @@ class SpeckWindowedProbabilisticTruncatedCPModel:
         return self._query
 
     def decode_trail(self, assignment):
-        """Decode and independently validate the complete Speck trail."""
+        """Decode and independently validate the complete trail."""
 
         if self._query is None:
             raise ValueError("build the CP model before decoding")

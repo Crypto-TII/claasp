@@ -28220,12 +28220,6 @@
       "qualified_name": "claasp.representations.constraints.cp.SpeckProbabilisticTruncatedCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.SpeckWindowedProbabilisticTruncatedCPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
@@ -28278,6 +28272,12 @@
       "defined_in": "claasp.representations.constraints.cp.truncated_differential_linear",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.WordTruncatedXorDifferentialLinearCPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.WordWindowedProbabilisticTruncatedCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel",
@@ -29119,25 +29119,6 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckProbabilisticTruncatedCPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel",
@@ -29265,6 +29246,25 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.WordImpossibleCPModel.decode_trail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticTruncatedCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordWindowedProbabilisticXorDifferentialLinearCPModel.__init__",
@@ -29803,12 +29803,6 @@
       "qualified_name": "claasp.representations.constraints.milp.SBoxXorLinearMinimumMILPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.SpeckWindowedProbabilisticTruncatedMILPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.milp.model.VariableKind",
       "defined_in": "claasp.representations.constraints.milp.model",
       "kind": "enum",
@@ -29843,6 +29837,12 @@
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.milp.WordImpossibleMILPModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.milp.WordWindowedProbabilisticTruncatedMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel",
@@ -31376,25 +31376,6 @@
       "qualified_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.milp_model"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.decode_trail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.SpeckWindowedProbabilisticTruncatedMILPModel.milp_model"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "documented_by": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel",
@@ -31497,6 +31478,25 @@
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.milp.trails.WordImpossibleMILPModel.milp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel.__init__",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "documented_by": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel.decode_trail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel.milp_model",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticTruncatedMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordWindowedProbabilisticXorDifferentialLinearMILPModel.__init__",
@@ -32467,24 +32467,6 @@
       "qualified_name": "claasp.representations.constraints.sat.SpeckImpossibleSATTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckProbabilisticTruncatedSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckWindowedProbabilisticTruncatedSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.SpeckWindowedProbabilisticTruncatedTrail"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.components.xor_differential_linear.TruncatedToXorLinearSATModel",
       "defined_in": "claasp.representations.constraints.sat.components.xor_differential_linear",
       "kind": "class",
@@ -32501,6 +32483,12 @@
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
       "qualified_name": "claasp.representations.constraints.sat.WindowedProbabilisticTruncatedModularAddTransition"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.WindowedProbabilisticTruncatedTrail"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.components.wiring.WiringFunctionalSATModel",
@@ -32555,6 +32543,18 @@
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
       "qualified_name": "claasp.representations.constraints.sat.WordImpossibleSATTrail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.WordProbabilisticTruncatedSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.WordWindowedProbabilisticTruncatedSATModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",
@@ -34342,116 +34342,6 @@
       "qualified_name": "claasp.representations.constraints.sat.trails.SpeckImpossibleSATTrail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.__init__",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.cnf_formula",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.cnf_formula"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckProbabilisticTruncatedSATModel.decode_trail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.__init__",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedSATModel.decode_trail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "dataclass",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.__init__",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.input_pattern",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.input_pattern"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.output_pattern",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.output_pattern"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.plot",
-      "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.plot"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.scaled_weight",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.scaled_weight"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.to_terminal",
-      "defined_in": "claasp._result_presentation",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.to_terminal"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.transitions",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "documented_by": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.transitions"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.weight",
-      "defined_in": "claasp.representations.constraints.sat.trails",
-      "kind": "property",
-      "qualified_name": "claasp.representations.constraints.sat.trails.SpeckWindowedProbabilisticTruncatedTrail.weight"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition",
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "dataclass",
@@ -34497,6 +34387,66 @@
       "defined_in": "claasp.representations.constraints.sat.trails",
       "kind": "property",
       "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedModularAddTransition.weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "dataclass",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.__init__",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.input_pattern",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.input_pattern"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.output_pattern",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.output_pattern"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.plot",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.plot"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.scaled_weight",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.scaled_weight"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.to_terminal",
+      "defined_in": "claasp._result_presentation",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.transitions",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.transitions"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.weight",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "property",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WindowedProbabilisticTruncatedTrail.weight"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordDeterministicTruncatedCharacteristic",
@@ -34838,6 +34788,50 @@
       "documented_by": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.sat.trails.WordImpossibleSATTrail.to_terminal"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel.cnf_formula",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel.cnf_formula"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "inherited_by": [
+        "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel"
+      ],
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordProbabilisticTruncatedSATModel.decode_trail"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel.__init__",
+      "defined_in": "claasp.representations.constraints.sat.trails",
+      "documented_by": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticTruncatedSATModel.__init__"
     },
     {
       "canonical_name": "claasp.representations.constraints.sat.trails.WordWindowedProbabilisticXorDifferentialLinearSATModel",

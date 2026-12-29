@@ -44,8 +44,8 @@ from claasp.representations.constraints.sat.trails import (
     AutomaticWordImpossibleSATResult,
     SharedDifferencePairedSATTrail,
     SharedDifferencePairedXorDifferentialLinearSATTrail,
-    SpeckWindowedProbabilisticTruncatedTrail,
     WindowedProbabilisticTruncatedModularAddTransition,
+    WindowedProbabilisticTruncatedTrail,
     WordDeterministicTruncatedCharacteristic,
     WordDeterministicTruncatedEnumeration,
     WordDeterministicXorDifferentialLinearSATTrail,
@@ -167,16 +167,14 @@ def _fixtures():
             BoomerangConnectivity(XorDifference(1, 2), XorDifference(2, 2), 2), 0, "fixture", ()
         ),
         "probabilistic": probabilistic,
-        "windowed_probabilistic_truncated": SpeckWindowedProbabilisticTruncatedTrail(
-            zero, zero, ()
-        ),
+        "windowed_probabilistic_truncated": WindowedProbabilisticTruncatedTrail(zero, zero, ()),
         "differential_linear": composed,
         "differential_linear_search": XorDifferentialLinearSearchResult(
             composed, (1, 1, 1), Fraction(1, 256), ((1, 1, 1),), True
         ),
         "windowed_probabilistic_linear": WordWindowedProbabilisticXorDifferentialLinearSATTrail(
             differential,
-            SpeckWindowedProbabilisticTruncatedTrail(
+            WindowedProbabilisticTruncatedTrail(
                 zero,
                 zero,
                 (WindowedProbabilisticTruncatedModularAddTransition(zero, zero, zero, 41),),

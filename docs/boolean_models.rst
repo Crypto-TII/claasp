@@ -307,8 +307,10 @@ performance ranking.
 Probabilistic-truncated SAT trails
 ----------------------------------
 
-``SpeckProbabilisticTruncatedSATModel`` composes the counter-based partial
-addition relation over complete Speck32/64 rounds. Unlike deterministic
+``WordProbabilisticTruncatedSATModel`` composes the counter-based partial
+addition relation over any Word graph built from wiring, constants, XOR and
+modular addition; the input pattern applies to the first public input and
+every other input has zero difference. Unlike deterministic
 truncation, a partial modular addition can choose a compatible carry
 difference and records its probability cost. Costs use the historical CLAASP
 fixed-point scale: 100 units are one bit of probability weight.
@@ -320,9 +322,9 @@ problem:
 .. doctest::
 
    >>> from claasp.representations.constraints.sat import (
-   ...     SpeckProbabilisticTruncatedSATModel,
+   ...     WordProbabilisticTruncatedSATModel,
    ... )
-   >>> probabilistic_model = SpeckProbabilisticTruncatedSATModel(
+   >>> probabilistic_model = WordProbabilisticTruncatedSATModel(
    ...     Speck(number_of_rounds=2),
    ...     "00000000011111001110000000000000",
    ...     "???????????????1???????????????1",
@@ -335,8 +337,8 @@ problem:
 After solving, ``probabilistic_model.decode_trail(result.assignment)`` returns
 a ``ProbabilisticTruncatedTrail``. Its ``scaled_weight`` and ``weight`` are 100
 and 1.0 for this boundary. Decoding checks every modular-add transition against
-the independent counter-based semantics and checks the round rotations and XOR
-wiring again.
+the independent counter-based semantics and recomputes every other component
+with the deterministic truncated rules.
 
 The ten-run ARM64 benchmark in
 ``tools/benchmark_sat_probabilistic_trails.py`` records the
@@ -345,7 +347,7 @@ large—554,782 variables and 1,327,845 clauses—and Kissat reported a median
 692.6 MiB peak. The data establishes correctness and a concrete optimization
 target; it does not make a general solver-performance claim.
 
-The recovered alternative, ``SpeckWindowedProbabilisticTruncatedSATModel``, uses
+The recovered alternative, ``WordWindowedProbabilisticTruncatedSATModel``, uses
 the historical look-ahead-window clauses while preserving the same graph,
 boundary, and scaled-weight interface. Its name follows CLAASP develop: the
 *windowed* probabilistic truncated model uses local window rules, while the
@@ -355,9 +357,9 @@ releases called the windowed model semi-deterministic.
 .. doctest::
 
    >>> from claasp.representations.constraints.sat import (
-   ...     SpeckWindowedProbabilisticTruncatedSATModel,
+   ...     WordWindowedProbabilisticTruncatedSATModel,
    ... )
-   >>> recovered_model = SpeckWindowedProbabilisticTruncatedSATModel(
+   >>> recovered_model = WordWindowedProbabilisticTruncatedSATModel(
    ...     Speck(number_of_rounds=2),
    ...     "00000000011111001110000000000000",
    ...     "???????????????1???????????????1",
@@ -368,9 +370,9 @@ releases called the windowed model semi-deterministic.
    (554272, 1116019)
 
 Solving and passing the assignment to ``recovered_model.decode_trail`` returns
-a ``SpeckWindowedProbabilisticTruncatedTrail``. Decoding projects the legacy
-two-bit unknown representation to canonical trits, checks rotations and XOR
-wiring independently, and reports the sum of the recovered per-bit costs.
+a ``WindowedProbabilisticTruncatedTrail``. Decoding projects the legacy
+two-bit unknown representation to canonical trits, recomputes the wiring and
+XOR components independently, and reports the sum of the recovered per-bit costs.
 
 The like-for-like ten-run ARM64 benchmark in
 ``tools/benchmark_sat_windowed_probabilistic_truncated_trails.py`` found

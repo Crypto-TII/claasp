@@ -36,7 +36,7 @@ from claasp.representations.constraints.cp.trails import (
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     SpeckProbabilisticTruncatedCPModel,
-    SpeckWindowedProbabilisticTruncatedCPModel,
+    WordWindowedProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
 )
@@ -71,7 +71,7 @@ from claasp.representations.constraints.milp.queries import (
 )
 from claasp.representations.constraints.milp.trails import (
     PresentMonomialTrailMILPModel,
-    SpeckWindowedProbabilisticTruncatedMILPModel,
+    WordWindowedProbabilisticTruncatedMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseDeterministicTruncatedMILPModel,
 )
@@ -89,8 +89,9 @@ from claasp.representations.constraints.sat.components import (
     XorDifferentialToTruncatedSATModel,
 )
 from claasp.representations.constraints.sat.trails import (
-    SpeckWindowedProbabilisticTruncatedSATModel,
     WordDeterministicXorDifferentialLinearSATModel,
+    WordProbabilisticTruncatedSATModel,
+    WordWindowedProbabilisticTruncatedSATModel,
     WordWindowedProbabilisticXorDifferentialLinearSATModel,
     WordwiseDeterministicTruncatedSATModel,
 )
@@ -177,6 +178,7 @@ def test_direct_and_audited_modular_add_models_declare_their_reference_status():
         ProbabilisticTruncatedModularAddSATModel,
         ModularAddWindowedProbabilisticTruncatedSATModel,
         SpeckProbabilisticTruncatedCPModel,
+        WordProbabilisticTruncatedSATModel,
     ):
         assert probabilistic_model.model_provenance.reference_status is (
             ConstraintReferenceStatus.TO_BE_DETERMINED
@@ -284,9 +286,9 @@ def test_windowed_probabilistic_truncated_wrappers_are_direct_while_the_local_re
         ConstraintReferenceStatus.TO_BE_DETERMINED
     )
     for model in (
-        SpeckWindowedProbabilisticTruncatedSATModel,
-        SpeckWindowedProbabilisticTruncatedCPModel,
-        SpeckWindowedProbabilisticTruncatedMILPModel,
+        WordWindowedProbabilisticTruncatedSATModel,
+        WordWindowedProbabilisticTruncatedCPModel,
+        WordWindowedProbabilisticTruncatedMILPModel,
         WordWindowedProbabilisticXorDifferentialLinearSATModel,
         WordWindowedProbabilisticXorDifferentialLinearCPModel,
         WordWindowedProbabilisticXorDifferentialLinearMILPModel,
