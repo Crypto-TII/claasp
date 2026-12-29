@@ -1,6 +1,8 @@
 XOR differential-linear trails: verification
 ============================================
 
+**TODO**
+
 The differential prefix, connector and linear suffix have different roles.
 Their local weights and an actual endpoint experiment must be interpreted
 separately. V5 has no general concrete-realizability checker for an arbitrary
