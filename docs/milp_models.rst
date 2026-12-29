@@ -544,11 +544,43 @@ nonzero and all other external differences are zero, including the CRAFT tweak.
 SAT and SMT answer the inclusive objective threshold. The MiniZinc program
 uses bounded integer variables and supports minimization or the same threshold
 as a feasibility query. Exporting a resolved request does not run a solver.
-For mixed graphs such as Midori-64, supply exact branch-number certificates
-with the ``branch_numbers`` argument of
-``WordwiseBranchNumberActiveSBoxesMILPModel``. The convenience analysis method
-``WordwiseActivityAnalysis.model()`` can first compute those certificates
-through its branch-number driver.
+The model reads any SPN at bit level, whatever its unit types:
+
+- S-boxes, constants and every component that is linear over GF(2) on the
+  encoded bits are supported: XOR, binary-field addition, copies,
+  permutations, rotations, shifts, NOT, bit and field linear maps, and affine
+  maps. Modular additions and AND gates in the data path are not.
+- Components that only see zero-difference inputs, such as a key schedule
+  under a zero key difference, carry no difference and are left out.
+- Each value's bits are split into parts that follow how the S-boxes read it,
+  with one activity bit per part. Bitsliced ciphers such as Rectangle and
+  Serpent therefore get column parts. Any partition gives a sound bound.
+- Each linear component is split into independent blocks. For example, the
+  16-byte AES MixColumns map becomes four 4-byte columns. Every block links
+  its output parts to the input parts they read, and back when the block is
+  invertible. It also states its exact branch number, computed from the ranks
+  of its support patterns when the block has at most 16 parts.
+- A larger dense binary linear map, such as the consolidated uBlock layer,
+  needs an exact branch-number certificate, passed with the
+  ``branch_numbers`` argument of ``WordwiseBranchNumberActiveSBoxesMILPModel``.
+  ``WordwiseActivityAnalysis.model()`` finds which maps need one and computes
+  it through its branch-number driver.
+
+.. doctest::
+
+   >>> from claasp.primitives import AES, Rectangle
+   >>> aes = WordwiseActivityAnalysis(AES(number_of_rounds=2)).model().milp_model()
+   >>> len(aes.objective.terms)
+   32
+   >>> rectangle = WordwiseActivityAnalysis(Rectangle(number_of_rounds=2)).model()
+   >>> len(rectangle.milp_model().objective.terms)
+   32
+
+With GLPK, two-round optima are 5 for AES, 2 for PRESENT, Rectangle, SKINNY,
+CRAFT and Baksheesh, 4 for Midori-64 and PRINCE, and 3 for Serpent. At two
+and three rounds they never exceed the exact minimum found by
+``WordActiveSBoxesMILPModel`` and usually equal it. Three-round PRESENT gives
+3 against an exact 4.
 
 The CRAFT and Midori-64 benchmark rows for 8, 12 and 16 rounds are covered by
 generation tests. A one-round threshold test checks both sides of the independently

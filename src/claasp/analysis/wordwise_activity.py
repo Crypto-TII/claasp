@@ -104,13 +104,14 @@ class WordwiseActivityAnalysis:
             PropertyDomain,
             PropertyRequest,
         )
-        from claasp.components import BitVectorSBox, LinearMap
         from claasp.drivers.analysis import MiniZincBranchNumberDriver
         from claasp.representations.constraints.milp import (
             WordwiseBranchNumberActiveSBoxesMILPModel,
         )
-        from claasp.representations.constraints.milp._word_activity import word_size_for_graph
-        from claasp.unit_types import Bit
+        from claasp.representations.constraints.milp._word_activity import (
+            _WordActivityCompiler,
+            word_size_for_graph,
+        )
 
         graph = self.primitive.graph
         if active_input is None:
@@ -128,33 +129,36 @@ class WordwiseActivityAnalysis:
             for name in zero_difference_inputs
         ):
             raise ValueError("zero_difference_inputs must name other primitive inputs")
+        size = word_size_for_graph(self.primitive)
+        if word_size is not None and (
+            not isinstance(word_size, int) or isinstance(word_size, bool) or word_size != size
+        ):
+            raise ValueError("word_size must match the S-box input size")
+        options = {
+            "active_input": active_input,
+            "zero_difference_inputs": tuple(zero_difference_inputs),
+            "word_size": word_size,
+        }
+        draft = WordwiseBranchNumberActiveSBoxesMILPModel(self.primitive, **options)
+        compiler = _WordActivityCompiler(draft, collect_missing=True)
+        compiler.build()
+        request = PropertyRequest(
+            ComponentProperty.DIFFERENTIAL_BRANCH_NUMBER,
+            PropertyDomain.WORD_LINEAR,
+            (("word_size", size),),
+        )
         certificates = {}
-        if any(isinstance(c, BitVectorSBox) for c in graph.components):
-            size = word_size_for_graph(self.primitive)
-            if word_size is not None and (
-                not isinstance(word_size, int) or isinstance(word_size, bool) or word_size != size
-            ):
-                raise ValueError("word_size must match the S-box input size")
-            driver = branch_driver or MiniZincBranchNumberDriver(timeout_seconds=60)
-            request = PropertyRequest(
-                ComponentProperty.DIFFERENTIAL_BRANCH_NUMBER,
-                PropertyDomain.WORD_LINEAR,
-                (("word_size", size),),
-            )
-            for component in graph.components:
-                if not isinstance(component, LinearMap) or not isinstance(
-                    component.output_type.unit_type, Bit
-                ):
-                    continue
-                key = (component.matrix, size)
-                if key not in self._branches:
-                    result = driver.analyze(component, request)
-                    if result.claim is not PropertyClaim.EXACT or not result.complete:
-                        raise RuntimeError(
-                            f"exact word branch number unavailable: {result.diagnostic}"
-                        )
-                    self._branches[key] = result
-                certificates[component.component_id] = self._branches[key]
+        components = {component.component_id: component for component in graph.components}
+        for identifier in dict.fromkeys(compiler.missing):
+            component = components[identifier]
+            key = (component.matrix, size)
+            if key not in self._branches:
+                driver = branch_driver or MiniZincBranchNumberDriver(timeout_seconds=60)
+                result = driver.analyze(component, request)
+                if result.claim is not PropertyClaim.EXACT or not result.complete:
+                    raise RuntimeError(f"exact word branch number unavailable: {result.diagnostic}")
+                self._branches[key] = result
+            certificates[identifier] = self._branches[key]
         return WordwiseBranchNumberActiveSBoxesMILPModel(
             self.primitive,
             active_input=active_input,
