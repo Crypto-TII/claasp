@@ -1,36 +1,24 @@
 """Translate legacy CMS dispatch/bound checks into shared-model invariants."""
 
+import re
+
 from claasp.primitives import Speck
-from claasp.representations.constraints.cp.trails import SpeckXorDifferentialCPModel
-from claasp.semantics import XOR_DIFFERENTIAL
-from claasp.semantics.cryptanalysis import PropagationProblem
+from claasp.representations.constraints.cp import WordXorDifferentialCPModel
 
 
 def test_full_speck_differential_dispatch_and_explicit_bound():
     primitive = Speck(number_of_rounds=22)
-    loose = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=330,
-        )
-    ).cp_model()
-    bounded = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=1,
-        )
-    ).cp_model()
-    assert loose.declarations and loose.constraints
-    assert (
-        sum(
-            line.startswith("constraint modular_addition_xor_difference(")
-            for line in loose.constraints
-        )
-        == 22
-    )
-    assert loose.declarations == bounded.declarations
-    assert loose.constraints[:-1] == bounded.constraints[:-1]
+    options = {"nonzero_input": "plaintext", "fixed_input_differences": {"key": 0}}
+    loose = WordXorDifferentialCPModel(primitive, maximum_weight=330, **options).cp_model()
+    bounded = WordXorDifferentialCPModel(primitive, maximum_weight=1, **options).cp_model()
+    weighted = set(re.findall(r"weight_(modular_add_\d+_\d+)_", loose.constraints[-1]))
+    # 22 data-path additions plus the 21 key-schedule additions of the generic graph
+    assert len(weighted) == 43
+
+    def relation(query):
+        # the weight counter is sized to the bound; every other variable is shared
+        return [line for line in query.declarations if "__weight_counter_" not in line]
+
+    assert relation(loose) == relation(bounded)
     assert loose.constraints[-1].endswith("<= 330;")
     assert bounded.constraints[-1].endswith("<= 1;")

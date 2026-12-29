@@ -33,7 +33,6 @@ __all__ = [
     "SBoxDifferenceCPModel",
     "SBoxXorDifferentialCPModel",
     "SpeckBoomerangCPModel",
-    "SpeckXorDifferentialCPModel",
     "SpeckContinuousHeuristicCPModel",
     "SpeckContinuousMaskOptimizationCPModel",
     "ContinuousMaskOptimizationResult",
@@ -64,10 +63,6 @@ from claasp.representations.constraints.cp.continuous_differential import (
 def __getattr__(name: str):
     """Load trail models lazily to avoid representation import cycles."""
 
-    if name == "SpeckXorDifferentialCPModel":
-        from claasp.representations.constraints.cp.trails import SpeckXorDifferentialCPModel
-
-        return SpeckXorDifferentialCPModel
     if name in {
         "ImpossibleBoundaryCPModel",
         "ModularAddDeterministicTruncatedCPModel",

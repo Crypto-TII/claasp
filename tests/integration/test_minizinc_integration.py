@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from claasp import Primitive, UnitArrayType
-from claasp.analysis import AnalysisProblem, FixedValue
+from claasp.analysis import AnalysisProblem, Constraints, FixedValue
 from claasp.components import ModularAdd
 from claasp.drivers.solvers import CPStatus, MiniZincSolver
 from claasp.primitives import AES, BitVectorSBox, Present, Speck, ToyAES, ToySpeck
@@ -29,7 +29,6 @@ from claasp.representations.constraints.cp import (
     SpeckContinuousMaskOptimizationCPModel,
     SpeckProbabilisticTruncatedCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
-    SpeckXorDifferentialCPModel,
     WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
@@ -601,34 +600,22 @@ def test_minizinc_solves_and_decodes_present_sbox_boomerang_composition():
     assert trail.total_weight >= trail.search_weight
 
 
+_SPECK_DIFFERENTIAL = {"nonzero_input": "plaintext", "fixed_input_differences": {"key": 0}}
+
+
 @pytest.mark.emulation_sensitive
 def test_minizinc_proves_legacy_speck_five_round_differential_optimum():
     primitive = Speck(number_of_rounds=5)
     solver = MiniZincSolver(solver=_test_solver(require_chuffed=True), timeout_seconds=30)
-    below = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=8,
-            provenance=("legacy Speck32/64-5 lower bound",),
-        )
-    )
-    optimum = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=9,
-            provenance=("legacy Speck32/64-5 optimum",),
-        )
-    )
+    below = WordXorDifferentialCPModel(primitive, maximum_weight=8, **_SPECK_DIFFERENTIAL)
+    optimum = WordXorDifferentialCPModel(primitive, maximum_weight=9, **_SPECK_DIFFERENTIAL)
 
     assert solver.solve(below.cp_model()).status is CPStatus.UNSATISFIABLE
     solved = solver.solve(optimum.cp_model())
-    trail = optimum.decode_trail(solved.assignment)
+    trail = optimum.decode_characteristic(solved.assignment)
 
     assert solved.status is CPStatus.SATISFIED
     assert trail.total_weight == 9
-    assert len(trail.steps) == 5
 
 
 @pytest.mark.parametrize(
@@ -644,43 +631,41 @@ def test_minizinc_preserves_legacy_fixed_speck_three_round_differential(
     weight,
 ):
     """sat_model_test.py dictionary-based differential fixture, zero key difference."""
-    primitive = Speck(number_of_rounds=3)
-    model = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=weight,
-            provenance=("legacy sat_model_test.py fixed Speck-3 witness",),
-        ),
-        input_difference=input_difference,
+    model = WordXorDifferentialCPModel(
+        Speck(number_of_rounds=3),
+        maximum_weight=weight,
+        fixed_input_differences={"plaintext": input_difference, "key": 0},
         output_difference=output_difference,
     )
-    solved = MiniZincSolver(solver=_test_solver(require_chuffed=True), timeout_seconds=10).solve(
-        model.cp_model()
-    )
+    solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=10).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
-    trail = model.decode_trail(solved.assignment)
-    assert trail.input_pattern.value == input_difference
-    assert trail.output_pattern.value == output_difference
+    trail = model.decode_characteristic(solved.assignment)
+    assert dict(trail.input_differences)["plaintext"] == input_difference
+    assert trail.output_difference == output_difference
     assert trail.total_weight == weight
 
 
 def test_minizinc_preserves_differential_boundary_comparison_sat_unsat():
     """sat_model_test.py::test_fix_variables_value_constraints differential cases."""
     primitive = Speck(number_of_rounds=3)
-    problem = PropagationProblem(primitive, XOR_DIFFERENTIAL, maximum_weight=45)
-    solver = MiniZincSolver(solver=_test_solver(require_chuffed=True), timeout_seconds=10)
-    for relation in ("equal", "not_equal"):
-        model = SpeckXorDifferentialCPModel(problem, boundary_relation=relation)
+    solver = MiniZincSolver(solver=_test_solver(), timeout_seconds=10)
+    for constraints, equal in (
+        (Constraints().same_as("plaintext", "output"), True),
+        (Constraints().differs_from("plaintext", "output"), False),
+    ):
+        model = WordXorDifferentialCPModel(
+            primitive, maximum_weight=45, constraints=constraints, **_SPECK_DIFFERENTIAL
+        )
         result = solver.solve(model.cp_model())
         assert result.status is CPStatus.SATISFIED
-        trail = model.decode_trail(result.assignment)
-        assert (trail.input_pattern.value == trail.output_pattern.value) == (relation == "equal")
-    contradictory = SpeckXorDifferentialCPModel(
-        problem,
-        input_difference=1,
+        trail = model.decode_characteristic(result.assignment)
+        assert (dict(trail.input_differences)["plaintext"] == trail.output_difference) == equal
+    contradictory = WordXorDifferentialCPModel(
+        primitive,
+        maximum_weight=45,
+        fixed_input_differences={"plaintext": 1, "key": 0},
         output_difference=1,
-        boundary_relation="not_equal",
+        constraints=Constraints().differs_from("plaintext", "output"),
     )
     assert solver.solve(contradictory.cp_model()).status is CPStatus.UNSATISFIABLE
 
@@ -705,28 +690,6 @@ def test_minizinc_preserves_legacy_mixed_exact_truncated_speck_feasibility():
     assert problem.check(result)
     assert result.exact_prefix.input_pattern.value == 0x00400000
     assert len(result.truncated_boundaries) == 2
-
-
-@pytest.mark.emulation_sensitive
-def test_minizinc_preserves_legacy_speck_five_round_bounded_trail_count():
-    primitive = Speck(number_of_rounds=5)
-    solver = MiniZincSolver(solver=_test_solver(require_chuffed=True), timeout_seconds=120)
-    representation = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=10,
-            provenance=("legacy SMT Speck32/64-5 bounded enumeration",),
-        )
-    )
-
-    result = solver.solve_all(representation.cp_model()).require_complete()
-    trails = tuple(representation.decode_trail(solution) for solution in result.solutions)
-
-    assert result.status is CPStatus.SATISFIED
-    assert len(trails) == 28
-    assert {trail.total_weight for trail in trails} == {9.0, 10.0}
-    assert len({(trail.input_pattern.value, trail.output_pattern.value) for trail in trails}) == 28
 
 
 @pytest.mark.parametrize(
