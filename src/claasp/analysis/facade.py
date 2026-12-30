@@ -2525,7 +2525,7 @@ class Analysis:
         from claasp.representations.constraints.smt import WordXorDifferentialSMTModel
 
         constraints = _trail_constraints(constraints, self.primitive)
-        constrained_inputs = {item.target for item in constraints._items}
+        constrained_inputs = constraints._targets()
         if fixed_input_differences is None:
             fixed_input_differences = (
                 {"key": 0}
@@ -2632,7 +2632,7 @@ class Analysis:
         from claasp.representations.constraints.smt import WordXorLinearSMTModel
 
         constraints = _trail_constraints(constraints, self.primitive)
-        constrained_inputs = {item.target for item in constraints._items}
+        constrained_inputs = constraints._targets()
         policy = resolve_input_policy(
             self.primitive,
             nonzero_input,

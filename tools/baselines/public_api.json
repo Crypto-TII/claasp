@@ -4237,6 +4237,12 @@
       "qualified_name": "claasp.analysis.constraints.Constraints.__init__"
     },
     {
+      "canonical_name": "claasp.analysis.constraints.Constraints.differs_from",
+      "defined_in": "claasp.analysis.constraints",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.constraints.Constraints.differs_from"
+    },
+    {
       "canonical_name": "claasp.analysis.constraints.Constraints.equal",
       "defined_in": "claasp.analysis.constraints",
       "kind": "method",
@@ -4259,6 +4265,12 @@
       "defined_in": "claasp.analysis.constraints",
       "kind": "method",
       "qualified_name": "claasp.analysis.constraints.Constraints.not_equal"
+    },
+    {
+      "canonical_name": "claasp.analysis.constraints.Constraints.same_as",
+      "defined_in": "claasp.analysis.constraints",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.constraints.Constraints.same_as"
     },
     {
       "canonical_name": "claasp.analysis.constraints.Constraints.zero",
@@ -28130,12 +28142,6 @@
       "qualified_name": "claasp.representations.constraints.cp.SBoxXorDifferentialCPModel"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.SpeckARXWindowXorDifferentialCPModel"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckProbabilisticTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
@@ -28146,12 +28152,6 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.SpeckWindowedProbabilisticTruncatedCPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.SpeckXorDifferentialCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.truncated_differential_linear.TruncatedDifferentialLinearModularAddTransition",
@@ -28868,19 +28868,6 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.SBoxBoomerangTrailResult.upper"
     },
     {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel.cp_model"
-    },
-    {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckProbabilisticTruncatedCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.SpeckProbabilisticTruncatedCPModel",
@@ -28917,31 +28904,6 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckWindowedProbabilisticTruncatedCPModel.decode_trail"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "inherited_by": [
-        "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel"
-      ],
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckXorDifferentialCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.WordActiveSBoxesCPModel.__init__",

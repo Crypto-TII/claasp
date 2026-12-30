@@ -108,6 +108,7 @@ class _TrailRestriction:
     minimum: int = 0
     maximum: int | None = None
     positions: tuple[int, ...] | None = None
+    other: str | None = None
 
 
 class Constraints:
@@ -182,6 +183,26 @@ class Constraints:
         """
         return self.not_equal(target, 0, bit_positions=bit_positions)
 
+    def same_as(self, target, other, *, bit_positions=None):
+        """Require the selected bits of two targets to be equal, position by position.
+
+        EXAMPLES::
+
+            >>> isinstance(Constraints().same_as('plaintext', 'output', bit_positions=range(16)), Constraints)
+            True
+        """
+        return self._add(target, "same", other=other, bit_positions=bit_positions)
+
+    def differs_from(self, target, other, *, bit_positions=None):
+        """Require at least one selected bit to differ between two targets.
+
+        EXAMPLES::
+
+            >>> isinstance(Constraints().differs_from('plaintext', 'output'), Constraints)
+            True
+        """
+        return self._add(target, "differ", other=other, bit_positions=bit_positions)
+
     def hamming_weight(self, target, *, exactly=None, minimum=0, maximum=None, bit_positions=None):
         """Bound the selected bit count inclusively, or require an exact count.
 
@@ -204,10 +225,15 @@ class Constraints:
             target, "weight", minimum=minimum, maximum=maximum, bit_positions=bit_positions
         )
 
-    def _add(self, target, kind, *, value=None, minimum=0, maximum=None, bit_positions=None):
+    def _add(
+        self, target, kind, *, value=None, minimum=0, maximum=None, bit_positions=None, other=None
+    ):
         if not isinstance(target, str) or not target:
             raise ValueError("constraint target must be a nonempty graph name")
-        if kind != "weight" and (type(value) is not int or value < 0):
+        relation = kind in ("same", "differ")
+        if relation and (not isinstance(other, str) or not other):
+            raise ValueError("compared constraint target must be a nonempty graph name")
+        if not relation and kind != "weight" and (type(value) is not int or value < 0):
             raise ValueError("constraint value must be a nonnegative packed integer")
         positions = None if bit_positions is None else tuple(bit_positions)
         if positions is not None and (
@@ -216,8 +242,11 @@ class Constraints:
             or len(set(positions)) != len(positions)
         ):
             raise ValueError("bit positions must be distinct nonnegative integers, and nonempty")
-        self._items += (_TrailRestriction(target, kind, value, minimum, maximum, positions),)
+        self._items += (_TrailRestriction(target, kind, value, minimum, maximum, positions, other),)
         return self
+
+    def _targets(self):
+        return {name for item in self._items for name in (item.target, item.other) if name}
 
     def _snapshot(self):
         result = Constraints()
@@ -244,6 +273,12 @@ class Constraints:
                 raise NotImplementedError("trail constraints require finite nonempty bit encodings")
             if item.positions is not None and any(p >= width for p in item.positions):
                 raise ValueError(f"bit position outside {item.target!r} ({width} bits)")
+            if item.other is not None:
+                if item.other not in widths:
+                    raise ValueError(f"unknown trail constraint target {item.other!r}")
+                other_width = widths[item.other]
+                if (width if item.positions is None else max(item.positions) + 1) > other_width:
+                    raise ValueError(f"compared bits exceed {item.other!r} ({other_width} bits)")
             size = width if item.positions is None else len(item.positions)
             if item.value is not None and item.value >= 1 << size:
                 raise ValueError("packed constraint value does not fit selected bits")
@@ -255,8 +290,13 @@ class Constraints:
         from claasp.representations.constraints.smt._cardinality import _at_most
 
         for number, item in enumerate(self._items):
-            names = output if item.target == "output" else arrays[item.target]
-            names = tuple(names[p] for p in item.positions) if item.positions is not None else names
+            names = self._selected(arrays, output, item, item.target)
+            if item.other is not None:
+                pairs = tuple(
+                    zip(names, self._selected(arrays, output, item, item.other), strict=False)
+                )
+                self._encode_relation(number, item.kind, pairs, allocate, indices, add)
+                continue
             if item.kind in ("equal", "not_equal"):
                 assert item.value is not None
                 literals = tuple(
@@ -293,10 +333,39 @@ class Constraints:
 
                     _at_most(complements, len(names) - item.minimum, lower_allocate, indices, add)
 
+    @staticmethod
+    def _selected(arrays, output, item, target):
+        names = output if target == "output" else arrays[target]
+        if item.positions is not None:
+            return tuple(names[p] for p in item.positions)
+        return tuple(names)
+
+    @staticmethod
+    def _encode_relation(number, kind, pairs, allocate, indices, add):
+        if kind == "same":
+            for left, right in pairs:
+                add((-indices[left], indices[right]), "trail_constraint_same")
+                add((indices[left], -indices[right]), "trail_constraint_same")
+            return
+        differences = []
+        for i, (left, right) in enumerate(pairs):
+            difference = indices[allocate(f"__trail_constraint_{number}_differs_{i}")]
+            add((-difference, indices[left], indices[right]), "trail_constraint_differ")
+            add((-difference, -indices[left], -indices[right]), "trail_constraint_differ")
+            differences.append(difference)
+        add(tuple(differences), "trail_constraint_differ")
+
     def _check(self, arrays, output, values):
         for item in self._items:
-            names = output if item.target == "output" else arrays[item.target]
-            names = tuple(names[p] for p in item.positions) if item.positions is not None else names
+            names = self._selected(arrays, output, item, item.target)
+            if item.other is not None:
+                other = self._selected(arrays, output, item, item.other)
+                same = all(
+                    int(values[left]) == int(values[right]) for left, right in zip(names, other)
+                )
+                if same != (item.kind == "same"):
+                    return False
+                continue
             bits = tuple(int(values[name]) for name in names)
             packed = sum(bit << (len(bits) - 1 - i) for i, bit in enumerate(bits))
             if item.kind == "equal" and packed != item.value:

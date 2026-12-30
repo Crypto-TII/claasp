@@ -282,7 +282,7 @@ def optimize_word_characteristic(
     if search.strategy != BINARY:
         log.context["strategy"] = search.strategy
     constraints = _trail_constraints(constraints, primitive)
-    targeted_inputs = {item.target for item in constraints._items}
+    targeted_inputs = constraints._targets()
     _require_exact_trail_capability(primitive, kind, backend=backend)
     fixed = fixed_input_differences if kind is TrailKind.XOR_DIFFERENTIAL else fixed_input_masks
     policy = resolve_input_policy(

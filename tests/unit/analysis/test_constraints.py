@@ -346,3 +346,51 @@ def test_invalid_explicit_patterns_are_not_removed_by_constraint_defaults():
             fixed_input_masks={"key": None},
             solver=ForbiddenSolver(),
         )
+
+
+def _relation_is_encoded_exactly(constraints):
+    arrays = {"a": ("a0", "a1", "a2"), "b": ("b0", "b1", "b2")}
+    sources = (*arrays["a"], *arrays["b"])
+    indices = {name: number for number, name in enumerate(sources, 1)}
+    clauses = []
+
+    def allocate(name):
+        indices.setdefault(name, len(indices) + 1)
+        return name
+
+    constraints._encode(arrays, (), allocate, indices, lambda literals, _: clauses.append(literals))
+    names = {number: name for name, number in indices.items()}
+    auxiliaries = tuple(names[number] for number in range(len(sources) + 1, len(indices) + 1))
+
+    def satisfied(values):
+        return all(
+            any(values[names[abs(literal)]] == (literal > 0) for literal in clause)
+            for clause in clauses
+        )
+
+    for bits in product((0, 1), repeat=len(sources)):
+        values = dict(zip(sources, bits))
+        encoded = any(
+            satisfied({**values, **dict(zip(auxiliaries, extra))})
+            for extra in product((0, 1), repeat=len(auxiliaries))
+        )
+        assert encoded == constraints._check(arrays, (), values)
+
+
+def test_target_relations_encode_exactly_their_independent_check():
+    from claasp.analysis import Constraints
+    from claasp.analysis.constraints import _trail_constraints
+    from claasp.primitives import ToySpeck
+
+    _relation_is_encoded_exactly(Constraints().same_as("a", "b"))
+    _relation_is_encoded_exactly(Constraints().differs_from("a", "b", bit_positions=(0, 2)))
+    relation = Constraints().same_as("plaintext", "output").differs_from("key", "plaintext")
+    assert relation._targets() == {"plaintext", "output", "key"}
+    with pytest.raises(ValueError, match="compared constraint target"):
+        Constraints().same_as("plaintext", "")
+    for bad in (
+        Constraints().same_as("plaintext", "missing"),
+        Constraints().same_as("key", "output"),
+    ):
+        with pytest.raises(ValueError):
+            _trail_constraints(bad, ToySpeck(1))
