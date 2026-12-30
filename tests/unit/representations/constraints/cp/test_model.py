@@ -6,15 +6,8 @@ from claasp.drivers.solvers.minizinc import (
     _parse_all_output,
     _parse_output,
 )
-from claasp.primitives import Speck
-from claasp.representations.constraints.cp import (
-    BooleanMiniZincLowerer,
-    MiniZincModel,
-    SpeckXorDifferentialCPModel,
-)
+from claasp.representations.constraints.cp import BooleanMiniZincLowerer, MiniZincModel
 from claasp.representations.constraints.sat import CNFFormula
-from claasp.semantics import XOR_DIFFERENTIAL
-from claasp.semantics.cryptanalysis import PropagationProblem
 
 
 def test_minizinc_model_serializes_sections_in_language_order():
@@ -90,61 +83,3 @@ def test_boolean_lowering_preserves_cnf_names_signs_and_provenance():
     )
     assert model.provenance == formula.provenance
     assert model.name_mapping == (("v_left_0", "left_0"), ("v_right_0", "right_0"))
-
-
-def test_speck_differential_cp_lowering_has_exact_relation_and_bound():
-    primitive = Speck(number_of_rounds=5)
-    lowered = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            primitive,
-            XOR_DIFFERENTIAL,
-            maximum_weight=9,
-            provenance=("legacy Speck32/64-5 optimum",),
-        )
-    ).cp_model()
-
-    assert "predicate modular_addition_xor_difference" in lowered.declarations[0]
-    assert sum("modular_addition_xor_difference" in item for item in lowered.constraints) == 5
-    assert lowered.constraints[-1].endswith("<= 9;")
-    assert lowered.provenance == ("legacy Speck32/64-5 optimum",)
-
-
-def test_speck_fixed_differential_boundaries_are_msb_first():
-    model = SpeckXorDifferentialCPModel(
-        PropagationProblem(
-            Speck(number_of_rounds=3),
-            XOR_DIFFERENTIAL,
-            maximum_weight=3,
-        ),
-        input_difference=0x00400000,
-        output_difference=0x8000840A,
-    )
-    constraints = model.cp_model().constraints
-    assert "constraint x_0[9] = true;" in constraints
-    assert "constraint y_0[9] = false;" in constraints
-    assert "constraint x_3[0] = true;" in constraints
-    assert "constraint y_3[12] = true;" in constraints
-    assert "constraint y_3[15] = false;" in constraints
-
-
-def test_speck_differential_boundary_relation_is_explicit_and_validated():
-    problem = PropagationProblem(Speck(number_of_rounds=3), XOR_DIFFERENTIAL, maximum_weight=45)
-    equal = SpeckXorDifferentialCPModel(problem, boundary_relation="equal").cp_model()
-    unequal = SpeckXorDifferentialCPModel(problem, boundary_relation="not_equal").cp_model()
-    assert "constraint forall(i in 0..15)(x_0[i] = x_3[i]);" in equal.constraints
-    assert unequal.constraints[-2].startswith("constraint exists(i in 0..15)(x_0[i] != x_3[i]")
-    with pytest.raises(ValueError, match="boundary_relation"):
-        SpeckXorDifferentialCPModel(problem, boundary_relation="invalid")
-
-
-@pytest.mark.parametrize("value", [-1, 1 << 32, True, 1.5])
-def test_speck_fixed_differential_boundaries_reject_invalid_values(value):
-    with pytest.raises(ValueError):
-        SpeckXorDifferentialCPModel(
-            PropagationProblem(
-                Speck(number_of_rounds=3),
-                XOR_DIFFERENTIAL,
-                maximum_weight=3,
-            ),
-            input_difference=value,
-        )

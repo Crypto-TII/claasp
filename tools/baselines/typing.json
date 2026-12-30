@@ -1,6 +1,6 @@
 {
   "counts_by_code": {
-    "arg-type": 98,
+    "arg-type": 97,
     "assignment": 59,
     "attr-defined": 141,
     "call-arg": 7,
@@ -11,7 +11,7 @@
     "list-item": 4,
     "misc": 24,
     "no-redef": 1,
-    "operator": 69,
+    "operator": 68,
     "return-value": 1,
     "type-var": 2,
     "union-attr": 57,
@@ -19,11 +19,11 @@
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 588,
+    "src/claasp": 586,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 746,
+  "diagnostic_count": 744,
   "diagnostics": [
     {
       "code": "operator",
@@ -2854,86 +2854,72 @@
       "path": "src/claasp/primitives/tweakable_block_ciphers/scarf.py"
     },
     {
-      "code": "arg-type",
-      "column": 36,
-      "line": 238,
-      "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
-      "path": "src/claasp/representations/constraints/cp/trails.py"
-    },
-    {
-      "code": "operator",
-      "column": 16,
-      "line": 248,
-      "message": "Unsupported operand types for > (\"float\" and \"None\")",
-      "path": "src/claasp/representations/constraints/cp/trails.py"
-    },
-    {
       "code": "var-annotated",
-      "column": 5,
-      "line": 497,
-      "message": "Need type annotation for \"outputs\" (hint: \"outputs: list[<type>] = ...\")",
+      "column": 9,
+      "line": 124,
+      "message": "Need type annotation for \"constraints\" (hint: \"constraints: list[<type>] = ...\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "misc",
       "column": 20,
-      "line": 620,
+      "line": 277,
       "message": "Enum index should be a string (actual index type \"Any | str | None\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 53,
-      "line": 874,
+      "line": 531,
       "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 16,
-      "line": 1251,
+      "line": 894,
       "message": "\"object\" has no attribute \"total_weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 41,
-      "line": 1257,
+      "line": 900,
       "message": "\"object\" has no attribute \"weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "misc",
       "column": 40,
-      "line": 1417,
+      "line": 1060,
       "message": "Tuple index out of range",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 25,
-      "line": 1429,
+      "line": 1072,
       "message": "Item \"None\" of \"Any | None\" has no attribute \"variables\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 25,
-      "line": 1434,
+      "line": 1077,
       "message": "Item \"None\" of \"Any | None\" has no attribute \"variables\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 16,
-      "line": 1726,
+      "line": 1369,
       "message": "\"object\" has no attribute \"total_weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 41,
-      "line": 1732,
+      "line": 1375,
       "message": "\"object\" has no attribute \"weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
@@ -4172,7 +4158,7 @@
     {
       "code": "dict-item",
       "column": 10,
-      "line": 488,
+      "line": 487,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection\"",
       "path": "tests/integration/test_minizinc_integration.py"
     },

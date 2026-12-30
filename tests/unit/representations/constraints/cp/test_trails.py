@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from claasp import Primitive, UnitArrayType
+from claasp.analysis import Constraints
 from claasp.components import ModularAdd
 from claasp.primitives import Craft, Present, Speck, ToySpeck
 from claasp.representations.constraints.cp import (
@@ -217,6 +218,24 @@ def test_generic_word_impossible_cp_preserves_complete_split_formula():
     query = model.cp_model()
     assert (len(query.declarations), len(query.constraints)) == (1568, 5674)
     assert query.constraint_models[0].model == model.model_provenance
+
+
+def test_word_xor_differential_cp_lowers_boundary_relations():
+    options = {
+        "maximum_weight": 6,
+        "nonzero_input": "plaintext",
+        "fixed_input_differences": {"key": 0},
+    }
+    base = WordXorDifferentialCPModel(ToySpeck(2), **options).cp_model()
+    for constraints, label, extra in (
+        (Constraints().same_as("plaintext", "output"), "trail_constraint_same", 16),
+        (Constraints().differs_from("plaintext", "output"), "trail_constraint_differ", 17),
+    ):
+        related = WordXorDifferentialCPModel(
+            ToySpeck(2), constraints=constraints, **options
+        ).cp_model()
+        added = len(related.constraints) - len(base.constraints)
+        assert added == sum(item == label for item in related.provenance) == extra
 
 
 def test_word_xor_differential_cp_adds_the_opt_in_window_heuristic():

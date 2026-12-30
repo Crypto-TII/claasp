@@ -19,6 +19,23 @@ def _data_path_model(primitive, **options):
     return WordXorLinearSMTModel(primitive, fixed_inputs={"key": 0}, **options)
 
 
+def test_z3_preserves_legacy_speck_five_round_bounded_differential_count():
+    """The legacy CP and SMT Speck32/64-5 enumeration up to weight 10."""
+    result = (
+        Speck(number_of_rounds=5)
+        .analysis.enumerate_xor_differential_trails(
+            maximum_weight=10, solver=Z3Solver(timeout_seconds=60), limit=100
+        )
+        .require_complete()
+    )
+    pairs = {
+        (dict(trail.input_differences)["plaintext"], trail.output_difference)
+        for trail in result.trails
+    }
+    assert len(result.trails) == len(pairs) == 28
+    assert {trail.total_weight for trail in result.trails} == {9.0, 10.0}
+
+
 def test_z3_preserves_cp_fixed_speck_linear_boundaries():
     """mzn_model_test.py dictionary-based linear fixture, data-path only."""
     primitive = Speck(number_of_rounds=3)

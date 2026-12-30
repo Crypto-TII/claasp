@@ -221,7 +221,6 @@ distribution, so a newly public model cannot silently escape classification.
 | Newly closed surface | Status | Rationale |
 |---|---|---|
 | `PresentXorDifferentialCPModel` | `N/A` | Direct DDT row enumeration plus literal PRESENT permutation wiring. |
-| `SpeckXorDifferentialCPModel` | `N/A` | Direct composition of independently checked finite modular-add relations. |
 | `ImpossibleBoundaryCPModel` | `N/A` | Direct forward/backward propagation and explicit known-bit contradiction predicates; no published encoding is claimed. |
 | `WordwiseDifferenceCPModel` | `N/A` | Literal enum-and-value encoding of caller-supplied typed states. |
 | `BooleanCNFModel`, `BooleanNativeXorModel`, `BooleanSMTModel`, `BooleanGraphMILPModel` | `N/A` | Provenance-transparent graph compilers. They compose declared component encodings or translate clauses exactly and retain the originating declarations. |
