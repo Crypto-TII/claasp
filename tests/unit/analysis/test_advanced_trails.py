@@ -140,3 +140,39 @@ def test_sbox_boomerang_transition_reports_unsupported_and_unsolved_queries():
     solver = _UnsatisfiedSolver()
     with pytest.raises(RuntimeError, match="returned unsatisfiable"):
         find_sbox_boomerang_transition(primitive, "round_0_sbox_0", table="ebct", solver=solver)
+
+
+def test_probabilistic_truncated_cp_search_reports_and_decodes(monkeypatch):
+    from claasp.drivers.solvers import CPResult, CPStatus
+    from claasp.primitives import ToySpeck
+    from claasp.representations.constraints.cp import WordProbabilisticTruncatedCPModel
+    from claasp.semantics.cryptanalysis import (
+        ProbabilisticTruncatedTrail,
+        TruncatedXorDifference,
+    )
+
+    analysis = ToySpeck(number_of_rounds=1).analysis
+    patterns = ("0" * 8, "?" * 8)
+    zero = TruncatedXorDifference.parse("0" * 8)
+    trail = ProbabilisticTruncatedTrail(zero, zero, ())
+    monkeypatch.setattr(
+        WordProbabilisticTruncatedCPModel, "decode_trail", lambda self, assignment: trail
+    )
+    solver = _FixedSolver(
+        CPResult(CPStatus.SATISFIED, {"scaled_weight": 0}, 0.25, "gecode", "", "")
+    )
+    result = analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
+        *patterns, solver=solver
+    )
+    assert (result.characteristic, result.runtime_seconds) == (trail, 0.25)
+    unsolved = _FixedSolver(CPResult(CPStatus.UNSATISFIABLE, None, 0.25, "gecode", "", ""))
+    with pytest.raises(RuntimeError, match="returned unsatisfiable"):
+        analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
+            *patterns, solver=unsolved
+        )
+    with pytest.raises(NotImplementedError, match="probabilistic_truncated_xor"):
+        AES(
+            number_of_rounds=1
+        ).analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
+            "0" * 128, "?" * 128, solver=solver
+        )

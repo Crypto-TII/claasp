@@ -542,3 +542,55 @@ def test_word_probabilistic_truncated_cp_validates_its_inputs():
     )
     with pytest.raises(NotImplementedError, match="BitwiseOr"):
         short_model.cp_model()
+
+
+def _zero_probabilistic_assignment():
+    """A MiniZinc answer for the all-zero trail of the rotated two-word graph."""
+
+    assignment = {"v_x": [0] * 8, "scaled_weight": 0}
+    for unit in range(2):
+        for field in ("output", "carry", "costs"):
+            assignment[f"v_modular_add_0_2_{field}_{unit}"] = [0] * 4
+    for position in range(8):
+        assignment[f"v_xor_0_3_{position}"] = 0
+    return assignment
+
+
+def _zero_probabilistic_model():
+    from claasp.representations.constraints.cp import WordProbabilisticTruncatedCPModel
+    from claasp.semantics.cryptanalysis import TruncatedXorDifference
+
+    pattern = TruncatedXorDifference.parse("0" * 8)
+    model = WordProbabilisticTruncatedCPModel(
+        _probabilistic_truncated_problem(_rotated_two_word_graph()), pattern, pattern
+    )
+    model.cp_model()
+    return model
+
+
+def test_word_probabilistic_truncated_cp_decodes_a_composed_assignment():
+    from claasp.semantics.cryptanalysis import TruncatedXorDifference
+
+    trail = _zero_probabilistic_model().decode_trail(_zero_probabilistic_assignment())
+    assert trail.input_pattern == TruncatedXorDifference.parse("0" * 8)
+    assert trail.output_pattern == TruncatedXorDifference.parse("0" * 8)
+    assert trail.scaled_weight == 0
+    # one recounted transition per word of the single addition
+    assert len(trail.transitions) == 2
+    assert all(transition.costs == (0, 0, 0, 0) for transition in trail.transitions)
+
+
+def test_word_probabilistic_truncated_cp_decoding_rechecks_every_component():
+    model = _zero_probabilistic_model()
+    broken = _zero_probabilistic_assignment()
+    broken["v_xor_0_3_0"] = 1
+    with pytest.raises(ValueError, match="invalid probabilistic truncated component"):
+        model.decode_trail(broken)
+    broken = _zero_probabilistic_assignment()
+    broken["v_modular_add_0_2_output_0"] = [1, 0, 0, 0]
+    with pytest.raises(ValueError, match="invalid probabilistic truncated addition"):
+        model.decode_trail(broken)
+    broken = _zero_probabilistic_assignment()
+    broken["scaled_weight"] = 3
+    with pytest.raises(ValueError, match="inconsistent composed scaled weight"):
+        model.decode_trail(broken)
