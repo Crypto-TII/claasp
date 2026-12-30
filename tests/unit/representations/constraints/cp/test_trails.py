@@ -6,13 +6,13 @@ import pytest
 
 from claasp import Primitive, UnitArrayType
 from claasp.components import ModularAdd
-from claasp.primitives import Present, Speck, ToySpeck
+from claasp.primitives import Craft, Present, Speck, ToySpeck
 from claasp.representations.constraints.cp import (
+    HybridImpossibleCPModel,
     ModularAddBoomerangCPModel,
     ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddBoomerangTrailResult,
-    PresentHybridImpossibleCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxBoomerangTrailResult,
@@ -250,12 +250,51 @@ def test_speck_continuous_mask_selection_is_exact_for_fixed_output():
     assert model.absolute_correlation == max(abs(value) for value in model._expected.values)
 
 
-def test_present_hybrid_impossible_cp_assembles_both_graph_directions():
-    model = PresentHybridImpossibleCPModel(Present(number_of_rounds=2), middle_round=1)
+def test_hybrid_impossible_cp_cuts_present_into_forward_and_inverse_halves():
+    model = HybridImpossibleCPModel(Present(number_of_rounds=2), middle_round=1)
     query = model.cp_model()
-    assert len(model._forward_models) == len(model._backward_models) == 16
-    assert len(model.nonlinear_groups) == 32
+    assert model.nonlinear_groups[:2] == ((0, 16, 32, 48), (1, 17, 33, 49))
+    assert model.nonlinear_groups[16] == (0, 1, 2, 3)
+    assert (len(model.nonlinear_groups), model.maximum_tag) == (32, 320)
     assert query.constraint_models[0].model == model.model_provenance
+
+
+def _zero_assignment(model):
+    query = model.cp_model()
+    assignment = {}
+    for declaration in query.declarations:
+        if declaration.startswith("array[0.."):
+            size = int(declaration.split("..")[1].split("]")[0]) + 1
+            assignment[declaration.rstrip(";").split()[-1]] = [0] * size
+    return assignment
+
+
+def test_hybrid_impossible_cp_decoding_rechecks_every_relation():
+    model = HybridImpossibleCPModel(
+        Craft(number_of_rounds=2), middle_round=1, active_input="plaintext"
+    )
+    assignment = _zero_assignment(model)
+    with pytest.raises(ValueError, match="no independently verified contradiction"):
+        model.decode_boundary(assignment)
+    sbox = model._forward.sboxes[0]
+    assignment[sbox.output_name] = [1] + [0] * (len(assignment[sbox.output_name]) - 1)
+    with pytest.raises(ValueError, match="invalid forward hybrid S-box transition"):
+        model.decode_boundary(assignment)
+
+
+def test_hybrid_impossible_cp_rejects_bad_cuts_inputs_and_patterns():
+    present = Present(number_of_rounds=2)
+    with pytest.raises(ValueError, match="middle_round"):
+        HybridImpossibleCPModel(present, middle_round=2)
+    with pytest.raises(ValueError, match="several public inputs"):
+        HybridImpossibleCPModel(Craft(number_of_rounds=2), middle_round=1)
+    with pytest.raises(ValueError, match="one whole component output"):
+        HybridImpossibleCPModel(Speck(number_of_rounds=3), middle_round=1)
+    model = HybridImpossibleCPModel(present, middle_round=1)
+    with pytest.raises(ValueError, match="build the CP model"):
+        model.decode_boundary({})
+    with pytest.raises(ValueError, match="64 ternary symbols"):
+        model.cp_model(input_pattern=(1,))
 
 
 def test_generic_differential_model_runs_on_an_extracted_key_schedule():

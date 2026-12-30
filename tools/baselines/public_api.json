@@ -28034,6 +28034,12 @@
       "qualified_name": "claasp.representations.constraints.cp.HybridImpossibleBoundaryResult"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.HybridImpossibleCPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.components.truncated.HybridSBoxCPModel",
       "defined_in": "claasp.representations.constraints.cp.components.truncated",
       "kind": "class",
@@ -28086,12 +28092,6 @@
       "defined_in": "claasp.representations.constraints.cp.components.truncated",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.ModularAddDeterministicTruncatedCPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.PresentHybridImpossibleCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.components.modular_add.ProbabilisticTruncatedModularAddCPModel",
@@ -28526,6 +28526,12 @@
       "qualified_name": "claasp.representations.constraints.cp.components.truncated.HybridXorCPModel.propagate"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.components.truncated.HybridXorCPModel.relation_constraint",
+      "defined_in": "claasp.representations.constraints.cp.components.truncated",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.components.truncated.HybridXorCPModel.relation_constraint"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.components.truncated.ModularAddDeterministicTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.components.truncated",
       "kind": "class",
@@ -28699,6 +28705,25 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.ContinuousMaskOptimizationResult.selected_positions"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.decode_boundary",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.decode_boundary"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.ImpossibleBoundaryCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.ImpossibleBoundaryCPModel",
@@ -28808,25 +28833,6 @@
       "documented_by": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailResult",
       "kind": "dataclass_field",
       "qualified_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailResult.upper"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.decode_boundary",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.decode_boundary"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SBoxBoomerangTrailCPModel.__init__",
