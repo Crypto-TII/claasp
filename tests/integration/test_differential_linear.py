@@ -6,6 +6,7 @@ from math import log2
 from pathlib import Path
 from shutil import which
 from subprocess import run
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -75,13 +76,18 @@ def _enumerate(source, pairs, weight):
         for bits in pairs
     )
     shown = packed.replace(",", "),\\(")
-    listing = run(
-        ["minizinc", "--solver", "gecode", "-a", "-"],
-        input=f'{body}\nsolve satisfy;\noutput ["\\({shown}),\\({weight})\\n"];\n',
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    query = f'{body}\nsolve satisfy;\noutput ["\\({shown}),\\({weight})\\n"];\n'
+    # MiniZinc 2.8 does not read a model from standard input.
+    with TemporaryDirectory(prefix="claasp-dl-") as directory:
+        model = Path(directory, "model.mzn")
+        model.write_text(query, encoding="utf-8")
+        listing = run(
+            ["minizinc", "--solver", "gecode", "-a", str(model)],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=600,
+        ).stdout
     return {
         tuple(int(part) for part in line.split(","))
         for line in listing.splitlines()
