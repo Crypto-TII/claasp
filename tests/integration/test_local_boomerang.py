@@ -7,6 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 from shutil import which
 from subprocess import run
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -72,14 +73,17 @@ def _require(*executables):
 
 
 def _solve(source):
-    result = run(
-        ["minizinc", "--solver", "gecode", "-"],
-        input=source,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=120,
-    )
+    # MiniZinc 2.8 does not read a model from standard input.
+    with TemporaryDirectory(prefix="claasp-boomerang-") as directory:
+        model = Path(directory, "model.mzn")
+        model.write_text(source, encoding="utf-8")
+        result = run(
+            ["minizinc", "--solver", "gecode", str(model)],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=300,
+        )
     return result.stdout
 
 
