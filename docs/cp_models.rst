@@ -30,32 +30,34 @@ The extra constraint is the weight limit stated as a linear sum next to its
 clause form. This portable formulation is the compatibility baseline. It does not claim to
 be equivalent in size or speed to the legacy ARX-specialized MiniZinc builder.
 
-Fixed Speck differential boundaries
------------------------------------
+Fixed differential boundaries and relations
+-------------------------------------------
 
-Optional packed, MSB-first input/output differences constrain the native
-Speck32/64 data-path model; round-key differences are zero. Decoding recounts
+``WordXorDifferentialCPModel`` takes packed, MSB-first input differences in
+``fixed_input_differences`` and an ``output_difference``. Decoding recounts
 every transition and checks the requested boundaries and weight bound.
+``Constraints().same_as(first, second)`` and ``differs_from(first, second)``
+relate the selected bits of two graph targets, for example the plaintext and
+output differences; the relation is encoded in the formula and rechecked when
+decoding.
 
 .. doctest::
 
+   >>> from claasp.analysis import Constraints
    >>> from claasp.primitives import Speck
-   >>> from claasp.semantics import XOR_DIFFERENTIAL
-   >>> from claasp.semantics.cryptanalysis import PropagationProblem
-   >>> from claasp.representations.constraints.cp import SpeckXorDifferentialCPModel
-   >>> problem = PropagationProblem(Speck(number_of_rounds=3), XOR_DIFFERENTIAL, maximum_weight=3)
-   >>> fixed = SpeckXorDifferentialCPModel(problem, input_difference=0x00400000, output_difference=0x8000840A)
-   >>> "constraint x_3[0] = true;" in fixed.cp_model().constraints
+   >>> from claasp.representations.constraints.cp import WordXorDifferentialCPModel
+   >>> fixed = WordXorDifferentialCPModel(
+   ...     Speck(number_of_rounds=3), maximum_weight=3,
+   ...     fixed_input_differences={"plaintext": 0x00400000, "key": 0},
+   ...     output_difference=0x8000840A,
+   ...     constraints=Constraints().same_as("plaintext", "output", bit_positions=range(16)))
+   >>> "trail_constraint_same" in fixed.cp_model().provenance
    True
 
-The bounded Chuffed regression preserves the legacy SAT dictionary-model
-fixture's exact input/output differences and feasible weight three. It does
-not claim an optimum or heterogeneous exact/truncated composition.
-
-``boundary_relation="equal"`` or ``"not_equal"`` constrains the complete
-input/output difference vectors. Independent decoding also enforces that
-relation. The legacy three-round comparison scenarios are SAT for either
-relation and UNSAT when equal fixed boundaries are required to differ.
+The bounded regression preserves the legacy SAT dictionary-model fixture's
+exact input/output differences and feasible weight three. The legacy
+three-round comparison scenarios are SAT for either relation and UNSAT when
+equal fixed boundaries are required to differ.
 
 Typed exact/truncated composition
 ---------------------------------
@@ -266,13 +268,12 @@ exact impossibility result on their own.
 Exact ARX differential optimization
 -----------------------------------
 
-``SpeckXorDifferentialCPModel`` composes the exact bit relation for modular-add
-XOR differences with rotations and XOR wiring read from the typed Speck graph.
-It currently supports the reviewed Speck32/64 slice with zero key difference.
-The external regression uses Chuffed to prove weight 8 unsatisfiable and
-weight 9 satisfiable for five rounds, reproducing the legacy optimized-CP
-result. The decoded five additions are then recounted with independent
-paired-carry semantics; no solver-reported probability is trusted.
+``WordXorDifferentialCPModel`` composes the exact bit relation for modular-add
+XOR differences with the wiring of any Word graph. The external regression
+uses Chuffed to prove weight 8 unsatisfiable and weight 9 satisfiable for five
+rounds of Speck32/64 with zero key difference, reproducing the legacy
+optimized-CP result. Every decoded transition is then recounted with
+independent semantics; no solver-reported probability is trusted.
 
 Generic deterministic-truncated CP
 ----------------------------------
