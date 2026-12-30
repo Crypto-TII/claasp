@@ -170,9 +170,8 @@ def test_probabilistic_truncated_cp_search_reports_and_decodes(monkeypatch):
         analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
             *patterns, solver=unsolved
         )
+    spn = AES(number_of_rounds=1).analysis
     with pytest.raises(NotImplementedError, match="probabilistic_truncated_xor"):
-        AES(
-            number_of_rounds=1
-        ).analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
+        spn.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
             "0" * 128, "?" * 128, solver=solver
         )
