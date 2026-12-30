@@ -24,7 +24,6 @@ from claasp.representations.constraints.cp import (
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxDifferenceCPModel,
-    SpeckARXWindowXorDifferentialCPModel,
     SpeckXorDifferentialCPModel,
     WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,

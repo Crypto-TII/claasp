@@ -27,6 +27,8 @@ from claasp.representations.constraints.cp import (
     WordXorLinearCPModel,
 )
 from claasp.representations.constraints.sat import NWindowSATStrategy
+from claasp.semantics import XOR_DIFFERENTIAL
+from claasp.semantics.cryptanalysis import PropagationProblem
 from claasp.unit_types import Word
 
 

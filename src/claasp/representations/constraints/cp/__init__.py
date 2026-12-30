@@ -32,7 +32,6 @@ __all__ = [
     "SBoxDifferenceCPModel",
     "SBoxXorDifferentialCPModel",
     "SpeckXorDifferentialCPModel",
-    "SpeckARXWindowXorDifferentialCPModel",
     "WordProbabilisticTruncatedCPModel",
     "WordWindowedProbabilisticTruncatedCPModel",
     "TruncatedDifferentialLinearModularAddTransition",
