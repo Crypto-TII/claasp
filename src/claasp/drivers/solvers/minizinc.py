@@ -278,8 +278,54 @@ class MiniZincSolver:
             raise SolverCrashedError.from_process(name, error.reason, completed) from error
 
 
+def _descendants(pid):
+    """Return the live descendants of ``pid``, read from ``ps``; empty if unavailable."""
+
+    try:
+        listing = subprocess.run(
+            ["ps", "-A", "-o", "pid=", "-o", "ppid="],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    children: dict[int, list[int]] = {}
+    for line in listing.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and all(field.isdigit() for field in fields):
+            children.setdefault(int(fields[1]), []).append(int(fields[0]))
+    found: list[int] = []
+    pending = [pid]
+    while pending:
+        for child in children.get(pending.pop(), ()):
+            found.append(child)
+            pending.append(child)
+    return tuple(found)
+
+
+def _stop_process_tree(process):
+    """Kill the solver, its process group and every descendant group.
+
+    MiniZinc starts each backend (for example ``fzn-gecode``) in a process
+    group of its own, so killing MiniZinc's group alone would orphan the
+    backend, which then keeps a core busy indefinitely.
+    """
+
+    if os.name != "posix":
+        process.kill()
+        return
+    targets = (process.pid, *_descendants(process.pid))
+    for pid in targets:
+        for kill in (os.killpg, os.kill):
+            try:
+                kill(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+
 def _run_process(command, *, timeout):
-    """Stop the isolated solver process group and retain partial output on timeout."""
+    """Stop the solver and all its descendants, and retain partial output on timeout."""
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
@@ -290,15 +336,13 @@ def _run_process(command, *, timeout):
     try:
         stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as error:
-        if os.name == "posix":
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        else:
-            process.kill()
+        _stop_process_tree(process)
         stdout, stderr = process.communicate()
         raise subprocess.TimeoutExpired(command, timeout, output=stdout, stderr=stderr) from error
+    except BaseException:
+        _stop_process_tree(process)
+        process.communicate()
+        raise
     assert process.returncode is not None
     return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
