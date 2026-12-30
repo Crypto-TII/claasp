@@ -24,7 +24,6 @@ from claasp.representations.constraints.cp import (
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxDifferenceCPModel,
-    SpeckARXWindowXorDifferentialCPModel,
     SpeckProbabilisticTruncatedCPModel,
     SpeckWindowedProbabilisticTruncatedCPModel,
     SpeckXorDifferentialCPModel,
@@ -40,6 +39,7 @@ from claasp.representations.constraints.cp import (
     WordXorDifferentialCPModel,
     WordXorLinearCPModel,
 )
+from claasp.representations.constraints.sat import NWindowSATStrategy
 from claasp.semantics import (
     PROBABILISTIC_TRUNCATED_XOR,
     XOR_DIFFERENTIAL,
@@ -253,15 +253,19 @@ def test_minizinc_proves_present_two_round_active_sbox_optimum():
     assert model.check_characteristic(characteristic)
 
 
-def test_minizinc_solves_opt_in_speck_arx_window_search():
-    model = SpeckARXWindowXorDifferentialCPModel(
-        PropagationProblem(Speck(number_of_rounds=3), XOR_DIFFERENTIAL, maximum_weight=45),
-        window_sizes=(3, 3, 3),
+def test_minizinc_solves_opt_in_word_window_search():
+    model = WordXorDifferentialCPModel(
+        Speck(number_of_rounds=3),
+        maximum_weight=45,
+        nonzero_input="plaintext",
+        fixed_input_differences={"key": 0},
+        n_window=NWindowSATStrategy(by_round=(3, 3, 3)),
     )
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
-    trail = model.decode_trail(solved.assignment)
+    trail = model.decode_characteristic(solved.assignment)
     assert trail.total_weight <= 45
+    assert model.check_characteristic(trail)
 
 
 def test_minizinc_minimizes_weight_at_fixed_present_activity():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare exact and legacy n-window Speck CP formulations."""
+"""Compare exact and opt-in n-window generic CP formulations on Speck."""
 
 import argparse
 import json
@@ -11,12 +11,8 @@ from time import monotonic
 
 from claasp.drivers.solvers import CPStatus, MiniZincSolver
 from claasp.primitives import Speck
-from claasp.representations.constraints.cp import (
-    SpeckARXWindowXorDifferentialCPModel,
-    SpeckXorDifferentialCPModel,
-)
-from claasp.semantics import XOR_DIFFERENTIAL
-from claasp.semantics.cryptanalysis import PropagationProblem
+from claasp.representations.constraints.cp import WordXorDifferentialCPModel
+from claasp.representations.constraints.sat import NWindowSATStrategy
 
 
 def _benchmark(name, factory, repeats):
@@ -33,7 +29,7 @@ def _benchmark(name, factory, repeats):
     ]
     if any(result.status is not CPStatus.SATISFIED for result in results):
         raise RuntimeError(f"Chuffed did not solve {name}")
-    trails = [model.decode_trail(result.assignment) for result in results]
+    trails = [model.decode_characteristic(result.assignment) for result in results]
     return {
         "strategy": name,
         "solver": "MiniZincSolver/chuffed",
@@ -57,8 +53,14 @@ def main():
     if args.repeats < 1:
         parser.error("--repeats must be positive")
 
-    def problem():
-        return PropagationProblem(Speck(number_of_rounds=3), XOR_DIFFERENTIAL, maximum_weight=45)
+    def model(n_window=None):
+        return WordXorDifferentialCPModel(
+            Speck(number_of_rounds=3),
+            maximum_weight=45,
+            nonzero_input="plaintext",
+            fixed_input_differences={"key": 0},
+            n_window=n_window,
+        )
 
     payload = {
         "schema_version": 1,
@@ -68,10 +70,10 @@ def main():
             "timeout_seconds": 30,
         },
         "results": [
-            _benchmark("exact", lambda: SpeckXorDifferentialCPModel(problem()), args.repeats),
+            _benchmark("exact", model, args.repeats),
             _benchmark(
                 "window_3",
-                lambda: SpeckARXWindowXorDifferentialCPModel(problem(), window_sizes=(3, 3, 3)),
+                lambda: model(NWindowSATStrategy(by_round=(3, 3, 3))),
                 args.repeats,
             ),
         ],
