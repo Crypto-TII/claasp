@@ -26,6 +26,7 @@ from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSear
 from claasp.cipher_modules.models.sat.sat_models.sat_cipher_model import SatCipherModel
 from claasp.cipher_modules.models.sat.utils.utils import _cms_satisfiability_checker
 from claasp.cipher_modules.models.utils import (
+    AllTrailsSearchLog,
     get_single_key_scenario_format_for_fixed_values,
     hex_to_bitlist,
     is_satisfiable,
@@ -219,7 +220,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         return " ".join(literals)
 
     def find_all_xor_differential_trails_with_fixed_weight(
-        self, fixed_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None
+        self, fixed_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None, log=False
     ):
         """
         Return a list of solutions containing all the XOR differential trails having the ``fixed_weight`` weight.
@@ -231,6 +232,13 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         - ``fixed_weight`` -- **integer**; the weight to be fixed
         - ``fixed_values`` -- **list** (default: `[]`); they can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
+        - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__sat_find_all_xor_differential_trails_with_fixed_weight_<fixed_weight>__<solver_name>solver[_<options>].log``
+          a line describing the search, then one line per run of the solver, i.e. one per trail as soon as it is
+          found, and a final line with the number of trails; each trail is also saved, as JSON on a single line, in
+          the file of the same name ending with ``.jsonl``
+          (see :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
 
         .. SEEALSO::
 
@@ -263,6 +271,36 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             sage: len(trails) == 2
             True
         """
+        log_file_name = (
+            f"{self._cipher}__sat_find_all_xor_differential_trails_with_fixed_weight_{fixed_weight}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+        )
+        with AllTrailsSearchLog(
+            log_file_name,
+            self.cipher_id,
+            XOR_DIFFERENTIAL,
+            solver_name,
+            options,
+            fixed_values,
+            fixed_weight,
+            fixed_weight,
+            log,
+        ) as trails_log:
+            return self._find_all_xor_differential_trails_with_fixed_weight(
+                fixed_weight, fixed_values, solver_name, options, trails_log
+            )
+
+    def _find_all_xor_differential_trails_with_fixed_weight(
+        self, fixed_weight, fixed_values, solver_name, options, trails_log
+    ):
+        """
+        Return a list of solutions containing all the XOR differential trails having the ``fixed_weight`` weight.
+
+        It is the search of :py:meth:`~SatXorDifferentialModel.find_all_xor_differential_trails_with_fixed_weight`,
+        which also :py:meth:`~SatXorDifferentialModel.find_all_xor_differential_trails_with_weight_at_most` runs for
+        each weight: each run of the solver is saved by ``trails_log``, an
+        :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`, which writes nothing if it is disabled.
+        """
         start_building_time = time.time()
         self.build_xor_differential_trail_model(weight=fixed_weight, fixed_variables=fixed_values)
         if self._counter == self._sequential_counter:
@@ -274,7 +312,9 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             else:
                 self._sequential_counter_greater_or_equal(fixed_weight, "dummy_hw_1")
         end_building_time = time.time()
+        trails_log.start_step(fixed_weight)
         solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
+        trails_log.save_step(solution)
         solutions_list = []
         while is_satisfiable(solution):
             solution["building_time_seconds"] = end_building_time - start_building_time
@@ -282,12 +322,14 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             solutions_list.append(solution)
             new_constraint = self._constraints_to_negate_solution(solution)
             self._model_constraints.append(new_constraint)
+            trails_log.start_step(fixed_weight)
             solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
+            trails_log.save_step(solution)
 
         return solutions_list
 
     def find_all_xor_differential_trails_with_weight_at_most(
-        self, max_weight, min_weight=0, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None
+        self, max_weight, min_weight=0, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None, log=False
     ):
         """
         Return a list of solutions.
@@ -302,6 +344,13 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         - ``min_weight`` -- **integer** (default: `0`); the weight from which to start the search
         - ``fixed_values`` -- **list** (default: `[]`); they can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
+        - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__sat_find_all_xor_differential_trails_with_weight_at_most_<max_weight>_min_weight_<min_weight>__<solver_name>solver[_<options>].log``
+          a line describing the search, then one line per run of the solver, i.e. one per trail as soon as it is
+          found, and a final line with the number of trails; each trail is also saved, as JSON on a single line, in
+          the file of the same name ending with ``.jsonl``
+          (see :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
 
         .. SEEALSO::
 
@@ -334,15 +383,31 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             sage: len(trails) == 9
             True
         """
+        log_file_name = (
+            f"{self._cipher}__sat_find_all_xor_differential_trails_with_weight_at_most_{max_weight}"
+            f"_min_weight_{min_weight}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+        )
         solutions_list = []
-        for weight in range(min_weight, max_weight + 1):
-            solutions = self.find_all_xor_differential_trails_with_fixed_weight(
-                weight, fixed_values=fixed_values, solver_name=solver_name, options=options
-            )
+        with AllTrailsSearchLog(
+            log_file_name,
+            self.cipher_id,
+            XOR_DIFFERENTIAL,
+            solver_name,
+            options,
+            fixed_values,
+            min_weight,
+            max_weight,
+            log,
+        ) as trails_log:
+            for weight in range(min_weight, max_weight + 1):
+                solutions = self._find_all_xor_differential_trails_with_fixed_weight(
+                    weight, fixed_values, solver_name, options, trails_log
+                )
 
-            for solution in solutions:
-                solution["test_name"] = "find_all_xor_differential_trails_with_weight_at_most"
-            solutions_list.extend(solutions)
+                for solution in solutions:
+                    solution["test_name"] = "find_all_xor_differential_trails_with_weight_at_most"
+                solutions_list.extend(solutions)
 
         return solutions_list
 

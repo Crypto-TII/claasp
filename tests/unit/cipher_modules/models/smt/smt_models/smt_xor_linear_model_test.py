@@ -1,4 +1,6 @@
+import json
 import math
+import os
 from os import path, remove
 
 import pytest
@@ -6,6 +8,7 @@ import pytest
 from claasp.cipher_modules.models.smt.smt_models.smt_xor_linear_model import SmtXorLinearModel
 from claasp.cipher_modules.models.smt.solvers import YICES_EXT, Z3_EXT
 from claasp.cipher_modules.models.utils import (
+    all_trails_file_name,
     best_trail_file_name,
     forecast_file_name,
     integer_to_bit_list,
@@ -86,6 +89,72 @@ def test_find_all_xor_linear_trails_with_weight_at_most():
 
     assert len(trails) == 73
     assert all(trail["test_name"] == "find_all_xor_linear_trails_with_weight_at_most" for trail in trails)
+
+
+def _read_all_trails_search_files(log_file_name):
+    """Return the lines of the log of a search for all the trails, without timestamps, and the trails it saved."""
+    try:
+        with open(log_file_name) as f:
+            log_lines = [line.split(" | ", 2)[2] for line in f.read().splitlines()]
+        with open(all_trails_file_name(log_file_name)) as f:
+            saved_trails = [json.loads(line) for line in f]
+    finally:
+        for file_name in (log_file_name, all_trails_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    return log_lines, saved_trails
+
+
+# Goal: with log=True, each trail is written as soon as it is found: one line per run of the solver in the log and the
+# whole trail on its own line of the .jsonl file. Without log, no file is written. The trails are the same.
+def test_find_all_xor_linear_trails_with_fixed_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(number_of_rounds=3)
+    log_file_name = f"{speck.id}__smt_find_all_xor_linear_trails_with_fixed_weight_1__{Z3_EXT}solver.log"
+    trails_without_log = SmtXorLinearModel(speck).find_all_xor_linear_trails_with_fixed_weight(1)
+    assert os.listdir(tmp_path) == []
+    try:
+        trails = SmtXorLinearModel(speck).find_all_xor_linear_trails_with_fixed_weight(1, log=True)
+    finally:
+        log_lines, saved_trails = _read_all_trails_search_files(log_file_name)
+
+    assert [trail["components_values"] for trail in trails] == [
+        trail["components_values"] for trail in trails_without_log
+    ]
+    assert log_lines[0] == f"{speck.id} xor_linear search all trails s {Z3_EXT} o none f default wc =1"
+    assert [line.split(" t ")[0] for line in log_lines[1:-1]] == ["SAT wc =1 wg 1.00"] * 4 + ["UNSAT wc =1"]
+    plaintext = trails[0]["components_values"]["plaintext"]["value"]
+    ciphertext = trails[0]["components_values"]["cipher_output_2_12_o"]["value"]
+    assert f" pt {plaintext} " in log_lines[1]
+    assert log_lines[1].endswith(f" ct {ciphertext}")
+    assert log_lines[-1] == "ALL (4 trails)"
+    assert [trail["components_values"] for trail in saved_trails] == [trail["components_values"] for trail in trails]
+    assert os.listdir(tmp_path) == []
+
+
+def test_find_all_xor_linear_trails_with_weight_at_most_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = SpeckBlockCipher(block_bit_size=8, key_bit_size=16, number_of_rounds=4)
+    key = set_fixed_variables(INPUT_KEY, "not_equal", list(range(16)), [0] * 16)
+    log_file_name = f"{speck.id}__smt_find_all_xor_linear_trails_with_weight_at_most_3_min_weight_0__{Z3_EXT}solver.log"
+    try:
+        trails = SmtXorLinearModel(speck).find_all_xor_linear_trails_with_weight_at_most(
+            0, 3, fixed_values=[key], log=True
+        )
+    finally:
+        log_lines, saved_trails = _read_all_trails_search_files(log_file_name)
+
+    assert len(trails) == 73
+    assert log_lines[0].endswith(" o none f key[0:16]!=0 wc >=0 <=3")
+    # one log for all the weights, each followed by the run finding no other trail of that weight
+    expected_runs = []
+    for weight in range(4):
+        number_of_trails = sum(1 for trail in trails if trail["total_weight"] == weight)
+        expected_runs += [f"SAT wc ={weight} wg {weight}.00"] * number_of_trails + [f"UNSAT wc ={weight}"]
+    assert [line.split(" t ")[0] for line in log_lines[1:-1]] == expected_runs
+    assert log_lines[-1] == "ALL (73 trails)"
+    assert [trail["components_values"] for trail in saved_trails] == [trail["components_values"] for trail in trails]
 
 
 def test_find_lowest_weight_xor_linear_trail():
