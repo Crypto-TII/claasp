@@ -1178,6 +1178,11 @@ class WordXorDifferentialCPModel:
 
     The complete reviewed Boolean relation is translated exactly to MiniZinc;
     decoding delegates to the independently checked Word-graph semantics.
+    ``constraints`` restricts boundary differences, and ``n_window`` (an
+    ``NWindowSATStrategy``) adds the opt-in legacy carry-difference window
+    heuristic to every selected modular addition, uniformly, per round, or per
+    component. The heuristic prunes the feasible region and is rechecked on
+    decoding.
 
     EXAMPLES::
 
@@ -1208,6 +1213,8 @@ class WordXorDifferentialCPModel:
         nonzero_input=None,
         fixed_input_differences=None,
         output_difference=None,
+        constraints=None,
+        n_window=None,
         registry=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import WordXorDifferentialSATModel
@@ -1216,9 +1223,11 @@ class WordXorDifferentialCPModel:
             primitive,
             maximum_weight=maximum_weight,
             fixed_weight=fixed_weight,
+            constraints=constraints,
             nonzero_input=nonzero_input,
             fixed_input_differences=fixed_input_differences,
             output_difference=output_difference,
+            n_window=n_window,
             registry=registry,
         )
         self.primitive = primitive
