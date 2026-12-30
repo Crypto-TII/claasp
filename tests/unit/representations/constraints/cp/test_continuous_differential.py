@@ -10,7 +10,7 @@ def test_model_is_deterministic_and_has_explicit_heuristic_provenance():
     assert first == model.minizinc_model()
     assert "0.25*" in first.source()
     assert first.constraint_models[0].model.analysis_kind == "continuous_differential_linear"
-    assert "heuristic" in first.constraint_models[0].model.rationale
+    assert "heuristic" in first.constraint_models[0].model.encoding_name
     assert model.input_variables == {"input_0": "input_0", "input_1": "input_1"}
 
 
