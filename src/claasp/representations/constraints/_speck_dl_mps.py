@@ -48,7 +48,7 @@ class _NumericalMIP:
         def items(argument):
             return _array(argument) if argument.startswith("[") else self.arrays[argument]
 
-        if name == "int2float":
+        if name in ("int2float", "int_eq", "float_eq"):
             left, right = arguments
             self.row("E", ((1, left), (-1, right)))
         elif name == "fzn_float_times":

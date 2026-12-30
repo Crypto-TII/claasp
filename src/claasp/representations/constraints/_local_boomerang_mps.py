@@ -196,7 +196,7 @@ def _write_linear_mps(blocks, new_rows, coefficients, binary):
         for line in lines:
             print(line, file=out)
 
-    emit("NAME          speck_boom_exact", "OBJSENSE", *blocks["OBJSENSE"], "ROWS", *blocks["ROWS"])
+    emit("NAME          local_boom_exact", "OBJSENSE", *blocks["OBJSENSE"], "ROWS", *blocks["ROWS"])
     for row, (sense, _) in new_rows.items():
         emit(f" {sense}  {row}")
     emit("COLUMNS")
