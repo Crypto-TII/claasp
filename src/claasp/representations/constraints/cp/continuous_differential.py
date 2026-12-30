@@ -6,7 +6,7 @@ from claasp.components import Add, Constant, Identity, ModularAdd, Permutation, 
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
-    _direct_model,
+    _verified_model,
 )
 from claasp.representations.constraints.cp.model import MiniZincModel
 from claasp.unit_types import BinaryExtensionField, Bit
@@ -30,12 +30,14 @@ class ContinuousDifferentialCPModel:
         True
     """
 
-    model_provenance = _direct_model(
+    model_provenance = _verified_model(
         ConstraintBackend.CP,
         "ContinuousDifferentialCPModel",
         "continuous_differential_linear",
-        "legacy continuous XOR and quarter-scaled ARX carry polynomials",
-        "Direct serialization of the legacy CP heuristic, independently replayed on returned inputs; no exact cryptographic probability claim.",
+        "heuristic continuous XOR, carry, and modular-add polynomials over any ARX graph",
+        "10.1007/978-3-031-30872-7_10",
+        "Fully Automated Differential-Linear Attacks Against ARX Ciphers",
+        "section 2.3, Propositions 1--4; section 3, equations (3)--(5)",
     )
 
     def __init__(self, primitive, inputs, *, output_mask=None, maximize=True):
