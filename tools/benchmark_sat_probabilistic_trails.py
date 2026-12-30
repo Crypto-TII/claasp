@@ -14,7 +14,7 @@ from time import monotonic
 
 from claasp.drivers.solvers import CryptoMiniSatSolver, KissatSolver, MinisatSolver, SatStatus
 from claasp.primitives import Speck
-from claasp.representations.constraints.sat import SpeckProbabilisticTruncatedSATModel
+from claasp.representations.constraints.sat import WordProbabilisticTruncatedSATModel
 
 
 def _solver(name):
@@ -38,7 +38,7 @@ def _solver_version(solver):
 
 
 def _model():
-    return SpeckProbabilisticTruncatedSATModel(
+    return WordProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",

@@ -98,7 +98,7 @@ def _view(result: Any) -> _View:
         AutomaticWordImpossibleSATResult,
         SharedDifferencePairedSATTrail,
         SharedDifferencePairedXorDifferentialLinearSATTrail,
-        SpeckWindowedProbabilisticTruncatedTrail,
+        WindowedProbabilisticTruncatedTrail,
         WordDeterministicTruncatedCharacteristic,
         WordDeterministicTruncatedEnumeration,
         WordDeterministicXorDifferentialLinearSATTrail,
@@ -266,7 +266,7 @@ def _view(result: Any) -> _View:
             ),
             view.panels,
         )
-    if isinstance(result, (ProbabilisticTruncatedTrail, SpeckWindowedProbabilisticTruncatedTrail)):
+    if isinstance(result, (ProbabilisticTruncatedTrail, WindowedProbabilisticTruncatedTrail)):
         return _View(
             "Truncated model characteristic",
             (

@@ -2,6 +2,8 @@
 
 import pytest
 
+from claasp import Primitive, UnitArrayType
+from claasp.components import Constant, ModularAdd, Shift, Xor
 from claasp.drivers.solvers import (
     CryptoMiniSatSolver,
     KissatSolver,
@@ -15,17 +17,18 @@ from claasp.representations.constraints.sat import (
     ModularAddWindowedProbabilisticTruncatedSATModel,
     ModularSubtractDeterministicTruncatedSATModel,
     ProbabilisticTruncatedModularAddSATModel,
-    SpeckProbabilisticTruncatedSATModel,
-    SpeckWindowedProbabilisticTruncatedSATModel,
     TruncatedToXorLinearSATModel,
     WordDeterministicTruncatedNativeXorSATModel,
     WordDeterministicTruncatedSATModel,
     WordImpossibleSATModel,
+    WordProbabilisticTruncatedSATModel,
+    WordWindowedProbabilisticTruncatedSATModel,
     XorDifferentialToTruncatedSATModel,
     find_word_impossible_sat,
 )
 from claasp.semantics.cryptanalysis import XorDifference, XorMask
 from claasp.transformations import invert_primitive
+from claasp.unit_types import Word
 
 pytestmark = pytest.mark.external
 
@@ -251,7 +254,7 @@ def test_automatic_impossible_sat_search_decodes_first_satisfiable_split(solver_
 
 @pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver, CryptoMiniSatSolver))
 def test_speck_probabilistic_sat_preserves_minimum_cp_fixture(solver_type):
-    model = SpeckProbabilisticTruncatedSATModel(
+    model = WordProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -266,7 +269,7 @@ def test_speck_probabilistic_sat_preserves_minimum_cp_fixture(solver_type):
 
 @pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver, CryptoMiniSatSolver))
 def test_speck_windowed_probabilistic_truncated_sat_preserves_shared_fixture(solver_type):
-    model = SpeckWindowedProbabilisticTruncatedSATModel(
+    model = WordWindowedProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -277,3 +280,37 @@ def test_speck_windowed_probabilistic_truncated_sat_preserves_shared_fixture(sol
     trail = model.decode_trail(result.assignment)
     assert trail.scaled_weight == 100
     assert str(trail.output_pattern) == "???????????????1???????????????1"
+
+
+def _shift_constant_and_zero_operand_graph():
+    """A Word graph with a shift, a constant, a three-input XOR and a zero-difference addend."""
+    primitive = Primitive(
+        "mixed", {"x": UnitArrayType(Word(4), (1,)), "k": UnitArrayType(Word(4), (1,))}
+    )
+    builder, graph = primitive._builder, primitive.graph
+    builder.add_round()
+    shifted = builder.add_component(Shift(graph.input("x"), 1, "left"))
+    constant = builder.add_component(Constant(UnitArrayType(Word(4), (1,)), [3]))
+    added = builder.add_component(ModularAdd((graph.input("x"), graph.input("k"))))
+    builder.set_output(builder.add_component(Xor(added, shifted, constant)))
+    return primitive
+
+
+@pytest.mark.parametrize("solver_type", (MinisatSolver, KissatSolver))
+@pytest.mark.parametrize(
+    "model_type", (WordProbabilisticTruncatedSATModel, WordWindowedProbabilisticTruncatedSATModel)
+)
+def test_generic_probabilistic_truncated_sat_decodes_a_non_speck_graph(model_type, solver_type):
+    model = model_type(_shift_constant_and_zero_operand_graph(), "0010", None)
+    result = solver_type(timeout_seconds=30).solve(model.cnf_formula())
+    assert result.status is SatStatus.SATISFIABLE
+    trail = model.decode_trail(result.assignment)
+    assert str(trail.input_pattern) == "0010"
+    assert len(trail.transitions) == 1
+    added = trail.transitions[0].output
+    # a constant has zero difference and shifting a known difference is exact
+    shifted = "0100"
+    expected = "".join(
+        "?" if bit == "?" else str(int(bit) ^ int(shift)) for bit, shift in zip(str(added), shifted)
+    )
+    assert str(trail.output_pattern) == expected

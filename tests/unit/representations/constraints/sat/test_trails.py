@@ -6,18 +6,18 @@ from dataclasses import replace
 import pytest
 
 from claasp import Primitive, UnitArrayType
-from claasp.components import BitwiseAnd, ModularAdd, Xor
+from claasp.components import BitwiseAnd, BitwiseOr, Constant, ModularAdd, Shift, Xor
 from claasp.primitives import Speck, ToySpeck
 from claasp.representations.constraints import ConstraintBackend
 from claasp.representations.constraints.sat import (
     NWindowSATStrategy,
     SharedDifferencePairedWordXorDifferentialLinearSATModel,
     SharedDifferencePairedWordXorDifferentialSATModel,
-    SpeckProbabilisticTruncatedSATModel,
-    SpeckWindowedProbabilisticTruncatedSATModel,
     WordDeterministicTruncatedSATModel,
     WordDeterministicXorDifferentialLinearSATModel,
     WordImpossibleSATModel,
+    WordProbabilisticTruncatedSATModel,
+    WordWindowedProbabilisticTruncatedSATModel,
     WordWindowedProbabilisticXorDifferentialLinearSATModel,
     WordXorDifferentialSATModel,
     WordXorLinearSATModel,
@@ -270,8 +270,52 @@ def test_automatic_impossible_search_validates_explicit_split_order():
         )
 
 
+def _shift_constant_and_zero_operand_graph():
+    """A Word graph with a shift, a constant, a three-input XOR and a zero-difference addend."""
+    primitive = Primitive(
+        "mixed", {"x": UnitArrayType(Word(4), (1,)), "k": UnitArrayType(Word(4), (1,))}
+    )
+    builder, graph = primitive._builder, primitive.graph
+    builder.add_round()
+    shifted = builder.add_component(Shift(graph.input("x"), 1, "left"))
+    constant = builder.add_component(Constant(UnitArrayType(Word(4), (1,)), [3]))
+    added = builder.add_component(ModularAdd((graph.input("x"), graph.input("k"))))
+    builder.set_output(builder.add_component(Xor(added, shifted, constant)))
+    return primitive
+
+
+def test_word_probabilistic_truncated_sat_covers_shifts_constants_and_zero_operands():
+    for model_type in (
+        WordProbabilisticTruncatedSATModel,
+        WordWindowedProbabilisticTruncatedSATModel,
+    ):
+        model = model_type(_shift_constant_and_zero_operand_graph(), "0010", None)
+        formula = model.cnf_formula()
+        # the zero-difference addend needs the shared zero pair; the constant aliases instead
+        assert {"zero_unknown", "zero_value"} <= set(formula.variables)
+        # shifting in a known zero and XOR with the constant create no extra pairs
+        assert sum("__xor_1_" in name for name in formula.variables) == 6
+        assert len(model._additions) == 1
+        assert len(model.output_pairs) == 4
+    graph = _shift_constant_and_zero_operand_graph()
+    with pytest.raises(ValueError, match="active_input"):
+        WordProbabilisticTruncatedSATModel(graph, None, None, active_input="y")
+    with pytest.raises(TypeError, match="boundaries"):
+        WordProbabilisticTruncatedSATModel(graph, 1, None)
+    unsupported = Primitive("or", {"x": UnitArrayType(Word(4), (1,))})
+    unsupported._builder.add_round()
+    unsupported._builder.set_output(
+        unsupported._builder.add_component(
+            BitwiseOr((unsupported.graph.input("x"), unsupported.graph.input("x")))
+        )
+    )
+    unsupported_model = WordProbabilisticTruncatedSATModel(unsupported, None, None)
+    with pytest.raises(NotImplementedError, match="BitwiseOr"):
+        unsupported_model.cnf_formula()
+
+
 def test_speck_probabilistic_sat_assembles_local_round_relations():
-    model = SpeckProbabilisticTruncatedSATModel(
+    model = WordProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -279,28 +323,28 @@ def test_speck_probabilistic_sat_assembles_local_round_relations():
     formula = model.cnf_formula()
     assert formula.variable_count == 1182
     assert formula.clause_count == 215309
-    assert len(model._round_models) == 2
+    assert len(model._additions) == 2
     assert all(item.model.backend is ConstraintBackend.SAT for item in formula.constraint_models)
 
 
 def test_speck_probabilistic_sat_validates_boundaries_and_weight_bound():
     primitive = Speck(number_of_rounds=2)
     with pytest.raises(ValueError, match="32 bits"):
-        SpeckProbabilisticTruncatedSATModel(primitive, "0", "0" * 32)
+        WordProbabilisticTruncatedSATModel(primitive, "0", "0" * 32)
     with pytest.raises(ValueError, match="nonnegative integer"):
-        SpeckProbabilisticTruncatedSATModel(
+        WordProbabilisticTruncatedSATModel(
             primitive, "0" * 32, "0" * 32, maximum_scaled_weight=True
         )
 
 
 def test_speck_windowed_probabilistic_truncated_sat_reuses_graph_assembly_compactly():
-    portable = SpeckProbabilisticTruncatedSATModel(
+    portable = WordProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
         maximum_scaled_weight=100,
     ).cnf_formula()
-    model = SpeckWindowedProbabilisticTruncatedSATModel(
+    model = WordWindowedProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
@@ -309,7 +353,7 @@ def test_speck_windowed_probabilistic_truncated_sat_reuses_graph_assembly_compac
     formula = model.cnf_formula()
     assert formula.variable_count > 0
     assert formula.clause_count < portable.clause_count
-    assert len(model._round_models) == 2
+    assert len(model._additions) == 2
     assert any(item.model == model.model_provenance for item in formula.constraint_models)
     assert any(
         item.model.component_model == "ModularAddWindowedProbabilisticTruncatedSATModel"
@@ -391,15 +435,19 @@ def test_windowed_probabilistic_differential_linear_sat_assembles_recovered_midd
 
 
 def test_windowed_probabilistic_differential_linear_sat_validates_configuration():
-    with pytest.raises(NotImplementedError, match="supports Speck"):
-        WordWindowedProbabilisticXorDifferentialLinearSATModel(
+    def model(prefix_rounds):
+        return WordWindowedProbabilisticXorDifferentialLinearSATModel(
             ToySpeck(3),
-            prefix_rounds=1,
+            prefix_rounds=prefix_rounds,
             middle_rounds=1,
             differential_maximum_weight=1,
             middle_maximum_scaled_weight=None,
             linear_maximum_weight=1,
         )
+
+    assert "differential_to_truncated_exact" in model(1).cnf_formula().provenance
+    with pytest.raises(ValueError, match="nonempty"):
+        model(2)
 
 
 class _AcceptAllFormula(CNFFormula):
@@ -413,7 +461,7 @@ class _RejectAllFormula(CNFFormula):
 
 
 def test_windowed_probabilistic_truncated_speck_decoder_checks_witness_and_boundaries():
-    unconstrained = SpeckWindowedProbabilisticTruncatedSATModel(
+    unconstrained = WordWindowedProbabilisticTruncatedSATModel(
         Speck(number_of_rounds=1), "0" * 32, None
     )
     zero = dict.fromkeys(unconstrained.cnf_formula().variables, False)
@@ -428,7 +476,7 @@ def test_windowed_probabilistic_truncated_speck_decoder_checks_witness_and_bound
         ("1" + "0" * 31, None, "input"),
         ("0" * 32, "1" + "0" * 31, "output"),
     ):
-        model = SpeckWindowedProbabilisticTruncatedSATModel(
+        model = WordWindowedProbabilisticTruncatedSATModel(
             Speck(number_of_rounds=1), input_pattern, output_pattern
         )
         model.cnf_formula()

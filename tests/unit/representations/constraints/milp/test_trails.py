@@ -2,12 +2,12 @@ import pytest
 
 from claasp.primitives import Present, Speck, ToyAES, ToySpeck
 from claasp.representations.constraints.milp import (
-    SpeckWindowedProbabilisticTruncatedMILPModel,
     WordActiveSBoxesMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
     WordFixedActiveSBoxesMILPModel,
     WordImpossibleMILPModel,
+    WordWindowedProbabilisticTruncatedMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseBranchNumberActiveSBoxesMILPModel,
     WordXorDifferentialMILPModel,
@@ -158,7 +158,7 @@ def test_generic_word_impossible_milp_preserves_complete_split_formula():
 
 
 def test_windowed_probabilistic_truncated_milp_preserves_formula_size_and_objective():
-    model = SpeckWindowedProbabilisticTruncatedMILPModel(
+    model = WordWindowedProbabilisticTruncatedMILPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         "???????????????1???????????????1",
