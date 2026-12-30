@@ -373,7 +373,7 @@ class LocalBoomerangModel:
             if component.component_id in additions and inherited:
                 raise ValueError(
                     f"modular additions of middle round {round_number} must be parallel; "
-                    f"{component.component_id} reads {sorted(inherited)[0]}"
+                    f"{component.component_id} reads {min(inherited)}"
                 )
             reached[component.component_id] = inherited
 
