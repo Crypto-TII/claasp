@@ -2677,6 +2677,16 @@ def _fix_truncated_boundary(pairs, pattern, indices, add, side):
             add(((indices[name] if value else -indices[name]),), f"fixed_probabilistic_{side}")
 
 
+def _excluding_clause(assignments, indices):
+    """Return the clause forbidding every pair taking its encoded value."""
+
+    return tuple(
+        -indices[name] if bit else indices[name]
+        for pair, encoded in assignments
+        for name, bit in zip(pair, encoded)
+    )
+
+
 class WordProbabilisticTruncatedSATModel:
     """Compose counter-based probabilistic truncated additions over any Word graph.
 
@@ -2893,20 +2903,14 @@ class WordProbabilisticTruncatedSATModel:
                     else (0, left_value[1] ^ right_value[1])
                 )
                 for candidate in _CANONICAL_SYMBOLS:
-                    if candidate == expected:
-                        continue
-                    add(
-                        tuple(
-                            -indices[name] if bit else indices[name]
-                            for pair, encoded in (
-                                (left, left_value),
-                                (right, right_value),
-                                (output, candidate),
-                            )
-                            for name, bit in zip(pair, encoded)
-                        ),
-                        "probabilistic_truncated_xor",
-                    )
+                    if candidate != expected:
+                        add(
+                            _excluding_clause(
+                                ((left, left_value), (right, right_value), (output, candidate)),
+                                indices,
+                            ),
+                            "probabilistic_truncated_xor",
+                        )
 
     def _addition(self, component, operands, new_pair, allocate, indices, add, applications, costs):
         self._flush_costs(costs, allocate, indices, add)
