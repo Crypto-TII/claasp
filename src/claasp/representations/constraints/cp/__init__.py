@@ -12,6 +12,7 @@ from claasp.representations.constraints.cp.model import MiniZincModel
 
 __all__ = [
     "ContinuousDifferentialCPModel",
+    "WordDifferentialLinearCPModel",
     "BooleanMiniZincLowerer",
     "HybridImpossibleBoundaryCPModel",
     "HybridImpossibleBoundaryResult",
@@ -54,6 +55,9 @@ __all__ = [
 
 from claasp.representations.constraints.cp.continuous_differential import (
     ContinuousDifferentialCPModel,
+)
+from claasp.representations.constraints.cp.differential_linear import (
+    WordDifferentialLinearCPModel,
 )
 
 
