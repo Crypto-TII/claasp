@@ -7,7 +7,19 @@ import pytest
 
 from claasp.analysis.continuous_differential import ContinuousDifferentialAnalysis
 from claasp.drivers.solvers import CPResult, CPStatus
-from claasp.primitives import ModularAdd
+from claasp.primitives import ModularAdd, Speck
+
+
+def test_speck_keeps_the_legacy_continuous_values_and_best_mask():
+    left = (-1.0, -1.0, -1.0, 1.0) + (-1.0,) * 12
+    right = (-1.0, 1.0, -1.0, 1.0) + (-1.0,) * 12
+    difference = int("".join("1" if value > 0 else "0" for value in left + right), 2)
+    result = ContinuousDifferentialAnalysis(Speck(number_of_rounds=2)).find_best_correlation(
+        difference
+    )
+    assert result.output_values[3] == pytest.approx(0.8497372377)
+    assert result.output_mask == 1 << (31 - 10)
+    assert result.correlation == pytest.approx(0.8773081563)
 
 
 def test_fixed_input_mask_optimization_needs_no_external_solver():
