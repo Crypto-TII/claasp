@@ -5,7 +5,19 @@ from dataclasses import dataclass
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.components import BitVectorSBox, ModularAdd, Rotate, SBox
+from claasp.components import (
+    Add,
+    BitVectorSBox,
+    BitwiseNot,
+    Constant,
+    Identity,
+    ModularAdd,
+    Permutation,
+    Rotate,
+    SBox,
+    Shift,
+    Xor,
+)
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -48,12 +60,13 @@ from claasp.semantics.cryptanalysis import (
     ProbabilisticTruncatedModularAddTransition,
     ProbabilisticTruncatedTrail,
     PropagationProblem,
+    TruncatedBit,
     TruncatedXorDifference,
     WordwiseDifferenceKind,
     WordwiseXorDifference,
     check_probabilistic_truncated_modular_add,
 )
-from claasp.unit_types import Word
+from claasp.unit_types import BinaryExtensionField, Bit
 
 ModularAddDeterministicTruncatedCPModel = _ModularAddDeterministicTruncatedCPModel
 ModularAddBoomerangCPModel = _ModularAddBoomerangCPModel
@@ -63,8 +76,19 @@ SBoxDifferenceCPModel = _SBoxDifferenceCPModel
 SBoxXorDifferentialCPModel = _SBoxXorDifferentialCPModel
 
 
-class SpeckProbabilisticTruncatedCPModel:
-    """Compose counter-based probabilistic truncated semantics over Speck.
+class WordProbabilisticTruncatedCPModel:
+    """Compose counter-based probabilistic truncated additions over any Word graph.
+
+    Every active bit is a ``0..2`` MiniZinc expression (2 is unknown). Wiring
+    components (identity, NOT, permutation, rotation, shift) reuse their source
+    expressions, XOR of any arity nests ``truncated_xor2``, and each
+    modular-addition word applies the counter-based predicate with its carry
+    differences and fixed-point costs. Constants and inputs other than
+    ``active_input`` (the first public input by default) have zero difference.
+    The query minimizes the total scaled weight between fixed input and output
+    patterns. Decoding rechecks every addition with
+    :func:`check_probabilistic_truncated_modular_add` and recomputes every other
+    component with the deterministic truncated rules.
 
     EXAMPLES::
 
@@ -73,7 +97,7 @@ class SpeckProbabilisticTruncatedCPModel:
         >>> problem = PropagationProblem(
         ...     Speck(number_of_rounds=2), PROBABILISTIC_TRUNCATED_XOR
         ... )
-        >>> model = SpeckProbabilisticTruncatedCPModel(
+        >>> model = WordProbabilisticTruncatedCPModel(
         ...     problem,
         ...     TruncatedXorDifference.parse("00000000011111001110000000000000"),
         ...     TruncatedXorDifference.parse("???????????????1???????????????1"),
@@ -84,9 +108,9 @@ class SpeckProbabilisticTruncatedCPModel:
 
     model_provenance = _unaudited_model(
         ConstraintBackend.CP,
-        "SpeckProbabilisticTruncatedCPModel",
+        "WordProbabilisticTruncatedCPModel",
         "probabilistic_truncated_xor",
-        "counter-based Speck round composition in MiniZinc",
+        "counter-based partial additions composed over any Word graph in MiniZinc",
         "The composed additions use the unresolved legacy counter recurrence and scaled costs.",
     )
 
@@ -95,76 +119,69 @@ class SpeckProbabilisticTruncatedCPModel:
         problem: PropagationProblem,
         input_pattern: TruncatedXorDifference,
         output_pattern: TruncatedXorDifference,
+        *,
+        active_input: str | None = None,
     ) -> None:
         from claasp.semantics import PROBABILISTIC_TRUNCATED_XOR
 
         if problem.semantics != PROBABILISTIC_TRUNCATED_XOR:
-            raise ValueError("Speck model requires probabilistic-truncated XOR semantics")
-        plaintext = problem.primitive.graph.input_arrays.get("plaintext")
-        if (
-            problem.primitive.family_name != "speck"
-            or plaintext is None
-            or not isinstance(plaintext.array_type.unit_type, Word)
-            or plaintext.array_type.unit_type.width != 16
-        ):
-            raise NotImplementedError("the reviewed slice supports Speck32/64")
-        if len(input_pattern.bits) != 32 or len(output_pattern.bits) != 32:
-            raise ValueError("Speck32 patterns must contain 32 bits")
+            raise ValueError("the model requires probabilistic-truncated XOR semantics")
+        graph = problem.primitive.graph
+        if active_input is None:
+            active_input = next(
+                (name for name in graph.input_arrays if name not in graph.secret_inputs), None
+            )
+        if active_input is None or active_input not in graph.input_arrays:
+            raise ValueError("active_input must name a primitive input")
+        if graph.output is None:
+            raise ValueError("the primitive graph has no output")
+        input_width = graph.input_arrays[active_input].array_type.encoded_bit_size
+        output_width = graph.output.array_type.encoded_bit_size
+        if len(input_pattern.bits) != input_width or len(output_pattern.bits) != output_width:
+            raise ValueError(
+                f"patterns must contain {input_width} input and {output_width} output bits"
+            )
         self.problem = problem
         self.primitive = problem.primitive
+        self.active_input: str = active_input
+        self._output = graph.output
         self.input_pattern = input_pattern
         self.output_pattern = output_pattern
-        self.width = 16
+        self._expressions: dict[tuple[str, int], str] = {}
+        self._active: set[str] = set()
 
     def cp_model(self) -> MiniZincModel:
         """Compile fixed boundaries and minimize the composed scaled weight."""
 
-        rounds = len(self.primitive.graph.rounds)
-        declarations = [_PROBABILISTIC_TRUNCATED_MODADD_PREDICATE]
-        constraints = []
-        for boundary in range(rounds + 1):
-            declarations.extend(
-                (
-                    f"array[0..15] of var 0..2: x_{boundary};",
-                    f"array[0..15] of var 0..2: y_{boundary};",
-                )
-            )
-        probabilities = []
-        for round_number in range(rounds):
-            declarations.extend(
-                (
-                    f"array[0..15] of var 0..2: carry_{round_number};",
-                    f"array[0..15] of var {{0,4,9,19,41,100}}: costs_{round_number};",
-                    f"var int: probability_{round_number};",
-                )
-            )
-            probabilities.append(f"probability_{round_number}")
-            alpha = _component(self.primitive, f"round_{round_number}_rotate_right", Rotate).amount
-            beta = _component(self.primitive, f"round_{round_number}_rotate_left", Rotate).amount
-            constraints.extend(
-                (
-                    "constraint counter_based_probabilistic_truncated_modadd("
-                    f"{_array_rotation(f'x_{round_number}', -alpha, self.width)}, "
-                    f"y_{round_number}, x_{round_number + 1}, carry_{round_number}, "
-                    f"costs_{round_number}, probability_{round_number});",
-                    f"constraint costs_{round_number}[15] = 0;",
-                )
-            )
-            for index in range(self.width):
-                source = (index + beta) % self.width
-                constraints.append(
-                    f"constraint y_{round_number + 1}[{index}] = "
-                    f"truncated_xor2(y_{round_number}[{source}], "
-                    f"x_{round_number + 1}[{index}]);"
-                )
+        from claasp.semantics.cryptanalysis.truncated_graph import active_components
+
+        graph = self.primitive.graph
+        width = len(self.input_pattern.bits)
+        source = f"v_{self.active_input}"
+        declarations = [
+            _PROBABILISTIC_TRUNCATED_MODADD_PREDICATE,
+            f"array[0..{width - 1}] of var 0..2: {source};",
+        ]
+        constraints = [_fixed_array(source, self.input_pattern)]
+        expressions = {(self.active_input, bit): f"{source}[{bit}]" for bit in range(width)}
+        probabilities: list[str] = []
+        self._active = active_components(self.primitive, self.active_input)
+        for component in graph.components:
+            if component.component_id not in self._active:
+                continue
+            operands = [
+                [expressions.get(ref, "0") for ref in graph.selection_bit_sources(selection)]
+                for selection in component.inputs
+            ]
+            outputs = self._compile(component, operands, declarations, constraints, probabilities)
+            for position, expression in enumerate(outputs):
+                expressions[component.component_id, position] = expression
+        output = [expressions.get(ref, "0") for ref in graph.selection_bit_sources(self._output)]
         constraints.extend(
-            (
-                _fixed_array("x_0", TruncatedXorDifference(self.input_pattern.bits[:16])),
-                _fixed_array("y_0", TruncatedXorDifference(self.input_pattern.bits[16:])),
-                _fixed_array(f"x_{rounds}", TruncatedXorDifference(self.output_pattern.bits[:16])),
-                _fixed_array(f"y_{rounds}", TruncatedXorDifference(self.output_pattern.bits[16:])),
-            )
+            f"constraint {expression} = {bit.encoded};"
+            for expression, bit in zip(output, self.output_pattern.bits)
         )
+        self._expressions = expressions
         declarations.append("var int: scaled_weight;")
         constraints.append(f"constraint scaled_weight = sum([{', '.join(probabilities)}]);")
         return MiniZincModel(
@@ -175,33 +192,75 @@ class SpeckProbabilisticTruncatedCPModel:
             constraint_models=(ConstraintModelApplication(self.model_provenance),),
         )
 
-    def decode_trail(self, assignment) -> ProbabilisticTruncatedTrail:
-        """Decode all additions and independently check transitions and wiring."""
+    def _compile(self, component, operands, declarations, constraints, probabilities):
+        """Return the output expressions of one active component."""
 
-        transitions = []
-        left = TruncatedXorDifference(self.input_pattern.bits[:16])
-        right = TruncatedXorDifference(self.input_pattern.bits[16:])
-        for round_number in range(len(self.primitive.graph.rounds)):
-            alpha = _component(self.primitive, f"round_{round_number}_rotate_right", Rotate).amount
-            beta = _component(self.primitive, f"round_{round_number}_rotate_left", Rotate).amount
-            output = _decode_truncated(assignment[f"x_{round_number + 1}"])
-            transition = ProbabilisticTruncatedModularAddTransition(
-                left.rotate_right(alpha),
-                right,
-                output,
-                _decode_truncated(assignment[f"carry_{round_number}"]),
-                tuple(int(value) for value in assignment[f"costs_{round_number}"]),
+        from claasp.semantics.cryptanalysis.truncated_graph import propagate_component
+
+        identifier = component.component_id
+        if isinstance(component, Constant):
+            return ["0"] * _bit_size(component.output_type, identifier)
+        if isinstance(component, (Identity, BitwiseNot, Permutation, Rotate, Shift)):
+            moved = propagate_component(component, operands)
+            return ["0" if item is TruncatedBit.ZERO else item for item in moved]
+        if _is_field_xor(component):
+            return _truncated_xor_outputs(identifier, operands, declarations, constraints)
+        if isinstance(component, ModularAdd) and component.modulus is None and len(operands) == 2:
+            return _probabilistic_addition_outputs(
+                component, operands, declarations, constraints, probabilities
             )
-            if not check_probabilistic_truncated_modular_add(transition):
-                raise ValueError("invalid probabilistic truncated addition")
-            next_right = right.rotate_left(beta).xor(output)
-            if next_right != _decode_truncated(assignment[f"y_{round_number + 1}"]):
-                raise ValueError("invalid probabilistic truncated Speck wiring")
-            transitions.append(transition)
-            left, right = output, next_right
+        raise NotImplementedError(
+            "probabilistic truncated propagation has no rule for "
+            f"{type(component).__name__} component {identifier}"
+        )
+
+    def decode_trail(self, assignment) -> ProbabilisticTruncatedTrail:
+        """Decode all additions and independently recheck every component and boundary."""
+
+        from claasp.semantics.cryptanalysis.truncated_graph import propagate_component
+
+        if not self._active:
+            raise ValueError("build the CP model before decoding")
+        graph = self.primitive.graph
+        width = len(self.input_pattern.bits)
+        bits = {(self.active_input, bit): self.input_pattern.bits[bit] for bit in range(width)}
+        transitions: list[ProbabilisticTruncatedModularAddTransition] = []
+        for component in graph.components:
+            identifier = component.component_id
+            if identifier not in self._active:
+                continue
+            operands = [
+                [bits.get(ref, TruncatedBit.ZERO) for ref in graph.selection_bit_sources(selection)]
+                for selection in component.inputs
+            ]
+            if isinstance(component, ModularAdd):
+                output = _decode_probabilistic_addition(
+                    component, operands, assignment, transitions
+                )
+            else:
+                output = propagate_component(component, operands)
+                self._check_values(identifier, output, assignment)
+            for position, bit in enumerate(output):
+                bits[identifier, position] = bit
+        return self._checked_trail(bits, transitions, assignment)
+
+    def _check_values(self, identifier, output, assignment):
+        symbols = (TruncatedBit.ZERO, TruncatedBit.ONE, TruncatedBit.UNKNOWN)
+        for position, bit in enumerate(output):
+            value = _expression_value(self._expressions[identifier, position], assignment)
+            if symbols[value] is not bit:
+                raise ValueError(f"invalid probabilistic truncated component {identifier}")
+
+    def _checked_trail(self, bits, transitions, assignment):
+        graph = self.primitive.graph
         trail = ProbabilisticTruncatedTrail(
             self.input_pattern,
-            TruncatedXorDifference(left.bits + right.bits),
+            TruncatedXorDifference(
+                tuple(
+                    bits.get(ref, TruncatedBit.ZERO)
+                    for ref in graph.selection_bit_sources(self._output)
+                )
+            ),
             tuple(transitions),
         )
         if trail.output_pattern != self.output_pattern:
@@ -209,6 +268,105 @@ class SpeckProbabilisticTruncatedCPModel:
         if trail.scaled_weight != int(assignment["scaled_weight"]):
             raise ValueError("inconsistent composed scaled weight")
         return trail
+
+
+def _bit_size(array_type, identifier):
+    size = array_type.encoded_bit_size
+    if size is None:
+        raise NotImplementedError(f"component {identifier} has no finite bit encoding")
+    return size
+
+
+def _is_field_xor(component):
+    return isinstance(component, Xor) or (
+        isinstance(component, Add)
+        and isinstance(component.output_type.unit_type, (Bit, BinaryExtensionField))
+    )
+
+
+def _truncated_xor_outputs(identifier, operands, declarations, constraints):
+    """Nest ``truncated_xor2`` over each bit's active terms; zero terms drop out."""
+
+    outputs: list[str] = []
+    for bit, terms in enumerate(zip(*operands)):
+        active = [term for term in terms if term != "0"]
+        if len(active) < 2:
+            outputs.append(active[0] if active else "0")
+            continue
+        nested = active[0]
+        for term in active[1:]:
+            nested = f"truncated_xor2({nested}, {term})"
+        name = f"v_{identifier}_{bit}"
+        declarations.append(f"var 0..2: {name};")
+        constraints.append(f"constraint {name} = {nested};")
+        outputs.append(name)
+    return outputs
+
+
+def _probabilistic_addition_outputs(component, operands, declarations, constraints, probabilities):
+    """Apply the counter-based predicate to every word of one modular addition."""
+
+    name = f"v_{component.component_id}"
+    width = component.output_type.unit_type.encoded_bit_size
+    last = width - 1
+    outputs: list[str] = []
+    for unit in range(component.output_type.unit_count):
+        span = range(unit * width, (unit + 1) * width)
+        left, right = (
+            f"array1d(0..{last}, [{', '.join(operand[i] for i in span)}])" for operand in operands
+        )
+        output, carry, costs = (f"{name}_{part}_{unit}" for part in ("output", "carry", "costs"))
+        probability = f"{name}_probability_{unit}"
+        declarations.extend(
+            (
+                f"array[0..{last}] of var 0..2: {output};",
+                f"array[0..{last}] of var 0..2: {carry};",
+                f"array[0..{last}] of var {{0,4,9,19,41,100}}: {costs};",
+                f"var int: {probability};",
+            )
+        )
+        constraints.extend(
+            (
+                "constraint counter_based_probabilistic_truncated_modadd("
+                f"{left}, {right}, {output}, {carry}, {costs}, {probability});",
+                f"constraint {costs}[{last}] = 0;",
+            )
+        )
+        probabilities.append(probability)
+        outputs.extend(f"{output}[{bit}]" for bit in range(width))
+    return outputs
+
+
+def _decode_probabilistic_addition(component, operands, assignment, transitions):
+    """Decode and recheck every word of one addition from its recomputed operands."""
+
+    name = f"v_{component.component_id}"
+    width = component.output_type.unit_type.encoded_bit_size
+    output: list[TruncatedBit] = []
+    for unit in range(component.output_type.unit_count):
+        span = slice(unit * width, (unit + 1) * width)
+        transition = ProbabilisticTruncatedModularAddTransition(
+            TruncatedXorDifference(tuple(operands[0][span])),
+            TruncatedXorDifference(tuple(operands[1][span])),
+            _decode_truncated(assignment[f"{name}_output_{unit}"]),
+            _decode_truncated(assignment[f"{name}_carry_{unit}"]),
+            tuple(int(value) for value in assignment[f"{name}_costs_{unit}"]),
+        )
+        if not check_probabilistic_truncated_modular_add(transition):
+            raise ValueError(f"invalid probabilistic truncated addition {component.component_id}")
+        transitions.append(transition)
+        output.extend(transition.output.bits)
+    return output
+
+
+def _expression_value(expression, assignment):
+    """Evaluate a ``0``, ``name`` or ``name[index]`` expression in a MiniZinc assignment."""
+
+    if expression == "0":
+        return 0
+    name, _, index = expression.partition("[")
+    value = assignment[name]
+    return int(value[int(index[:-1])] if index else value)
 
 
 class WordwiseDifferenceCPModel:

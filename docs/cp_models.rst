@@ -336,8 +336,13 @@ fixtures with scaled costs 309 and 700. Returned carries and costs are checked
 again by ``check_probabilistic_truncated_modular_add`` rather than trusted from the
 solver.
 
-``SpeckProbabilisticTruncatedCPModel`` composes that strategy using rotations
-and XOR wiring read from the typed graph. Its Docker/Chuffed regressions retain
+``WordProbabilisticTruncatedCPModel`` composes that strategy over any Word
+graph built from wiring (identity, NOT, permutation, rotation, shift),
+constants, XOR of any arity and modular additions. The difference enters
+through ``active_input`` (the first public input by default); every other input
+keeps a zero difference, so XOR with a key-derived word only renames the active
+term. An unsupported component raises ``NotImplementedError`` naming it. Its
+Docker/Chuffed regressions on Speck32/64 retain
 the exact legacy two-round output
 ``???????????????1???????????????1`` at weight 1.0 and three-round output
 ``???????????????0???????????????1`` at weight 0.0. The portable
@@ -347,7 +352,7 @@ the next separate checkpoint.
 
 The analysis facade runs this model as
 ``primitive.analysis.find_lowest_weight_probabilistic_truncated_xor_differential_trail(
-input_pattern, output_pattern, solver=...)``, which minimizes the scaled weight
+input_pattern, output_pattern, active_input=None, solver=...)``, which minimizes the scaled weight
 and returns the checked ``ProbabilisticTruncatedTrail``. CLAASP develop calls
 the same counter-based model the probabilistic truncated model. The
 look-ahead-window model is the separate windowed probabilistic truncated model,
