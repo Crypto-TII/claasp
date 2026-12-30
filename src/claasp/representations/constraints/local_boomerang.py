@@ -469,7 +469,9 @@ class LocalBoomerangModel:
             declarations,
             tuple(constraints),
             "solve minimize weight;",
-            ('include "globals.mzn";', 'include "table.mzn";'),
+            # Only the table global is needed. Including all of globals.mzn
+            # makes MiniZinc 2.8 mistype its own global_cardinality library.
+            ('include "table.mzn";',),
             (self._output_item(top, bottom),),
             (
                 "bit-level upper and lower XOR-differential trails",
