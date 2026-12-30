@@ -291,7 +291,7 @@ from claasp.semantics.cryptanalysis import (
 
 
 def __getattr__(name):
-    if name in {"SpeckHybridXorDifferentialProblem", "HybridXorDifferentialResult"}:
+    if name in {"HybridXorDifferentialProblem", "HybridXorDifferentialResult"}:
         from claasp.analysis import hybrid
 
         return getattr(hybrid, name)
@@ -464,7 +464,7 @@ __all__ = [
     "PropertyDomain",
     "PropertyRequest",
     "SBoxTransitionSemantics",
-    "SpeckHybridXorDifferentialProblem",
+    "HybridXorDifferentialProblem",
     "StatisticalAssessment",
     "StatisticalCampaignResult",
     "StatisticalDataset",
