@@ -72,6 +72,16 @@ def _require(*executables):
         pytest.skip(f"{', '.join(missing)} required")
 
 
+def _modern_minizinc():
+    """Return whether MiniZinc decomposes all_equal over var comprehensions."""
+
+    version = run(["minizinc", "--version"], capture_output=True, text=True, check=True).stdout
+    found = re.search(r"version (\d+)\.(\d+)", version)
+    if found is None:
+        return False
+    return (int(found.group(1)), int(found.group(2))) >= (2, 9)
+
+
 def _solve(source):
     # MiniZinc 2.8 does not read a model from standard input.
     with TemporaryDirectory(prefix="claasp-boomerang-") as directory:
@@ -81,9 +91,10 @@ def _solve(source):
             ["minizinc", "--solver", "gecode", str(model)],
             capture_output=True,
             text=True,
-            check=True,
+            check=False,
             timeout=300,
         )
+    assert result.returncode == 0, result.stderr
     return result.stdout
 
 
@@ -132,6 +143,8 @@ def _weights(output, labels):
 
 def test_speck_optimum_matches_the_legacy_reference_model():
     _require("minizinc")
+    if not _modern_minizinc():
+        pytest.skip("the legacy reference needs MiniZinc 2.9 to decompose all_equal")
     reference = (_REFERENCE / "speck_local_2-1-1.mzn").read_text(encoding="utf-8")
     generated = LocalBoomerangModel(Speck(number_of_rounds=4), split=(2, 1, 1))
     assert _found(r"Trail weight = ([\d.]+)", _solve(reference)) == "2.0"
@@ -140,6 +153,8 @@ def test_speck_optimum_matches_the_legacy_reference_model():
 
 def test_speck_fixed_trail_matches_the_legacy_switch_weight():
     _require("minizinc")
+    if not _modern_minizinc():
+        pytest.skip("the legacy reference needs MiniZinc 2.9 to decompose all_equal")
     legacy = (_REFERENCE / "speck_local_2-1-1.mzn").read_text(encoding="utf-8")
     legacy += _fix("upper_plaintext", _LEGACY_TRAIL["plaintext"], 32)
     legacy += _fix("lower_intermediate_output_1_12", _LEGACY_TRAIL["state"], 32)
@@ -180,6 +195,8 @@ def test_generated_bct_switch_matches_brute_force_on_four_bit_words(differences)
 
 def test_generated_speck_model_compiles_with_the_legacy_product_count():
     _require("minizinc")
+    if not _modern_minizinc():
+        pytest.skip("the legacy reference needs MiniZinc 2.9 to decompose all_equal")
     source = (_REFERENCE / "speck_local_2-1-1.mzn").read_text(encoding="utf-8")
     legacy = LocalBoomerangMPS(_compile_mps(source, "minizinc"))
     generated = LocalBoomerangModel(Speck(number_of_rounds=4), split=(2, 1, 1)).mps()
