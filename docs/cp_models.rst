@@ -456,6 +456,27 @@ regression, each in under a second:
 The CP form lowers the same clauses to MiniZinc, so it gives the same answers
 but is much slower: Gecode does not finish the Simon fixture within minutes.
 
+``HybridImpossibleCPModel`` adds the tagged hybrid representation of
+Bellini et al. (Section 4.2) for any bit-level SPN. It cuts the graph after
+``middle_round`` rounds, propagates the upper half forward from
+``active_input`` and the inverted lower half backward from the output, and
+gives each S-box application its own nonlinear tag. A middle state then
+contradicts at a known bit or where one direction carries one tag across a
+whole S-box group while the other is zero there. Every other input keeps a zero
+difference, so round-key additions only rename symbols.
+
+.. doctest::
+
+   >>> from claasp.primitives import Present
+   >>> from claasp.representations.constraints.cp import HybridImpossibleCPModel
+   >>> model = HybridImpossibleCPModel(Present(number_of_rounds=2), middle_round=1)
+   >>> model.nonlinear_groups[0], model.nonlinear_groups[16]
+   ((0, 16, 32, 48), (0, 1, 2, 3))
+
+Pinning the input and output patterns keeps Gecode fast: a single active bit
+at both ends of two-round PRESENT, four-round PRESENT, or two-round CRAFT is
+solved in about a second.
+
 Table-level activity conditions
 -------------------------------
 
