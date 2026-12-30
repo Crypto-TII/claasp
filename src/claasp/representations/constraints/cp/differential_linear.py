@@ -264,21 +264,27 @@ class WordDifferentialLinearCPModel:
                 )
             return
         if isinstance(component, Xor):
-            previous = operands[0]
-            for other in operands[1:]:
-                target = output if other is operands[-1] else model.array(size)
-                dummy = model.array(size)
-                for index in range(size):
-                    model.constraints.append(
-                        f"constraint xor_zero({previous[index]}, {other[index]}, "
-                        f"{target[index]}, {dummy[index]});"
-                    )
-                previous = target
+            self._difference_xor(model, operands, output, size)
             return
         if isinstance(component, ModularAdd) and len(operands) == 2:
             self._difference_addition(model, operands, output, width, size)
             return
         raise NotImplementedError(f"no differential-linear relation for {type(component).__name__}")
+
+    @staticmethod
+    def _difference_xor(model, operands, output, size):
+        """Fold the operand differences of one XOR onto its output."""
+
+        previous = operands[0]
+        for other in operands[1:]:
+            target = output if other is operands[-1] else model.array(size)
+            dummy = model.array(size)
+            for index in range(size):
+                model.constraints.append(
+                    f"constraint xor_zero({previous[index]}, {other[index]}, "
+                    f"{target[index]}, {dummy[index]});"
+                )
+            previous = target
 
     @staticmethod
     def _difference_addition(model, operands, output, width, size):
