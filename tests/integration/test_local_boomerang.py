@@ -77,7 +77,9 @@ def _modern_minizinc():
 
     version = run(["minizinc", "--version"], capture_output=True, text=True, check=True).stdout
     found = re.search(r"version (\d+)\.(\d+)", version)
-    return bool(found) and (int(found.group(1)), int(found.group(2))) >= (2, 9)
+    if found is None:
+        return False
+    return (int(found.group(1)), int(found.group(2))) >= (2, 9)
 
 
 def _solve(source):
