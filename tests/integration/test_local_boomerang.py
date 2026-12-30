@@ -81,9 +81,10 @@ def _solve(source):
             ["minizinc", "--solver", "gecode", str(model)],
             capture_output=True,
             text=True,
-            check=True,
+            check=False,
             timeout=300,
         )
+    assert result.returncode == 0, result.stderr
     return result.stdout
 
 
