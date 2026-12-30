@@ -520,33 +520,35 @@ XOR-linear suffix with the exact modular-addition correlation constraints.
 ``TruncatedXorDifferentialLinearTrail``. The user guide's advanced
 differential-linear page describes the search formulation.
 
-Published SPECK32/64 differential–linear formulation
-----------------------------------------------------
+Published differential–linear formulation over any ARX graph
+------------------------------------------------------------
 
-``SpeckDifferentialLinearModel`` accepts the ``model`` directory from the
-authors' `pinned MiniZinc source
-<https://github.com/Crypto-TII/MILP_MIQCP-differential-linear_key-recovery_speck32/tree/b661c18399c495322dec54cf05a92149fafc4629/model>`_.
-It verifies the source digests and compiles the 2/2/3, 3/2/3 and 4/2/3 splits.
-The model uses discrete outer trails, two rounds of the continuous carry
-recurrence, and the published piecewise middle objective including its
-fallback value of one. The correlation computation uses the independence
-assumptions in Bellini et al., `Fully Automated Differential-Linear
-Attacks Against ARX Ciphers <https://doi.org/10.1007/978-3-031-30872-7_10>`_.
-The legacy model in commit ``3aacc275`` and v5's fixed-input continuous
-SPECK model use the same XOR, majority and rotation equations. The pinned
-source supplies the outer-trail coupling and the objective.
+``WordDifferentialLinearCPModel`` builds the published differential–linear
+model from a primitive and a ``(upper, middle, lower)`` round split. It
+removes the key schedule, so the model is the single-key distinguisher of
+the published formulation, and joins a differential trail over the upper
+rounds, the continuous carry recurrence over the middle rounds, and a
+linear trail over the lower rounds. The differential and linear parts use
+the mixed-integer relations of Fu et al.; the middle part and the piecewise
+objective, including its fallback value of one, follow Bellini et al.,
+`Fully Automated Differential-Linear Attacks Against ARX Ciphers
+<https://doi.org/10.1007/978-3-031-30872-7_10>`_. Each per-round relation
+reproduces exactly the true transitions and weights of the component it
+models, so a one-round part lists precisely the differentials or linear
+approximations with nonzero probability.
 
 .. code-block:: python
 
    from pathlib import Path
-   from claasp.representations.constraints.speck_differential_linear import (
-       SpeckDifferentialLinearModel,
-   )
+   from claasp.primitives import Speck
+   from claasp.representations.constraints.cp import WordDifferentialLinearCPModel
 
-   model = SpeckDifferentialLinearModel("reference/model", split=(2, 2, 3))
+   model = WordDifferentialLinearCPModel(Speck(number_of_rounds=7), split=(2, 2, 3))
    Path("speck-223.mps").write_text(model.quadratic_mps())
    Path("speck-223.smt2").write_text(model.smt_threshold("12.5"))
 
+``differential_query`` and ``linear_query`` return the outer parts on their
+own, which is how the relations are checked against exhaustive search.
 MiniZinc flattens the model without starting a solver. The MPS preserves
 the numerical MIP flattening, including how the compiler handles strict
 float conditions. Gurobi requires nonconvex quadratic support. The SMT
