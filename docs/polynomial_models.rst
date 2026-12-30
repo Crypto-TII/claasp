@@ -157,12 +157,18 @@ This keeps division-property meaning outside primitive-specific exporters and
 allows the same relation to be checked independently after a solver returns a
 witness.
 
-``PresentMonomialSemantics`` composes these relations across reduced PRESENT
-graphs and constructs canonical predecessor trails.
-``PresentMonomialTrailMILPModel`` lowers a fixed input/output query to the
-portable MILP representation. The GLPK integration test solves a complete
-two-round graph and then validates all 32 S-box transitions and both p-layers
-using the representation-independent checker.
+``BitMonomialRule`` states the same relations on encoded bits for every
+component a monomial trail can cross: S-box lookups, XOR and binary-field
+addition, identity, permutations, rotations, shifts, AND and constants.
+``MonomialTrailSemantics`` composes them through any graph built from these
+components, such as PRESENT, Rectangle, SKINNY or Simon. A value read by
+several components carries the union of their exponents, and inputs other than
+the tracked one contribute only their constant term. It checks trails and
+constructs canonical predecessor trails. ``MonomialTrailMILPModel`` lowers a
+fixed input/output query to the portable MILP representation. The GLPK
+integration tests solve complete two-round PRESENT, Rectangle and Simon graphs
+and then validate every component transition with the
+representation-independent checker.
 
 Recovering an ANF from a typed graph
 ------------------------------------
