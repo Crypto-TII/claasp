@@ -515,10 +515,9 @@ def test_word_probabilistic_truncated_cp_validates_its_inputs():
 
     problem = _probabilistic_truncated_problem(_rotated_two_word_graph())
     pattern = TruncatedXorDifference.parse("0" * 8)
+    plain = PropagationProblem(_rotated_two_word_graph(), XOR_DIFFERENTIAL)
     with pytest.raises(ValueError, match="probabilistic-truncated"):
-        WordProbabilisticTruncatedCPModel(
-            PropagationProblem(_rotated_two_word_graph(), XOR_DIFFERENTIAL), pattern, pattern
-        )
+        WordProbabilisticTruncatedCPModel(plain, pattern, pattern)
     with pytest.raises(ValueError, match="active_input"):
         WordProbabilisticTruncatedCPModel(problem, pattern, pattern, active_input="y")
     short = TruncatedXorDifference.parse("0000")
