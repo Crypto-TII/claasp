@@ -126,7 +126,7 @@ class HybridImpossibleBoundaryCPModel:
         >>> model = HybridImpossibleBoundaryCPModel(4, ((0, 1, 2, 3),))
         >>> query = model.cp_model(forward=(10, 10, 10, 10), backward=(0, 0, 0, 0))
         >>> (len(query.declarations), query.constraints[-1])
-        (6, 'constraint exists(i in 0..4)(contradiction[i]);')
+        (4, 'constraint exists(i in 0..4)(contradiction[i]);')
     """
 
     model_provenance = _verified_model(
@@ -167,6 +167,19 @@ class HybridImpossibleBoundaryCPModel:
             f"constraint {name}[{position}] = {value};" for position, value in enumerate(pattern)
         )
 
+    @staticmethod
+    def _uniform_tag(tagged, zero, group):
+        """Return ``tagged`` carrying one nonlinear tag on ``group`` while ``zero`` is zero.
+
+        Comparing with the first position, rather than a free tag variable,
+        keeps the reified formula fully determined by the boundary values.
+        """
+
+        terms = [f"{tagged}[{group[0]}] > 2"]
+        terms += [f"{tagged}[{position}] = {tagged}[{group[0]}]" for position in group[1:]]
+        terms += [f"{zero}[{position}] = 0" for position in group]
+        return "(" + " /\\ ".join(terms) + ")"
+
     def cp_model(self, *, forward=None, backward=None):
         """Return the exact local hybrid incompatibility query."""
 
@@ -176,8 +189,6 @@ class HybridImpossibleBoundaryCPModel:
             f"array[0..{self.width - 1}] of var HybridDomain: forward;",
             f"array[0..{self.width - 1}] of var HybridDomain: backward;",
             f"array[0..{self.width + group_count - 1}] of var bool: contradiction;",
-            f"array[0..{max(group_count - 1, 0)}] of var HybridDomain: forward_group_tag;",
-            f"array[0..{max(group_count - 1, 0)}] of var HybridDomain: backward_group_tag;",
         )
         constraints = [
             *self._pattern_constraints("forward", forward),
@@ -187,20 +198,12 @@ class HybridImpossibleBoundaryCPModel:
             f"constraint contradiction[{position}] <-> (forward[{position}] + backward[{position}] = 1);"
             for position in range(self.width)
         )
-        for number, group in enumerate(self.nonlinear_groups):
-            positions = " /\\ ".join(
-                f"forward[{position}] = forward_group_tag[{number}]" for position in group
-            )
-            inverse_positions = " /\\ ".join(
-                f"backward[{position}] = backward_group_tag[{number}]" for position in group
-            )
-            backward_zero = " /\\ ".join(f"backward[{position}] = 0" for position in group)
-            forward_zero = " /\\ ".join(f"forward[{position}] = 0" for position in group)
-            constraints.append(
-                f"constraint contradiction[{self.width + number}] <-> "
-                f"(((forward_group_tag[{number}] > 2) /\\ {positions} /\\ {backward_zero}) \\/ "
-                f"((backward_group_tag[{number}] > 2) /\\ {inverse_positions} /\\ {forward_zero}));"
-            )
+        constraints.extend(
+            f"constraint contradiction[{self.width + number}] <-> "
+            f"({self._uniform_tag('forward', 'backward', group)} \\/ "
+            f"{self._uniform_tag('backward', 'forward', group)});"
+            for number, group in enumerate(self.nonlinear_groups)
+        )
         constraints.append(
             f"constraint exists(i in 0..{self.width + group_count - 1})(contradiction[i]);"
         )
@@ -280,6 +283,23 @@ class HybridXorCPModel:
             return right
         return 2
 
+    @staticmethod
+    def relation_constraint(left: str, right: str, result: str) -> str:
+        """Return the composable one-bit constraint for three MiniZinc terms.
+
+        EXAMPLES::
+
+            >>> HybridXorCPModel.relation_constraint("a", "b", "c").startswith("constraint if a < 2")
+            True
+        """
+
+        return (
+            f"constraint if {left} < 2 /\\ {right} < 2 then {result} = ({left} + {right}) mod 2 "
+            f"elseif {right} = 0 then {result} = {left} "
+            f"elseif {left} = 0 then {result} = {right} "
+            f"else {result} = 2 endif;"
+        )
+
     def cp_model(self, *, left=None, right=None, output=None):
         """Return independent per-bit tagged-XOR constraints."""
 
@@ -298,11 +318,7 @@ class HybridXorCPModel:
                     for position, value in enumerate(pattern)
                 )
         constraints.extend(
-            f"constraint if left[{bit}] < 2 /\\ right[{bit}] < 2 then "
-            f"result[{bit}] = (left[{bit}] + right[{bit}]) mod 2 "
-            f"elseif right[{bit}] = 0 then result[{bit}] = left[{bit}] "
-            f"elseif left[{bit}] = 0 then result[{bit}] = right[{bit}] "
-            f"else result[{bit}] = 2 endif;"
+            self.relation_constraint(f"left[{bit}]", f"right[{bit}]", f"result[{bit}]")
             for bit in range(self.width)
         )
         self._query = MiniZincModel(

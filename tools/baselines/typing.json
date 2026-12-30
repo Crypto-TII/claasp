@@ -1,6 +1,6 @@
 {
   "counts_by_code": {
-    "arg-type": 99,
+    "arg-type": 98,
     "assignment": 59,
     "attr-defined": 141,
     "call-arg": 7,
@@ -14,16 +14,16 @@
     "operator": 69,
     "return-value": 1,
     "type-var": 2,
-    "union-attr": 60,
-    "var-annotated": 105
+    "union-attr": 57,
+    "var-annotated": 104
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 594,
+    "src/claasp": 589,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 752,
+  "diagnostic_count": 747,
   "diagnostics": [
     {
       "code": "operator",
@@ -103,30 +103,9 @@
       "path": "src/claasp/analysis/cube.py"
     },
     {
-      "code": "union-attr",
-      "column": 57,
-      "line": 73,
-      "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
-      "path": "src/claasp/analysis/monomial.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 54,
-      "line": 86,
-      "message": "Item \"None\" of \"str | None\" has no attribute \"rsplit\"",
-      "path": "src/claasp/analysis/monomial.py"
-    },
-    {
-      "code": "arg-type",
-      "column": 35,
-      "line": 111,
-      "message": "Argument 1 to \"MonomialTrailStep\" has incompatible type \"str | None\"; expected \"str\"",
-      "path": "src/claasp/analysis/monomial.py"
-    },
-    {
       "code": "var-annotated",
       "column": 5,
-      "line": 427,
+      "line": 345,
       "message": "Need type annotation for \"parity\" (hint: \"parity: dict[<type>, <type>] = ...\")",
       "path": "src/claasp/analysis/monomial.py"
     },
@@ -2877,91 +2856,91 @@
     {
       "code": "arg-type",
       "column": 36,
-      "line": 232,
+      "line": 238,
       "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "operator",
       "column": 16,
-      "line": 242,
+      "line": 248,
       "message": "Unsupported operand types for > (\"float\" and \"None\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "var-annotated",
       "column": 5,
-      "line": 562,
+      "line": 568,
       "message": "Need type annotation for \"outputs\" (hint: \"outputs: list[<type>] = ...\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "misc",
       "column": 20,
-      "line": 685,
+      "line": 691,
       "message": "Enum index should be a string (actual index type \"Any | str | None\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "var-annotated",
       "column": 9,
-      "line": 738,
+      "line": 744,
       "message": "Need type annotation for \"declarations\" (hint: \"declarations: list[<type>] = ...\")",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 53,
-      "line": 1263,
+      "line": 1161,
       "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 16,
-      "line": 1631,
+      "line": 1529,
       "message": "\"object\" has no attribute \"total_weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 41,
-      "line": 1637,
+      "line": 1535,
       "message": "\"object\" has no attribute \"weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "misc",
       "column": 40,
-      "line": 1797,
+      "line": 1695,
       "message": "Tuple index out of range",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 25,
-      "line": 1809,
+      "line": 1707,
       "message": "Item \"None\" of \"Any | None\" has no attribute \"variables\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "union-attr",
       "column": 25,
-      "line": 1814,
+      "line": 1712,
       "message": "Item \"None\" of \"Any | None\" has no attribute \"variables\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 16,
-      "line": 2106,
+      "line": 2004,
       "message": "\"object\" has no attribute \"total_weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
     {
       "code": "attr-defined",
       "column": 41,
-      "line": 2112,
+      "line": 2010,
       "message": "\"object\" has no attribute \"weight\"",
       "path": "src/claasp/representations/constraints/cp/trails.py"
     },
@@ -3006,20 +2985,6 @@
       "line": 275,
       "message": "Unsupported operand types for - (\"None\" and \"int\")",
       "path": "src/claasp/representations/constraints/milp/lowering.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 53,
-      "line": 1107,
-      "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
-      "path": "src/claasp/representations/constraints/milp/trails.py"
-    },
-    {
-      "code": "var-annotated",
-      "column": 9,
-      "line": 1183,
-      "message": "Need type annotation for \"variables\" (hint: \"variables: list[<type>] = ...\")",
-      "path": "src/claasp/representations/constraints/milp/trails.py"
     },
     {
       "code": "arg-type",
@@ -4214,7 +4179,7 @@
     {
       "code": "dict-item",
       "column": 10,
-      "line": 500,
+      "line": 508,
       "message": "Dict entry 0 has incompatible type \"str\": \"Selection | None\"; expected \"str\": \"UnitArray | Selection\"",
       "path": "tests/integration/test_minizinc_integration.py"
     },

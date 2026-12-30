@@ -74,7 +74,7 @@ def test_deterministic_truncated_cp_validates_boundaries():
 def test_hybrid_boundary_keeps_bitwise_and_tagged_incompatibilities_distinct():
     model = HybridImpossibleBoundaryCPModel(4, ((0, 1, 2, 3),))
     query = model.cp_model(forward=(10, 10, 10, 10), backward=(0, 0, 0, 0))
-    assert "forward_group_tag[0] > 2" in query.constraints[-2]
+    assert "forward[0] > 2 /\\ forward[1] = forward[0]" in query.constraints[-2]
     result = model.decode_boundary(
         {
             "forward": (10, 10, 10, 10),

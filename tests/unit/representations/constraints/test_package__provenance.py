@@ -29,9 +29,9 @@ from claasp.representations.constraints.cp.components import (
 )
 from claasp.representations.constraints.cp.lowering import BooleanMiniZincLowerer
 from claasp.representations.constraints.cp.trails import (
+    HybridImpossibleCPModel,
     ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
-    PresentHybridImpossibleCPModel,
     SBoxBoomerangTrailCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
@@ -70,7 +70,7 @@ from claasp.representations.constraints.milp.queries import (
     MonomialDegreeMILPModel,
 )
 from claasp.representations.constraints.milp.trails import (
-    PresentMonomialTrailMILPModel,
+    MonomialTrailMILPModel,
     WordWindowedProbabilisticTruncatedMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseDeterministicTruncatedMILPModel,
@@ -251,7 +251,7 @@ def test_audited_hybrid_models_name_the_published_tagged_construction():
         HybridImpossibleBoundaryCPModel,
         HybridXorCPModel,
         HybridSBoxCPModel,
-        PresentHybridImpossibleCPModel,
+        HybridImpossibleCPModel,
     ):
         provenance = model.model_provenance
         assert provenance.reference_status is ConstraintReferenceStatus.VERIFIED
@@ -300,7 +300,7 @@ def test_audited_monomial_models_name_the_monomial_prediction_construction():
     models = (
         MonomialTransitionMILPModel,
         BooleanMonomialGraphMILPModel,
-        PresentMonomialTrailMILPModel,
+        MonomialTrailMILPModel,
     )
 
     for model in models:
