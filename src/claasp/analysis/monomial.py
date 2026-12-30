@@ -1,16 +1,16 @@
 """Whole-graph monomial-trail composition for supported primitive slices."""
 
 from dataclasses import dataclass
+from typing import cast
 
-from claasp.components import BitVectorSBox, Permutation
+from claasp.graph import GraphPropagation
 from claasp.representations.constraints.milp import (
     ConstraintSense,
     LinearConstraint,
     LinearExpression,
     MILPModel,
 )
-from claasp.representations.constraints.polynomial import monomial_transition_table
-from claasp.semantics.cryptanalysis.monomial import ComponentMonomialSemantics
+from claasp.semantics.cryptanalysis.monomial import BitMonomialRule, _size, _to_bits, _to_mask
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,231 +48,149 @@ class MonomialTrail:
     provenance: str
 
 
-class PresentRoundMonomialSemantics:
-    """Compose exact S-box monomial transitions through one typed PRESENT round.
+class MonomialTrailSemantics:
+    """Check and construct monomial trails through any supported Boolean graph.
 
-    The tracked variable group is plaintext. XOR with key variables therefore
-    selects the state term, while concatenation is structural and the p-layer
-    permutes exponent bits. This is monomial-trail reachability; parity-based
-    cancellation is a separate analysis.
-
+    Monomials are tracked in ``variable_input``; every other input only
+    contributes its constant term, so XOR with a key selects the state term.
+    Each component follows ``BitMonomialRule``, and a value read by several
+    components carries the union of their exponents (Boolean COPY). This is
+    monomial-trail reachability; parity-based cancellation is a separate
+    analysis. A trail lists one step per component, in graph order, whose
+    ``input_mask`` concatenates the component's operands.
 
     EXAMPLES::
 
-        >>> try:
-        ...     PresentRoundMonomialSemantics()
-        ... except TypeError:
-        ...     print("required configuration rejected")
-        required configuration rejected
+        >>> from claasp.primitives import Present
+        >>> semantics = MonomialTrailSemantics(Present(number_of_rounds=2))
+        >>> trail = semantics.predecessor_trail(1)
+        >>> semantics.check(trail), trail.output_mask
+        (True, 1)
     """
 
-    def __init__(self, primitive) -> None:
-        sboxes = tuple(
-            component
-            for component in primitive.graph.components
-            if isinstance(component, BitVectorSBox) and component.component_id.startswith("sbox_1_")
-        )
-        permutations = tuple(
-            component
-            for component in primitive.graph.components
-            if isinstance(component, Permutation) and component.component_id == "p_layer_1"
-        )
-        if primitive.family_name != "present" or len(primitive.graph.rounds) != 1:
-            raise ValueError("primitive must be a one-round typed PRESENT graph")
-        if len(sboxes) != 16 or len(permutations) != 1:
-            raise ValueError("PRESENT graph does not expose the expected S-box/p-layer structure")
+    def __init__(self, primitive, variable_input: str = "plaintext") -> None:
+        graph = primitive.graph
+        if variable_input not in graph.input_arrays:
+            raise ValueError(f"unknown variable input: {variable_input}")
+        if graph.output is None:
+            raise ValueError("primitive must have an output")
+        plan = GraphPropagation(primitive)
         self.primitive = primitive
-        self.sboxes = tuple(
-            sorted(sboxes, key=lambda component: int(component.component_id.rsplit("_", 1)[1]))
-        )
-        self.permutation = permutations[0]
-        self.tables = tuple(monomial_transition_table(component.table) for component in self.sboxes)
+        self.variable_input = variable_input
+        self.components = plan.components
+        self.widths = {name: _size(array_type) for name, array_type in plan.sources}
+        self.width = self.widths[variable_input]
+        self.rules = {
+            cast(str, c.component_id): BitMonomialRule.for_component(c) for c in self.components
+        }
+        self.reads = {
+            cast(str, c.component_id): tuple(
+                bit for item in c.inputs for bit in plan.bit_sources(item)
+            )
+            for c in self.components
+        }
+        self.output_reads = plan.bit_sources(graph.output)
+        self.live = {
+            name: (name == variable_input,) * width
+            for name, width in self.widths.items()
+            if name in graph.input_arrays
+        }
+        for component in self.components:
+            identifier = cast(str, component.component_id)
+            reads = tuple(self.live[name][bit] for name, bit in self.reads[identifier])
+            self.live[identifier] = self.rules[identifier].live_outputs(
+                reads, self.widths[identifier]
+            )
 
-    def trail(self, input_mask: int, output_mask: int) -> MonomialTrail | None:
-        """Return a component witness, or ``None`` when the pair is unreachable."""
+    def predecessor_trail(self, output_mask: int) -> MonomialTrail:
+        """Choose a canonical predecessor of an output monomial, component by component.
 
-        limit = 1 << 64
-        if any(
-            not isinstance(mask, int) or isinstance(mask, bool) or not 0 <= mask < limit
-            for mask in (input_mask, output_mask)
-        ):
-            raise ValueError("PRESENT monomial masks must be 64-bit integers")
-        before_permutation = self._inverse_permute(output_mask)
+        Each component takes its least input exponent that only uses bits able to
+        carry the tracked monomial. Raises ValueError when this greedy choice
+        finds no trail.
+        """
+
+        width = len(self.output_reads)
+        _check_mask(output_mask, width, "output_mask")
+        demand = {name: [0] * size for name, size in self.widths.items()}
+        for (name, bit), value in zip(self.output_reads, _to_bits(output_mask, width)):
+            demand[name][bit] |= value
         steps = []
-        for index, _table in enumerate(self.tables):
-            shift = 4 * (15 - index)
-            local_input = (input_mask >> shift) & 0xF
-            local_output = (before_permutation >> shift) & 0xF
-            if not ComponentMonomialSemantics.is_possible(
-                self.sboxes[index], (local_input,), local_output
-            ):
-                return None
-            steps.append(
-                MonomialTrailStep(self.sboxes[index].component_id, local_input, local_output)
+        for component in reversed(self.components):
+            identifier = cast(str, component.component_id)
+            reads = self.reads[identifier]
+            output = tuple(demand[identifier])
+            inputs = self.rules[identifier].predecessor(
+                output, tuple(self.live[name][bit] for name, bit in reads)
             )
-        steps.append(MonomialTrailStep("p_layer_1", before_permutation, output_mask))
-        if not ComponentMonomialSemantics.is_possible(
-            self.permutation, (before_permutation,), output_mask
-        ):
-            raise RuntimeError(
-                "typed permutation mapping produced an inconsistent monomial boundary"
-            )
+            if inputs is None:
+                raise ValueError(f"no monomial trail reaches {identifier!r} greedily")
+            for (name, bit), value in zip(reads, inputs):
+                demand[name][bit] |= value
+            steps.append(MonomialTrailStep(identifier, _to_mask(inputs), _to_mask(output)))
+        others = (name for name in self.primitive.graph.input_arrays if name != self.variable_input)
+        if any(any(demand[name]) for name in others):
+            raise ValueError("the trail needs monomials of a non-variable input")
         return MonomialTrail(
-            input_mask,
+            _to_mask(demand[self.variable_input]),
             output_mask,
-            64,
-            tuple(steps),
-            "plaintext",
-            "typed PRESENT round; exact component 3SDP-woU transitions",
+            self.width,
+            tuple(reversed(steps)),
+            self.variable_input,
+            "canonical exact 3SDP-woU predecessor through the typed graph",
         )
 
     def check(self, trail: MonomialTrail) -> bool:
-        """Independently reconstruct and validate every component boundary."""
-
-        if not isinstance(trail, MonomialTrail) or trail.width != 64 or len(trail.steps) != 17:
-            return False
-        rebuilt = self.trail(trail.input_mask, trail.output_mask)
-        return rebuilt == trail
-
-    def _inverse_permute(self, output_mask: int) -> int:
-        output_bits = tuple((output_mask >> (63 - index)) & 1 for index in range(64))
-        input_bits = [0] * 64
-        for output_position, input_position in enumerate(self.permutation.mapping):
-            input_bits[input_position] = output_bits[output_position]
-        result = 0
-        for bit in input_bits:
-            result = (result << 1) | bit
-        return result
-
-
-@dataclass(frozen=True, slots=True)
-class MultiRoundMonomialTrail:
-    """Ordered round witnesses for a complete fixed-boundary query.
-
-    EXAMPLES::
-
-        >>> from dataclasses import fields
-        >>> (MultiRoundMonomialTrail.__dataclass_params__.frozen, tuple(field.name for field in fields(MultiRoundMonomialTrail)))
-        (True, ('input_mask', 'output_mask', 'rounds', 'provenance'))
-    """
-
-    input_mask: int
-    output_mask: int
-    rounds: tuple[MonomialTrail, ...]
-    provenance: str
-
-
-class PresentMonomialSemantics:
-    """Deterministically construct and check multi-round PRESENT predecessors.
-
-    EXAMPLES::
-
-        >>> try:
-        ...     PresentMonomialSemantics()
-        ... except TypeError:
-        ...     print("required configuration rejected")
-        required configuration rejected
-    """
-
-    def __init__(self, primitive) -> None:
-        if primitive.family_name != "present":
-            raise ValueError("primitive must be a typed PRESENT graph")
-        self.primitive = primitive
-        self.round_count = len(primitive.graph.rounds)
-        self.sbox_table = monomial_transition_table(
-            next(
-                component
-                for component in primitive.graph.components
-                if component.component_id == "sbox_1_0"
-            ).table
-        )
-        self.permutations = tuple(
-            next(
-                component
-                for component in primitive.graph.components
-                if component.component_id == f"p_layer_{round_number}"
-            )
-            for round_number in range(1, self.round_count + 1)
-        )
-
-    def predecessor_trail(self, output_mask: int) -> MultiRoundMonomialTrail:
-        """Choose a canonical exact predecessor for a requested output monomial."""
+        """Independently check every component transition and every fan-out."""
 
         if (
-            not isinstance(output_mask, int)
-            or isinstance(output_mask, bool)
-            or not 0 <= output_mask < 1 << 64
+            not isinstance(trail, MonomialTrail)
+            or trail.variable_group != self.variable_input
+            or len(trail.steps) != len(self.components)
         ):
-            raise ValueError("output_mask must be a 64-bit exponent vector")
-        following = output_mask
-        reversed_rounds = []
-        for round_number in range(self.round_count, 0, -1):
-            permutation = self.permutations[round_number - 1]
-            before_permutation = ComponentMonomialSemantics._permutation_input(
-                permutation, following
-            )
-            predecessor = 0
-            steps = []
-            for nibble in range(16):
-                shift = 4 * (15 - nibble)
-                local_output = (before_permutation >> shift) & 0xF
-                local_input = min(self.sbox_table[local_output])
-                predecessor |= local_input << shift
-                steps.append(
-                    MonomialTrailStep(f"sbox_{round_number}_{nibble}", local_input, local_output)
-                )
-            steps.append(
-                MonomialTrailStep(f"p_layer_{round_number}", before_permutation, following)
-            )
-            reversed_rounds.append(
-                MonomialTrail(
-                    predecessor,
-                    following,
-                    64,
-                    tuple(steps),
-                    "plaintext",
-                    f"typed PRESENT round {round_number}",
-                )
-            )
-            following = predecessor
-        rounds = tuple(reversed(reversed_rounds))
-        return MultiRoundMonomialTrail(
-            following,
-            output_mask,
-            rounds,
-            "canonical exact 3SDP-woU predecessor through typed PRESENT graph",
-        )
-
-    def check(self, trail: MultiRoundMonomialTrail) -> bool:
-        """Check every local transition and inter-round boundary independently."""
-
-        if not isinstance(trail, MultiRoundMonomialTrail) or len(trail.rounds) != self.round_count:
             return False
-        boundary = trail.input_mask
-        for index, round_trail in enumerate(trail.rounds, 1):
-            if round_trail.input_mask != boundary or len(round_trail.steps) != 17:
-                return False
-            before = 0
-            for nibble, step in enumerate(round_trail.steps[:-1]):
-                if step.component_id != f"sbox_{index}_{nibble}":
-                    return False
-                component = next(
-                    item
-                    for item in self.primitive.graph.components
-                    if item.component_id == step.component_id
-                )
-                if not ComponentMonomialSemantics.is_possible(
-                    component, (step.input_mask,), step.output_mask
-                ):
-                    return False
-                before = (before << 4) | step.output_mask
-            permutation = self.permutations[index - 1]
-            if not ComponentMonomialSemantics.is_possible(
-                permutation, (before,), round_trail.output_mask
+        try:
+            exponents = self._step_exponents(trail)
+        except ValueError:
+            return False
+        if exponents is None:
+            return False
+        values, used = exponents
+        output = _to_bits(trail.output_mask, len(self.output_reads))
+        for (name, bit), value in zip(self.output_reads, output):
+            used[name][bit] |= value
+        return all(tuple(used[name]) == values[name] for name in self.widths)
+
+    def _step_exponents(self, trail):
+        """Return each value's exponent and the exponents its readers take, or None.
+
+        None means a step names the wrong component or breaks its local rule.
+        """
+
+        _check_mask(trail.input_mask, self.width, "input_mask")
+        _check_mask(trail.output_mask, len(self.output_reads), "output_mask")
+        values = {name: (0,) * self.widths[name] for name in self.primitive.graph.input_arrays}
+        values[self.variable_input] = _to_bits(trail.input_mask, self.width)
+        used = {name: [0] * size for name, size in self.widths.items()}
+        for component, step in zip(self.components, trail.steps):
+            identifier = cast(str, component.component_id)
+            reads = self.reads[identifier]
+            _check_mask(step.input_mask, len(reads), f"{identifier} input")
+            _check_mask(step.output_mask, self.widths[identifier], f"{identifier} output")
+            inputs = _to_bits(step.input_mask, len(reads))
+            values[identifier] = _to_bits(step.output_mask, self.widths[identifier])
+            if step.component_id != identifier or not self.rules[identifier].allows(
+                inputs, values[identifier]
             ):
-                return False
-            boundary = round_trail.output_mask
-        return boundary == trail.output_mask
+                return None
+            for (name, bit), value in zip(reads, inputs):
+                used[name][bit] |= value
+        return values, used
+
+
+def _check_mask(mask, width, name) -> None:
+    if not isinstance(mask, int) or isinstance(mask, bool) or not 0 <= mask < 1 << width:
+        raise ValueError(f"{name} must fit its {width}-bit exponent vector")
 
 
 @dataclass(frozen=True, slots=True)

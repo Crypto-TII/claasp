@@ -7,9 +7,9 @@ from claasp.representations.constraints.milp.lowering import (
     BooleanMonomialGraphMILPModel as _BooleanMonomialGraphMILPModel,
 )
 from claasp.representations.constraints.milp.trails import (
-    PresentMonomialTrailMILPModel as _PresentMonomialTrailMILPModel,
+    MonomialTrailMILPModel as _MonomialTrailMILPModel,
 )
 
 BooleanMonomialGraphMILPModel = _BooleanMonomialGraphMILPModel
 MonomialTransitionMILPModel = _MonomialTransitionMILPModel
-PresentMonomialTrailMILPModel = _PresentMonomialTrailMILPModel
+MonomialTrailMILPModel = _MonomialTrailMILPModel
