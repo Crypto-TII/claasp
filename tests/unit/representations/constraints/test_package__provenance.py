@@ -27,14 +27,15 @@ from claasp.representations.constraints.cp.components import (
     SBoxBoomerangCPModel,
     SBoxXorDifferentialCPModel,
 )
+from claasp.representations.constraints.cp.continuous_differential import (
+    ContinuousDifferentialCPModel,
+)
 from claasp.representations.constraints.cp.lowering import BooleanMiniZincLowerer
 from claasp.representations.constraints.cp.trails import (
     HybridImpossibleCPModel,
     ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     SBoxBoomerangTrailCPModel,
-    SpeckContinuousHeuristicCPModel,
-    SpeckContinuousMaskOptimizationCPModel,
     WordProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
@@ -147,11 +148,11 @@ def test_every_public_constraint_model_declares_an_explicit_reference_status():
         assert declarations, f"{model.__name__} has no provenance declaration"
         records.extend(declarations)
 
-    assert len(models) == 138
-    assert len(records) == 142
+    assert len(models) == 136
+    assert len(records) == 140
     assert Counter(record.reference_status for record in records) == {
         ConstraintReferenceStatus.VERIFIED: 33,
-        ConstraintReferenceStatus.NOT_APPLICABLE: 97,
+        ConstraintReferenceStatus.NOT_APPLICABLE: 95,
         ConstraintReferenceStatus.TO_BE_DETERMINED: 12,
     }
     assert all(isinstance(record, ConstraintModelProvenance) for record in records)
@@ -259,17 +260,12 @@ def test_audited_hybrid_models_name_the_published_tagged_construction():
         assert "section 4.2" in cast(str, provenance.source_locator)
 
 
-def test_continuous_equations_are_verified_but_fixed_mask_selection_is_direct():
-    continuous = SpeckContinuousHeuristicCPModel.model_provenance
-    selection = SpeckContinuousMaskOptimizationCPModel.model_provenance
+def test_generic_continuous_equations_are_verified_and_stay_heuristic():
+    continuous = ContinuousDifferentialCPModel.model_provenance
 
     assert continuous.reference_status is ConstraintReferenceStatus.VERIFIED
     assert continuous.reference_identifier == "10.1007/978-3-031-30872-7_10"
     assert "Propositions 1--4" in cast(str, continuous.source_locator)
-    assert selection.reference_status is ConstraintReferenceStatus.NOT_APPLICABLE
-
-    query = SpeckContinuousMaskOptimizationCPModel((-1.0,) * 16, (-1.0,) * 16, rounds=1).cp_model()
-    assert tuple(item.model for item in query.constraint_models) == (continuous, selection)
 
 
 def test_differential_linear_connectors_and_direct_composition_are_not_literature_claims():
