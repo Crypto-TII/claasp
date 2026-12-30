@@ -40,7 +40,8 @@ def test_speck_model_states_the_published_pieces():
     assert "constraint diffLin_corr != 0.0;" in source
     assert "predicate linear_modular_addition_bit" in source
     assert source.count("constraint modular_addition(") == 2 * 15
-    assert "if diff_" in source and "then -1.0 else 1.0 endif" in source
+    assert "if diff_" in source
+    assert "then -1.0 else 1.0 endif" in source
 
 
 def test_split_is_validated():
@@ -69,8 +70,9 @@ def test_unsupported_component_is_rejected():
 
 
 def test_unpublished_round_state_is_rejected():
+    unpublished = _toy_arx(3, publish=False)
     with pytest.raises(ValueError, match="does not publish its state after round"):
-        WordDifferentialLinearCPModel(_toy_arx(3, publish=False), split=(1, 1, 1))
+        WordDifferentialLinearCPModel(unpublished, split=(1, 1, 1))
 
 
 def test_generic_arx_graph_builds_all_three_parts():

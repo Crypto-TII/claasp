@@ -78,7 +78,7 @@ def _rename(lines, replacements):
 def _declared_names(declarations):
     names = []
     for line in declarations:
-        match = re.search(r":\s*([A-Za-z_]\w*)\s*(?:=|;)", line)
+        match = re.search(r":\s*([A-Za-z_]\w*)\s*[=;]", line)
         if match is not None:
             names.append(match.group(1))
     return names
@@ -232,45 +232,53 @@ class WordDifferentialLinearCPModel:
         for name, array in graph.input_arrays.items():
             bits[name] = model.array(array.array_type.encoded_bit_size, f"diff_{name}")
         for component in graph.components:
-            size = component.output_type.encoded_bit_size
-            width = component.output_type.unit_type.encoded_bit_size
             operands = [
                 [bits[source][bit] for source, bit in graph.selection_bit_sources(selection)]
                 for selection in component.inputs
             ]
-            output = model.array(size, f"diff_{component.component_id}")
-            if isinstance(component, Constant):
-                model.constraints.extend(f"constraint {ref} = 0;" for ref in output)
-            elif isinstance(component, _WIRING):
-                concatenated = [bit for operand in operands for bit in operand]
-                for ref, source in zip(output, _wiring(component, width, size)):
-                    model.constraints.append(
-                        f"constraint {ref} = "
-                        + ("0;" if source is None else f"{concatenated[source]};")
-                    )
-            elif isinstance(component, Xor):
-                previous = operands[0]
-                for other in operands[1:]:
-                    target = output if other is operands[-1] else model.array(size)
-                    dummy = model.array(size)
-                    for index in range(size):
-                        model.constraints.append(
-                            f"constraint xor_zero({previous[index]}, {other[index]}, "
-                            f"{target[index]}, {dummy[index]});"
-                        )
-                    previous = target
-            elif isinstance(component, ModularAdd) and len(operands) == 2:
-                self._difference_addition(model, operands, output, width, size)
-            else:
-                raise NotImplementedError(
-                    f"no differential-linear relation for {type(component).__name__}"
-                )
+            output = model.array(
+                component.output_type.encoded_bit_size, f"diff_{component.component_id}"
+            )
+            self._difference_component(model, component, operands, output)
             bits[component.component_id] = output
         model.constraints.append(f"constraint sum([{', '.join(bits[self.graph_input])}]) >= 1;")
         self._upper_output = [
             bits[source][bit] for source, bit in graph.selection_bit_sources(graph.output)
         ]
         return model
+
+    def _difference_component(self, model, component, operands, output):
+        """State the forward difference relation of one component."""
+
+        size = component.output_type.encoded_bit_size
+        width = component.output_type.unit_type.encoded_bit_size
+        if isinstance(component, Constant):
+            model.constraints.extend(f"constraint {ref} = 0;" for ref in output)
+            return
+        if isinstance(component, _WIRING):
+            concatenated = [bit for operand in operands for bit in operand]
+            for ref, source in zip(output, _wiring(component, width, size)):
+                model.constraints.append(
+                    f"constraint {ref} = "
+                    + ("0;" if source is None else f"{concatenated[source]};")
+                )
+            return
+        if isinstance(component, Xor):
+            previous = operands[0]
+            for other in operands[1:]:
+                target = output if other is operands[-1] else model.array(size)
+                dummy = model.array(size)
+                for index in range(size):
+                    model.constraints.append(
+                        f"constraint xor_zero({previous[index]}, {other[index]}, "
+                        f"{target[index]}, {dummy[index]});"
+                    )
+                previous = target
+            return
+        if isinstance(component, ModularAdd) and len(operands) == 2:
+            self._difference_addition(model, operands, output, width, size)
+            return
+        raise NotImplementedError(f"no differential-linear relation for {type(component).__name__}")
 
     @staticmethod
     def _difference_addition(model, operands, output, width, size):
@@ -379,18 +387,7 @@ class WordDifferentialLinearCPModel:
                 model.constraints.extend(f"constraint {a} = {b};" for a, b in zip(operand, output))
             return
         if isinstance(component, ModularAdd) and len(operands) == 2:
-            for start in range(0, size, width):
-                carries = model.array(width + 1)
-                model.weights.extend(carries[:width])
-                model.constraints.append(f"constraint {carries[0]} = 0;")
-                for bit in range(width):
-                    # The mask chain runs in word-bit order from index zero.
-                    index = start + bit
-                    model.constraints.append(
-                        f"constraint linear_modular_addition_bit({carries[bit]}, "
-                        f"{output[index]}, {operands[0][index]}, {operands[1][index]}, "
-                        f"{carries[bit + 1]});"
-                    )
+            self._mask_addition(model, operands, output, width, size)
             return
         raise NotImplementedError(f"no differential-linear relation for {type(component).__name__}")
 
@@ -481,6 +478,23 @@ class WordDifferentialLinearCPModel:
             provenance=("mixed-integer differential or linear relations",),
             constraint_models=(ConstraintModelApplication(self.model_provenance),),
         )
+
+    @staticmethod
+    def _mask_addition(model, operands, output, width, size):
+        """State the published mask chain and its weight for one addition."""
+
+        for start in range(0, size, width):
+            carries = model.array(width + 1)
+            model.weights.extend(carries[:width])
+            model.constraints.append(f"constraint {carries[0]} = 0;")
+            for bit in range(width):
+                # The mask chain runs in word-bit order from index zero.
+                index = start + bit
+                model.constraints.append(
+                    f"constraint linear_modular_addition_bit({carries[bit]}, "
+                    f"{output[index]}, {operands[0][index]}, {operands[1][index]}, "
+                    f"{carries[bit + 1]});"
+                )
 
     def cp_model(self) -> MiniZincModel:
         """Return the complete MiniZinc differential-linear model."""

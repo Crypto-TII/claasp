@@ -164,5 +164,7 @@ def test_published_objective_coefficients_match_the_pinned_source():
     assert "int:nr_diffLin = 2;" in published
     for upper, lower, slope, offset in _SECANTS:
         assert repr(upper) in published
-        assert lower is None or repr(lower) in published
-        assert repr(slope) in published and repr(offset) in published
+        if lower is not None:
+            assert repr(lower) in published
+        assert repr(slope) in published
+        assert repr(offset) in published
