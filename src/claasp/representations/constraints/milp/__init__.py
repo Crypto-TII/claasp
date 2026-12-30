@@ -63,7 +63,7 @@ from claasp.representations.constraints.milp.queries import (
     MonomialDegreeMILPModel,
 )
 from claasp.representations.constraints.milp.trails import (
-    PresentMonomialTrailMILPModel,
+    MonomialTrailMILPModel,
     WordActiveSBoxesMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
@@ -102,7 +102,7 @@ __all__ = [
     "MonomialDegreeBound",
     "MonomialDegreeMILPModel",
     "ObjectiveSense",
-    "PresentMonomialTrailMILPModel",
+    "MonomialTrailMILPModel",
     "SBoxMILPInequalityGroup",
     "SBoxMILPInequalityStrategy",
     "SBoxMILPInequalitySystem",

@@ -183,3 +183,70 @@ def test_graph_model_selects_one_exact_transition_of_a_bit_vector_lookup(carry, 
     if (0b110, output) in transitions:
         witness[f"lookup_0_transition_{transitions.index((0b110, output))}"] = 1
     assert model.is_feasible(witness) is feasible
+
+
+def _trail_assignment(lowering, trail):
+    """Write a semantic monomial trail as a complete MILP assignment."""
+
+    from claasp.graph import GraphPropagation
+
+    semantics = lowering.semantics
+    plan = GraphPropagation(lowering.primitive)
+    values = {
+        f"output_{bit}": trail.output_mask >> (len(semantics.output_reads) - 1 - bit) & 1
+        for bit in range(len(semantics.output_reads))
+    }
+    exponents = {name: 0 for name in lowering.primitive.graph.input_arrays}
+    exponents[lowering.variable_input] = trail.input_mask
+    for name, width in semantics.widths.items():
+        if name in exponents:
+            for bit in range(width):
+                values[f"wire_{name}_{bit}"] = exponents[name] >> (width - 1 - bit) & 1
+    for position, (component, step) in enumerate(zip(plan.components, trail.steps)):
+        width = semantics.widths[component.component_id]
+        for bit in range(width):
+            values[f"wire_{component.component_id}_{bit}"] = (
+                step.output_mask >> (width - 1 - bit) & 1
+            )
+        sizes = [item.array_type.encoded_bit_size or 0 for item in component.inputs]
+        total = sum(sizes)
+        column = 0
+        for operand, size in enumerate(sizes):
+            for bit in range(size):
+                values[f"edge_{position}_{operand}_{bit}"] = (
+                    step.input_mask >> (total - 1 - column) & 1
+                )
+                column += 1
+        rule = semantics.rules[component.component_id]
+        if rule.kind == "lookup":
+            for index, transition in enumerate(sorted(rule.transitions)):
+                values[f"component_{position}_transition_{index}"] = int(
+                    transition == (step.input_mask, step.output_mask)
+                )
+    return values
+
+
+@pytest.mark.parametrize(("family", "rounds"), (("Present", 2), ("Simon", 2), ("Rectangle", 1)))
+def test_monomial_trail_model_accepts_exactly_the_checked_trail(family, rounds):
+    from claasp import primitives
+    from claasp.analysis import MonomialTrailSemantics
+    from claasp.representations.constraints.milp import MonomialTrailMILPModel
+
+    primitive = getattr(primitives, family)(number_of_rounds=rounds)
+    trail = MonomialTrailSemantics(primitive).predecessor_trail(1)
+    lowering = MonomialTrailMILPModel(primitive, trail.input_mask, trail.output_mask)
+    model = lowering.milp_model()
+    assignment = _trail_assignment(lowering, trail)
+
+    assert model.is_feasible(assignment)
+    decoded = lowering.decode_trail(assignment)
+    assert (decoded.input_mask, decoded.steps) == (trail.input_mask, trail.steps)
+    assignment[f"wire_plaintext_{lowering.semantics.width - 1}"] ^= 1
+    assert not model.is_feasible(assignment)
+
+
+def test_monomial_trail_model_rejects_out_of_range_boundaries():
+    from claasp.representations.constraints.milp import MonomialTrailMILPModel
+
+    with pytest.raises(ValueError, match="output_mask"):
+        MonomialTrailMILPModel(Simon(number_of_rounds=1), 0, 1 << 32)

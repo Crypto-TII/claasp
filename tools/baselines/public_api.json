@@ -889,16 +889,16 @@
       "qualified_name": "claasp.analysis.MonomialTrail"
     },
     {
+      "canonical_name": "claasp.analysis.monomial.MonomialTrailSemantics",
+      "defined_in": "claasp.analysis.monomial",
+      "kind": "class",
+      "qualified_name": "claasp.analysis.MonomialTrailSemantics"
+    },
+    {
       "canonical_name": "claasp.analysis.monomial.MonomialTrailStep",
       "defined_in": "claasp.analysis.monomial",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.MonomialTrailStep"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.MultiRoundMonomialTrail",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "dataclass",
-      "qualified_name": "claasp.analysis.MultiRoundMonomialTrail"
     },
     {
       "canonical_name": "claasp.analysis.statistical_results.NISTFinalReport",
@@ -1001,18 +1001,6 @@
       "defined_in": "claasp.analysis.boolean_system",
       "kind": "dataclass",
       "qualified_name": "claasp.analysis.PolynomialConnectionGraph"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentMonomialSemantics",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "class",
-      "qualified_name": "claasp.analysis.PresentMonomialSemantics"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "class",
-      "qualified_name": "claasp.analysis.PresentRoundMonomialSemantics"
     },
     {
       "canonical_name": "claasp.analysis.component_properties.PropertyClaim",
@@ -6838,6 +6826,25 @@
       "qualified_name": "claasp.analysis.monomial.MonomialTrail.width"
     },
     {
+      "canonical_name": "claasp.analysis.monomial.MonomialTrailSemantics.__init__",
+      "defined_in": "claasp.analysis.monomial",
+      "documented_by": "claasp.analysis.monomial.MonomialTrailSemantics",
+      "kind": "constructor",
+      "qualified_name": "claasp.analysis.monomial.MonomialTrailSemantics.__init__"
+    },
+    {
+      "canonical_name": "claasp.analysis.monomial.MonomialTrailSemantics.check",
+      "defined_in": "claasp.analysis.monomial",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.monomial.MonomialTrailSemantics.check"
+    },
+    {
+      "canonical_name": "claasp.analysis.monomial.MonomialTrailSemantics.predecessor_trail",
+      "defined_in": "claasp.analysis.monomial",
+      "kind": "method",
+      "qualified_name": "claasp.analysis.monomial.MonomialTrailSemantics.predecessor_trail"
+    },
+    {
       "canonical_name": "claasp.analysis.monomial.MonomialTrailStep.__init__",
       "defined_in": "claasp.analysis.monomial",
       "documented_by": "claasp.analysis.monomial.MonomialTrailStep",
@@ -6864,79 +6871,6 @@
       "documented_by": "claasp.analysis.monomial.MonomialTrailStep",
       "kind": "dataclass_field",
       "qualified_name": "claasp.analysis.monomial.MonomialTrailStep.output_mask"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.__init__",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.MultiRoundMonomialTrail",
-      "kind": "constructor",
-      "qualified_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.__init__"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.input_mask",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.MultiRoundMonomialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.input_mask"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.output_mask",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.MultiRoundMonomialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.output_mask"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.provenance",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.MultiRoundMonomialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.provenance"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.rounds",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.MultiRoundMonomialTrail",
-      "kind": "dataclass_field",
-      "qualified_name": "claasp.analysis.monomial.MultiRoundMonomialTrail.rounds"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentMonomialSemantics.__init__",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.PresentMonomialSemantics",
-      "kind": "constructor",
-      "qualified_name": "claasp.analysis.monomial.PresentMonomialSemantics.__init__"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentMonomialSemantics.check",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.monomial.PresentMonomialSemantics.check"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentMonomialSemantics.predecessor_trail",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.monomial.PresentMonomialSemantics.predecessor_trail"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics.__init__",
-      "defined_in": "claasp.analysis.monomial",
-      "documented_by": "claasp.analysis.monomial.PresentRoundMonomialSemantics",
-      "kind": "constructor",
-      "qualified_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics.__init__"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics.check",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics.check"
-    },
-    {
-      "canonical_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics.trail",
-      "defined_in": "claasp.analysis.monomial",
-      "kind": "method",
-      "qualified_name": "claasp.analysis.monomial.PresentRoundMonomialSemantics.trail"
     },
     {
       "canonical_name": "claasp.analysis.monomial.SolutionPoolMonomialParityResult.__init__",
@@ -28100,6 +28034,12 @@
       "qualified_name": "claasp.representations.constraints.cp.HybridImpossibleBoundaryResult"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.HybridImpossibleCPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.components.truncated.HybridSBoxCPModel",
       "defined_in": "claasp.representations.constraints.cp.components.truncated",
       "kind": "class",
@@ -28130,6 +28070,12 @@
       "qualified_name": "claasp.representations.constraints.cp.ModularAddBoomerangCPModel"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.cp.ModularAddBoomerangSplitCPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailCPModel",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
@@ -28146,12 +28092,6 @@
       "defined_in": "claasp.representations.constraints.cp.components.truncated",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.ModularAddDeterministicTruncatedCPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.PresentHybridImpossibleCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.components.modular_add.ProbabilisticTruncatedModularAddCPModel",
@@ -28194,12 +28134,6 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "class",
       "qualified_name": "claasp.representations.constraints.cp.SpeckARXWindowXorDifferentialCPModel"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.cp.SpeckBoomerangCPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckContinuousHeuristicCPModel",
@@ -28592,6 +28526,12 @@
       "qualified_name": "claasp.representations.constraints.cp.components.truncated.HybridXorCPModel.propagate"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.components.truncated.HybridXorCPModel.relation_constraint",
+      "defined_in": "claasp.representations.constraints.cp.components.truncated",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.components.truncated.HybridXorCPModel.relation_constraint"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.components.truncated.ModularAddDeterministicTruncatedCPModel",
       "defined_in": "claasp.representations.constraints.cp.components.truncated",
       "kind": "class",
@@ -28765,6 +28705,25 @@
       "qualified_name": "claasp.representations.constraints.cp.trails.ContinuousMaskOptimizationResult.selected_positions"
     },
     {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.decode_boundary",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.HybridImpossibleCPModel.decode_boundary"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.cp.trails.ImpossibleBoundaryCPModel.__init__",
       "defined_in": "claasp.representations.constraints.cp.trails",
       "documented_by": "claasp.representations.constraints.cp.trails.ImpossibleBoundaryCPModel",
@@ -28782,6 +28741,25 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.ImpossibleBoundaryCPModel.decode_boundary"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel.__init__",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "documented_by": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel",
+      "kind": "constructor",
+      "qualified_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel.__init__"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel.cp_model",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel.cp_model"
+    },
+    {
+      "canonical_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel.decode_trail",
+      "defined_in": "claasp.representations.constraints.cp.trails",
+      "kind": "method",
+      "qualified_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangSplitCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailCPModel.__init__",
@@ -28855,25 +28833,6 @@
       "documented_by": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailResult",
       "kind": "dataclass_field",
       "qualified_name": "claasp.representations.constraints.cp.trails.ModularAddBoomerangTrailResult.upper"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.decode_boundary",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.PresentHybridImpossibleCPModel.decode_boundary"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SBoxBoomerangTrailCPModel.__init__",
@@ -28967,25 +28926,6 @@
       "defined_in": "claasp.representations.constraints.cp.trails",
       "kind": "method",
       "qualified_name": "claasp.representations.constraints.cp.trails.SpeckARXWindowXorDifferentialCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel.__init__",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "documented_by": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel",
-      "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel.__init__"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel.cp_model",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel.cp_model"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel.decode_trail",
-      "defined_in": "claasp.representations.constraints.cp.trails",
-      "kind": "method",
-      "qualified_name": "claasp.representations.constraints.cp.trails.SpeckBoomerangCPModel.decode_trail"
     },
     {
       "canonical_name": "claasp.representations.constraints.cp.trails.SpeckContinuousHeuristicCPModel.__init__",
@@ -29621,6 +29561,12 @@
       "qualified_name": "claasp.representations.constraints.milp.MonomialDegreeMILPModel"
     },
     {
+      "canonical_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel",
+      "defined_in": "claasp.representations.constraints.milp.trails",
+      "kind": "class",
+      "qualified_name": "claasp.representations.constraints.milp.MonomialTrailMILPModel"
+    },
+    {
       "canonical_name": "claasp.representations.constraints.milp.components.monomial.MonomialTransitionMILPModel",
       "defined_in": "claasp.representations.constraints.milp.components.monomial",
       "kind": "class",
@@ -29631,12 +29577,6 @@
       "defined_in": "claasp.representations.constraints.milp.model",
       "kind": "enum",
       "qualified_name": "claasp.representations.constraints.milp.ObjectiveSense"
-    },
-    {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel",
-      "defined_in": "claasp.representations.constraints.milp.trails",
-      "kind": "class",
-      "qualified_name": "claasp.representations.constraints.milp.PresentMonomialTrailMILPModel"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.components.sbox_inequalities.SBoxMILPInequalityGroup",
@@ -31289,23 +31229,23 @@
       "qualified_name": "claasp.representations.constraints.milp.sbox.load_bundled_sbox_milp_inequalities"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.__init__",
+      "canonical_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel.__init__",
       "defined_in": "claasp.representations.constraints.milp.trails",
-      "documented_by": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel",
+      "documented_by": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel",
       "kind": "constructor",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.__init__"
+      "qualified_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel.__init__"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.decode_trail",
+      "canonical_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel.decode_trail",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.decode_trail"
+      "qualified_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel.decode_trail"
     },
     {
-      "canonical_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.milp_model",
+      "canonical_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel.milp_model",
       "defined_in": "claasp.representations.constraints.milp.trails",
       "kind": "method",
-      "qualified_name": "claasp.representations.constraints.milp.trails.PresentMonomialTrailMILPModel.milp_model"
+      "qualified_name": "claasp.representations.constraints.milp.trails.MonomialTrailMILPModel.milp_model"
     },
     {
       "canonical_name": "claasp.representations.constraints.milp.trails.WordActiveSBoxesMILPModel.__init__",
@@ -36906,6 +36846,12 @@
       "qualified_name": "claasp.semantics.cryptanalysis"
     },
     {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "kind": "dataclass",
+      "qualified_name": "claasp.semantics.cryptanalysis.BitMonomialRule"
+    },
+    {
       "canonical_name": "claasp.semantics.cryptanalysis.trails.BitPattern",
       "defined_in": "claasp.semantics.cryptanalysis.trails",
       "kind": "dataclass",
@@ -38389,6 +38335,72 @@
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
       "qualified_name": "claasp.semantics.cryptanalysis.legacy_wordwise_impossible_fixture"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.__init__",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "documented_by": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "kind": "constructor",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.__init__"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.allows",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.allows"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.constant",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "documented_by": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.constant"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.for_component",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.for_component"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.kind",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "documented_by": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.kind"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.live_outputs",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.live_outputs"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.operands",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "documented_by": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.operands"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.predecessor",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "kind": "method",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.predecessor"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.rows",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "documented_by": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.rows"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.transitions",
+      "defined_in": "claasp.semantics.cryptanalysis.monomial",
+      "documented_by": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule",
+      "kind": "dataclass_field",
+      "qualified_name": "claasp.semantics.cryptanalysis.monomial.BitMonomialRule.transitions"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.monomial.ComponentMonomialSemantics.__init__",

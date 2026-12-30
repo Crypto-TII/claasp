@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.components import BitVectorSBox, Permutation, Rotate, SBox
+from claasp.components import BitVectorSBox, ModularAdd, Rotate, SBox
 from claasp.representations.constraints import (
     ConstraintBackend,
     ConstraintModelApplication,
@@ -13,9 +13,15 @@ from claasp.representations.constraints import (
     _unaudited_model,
     _verified_model,
 )
+from claasp.representations.constraints.cp._hybrid_graph import (
+    HybridGraphCompiler,
+    middle_state,
+    sbox_count,
+    term_value,
+)
 from claasp.representations.constraints.cp.components import (
-    HybridImpossibleBoundaryResult,
-    HybridSBoxCPModel,
+    HybridImpossibleBoundaryCPModel,
+    HybridXorCPModel,
 )
 from claasp.representations.constraints.cp.components import (
     ModularAddBoomerangCPModel as _ModularAddBoomerangCPModel,
@@ -752,261 +758,153 @@ class SpeckContinuousMaskOptimizationCPModel(SpeckContinuousHeuristicCPModel):
         )
 
 
-class PresentHybridImpossibleCPModel:
-    """Search a tagged hybrid-impossible boundary in a PRESENT SPN graph.
+class HybridImpossibleCPModel:
+    """Search a tagged hybrid-impossible boundary in any bit-level SPN graph.
 
-    Round-key XORs disappear under the reviewed zero-key-difference policy.
-    Forward S-boxes and inverse S-boxes use distinct component tags, while the
-    P-layer wiring is represented exactly in both directions.
+    The graph is cut after ``middle_round`` rounds. The upper part propagates
+    forward from ``active_input``; the lower part is inverted with
+    :func:`~claasp.transformations.invert_primitive` and propagates backward
+    from the output. Every other input keeps a zero difference, so round-key
+    additions only rename symbols. Each S-box application has its own tag in
+    each direction, and the middle state must contradict at one bit or in one
+    nonlinear group (Hadipour et al., Section 4.2).
 
     EXAMPLES::
 
         >>> from claasp.primitives import Present
-        >>> model = PresentHybridImpossibleCPModel(
-        ...     Present(number_of_rounds=2), middle_round=1
-        ... )
+        >>> model = HybridImpossibleCPModel(Present(number_of_rounds=2), middle_round=1)
         >>> query = model.cp_model()
-        >>> (query.solve, len(model.nonlinear_groups))
-        ('solve satisfy;', 32)
+        >>> (query.solve, len(model.nonlinear_groups), model.maximum_tag)
+        ('solve satisfy;', 32, 320)
     """
 
     model_provenance = _verified_model(
         ConstraintBackend.CP,
-        "PresentHybridImpossibleCPModel",
+        "HybridImpossibleCPModel",
         "hybrid_impossible_xor_differential",
-        "whole-graph PRESENT tagged forward/backward propagation and middle incompatibility",
+        "whole-graph tagged forward/backward propagation and middle incompatibility",
         "10.1007/978-3-032-10536-3_6",
         "Impossible Differentials Automation: Model Generation and New Techniques",
         "section 4.2, Model description and Objective function",
     )
 
-    def __init__(self, primitive, *, middle_round: int) -> None:
-        if primitive.family_name != "present":
-            raise NotImplementedError("the reviewed hybrid graph supports PRESENT")
+    def __init__(self, primitive, *, middle_round: int, active_input=None) -> None:
+        from claasp.transformations import invert_primitive, slice_primitive
+
         rounds = len(primitive.graph.rounds)
-        if not 1 <= middle_round < rounds:
+        if (
+            not isinstance(middle_round, int)
+            or isinstance(middle_round, bool)
+            or not 1 <= middle_round < rounds
+        ):
             raise ValueError("middle_round must be inside the primitive")
+        active_input = _active_public_input(primitive, active_input)
+        state = middle_state(primitive, middle_round, active_input)
+        family = primitive.family_name
+        upper = slice_primitive(primitive, state, family_name=f"{family}_hybrid_upper").primitive
+        lower = slice_primitive(
+            primitive,
+            primitive.graph.output,
+            inputs={"middle_state": state},
+            family_name=f"{family}_hybrid_lower",
+        ).primitive
+        inverse = invert_primitive(lower, "middle_state").primitive
+        forward_count = sbox_count(upper, active_input)
+        self.maximum_tag = 10 * max(1, forward_count + sbox_count(inverse, "output"))
         self.primitive, self.middle_round, self.rounds = primitive, middle_round, rounds
-        permutation = _component(primitive, f"p_layer_{middle_round}", Permutation).mapping
-        inverse_positions = tuple(permutation.index(position) for position in range(64))
-        forward_groups = tuple(
-            tuple(inverse_positions[4 * nibble + offset] for offset in range(4))
-            for nibble in range(16)
+        self.active_input = active_input
+        self._forward = HybridGraphCompiler(
+            upper, active_input, prefix="forward_", first_tag=10, maximum_tag=self.maximum_tag
+        ).compile()
+        self._backward = HybridGraphCompiler(
+            inverse,
+            "output",
+            prefix="backward_",
+            first_tag=10 * (forward_count + 1),
+            maximum_tag=self.maximum_tag,
+        ).compile()
+        self.nonlinear_groups = self._forward.groups + tuple(
+            group for group in self._backward.groups if group not in self._forward.groups
         )
-        backward_groups = tuple(tuple(range(4 * nibble, 4 * nibble + 4)) for nibble in range(16))
-        self.nonlinear_groups = forward_groups + tuple(
-            group for group in backward_groups if group not in forward_groups
+        self._boundary = HybridImpossibleBoundaryCPModel(
+            len(self._forward.outputs), self.nonlinear_groups, maximum_tag=self.maximum_tag
         )
-        self.maximum_tag = 10 * 32 * rounds
         self._query: MiniZincModel | None = None
-        self._forward_models: dict[tuple[int, int], HybridSBoxCPModel] = {}
-        self._backward_models: dict[tuple[int, int], HybridSBoxCPModel] = {}
 
     @staticmethod
-    def _fixed_pattern(name, pattern):
+    def _fixed_pattern(name, width, pattern):
         if pattern is None:
             return ()
         values = tuple(int(value) for value in pattern)
-        if len(values) != 64 or any(value not in (0, 1, 2) for value in values):
-            raise ValueError("fixed PRESENT hybrid boundaries require 64 ternary symbols")
+        if len(values) != width or any(value not in (0, 1, 2) for value in values):
+            raise ValueError(f"fixed hybrid boundaries require {width} ternary symbols")
         return tuple(
             f"constraint {name}[{position}] = {value};" for position, value in enumerate(values)
         )
 
     def cp_model(self, *, input_pattern=None, output_pattern=None):
-        """Return complete deterministic forward/backward PRESENT assembly."""
+        """Return the complete forward/backward assembly with a middle contradiction."""
 
-        declarations = [
-            f"set of int: HybridDomain = 0..2 union {{i | i in 10..{self.maximum_tag} where i mod 10 = 0}};"
+        forward, backward = self._forward, self._backward
+        boundary = self._boundary.cp_model()
+        constraints = [
+            *self._fixed_pattern(forward.input_name, forward.input_width, input_pattern),
+            *self._fixed_pattern(backward.input_name, backward.input_width, output_pattern),
+            f"constraint exists(i in 0..{forward.input_width - 1})({forward.input_name}[i] != 0);",
+            f"constraint exists(i in 0..{backward.input_width - 1})({backward.input_name}[i] != 0);",
+            *forward.constraints,
+            *backward.constraints,
         ]
-        constraints = []
-        for boundary in range(self.middle_round + 1):
-            declarations.append(f"array[0..63] of var HybridDomain: forward_{boundary};")
-        for boundary in range(self.middle_round, self.rounds + 1):
-            declarations.append(f"array[0..63] of var HybridDomain: backward_{boundary};")
-        constraints.extend(self._fixed_pattern("forward_0", input_pattern))
-        constraints.extend(self._fixed_pattern(f"backward_{self.rounds}", output_pattern))
-        constraints.extend(
-            (
-                "constraint exists(i in 0..63)(forward_0[i] != 0);",
-                f"constraint exists(i in 0..63)(backward_{self.rounds}[i] != 0);",
-            )
-        )
-
-        for round_number in range(1, self.middle_round + 1):
-            permutation = _component(self.primitive, f"p_layer_{round_number}", Permutation).mapping
-            for nibble, component in enumerate(_round_sboxes(self.primitive, round_number)):
-                input_name = f"forward_sbox_{round_number}_{nibble}_input"
-                output_name = f"forward_sbox_{round_number}_{nibble}_output"
-                declarations.extend(
-                    (
-                        f"array[0..3] of var HybridDomain: {input_name};",
-                        f"array[0..3] of var HybridDomain: {output_name};",
-                    )
-                )
-                constraints.extend(
-                    f"constraint {input_name}[{offset}] = forward_{round_number - 1}[{4 * nibble + offset}];"
-                    for offset in range(4)
-                )
-                model = HybridSBoxCPModel(
-                    component.table,
-                    output_tag=10 * ((round_number - 1) * 16 + nibble + 1),
-                    maximum_tag=self.maximum_tag,
-                )
-                self._forward_models[round_number, nibble] = model
-                constraints.append(model.relation_constraint(input_name, output_name))
+        for name, terms in (("forward", forward.outputs), ("backward", backward.outputs)):
             constraints.extend(
-                f"constraint forward_{round_number}[{position}] = "
-                f"forward_sbox_{round_number}_{permutation[position] // 4}_output[{permutation[position] % 4}];"
-                for position in range(64)
+                f"constraint {name}[{position}] = {term};" for position, term in enumerate(terms)
             )
-
-        for round_number in reversed(range(self.middle_round + 1, self.rounds + 1)):
-            permutation = _component(self.primitive, f"p_layer_{round_number}", Permutation).mapping
-            inverse_positions = tuple(permutation.index(position) for position in range(64))
-            table = _round_sboxes(self.primitive, round_number)[0].table
-            inverse_table = tuple(table.index(value) for value in range(len(table)))
-            for nibble in range(16):
-                input_name = f"backward_sbox_{round_number}_{nibble}_input"
-                output_name = f"backward_sbox_{round_number}_{nibble}_output"
-                declarations.extend(
-                    (
-                        f"array[0..3] of var HybridDomain: {input_name};",
-                        f"array[0..3] of var HybridDomain: {output_name};",
-                    )
-                )
-                constraints.extend(
-                    f"constraint {input_name}[{offset}] = backward_{round_number}[{inverse_positions[4 * nibble + offset]}];"
-                    for offset in range(4)
-                )
-                tag_number = self.rounds * 16 + (round_number - 1) * 16 + nibble + 1
-                model = HybridSBoxCPModel(
-                    inverse_table,
-                    output_tag=10 * tag_number,
-                    maximum_tag=self.maximum_tag,
-                )
-                self._backward_models[round_number, nibble] = model
-                constraints.append(model.relation_constraint(input_name, output_name))
-                constraints.extend(
-                    f"constraint backward_{round_number - 1}[{4 * nibble + offset}] = {output_name}[{offset}];"
-                    for offset in range(4)
-                )
-
-        indicator_count = 64 + len(self.nonlinear_groups)
-        declarations.append(f"array[0..{indicator_count - 1}] of var bool: contradiction;")
-        constraints.extend(
-            f"constraint contradiction[{position}] <-> "
-            f"(forward_{self.middle_round}[{position}] + backward_{self.middle_round}[{position}] = 1);"
-            for position in range(64)
-        )
-        for number, group in enumerate(self.nonlinear_groups):
-            forward_equal = " /\\ ".join(
-                f"forward_{self.middle_round}[{position}] = forward_{self.middle_round}[{group[0]}]"
-                for position in group[1:]
-            )
-            backward_equal = " /\\ ".join(
-                f"backward_{self.middle_round}[{position}] = backward_{self.middle_round}[{group[0]}]"
-                for position in group[1:]
-            )
-            forward_zero = " /\\ ".join(
-                f"forward_{self.middle_round}[{position}] = 0" for position in group
-            )
-            backward_zero = " /\\ ".join(
-                f"backward_{self.middle_round}[{position}] = 0" for position in group
-            )
-            constraints.append(
-                f"constraint contradiction[{64 + number}] <-> "
-                f"(((forward_{self.middle_round}[{group[0]}] > 2) /\\ {forward_equal} /\\ {backward_zero}) \\/ "
-                f"((backward_{self.middle_round}[{group[0]}] > 2) /\\ {backward_equal} /\\ {forward_zero}));"
-            )
-        constraints.append(f"constraint exists(i in 0..{indicator_count - 1})(contradiction[i]);")
+        constraints.extend(boundary.constraints)
         self._query = MiniZincModel(
-            tuple(declarations),
+            (*forward.declarations, *backward.declarations, *boundary.declarations),
             tuple(constraints),
             provenance=(
-                "recovered deterministic hybrid PRESENT graph",
-                "zero key difference",
+                f"tagged hybrid {self.primitive.family_name} graph cut after round {self.middle_round}",
+                f"zero difference outside {self.active_input}",
             ),
-            constraint_models=(ConstraintModelApplication(self.model_provenance),),
+            constraint_models=(
+                ConstraintModelApplication(self.model_provenance),
+                *boundary.constraint_models,
+            ),
         )
         return self._query
 
     def decode_boundary(self, assignment):
-        """Recheck every S-box, permutation edge, and middle contradiction."""
+        """Recheck every S-box, XOR, and middle link, then the contradiction."""
 
         if self._query is None:
             raise ValueError("build the CP model before decoding")
-        for (round_number, nibble), model in self._forward_models.items():
-            source = tuple(
-                int(value) for value in assignment[f"forward_sbox_{round_number}_{nibble}_input"]
-            )
-            target = tuple(
-                int(value) for value in assignment[f"forward_sbox_{round_number}_{nibble}_output"]
-            )
-            if target not in model.accepted_outputs(source):
-                raise ValueError("invalid forward hybrid S-box transition")
-        for round_number in range(1, self.middle_round + 1):
-            permutation = _component(self.primitive, f"p_layer_{round_number}", Permutation).mapping
-            raw = tuple(
-                int(value)
-                for nibble in range(16)
-                for value in assignment[f"forward_sbox_{round_number}_{nibble}_output"]
-            )
-            state = tuple(int(value) for value in assignment[f"forward_{round_number}"])
-            if state != tuple(raw[position] for position in permutation):
-                raise ValueError("invalid forward hybrid permutation wiring")
-        for (round_number, nibble), model in self._backward_models.items():
-            source = tuple(
-                int(value) for value in assignment[f"backward_sbox_{round_number}_{nibble}_input"]
-            )
-            target = tuple(
-                int(value) for value in assignment[f"backward_sbox_{round_number}_{nibble}_output"]
-            )
-            if target not in model.accepted_outputs(source):
-                raise ValueError("invalid backward hybrid S-box transition")
-        for round_number in range(self.middle_round + 1, self.rounds + 1):
-            permutation = _component(self.primitive, f"p_layer_{round_number}", Permutation).mapping
-            inverse_positions = tuple(permutation.index(position) for position in range(64))
-            next_state = tuple(int(value) for value in assignment[f"backward_{round_number}"])
-            raw = tuple(
-                int(value)
-                for nibble in range(16)
-                for value in assignment[f"backward_sbox_{round_number}_{nibble}_input"]
-            )
-            previous = tuple(
-                int(value)
-                for nibble in range(16)
-                for value in assignment[f"backward_sbox_{round_number}_{nibble}_output"]
-            )
-            decoded_previous = tuple(
-                int(value) for value in assignment[f"backward_{round_number - 1}"]
-            )
-            if raw != tuple(next_state[position] for position in inverse_positions):
-                raise ValueError("invalid backward hybrid permutation wiring")
-            if previous != decoded_previous:
-                raise ValueError("invalid backward hybrid state wiring")
-        forward = tuple(int(value) for value in assignment[f"forward_{self.middle_round}"])
-        backward = tuple(int(value) for value in assignment[f"backward_{self.middle_round}"])
-        bitwise = tuple(
-            position for position, pair in enumerate(zip(forward, backward)) if sum(pair) == 1
-        )
-        groups = tuple(
-            number
-            for number, group in enumerate(self.nonlinear_groups)
-            if (
-                len({forward[position] for position in group}) == 1
-                and forward[group[0]] > 2
-                and all(backward[position] == 0 for position in group)
-            )
-            or (
-                len({backward[position] for position in group}) == 1
-                and backward[group[0]] > 2
-                and all(forward[position] == 0 for position in group)
-            )
-        )
-        if not bitwise and not groups:
-            raise ValueError("decoded PRESENT hybrid boundary is compatible")
-        return HybridImpossibleBoundaryResult(forward, backward, bitwise, groups)
+        for compiled, name in ((self._forward, "forward"), (self._backward, "backward")):
+            for sbox in compiled.sboxes:
+                source = tuple(int(value) for value in assignment[sbox.input_name])
+                target = tuple(int(value) for value in assignment[sbox.output_name])
+                if target not in sbox.model.accepted_outputs(source):
+                    raise ValueError(f"invalid {name} hybrid S-box transition")
+            for left, right, result in compiled.xors:
+                values = (term_value(term, assignment) for term in (left, right))
+                if HybridXorCPModel.propagate(*values) != term_value(result, assignment):
+                    raise ValueError(f"invalid {name} hybrid XOR transition")
+            middle = tuple(int(value) for value in assignment[name])
+            if middle != tuple(term_value(term, assignment) for term in compiled.outputs):
+                raise ValueError(f"invalid {name} hybrid middle wiring")
+        return self._boundary.decode_boundary(assignment)
+
+
+def _active_public_input(primitive, active_input):
+    secret = frozenset(primitive.graph.secret_inputs)
+    public = tuple(name for name in primitive.graph.input_arrays if name not in secret)
+    if active_input is None:
+        if len(public) != 1:
+            raise ValueError("active_input must name one of several public inputs")
+        return public[0]
+    if active_input not in public:
+        raise ValueError("active_input must name a public input")
+    return active_input
 
 
 class ImpossibleBoundaryCPModel:
@@ -1726,25 +1624,35 @@ class ModularAddBoomerangTrailCPModel:
         return ModularAddBoomerangTrailResult(upper, switch, lower)
 
 
-class SpeckBoomerangCPModel:
-    """Automatically partition Speck around one modular-add boomerang switch.
+class ModularAddBoomerangSplitCPModel:
+    """Split any graph around one modular-addition boomerang switch.
+
+    The switch is ``switch_component`` or, by default, the first two-operand
+    modular addition of ``switch_round`` that reads a public input. The upper
+    graph ends at the switch operands and the lower graph starts at the switch
+    output and right operand, so the composition links all four switch
+    differences. Secret inputs keep a zero difference in both halves, and the
+    upper characteristic starts from a nonzero ``nonzero_input`` difference.
+    The lower half must be computable from the switch values and whole
+    primitive inputs; keyed ARX ciphers such as Speck satisfy this, while a
+    switch reading words of an unkeyed permutation state is rejected.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckBoomerangCPModel(
+        >>> model = ModularAddBoomerangSplitCPModel(
         ...     Speck(number_of_rounds=3), switch_round=1,
         ...     upper_maximum_weight=20, lower_maximum_weight=20,
         ... )
-        >>> "switch_delta_right" in model.cp_model().source()
-        True
+        >>> model.switch.component_id, "switch_delta_right" in model.cp_model().source()
+        ('modular_add_1_1', True)
     """
 
     model_provenance = _verified_model(
         ConstraintBackend.CP,
-        "SpeckBoomerangCPModel",
+        "ModularAddBoomerangSplitCPModel",
         "boomerang",
-        "automatic immutable Speck graph partition around an exact modular-add switch",
+        "automatic immutable graph partition around an exact modular-add switch",
         "10.46586/tosc.v2023.i1.152-191",
         "SAT-aided Automatic Search of Boomerang Distinguishers for ARX Ciphers (Long Paper)",
         "section 5.1, first two paragraphs and Figure 4",
@@ -1754,47 +1662,53 @@ class SpeckBoomerangCPModel:
         self,
         primitive,
         *,
-        switch_round,
         upper_maximum_weight,
         lower_maximum_weight,
+        switch_round=None,
+        switch_component=None,
+        nonzero_input=None,
     ) -> None:
-        from claasp.transformations import slice_primitive
+        from claasp.transformations import TransformationError, slice_primitive
 
-        if primitive.family_name != "speck":
-            raise NotImplementedError("automatic boomerang partitioning currently supports Speck")
-        if (
-            not isinstance(switch_round, int)
-            or isinstance(switch_round, bool)
-            or not 0 <= switch_round < len(primitive.graph.rounds)
-        ):
-            raise ValueError("switch_round must select a Speck round")
-        component = primitive.graph._intermediate_components[switch_round]["modular_add"]
-        upper_graph = slice_primitive(
-            primitive,
-            component.inputs,
-            family_name=f"{primitive.family_name}_boomerang_upper_{switch_round}",
-        ).primitive
-        lower_graph = slice_primitive(
-            primitive,
-            primitive.graph.output,
-            inputs={"switch_output": component.output, "switch_right": component.inputs[1]},
-            family_name=f"{primitive.family_name}_boomerang_lower_{switch_round}",
-        ).primitive
-        upper_fixed = {"key": 0} if "key" in upper_graph.graph.input_arrays else {}
-        lower_fixed = {"key": 0} if "key" in lower_graph.graph.input_arrays else {}
+        component = _boomerang_switch(primitive, switch_round, switch_component)
+        secret = frozenset(primitive.graph.secret_inputs)
+        public = tuple(name for name in primitive.graph.input_arrays if name not in secret)
+        if nonzero_input is None:
+            if len(public) != 1:
+                raise ValueError("nonzero_input must name one of several public inputs")
+            nonzero_input = public[0]
+        if nonzero_input not in public:
+            raise ValueError("nonzero_input must name a public input")
+        try:
+            upper_graph = slice_primitive(
+                primitive,
+                component.inputs,
+                family_name=f"{primitive.family_name}_boomerang_upper_{component.component_id}",
+            ).primitive
+            lower_graph = slice_primitive(
+                primitive,
+                primitive.graph.output,
+                inputs={"switch_output": component.output, "switch_right": component.inputs[1]},
+                family_name=f"{primitive.family_name}_boomerang_lower_{component.component_id}",
+            ).primitive
+        except TransformationError as error:
+            raise ValueError(
+                "the graph cannot be split at this switch; the lower half must be computable "
+                "from the switch values and whole primitive inputs"
+            ) from error
         upper = WordXorDifferentialCPModel(
             upper_graph,
             maximum_weight=upper_maximum_weight,
-            nonzero_input="plaintext",
-            fixed_input_differences=upper_fixed,
+            nonzero_input=nonzero_input,
+            fixed_input_differences=_zero_secret_differences(upper_graph, secret),
         )
         lower = WordXorDifferentialCPModel(
             lower_graph,
             maximum_weight=lower_maximum_weight,
-            fixed_input_differences=lower_fixed,
+            fixed_input_differences=_zero_secret_differences(lower_graph, secret),
         )
         self.primitive = primitive
-        self.switch_round = switch_round
+        self.switch = component
         self.upper_graph = upper_graph
         self.lower_graph = lower_graph
         self._composition = ModularAddBoomerangTrailCPModel(
@@ -1815,7 +1729,7 @@ class SpeckBoomerangCPModel:
             query.solve,
             query.includes,
             query.outputs,
-            query.provenance + (f"automatic Speck switch round {self.switch_round}",),
+            query.provenance + (f"automatic switch {self.switch.component_id}",),
             query.name_mapping,
             query.constraint_models + (ConstraintModelApplication(self.model_provenance),),
         )
@@ -1824,6 +1738,49 @@ class SpeckBoomerangCPModel:
         """Decode the automatically partitioned upper, switch, and lower trail."""
 
         return self._composition.decode_trail(assignment)
+
+
+def _boomerang_switch(primitive, switch_round, switch_component):
+    """Return the selected two-operand modular addition of a boomerang split."""
+
+    if (switch_round is None) == (switch_component is None):
+        raise ValueError("choose switch_round or switch_component")
+    if switch_component is not None:
+        component = next(
+            (c for c in primitive.graph.components if c.component_id == switch_component), None
+        )
+        if not isinstance(component, ModularAdd) or len(component.inputs) != 2:
+            raise ValueError("switch_component must name a two-operand modular addition")
+        return component
+    if (
+        not isinstance(switch_round, int)
+        or isinstance(switch_round, bool)
+        or not 0 <= switch_round < len(primitive.graph.rounds)
+    ):
+        raise ValueError("switch_round must select a primitive round")
+    secret = frozenset(primitive.graph.secret_inputs)
+    public = {name for name in primitive.graph.input_arrays if name not in secret}
+    reads_public: set[str] = set()
+    for component in primitive.graph.components:
+        sources = {
+            name
+            for item in component.inputs
+            for name, _ in primitive.graph.selection_bit_sources(item)
+        }
+        if sources & (public | reads_public):
+            reads_public.add(component.component_id)
+    for component in primitive.graph.rounds[switch_round].components:
+        if (
+            isinstance(component, ModularAdd)
+            and len(component.inputs) == 2
+            and component.component_id in reads_public
+        ):
+            return component
+    raise ValueError("switch_round has no two-operand modular addition on the data path")
+
+
+def _zero_secret_differences(primitive, secret):
+    return {name: 0 for name in primitive.graph.input_arrays if name in secret}
 
 
 @dataclass(frozen=True, slots=True)

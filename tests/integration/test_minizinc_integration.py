@@ -7,24 +7,24 @@ from claasp import Primitive, UnitArrayType
 from claasp.analysis import AnalysisProblem, FixedValue
 from claasp.components import ModularAdd
 from claasp.drivers.solvers import CPStatus, MiniZincSolver
-from claasp.primitives import AES, BitVectorSBox, Present, Speck, ToyAES, ToySpeck
+from claasp.primitives import AES, BitVectorSBox, Craft, Present, Speck, ToyAES, ToySpeck
 from claasp.primitives.block_ciphers.present import PRESENT_SBOX
 from claasp.representations.constraints.cp import (
     HybridImpossibleBoundaryCPModel,
+    HybridImpossibleCPModel,
     HybridSBoxCPModel,
     HybridXorCPModel,
     ImpossibleBoundaryCPModel,
     MiniZincModel,
     ModularAddBoomerangCPModel,
+    ModularAddBoomerangSplitCPModel,
     ModularAddBoomerangTrailCPModel,
     ModularAddDeterministicTruncatedCPModel,
-    PresentHybridImpossibleCPModel,
     ProbabilisticTruncatedModularAddCPModel,
     SBoxBoomerangCPModel,
     SBoxBoomerangTrailCPModel,
     SBoxDifferenceCPModel,
     SpeckARXWindowXorDifferentialCPModel,
-    SpeckBoomerangCPModel,
     SpeckContinuousHeuristicCPModel,
     SpeckContinuousMaskOptimizationCPModel,
     SpeckProbabilisticTruncatedCPModel,
@@ -113,12 +113,19 @@ def test_minizinc_solves_and_decodes_complete_modadd_boomerang_composition():
     assert trail.total_weight >= trail.search_weight
 
 
-def test_minizinc_solves_automatically_partitioned_speck_boomerang_composition():
-    model = SpeckBoomerangCPModel(
-        Speck(number_of_rounds=3),
-        switch_round=1,
+@pytest.mark.parametrize(
+    ("primitive", "switch"),
+    (
+        (Speck(number_of_rounds=3), {"switch_round": 1}),
+        (ToySpeck(3), {"switch_component": "modular_add_1_1"}),
+    ),
+)
+def test_minizinc_solves_automatically_partitioned_boomerang_compositions(primitive, switch):
+    model = ModularAddBoomerangSplitCPModel(
+        primitive,
         upper_maximum_weight=20,
         lower_maximum_weight=20,
+        **switch,
     )
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(model.cp_model())
     assert solved.status is CPStatus.SATISFIED
@@ -206,8 +213,16 @@ def test_minizinc_preserves_hybrid_sbox_branches(source, target):
     assert model.decode_transition(solved.assignment) == (source, target)
 
 
-def test_minizinc_solves_complete_present_hybrid_impossible_graph():
-    model = PresentHybridImpossibleCPModel(Present(number_of_rounds=2), middle_round=1)
+@pytest.mark.parametrize(
+    ("primitive", "middle_round", "active_input"),
+    (
+        (Present(number_of_rounds=2), 1, None),
+        (Present(number_of_rounds=4), 2, None),
+        (Craft(number_of_rounds=2), 1, "plaintext"),
+    ),
+)
+def test_minizinc_solves_complete_hybrid_impossible_graphs(primitive, middle_round, active_input):
+    model = HybridImpossibleCPModel(primitive, middle_round=middle_round, active_input=active_input)
     single_active_bit = (1,) + (0,) * 63
     solved = MiniZincSolver(solver=_test_solver(), timeout_seconds=30).solve(
         model.cp_model(
