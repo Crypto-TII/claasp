@@ -545,13 +545,13 @@ class WordwiseImpossibleMILPModel:
         )
 
 
-class SpeckWindowedProbabilisticTruncatedMILPModel:
-    """Assemble recovered look-ahead-window Speck trails as MILP.
+class WordWindowedProbabilisticTruncatedMILPModel:
+    """Assemble recovered look-ahead-window trails over any Word graph as MILP.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
-        >>> model = SpeckWindowedProbabilisticTruncatedMILPModel(
+        >>> model = WordWindowedProbabilisticTruncatedMILPModel(
         ...     Speck(number_of_rounds=2),
         ...     "00000000011111001110000000000000",
         ...     "???????????????1???????????????1",
@@ -563,24 +563,31 @@ class SpeckWindowedProbabilisticTruncatedMILPModel:
 
     model_provenance = _direct_model(
         ConstraintBackend.MILP,
-        "SpeckWindowedProbabilisticTruncatedMILPModel",
+        "WordWindowedProbabilisticTruncatedMILPModel",
         "windowed_probabilistic_truncated_xor",
-        "exact MILP translation of the recovered look-ahead-window Speck model",
+        "exact MILP translation of the recovered look-ahead-window Word-graph model",
         "Mechanical MILP lowering; the nested modular-add declaration retains the unresolved source status.",
     )
 
     def __init__(
-        self, primitive, input_pattern, output_pattern, *, maximum_scaled_weight=None
+        self,
+        primitive,
+        input_pattern,
+        output_pattern,
+        *,
+        maximum_scaled_weight=None,
+        active_input=None,
     ) -> None:
         from claasp.representations.constraints.sat.trails import (
-            SpeckWindowedProbabilisticTruncatedSATModel,
+            WordWindowedProbabilisticTruncatedSATModel,
         )
 
-        self._sat_model = SpeckWindowedProbabilisticTruncatedSATModel(
+        self._sat_model = WordWindowedProbabilisticTruncatedSATModel(
             primitive,
             input_pattern,
             output_pattern,
             maximum_scaled_weight=maximum_scaled_weight,
+            active_input=active_input,
         )
         self.primitive = primitive
         self._model: MILPModel | None = None
@@ -608,7 +615,7 @@ class SpeckWindowedProbabilisticTruncatedMILPModel:
         return self._model
 
     def decode_trail(self, assignment):
-        """Decode and independently validate the complete Speck trail."""
+        """Decode and independently validate the complete trail."""
 
         if self._model is None:
             raise ValueError("build the MILP model before decoding")

@@ -351,7 +351,7 @@ input_pattern, output_pattern, solver=...)``, which minimizes the scaled weight
 and returns the checked ``ProbabilisticTruncatedTrail``. CLAASP develop calls
 the same counter-based model the probabilistic truncated model. The
 look-ahead-window model is the separate windowed probabilistic truncated model,
-``SpeckWindowedProbabilisticTruncatedCPModel``.
+``WordWindowedProbabilisticTruncatedCPModel``.
 
 .. doctest::
 

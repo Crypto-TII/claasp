@@ -5,10 +5,10 @@ import pytest
 from claasp.drivers.solvers import GLPKSolver, MILPStatus
 from claasp.primitives import Speck, ToyAES, ToySpeck
 from claasp.representations.constraints.milp import (
-    SpeckWindowedProbabilisticTruncatedMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
     WordImpossibleMILPModel,
+    WordWindowedProbabilisticTruncatedMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseBranchNumberActiveSBoxesMILPModel,
     WordwiseDeterministicTruncatedMILPModel,
@@ -145,7 +145,7 @@ def test_glpk_solves_complete_wordwise_impossible_graphs():
 
 def test_glpk_solves_and_independently_checks_windowed_probabilistic_truncated_trail():
     output_pattern = "???????????????1???????????????1"
-    model = SpeckWindowedProbabilisticTruncatedMILPModel(
+    model = WordWindowedProbabilisticTruncatedMILPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         output_pattern,

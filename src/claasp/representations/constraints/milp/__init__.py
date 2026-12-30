@@ -64,12 +64,12 @@ from claasp.representations.constraints.milp.queries import (
 )
 from claasp.representations.constraints.milp.trails import (
     MonomialTrailMILPModel,
-    SpeckWindowedProbabilisticTruncatedMILPModel,
     WordActiveSBoxesMILPModel,
     WordDeterministicTruncatedMILPModel,
     WordDeterministicXorDifferentialLinearMILPModel,
     WordFixedActiveSBoxesMILPModel,
     WordImpossibleMILPModel,
+    WordWindowedProbabilisticTruncatedMILPModel,
     WordWindowedProbabilisticXorDifferentialLinearMILPModel,
     WordwiseActivityResult,
     WordwiseBranchNumberActiveSBoxesMILPModel,
@@ -118,7 +118,7 @@ __all__ = [
     "SBoxXorLinearEspressoMILPModel",
     "SBoxXorLinearGreedyMILPModel",
     "SBoxXorLinearMinimumMILPModel",
-    "SpeckWindowedProbabilisticTruncatedMILPModel",
+    "WordWindowedProbabilisticTruncatedMILPModel",
     "SBoxXorLinearMILPModel",
     "VariableKind",
     "WordDeterministicXorDifferentialLinearMILPModel",

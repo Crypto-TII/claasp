@@ -25,12 +25,12 @@ from claasp.representations.constraints.cp import (
     SBoxBoomerangTrailCPModel,
     SBoxDifferenceCPModel,
     SpeckProbabilisticTruncatedCPModel,
-    SpeckWindowedProbabilisticTruncatedCPModel,
     WordActiveSBoxesCPModel,
     WordDeterministicTruncatedCPModel,
     WordDeterministicXorDifferentialLinearCPModel,
     WordFixedActiveSBoxesCPModel,
     WordImpossibleCPModel,
+    WordWindowedProbabilisticTruncatedCPModel,
     WordWindowedProbabilisticXorDifferentialLinearCPModel,
     WordwiseDeterministicTruncatedCPModel,
     WordwiseDifferenceCPModel,
@@ -376,7 +376,7 @@ def test_minizinc_preserves_windowed_probabilistic_differential_linear_compositi
 
 def test_minizinc_preserves_windowed_probabilistic_truncated_speck_trail():
     output_pattern = "???????????????1???????????????1"
-    model = SpeckWindowedProbabilisticTruncatedCPModel(
+    model = WordWindowedProbabilisticTruncatedCPModel(
         Speck(number_of_rounds=2),
         "00000000011111001110000000000000",
         output_pattern,

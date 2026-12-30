@@ -15,8 +15,8 @@ from time import monotonic
 from claasp.drivers.solvers import CryptoMiniSatSolver, KissatSolver, MinisatSolver, SatStatus
 from claasp.primitives import Speck
 from claasp.representations.constraints.sat import (
-    SpeckProbabilisticTruncatedSATModel,
-    SpeckWindowedProbabilisticTruncatedSATModel,
+    WordProbabilisticTruncatedSATModel,
+    WordWindowedProbabilisticTruncatedSATModel,
 )
 
 
@@ -42,9 +42,9 @@ def _solver_version(solver):
 
 def _model(strategy):
     model_type = (
-        SpeckProbabilisticTruncatedSATModel
+        WordProbabilisticTruncatedSATModel
         if strategy == "portable_counter"
-        else SpeckWindowedProbabilisticTruncatedSATModel
+        else WordWindowedProbabilisticTruncatedSATModel
     )
     return model_type(
         Speck(number_of_rounds=2),
