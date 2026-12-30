@@ -240,8 +240,12 @@ class _Half:
                 (left[j + 1], right[j + 1], target[j + 1]) if j + 1 < width else None
                 for j in range(width)
             ]
+            # Stated as explicit equalities: MiniZinc 2.8 cannot decompose
+            # all_equal over a comprehension of var integers.
             equal = ", ".join(
-                "1" if triple is None else f"bool2int(all_equal([{', '.join(triple)}]))"
+                "1"
+                if triple is None
+                else f"bool2int({triple[0]} = {triple[1]} /\\ {triple[1]} = {triple[2]})"
                 for triple in shifted
             )
             self.declarations.append(
