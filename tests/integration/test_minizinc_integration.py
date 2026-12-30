@@ -713,19 +713,17 @@ def test_minizinc_preserves_legacy_mixed_exact_truncated_speck_feasibility():
     Typed phase composition supersedes per-component method-name strings:
     first two data rounds exact, last data round deterministic truncated.
     """
-    from claasp.analysis import SpeckHybridXorDifferentialProblem
+    from claasp.analysis import HybridXorDifferentialProblem
 
-    problem = SpeckHybridXorDifferentialProblem(
+    problem = HybridXorDifferentialProblem(
         Speck(number_of_rounds=3),
         exact_rounds=2,
         input_difference=0x00400000,
     )
-    result = problem.solve(
-        MiniZincSolver(solver=_test_solver(require_chuffed=True), timeout_seconds=10)
-    )
+    result = problem.solve(MiniZincSolver(solver=_test_solver(), timeout_seconds=10))
     assert result is not None
     assert problem.check(result)
-    assert result.exact_prefix.input_pattern.value == 0x00400000
+    assert dict(result.exact_prefix.input_differences) == {"plaintext": 0x00400000, "key": 0}
     assert len(result.truncated_boundaries) == 2
 
 
