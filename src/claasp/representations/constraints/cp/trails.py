@@ -60,12 +60,13 @@ from claasp.semantics.cryptanalysis import (
     ProbabilisticTruncatedModularAddTransition,
     ProbabilisticTruncatedTrail,
     PropagationProblem,
+    TruncatedBit,
     TruncatedXorDifference,
     WordwiseDifferenceKind,
     WordwiseXorDifference,
     check_probabilistic_truncated_modular_add,
 )
-from claasp.unit_types import BinaryExtensionField, Bit, Word
+from claasp.unit_types import BinaryExtensionField, Bit
 
 ModularAddDeterministicTruncatedCPModel = _ModularAddDeterministicTruncatedCPModel
 ModularAddBoomerangCPModel = _ModularAddBoomerangCPModel
@@ -308,7 +309,7 @@ def _probabilistic_addition_outputs(component, operands, declarations, constrain
     name = f"v_{component.component_id}"
     width = component.output_type.unit_type.encoded_bit_size
     last = width - 1
-    outputs = []
+    outputs: list[str] = []
     for unit in range(component.output_type.unit_count):
         span = range(unit * width, (unit + 1) * width)
         left, right = (
