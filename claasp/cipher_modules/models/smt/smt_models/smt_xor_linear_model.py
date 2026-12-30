@@ -23,6 +23,7 @@ from claasp.cipher_modules.models.smt.smt_trail_search_model import SmtTrailSear
 from claasp.cipher_modules.models.smt.utils import constants, utils
 from claasp.cipher_modules.models.smt.utils.constants import INPUT_BIT_ID_SUFFIX, OUTPUT_BIT_ID_SUFFIX
 from claasp.cipher_modules.models.utils import (
+    AllTrailsSearchLog,
     get_bit_bindings,
     get_single_key_scenario_format_for_fixed_values,
     is_satisfiable,
@@ -179,7 +180,7 @@ class SmtXorLinearModel(SmtTrailSearchModel):
         return cipher_input_bit_ids
 
     def find_all_xor_linear_trails_with_fixed_weight(
-        self, fixed_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT
+        self, fixed_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, log=False
     ):
         """
         Return a list of solutions containing all the XOR linear trails having weight equal to ``fixed_weight``.
@@ -194,6 +195,12 @@ class SmtXorLinearModel(SmtTrailSearchModel):
           by :py:meth:`~cipher_modules.models.utils.set_fixed_variables`
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver, one of those listed in
           :ref:`smt-solvers`
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__smt_find_all_xor_linear_trails_with_fixed_weight_<fixed_weight>__<solver_name>solver.log``
+          a line describing the search, then one line per run of the solver, i.e. one per trail as soon as it is
+          found, and a final line with the number of trails; each trail is also saved, as JSON on a single line, in
+          the file of the same name ending with ``.jsonl``
+          (see :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
 
         EXAMPLES::
 
@@ -216,12 +223,33 @@ class SmtXorLinearModel(SmtTrailSearchModel):
             sage: len(trails)
             8
         """
+        log_file_name = (
+            f"{self._cipher}__smt_find_all_xor_linear_trails_with_fixed_weight_{fixed_weight}__{solver_name}solver.log"
+        )
+        with AllTrailsSearchLog(
+            log_file_name, self.cipher_id, XOR_LINEAR, solver_name, None, fixed_values, fixed_weight, fixed_weight, log
+        ) as trails_log:
+            return self._find_all_xor_linear_trails_with_fixed_weight(
+                fixed_weight, fixed_values, solver_name, trails_log
+            )
+
+    def _find_all_xor_linear_trails_with_fixed_weight(self, fixed_weight, fixed_values, solver_name, trails_log):
+        """
+        Return a list of solutions containing all the XOR linear trails having the ``fixed_weight`` weight.
+
+        It is the search of :py:meth:`~SmtXorLinearModel.find_all_xor_linear_trails_with_fixed_weight`, which also
+        :py:meth:`~SmtXorLinearModel.find_all_xor_linear_trails_with_weight_at_most` runs for each weight: each run of
+        the solver is saved by ``trails_log``, an :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`,
+        which writes nothing if it is disabled.
+        """
         start_building_time = time.time()
         self.build_xor_linear_trail_model(weight=fixed_weight, fixed_variables=fixed_values)
         if self._counter == self._sequential_counter:
             self._sequential_counter_greater_or_equal(fixed_weight, "dummy_hw_1")
         end_building_time = time.time()
+        trails_log.start_step(fixed_weight)
         solution = self.solve(XOR_LINEAR, solver_name=solver_name)
+        trails_log.save_step(solution)
         solution["building_time_seconds"] = end_building_time - start_building_time
         solutions_list = []
         while is_satisfiable(solution):
@@ -253,14 +281,16 @@ class SmtXorLinearModel(SmtTrailSearchModel):
                 + [utils.smt_assert(clause)]
                 + constants.MODEL_SUFFIX
             )
+            trails_log.start_step(fixed_weight)
             solution = self.solve(XOR_LINEAR, solver_name=solver_name)
+            trails_log.save_step(solution)
             solution["building_time_seconds"] = end_building_time - start_building_time
             solution["test_name"] = "find_all_xor_linear_trails_with_fixed_weight"
 
         return solutions_list
 
     def find_all_xor_linear_trails_with_weight_at_most(
-        self, min_weight, max_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT
+        self, min_weight, max_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, log=False
     ):
         """
         Return a list of solutions.
@@ -277,6 +307,12 @@ class SmtXorLinearModel(SmtTrailSearchModel):
           by :py:meth:`~cipher_modules.models.utils.set_fixed_variables`
         - ``solver_name`` -- **string** (default: `Z3_EXT`); the name of the solver, one of those listed in
           :ref:`smt-solvers`
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__smt_find_all_xor_linear_trails_with_weight_at_most_<max_weight>_min_weight_<min_weight>__<solver_name>solver.log``
+          a line describing the search, then one line per run of the solver, i.e. one per trail as soon as it is
+          found, and a final line with the number of trails; each trail is also saved, as JSON on a single line, in
+          the file of the same name ending with ``.jsonl``
+          (see :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
 
         EXAMPLES::
 
@@ -299,14 +335,21 @@ class SmtXorLinearModel(SmtTrailSearchModel):
             sage: len(trails)
             73
         """
+        log_file_name = (
+            f"{self._cipher}__smt_find_all_xor_linear_trails_with_weight_at_most_{max_weight}_min_weight_{min_weight}"
+            f"__{solver_name}solver.log"
+        )
         solutions_list = []
-        for weight in range(min_weight, max_weight + 1):
-            solutions = self.find_all_xor_linear_trails_with_fixed_weight(
-                weight, fixed_values=fixed_values, solver_name=solver_name
-            )
-            for solution in solutions:
-                solution["test_name"] = "find_all_xor_linear_trails_with_weight_at_most"
-            solutions_list.extend(solutions)
+        with AllTrailsSearchLog(
+            log_file_name, self.cipher_id, XOR_LINEAR, solver_name, None, fixed_values, min_weight, max_weight, log
+        ) as trails_log:
+            for weight in range(min_weight, max_weight + 1):
+                solutions = self._find_all_xor_linear_trails_with_fixed_weight(
+                    weight, fixed_values, solver_name, trails_log
+                )
+                for solution in solutions:
+                    solution["test_name"] = "find_all_xor_linear_trails_with_weight_at_most"
+                solutions_list.extend(solutions)
 
         return solutions_list
 

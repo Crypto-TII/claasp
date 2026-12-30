@@ -16,6 +16,8 @@ import pytest
 
 from claasp.cipher_modules.models.milp.milp_models.milp_xor_linear_model import MilpXorLinearModel
 from claasp.cipher_modules.models.utils import (
+    AllTrailsSearchLog,
+    all_trails_file_name,
     best_trail_file_name,
     TrailSearchInterruptionLog,
     _sample_truncated_difference_from_string,
@@ -1296,6 +1298,129 @@ def test_trail_search_interruption_log_disabled_or_not_interrupted(tmp_path):
     # nothing is logged if the search ends normally, or by an exit that is neither a signal nor a failure
     assert not os.path.exists(file_name)
     assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+
+
+_ALL_TRAILS_SEARCH = ("speck_p32_k64_o32_r5", "xor_differential", "CRYPTOMINISAT_EXT", None)
+_TRAIL_OF_WEIGHT_9 = {
+    "cipher": "speck_p32_k64_o32_r5",
+    "model_type": "xor_differential",
+    "solver_name": "CRYPTOMINISAT_EXT",
+    "status": "SATISFIABLE",
+    "total_weight": 9.0,
+    "components_values": {
+        "plaintext": {"value": "0x0211"},
+        "key": {"value": "0x0000"},
+        "cipher_output_4_12": {"value": "0x8000", "weight": 0},
+    },
+}
+
+
+def _trail_of_weight_10(ciphertext):
+    trail = json.loads(json.dumps(_TRAIL_OF_WEIGHT_9))
+    trail["total_weight"] = 10.0
+    trail["components_values"]["cipher_output_4_12"]["value"] = ciphertext
+    return trail
+
+
+# Goal: a search for all the trails logs each trail as soon as it is found, with the whole trail on its own line of the
+# .jsonl file, and ends with the number of trails found.
+def test_all_trails_search_log(tmp_path, monkeypatch):
+    file_name = str(tmp_path / "all_trails.log")
+    with open(all_trails_file_name(file_name), "w") as f:
+        f.write('{"trail": "of an earlier search"}\n')
+    sigterm_handler = signal.getsignal(signal.SIGTERM)
+    # a frozen clock keeps the elapsed times in the lines exact, however slow the machine running the test is
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    unsat = {"status": "UNSATISFIABLE", "total_weight": None}
+    trails = [_TRAIL_OF_WEIGHT_9, _trail_of_weight_10("0x8001"), _trail_of_weight_10("0x8002")]
+    key = set_fixed_variables("key", "equal", range(64), [0] * 64)
+    try:
+        with AllTrailsSearchLog(file_name, *_ALL_TRAILS_SEARCH, [key], 9, 10) as trails_log:
+            for weight, solution in ((9, trails[0]), (9, unsat), (10, trails[1]), (10, trails[2]), (10, unsat)):
+                trails_log.start_step(weight)
+                trails_log.save_step(solution)
+        with open(file_name) as f:
+            log_lines = [line.split(" | ", 1)[1] for line in f.read().splitlines()]
+        with open(all_trails_file_name(file_name)) as f:
+            saved_trails = [json.loads(line) for line in f]
+    finally:
+        for name in (file_name, all_trails_file_name(file_name)):
+            if os.path.exists(name):
+                os.remove(name)
+
+    assert log_lines == [
+        "0:00:00 | speck_p32_k64_o32_r5 xor_differential search all trails s CRYPTOMINISAT_EXT o none f key[0:64]=0 "
+        "wc >=9 <=10",
+        "0:00:00 | SAT wc =9 wg 9.00 t 0:00:00.00 pt 0x0211 ct 0x8000",
+        "0:00:00 | UNSAT wc =9 t 0:00:00.00",
+        "0:00:00 | SAT wc =10 wg 10.00 t 0:00:00.00 pt 0x0211 ct 0x8001",
+        "0:00:00 | SAT wc =10 wg 10.00 t 0:00:00.00 pt 0x0211 ct 0x8002",
+        "0:00:00 | UNSAT wc =10 t 0:00:00.00",
+        "0:00:00 | ALL (3 trails)",
+    ]
+    # the trails of the earlier search are gone, those of this search are whole, one per line
+    assert saved_trails == trails
+    assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+
+
+# Goal: if a search for all the trails is interrupted, or fails, its log ends with the run that was going on and the
+# number of trails found, which are all in the .jsonl file.
+@pytest.mark.parametrize(
+    "error, expected_line",
+    [
+        pytest.param(KeyboardInterrupt(), "INTERRUPTED wc =10 t 0:00:00.00 by SIGINT found 2 trails", id="ctrl-c"),
+        pytest.param(
+            RuntimeError("the solver crashed"),
+            "FAILED wc =10 t 0:00:00.00 by RuntimeError found 2 trails | the solver crashed",
+            id="solver-crash",
+        ),
+    ],
+)
+def test_all_trails_search_log_when_interrupted_or_failing(tmp_path, monkeypatch, error, expected_line):
+    file_name = str(tmp_path / "all_trails.log")
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    trails = [_TRAIL_OF_WEIGHT_9, _trail_of_weight_10("0x8001")]
+    try:
+        with pytest.raises(type(error)), AllTrailsSearchLog(file_name, *_ALL_TRAILS_SEARCH, [], 9, 10) as trails_log:
+            for solution in trails:
+                trails_log.start_step(int(solution["total_weight"]))
+                trails_log.save_step(solution)
+            trails_log.start_step(10)
+            raise error
+        with open(file_name) as f:
+            log_lines = [line.split(" | ", 2)[2] for line in f.read().splitlines()]
+        with open(all_trails_file_name(file_name)) as f:
+            saved_trails = [json.loads(line) for line in f]
+    finally:
+        for name in (file_name, all_trails_file_name(file_name)):
+            if os.path.exists(name):
+                os.remove(name)
+
+    assert log_lines[0].endswith(" f default wc >=9 <=10")
+    assert log_lines[1:] == [
+        "SAT wc =9 wg 9.00 t 0:00:00.00 pt 0x0211 ct 0x8000",
+        "SAT wc =10 wg 10.00 t 0:00:00.00 pt 0x0211 ct 0x8001",
+        expected_line,
+    ]
+    assert saved_trails == trails
+
+
+def test_all_trails_search_log_disabled(tmp_path):
+    file_name = str(tmp_path / "all_trails.log")
+    sigterm_handler = signal.getsignal(signal.SIGTERM)
+    with AllTrailsSearchLog(file_name, *_ALL_TRAILS_SEARCH, [], 9, 9, enabled=False) as trails_log:
+        assert signal.getsignal(signal.SIGTERM) is sigterm_handler
+        trails_log.start_step(9)
+        trails_log.save_step(_TRAIL_OF_WEIGHT_9)
+    with pytest.raises(KeyboardInterrupt), AllTrailsSearchLog(
+        file_name, *_ALL_TRAILS_SEARCH, [], 9, 9, enabled=False
+    ) as trails_log:
+        trails_log.start_step(9)
+        raise KeyboardInterrupt
+
+    assert os.listdir(tmp_path) == []
 
 
 def test_trail_search_result_from_above():

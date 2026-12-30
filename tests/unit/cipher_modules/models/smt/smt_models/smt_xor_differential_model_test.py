@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 from os import path, remove
 
@@ -9,6 +10,7 @@ from claasp.cipher_modules.models.smt.smt_models.smt_xor_differential_model impo
 from claasp.cipher_modules.models.smt.solvers import MATHSAT_EXT, YICES_EXT, Z3_EXT
 from claasp.cipher_modules.models.solver_errors import SolverCrashedError, SolverInconclusiveError
 from claasp.cipher_modules.models.utils import (
+    all_trails_file_name,
     best_trail_file_name,
     forecast_file_name,
     integer_to_bit_list,
@@ -100,6 +102,87 @@ def test_find_all_xor_differential_trails_with_weight_at_most_accepts_default_mi
     trails = smt.find_all_xor_differential_trails_with_weight_at_most(17, 0)
     assert len(trails) == 7
     assert all(float(t["total_weight"]) == 0.0 for t in trails)
+
+
+def _read_all_trails_search_files(log_file_name):
+    """Return the lines of the log of a search for all the trails, without timestamps, and the trails it saved."""
+    try:
+        with open(log_file_name) as f:
+            log_lines = [line.split(" | ", 2)[2] for line in f.read().splitlines()]
+        with open(all_trails_file_name(log_file_name)) as f:
+            saved_trails = [json.loads(line) for line in f]
+    finally:
+        for file_name in (log_file_name, all_trails_file_name(log_file_name)):
+            if path.exists(file_name):
+                remove(file_name)
+
+    return log_lines, saved_trails
+
+
+# Goal: with log=True, each trail is written as soon as it is found: one line per run of the solver in the log and the
+# whole trail on its own line of the .jsonl file. Without log, no file is written. The trails are the same.
+def test_find_all_xor_differential_trails_with_fixed_weight_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = speck_5rounds
+    log_file_name = f"{speck.id}__smt_find_all_xor_differential_trails_with_fixed_weight_9__{Z3_EXT}solver.log"
+    trails_without_log = SmtXorDifferentialModel(speck).find_all_xor_differential_trails_with_fixed_weight(9)
+    assert os.listdir(tmp_path) == []
+    try:
+        trails = SmtXorDifferentialModel(speck).find_all_xor_differential_trails_with_fixed_weight(9, log=True)
+    finally:
+        log_lines, saved_trails = _read_all_trails_search_files(log_file_name)
+
+    assert [trail["components_values"] for trail in trails] == [
+        trail["components_values"] for trail in trails_without_log
+    ]
+    assert log_lines[0] == f"{speck.id} xor_differential search all trails s {Z3_EXT} o none f default wc =9"
+    assert [line.split(" t ")[0] for line in log_lines[1:-1]] == ["SAT wc =9 wg 9.00"] * 2 + ["UNSAT wc =9"]
+    plaintext = trails[0]["components_values"]["plaintext"]["value"]
+    ciphertext = trails[0]["components_values"]["cipher_output_4_12"]["value"]
+    assert log_lines[1].endswith(f" pt {plaintext} ct {ciphertext}")
+    assert log_lines[-1] == "ALL (2 trails)"
+    assert [trail["components_values"] for trail in saved_trails] == [trail["components_values"] for trail in trails]
+    assert os.listdir(tmp_path) == []
+
+
+def test_find_all_xor_differential_trails_with_weight_at_most_with_log(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = speck_5rounds
+    log_file_name = (
+        f"{speck.id}__smt_find_all_xor_differential_trails_with_weight_at_most_10_min_weight_9__{Z3_EXT}solver.log"
+    )
+    try:
+        trails = SmtXorDifferentialModel(speck).find_all_xor_differential_trails_with_weight_at_most(10, 9, log=True)
+    finally:
+        log_lines, saved_trails = _read_all_trails_search_files(log_file_name)
+
+    assert len(trails) == 28
+    assert log_lines[0].endswith(" o none f default wc >=9 <=10")
+    # one log for both weights: the trails of weight 9, then those of weight 10
+    assert [line.split(" t ")[0] for line in log_lines[1:-1]] == (
+        ["SAT wc =9 wg 9.00"] * 2 + ["UNSAT wc =9"] + ["SAT wc =10 wg 10.00"] * 26 + ["UNSAT wc =10"]
+    )
+    assert log_lines[-1] == "ALL (28 trails)"
+    assert [trail["components_values"] for trail in saved_trails] == [trail["components_values"] for trail in trails]
+
+
+# Goal: when a search for all the trails is interrupted by Ctrl+C, the trails found are saved and the log says how many.
+def test_find_all_xor_differential_trails_with_fixed_weight_interrupted(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    speck = speck_5rounds
+    smt = SmtXorDifferentialModel(speck)
+    log_file_name = f"{speck.id}__smt_find_all_xor_differential_trails_with_fixed_weight_9__{Z3_EXT}solver.log"
+    _interrupt_solve_at_call(smt, monkeypatch, 3, KeyboardInterrupt())
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            smt.find_all_xor_differential_trails_with_fixed_weight(9, log=True)
+    finally:
+        log_lines, saved_trails = _read_all_trails_search_files(log_file_name)
+
+    assert [line.split(" t ")[0] for line in log_lines[1:-1]] == ["SAT wc =9 wg 9.00"] * 2
+    assert log_lines[-1].startswith("INTERRUPTED wc =9 t ")
+    assert log_lines[-1].endswith(" by SIGINT found 2 trails")
+    assert [trail["total_weight"] for trail in saved_trails] == [9.0, 9.0]
 
 
 def test_find_lowest_weight_xor_differential_trail():

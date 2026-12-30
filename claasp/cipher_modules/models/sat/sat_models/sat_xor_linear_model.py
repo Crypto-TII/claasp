@@ -23,6 +23,7 @@ from claasp.cipher_modules.models.sat.sat_trail_search_model import SatTrailSear
 from claasp.cipher_modules.models.sat.utils import constants, utils
 from claasp.cipher_modules.models.sat.utils.constants import INPUT_BIT_ID_SUFFIX, OUTPUT_BIT_ID_SUFFIX
 from claasp.cipher_modules.models.utils import (
+    AllTrailsSearchLog,
     get_bit_bindings,
     get_single_key_scenario_format_for_fixed_values,
     is_satisfiable,
@@ -147,7 +148,7 @@ class SatXorLinearModel(SatTrailSearchModel):
             self._model_constraints.extend(constraints)
 
     def find_all_xor_linear_trails_with_fixed_weight(
-        self, fixed_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None
+        self, fixed_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None, log=False
     ):
         """
         Return a list of solutions containing all the XOR linear trails having weight equal to ``fixed_weight``.
@@ -160,6 +161,13 @@ class SatXorLinearModel(SatTrailSearchModel):
         - ``fixed_weight`` -- **integer**; the weight to be fixed
         - ``fixed_values`` -- **list** (default: `[]`); they can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
+        - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__sat_find_all_xor_linear_trails_with_fixed_weight_<fixed_weight>__<solver_name>solver[_<options>].log``
+          a line describing the search, then one line per run of the solver, i.e. one per trail as soon as it is
+          found, and a final line with the number of trails; each trail is also saved, as JSON on a single line, in
+          the file of the same name ending with ``.jsonl``
+          (see :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
 
         .. SEEALSO::
 
@@ -186,12 +194,44 @@ class SatXorLinearModel(SatTrailSearchModel):
             sage: len(trails) == 8
             True
         """
+        log_file_name = (
+            f"{self._cipher}__sat_find_all_xor_linear_trails_with_fixed_weight_{fixed_weight}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+        )
+        with AllTrailsSearchLog(
+            log_file_name,
+            self.cipher_id,
+            XOR_LINEAR,
+            solver_name,
+            options,
+            fixed_values,
+            fixed_weight,
+            fixed_weight,
+            log,
+        ) as trails_log:
+            return self._find_all_xor_linear_trails_with_fixed_weight(
+                fixed_weight, fixed_values, solver_name, options, trails_log
+            )
+
+    def _find_all_xor_linear_trails_with_fixed_weight(
+        self, fixed_weight, fixed_values, solver_name, options, trails_log
+    ):
+        """
+        Return a list of solutions containing all the XOR linear trails having weight equal to ``fixed_weight``.
+
+        It is the search of :py:meth:`~SatXorLinearModel.find_all_xor_linear_trails_with_fixed_weight`, which also
+        :py:meth:`~SatXorLinearModel.find_all_xor_linear_trails_with_weight_at_most` runs for each weight: each run of
+        the solver is saved by ``trails_log``, an :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`,
+        which writes nothing if it is disabled.
+        """
         start_building_time = time.time()
         self.build_xor_linear_trail_model(weight=fixed_weight, fixed_variables=fixed_values)
         if self._counter == self._sequential_counter:
             self._sequential_counter_greater_or_equal(fixed_weight, "dummy_hw_1")
         end_building_time = time.time()
+        trails_log.start_step(fixed_weight)
         solution = self.solve(XOR_LINEAR, solver_name=solver_name, options=options)
+        trails_log.save_step(solution)
         solution["building_time_seconds"] = end_building_time - start_building_time
         solutions_list = []
         while is_satisfiable(solution):
@@ -212,13 +252,15 @@ class SatXorLinearModel(SatTrailSearchModel):
                     suffix = OUTPUT_BIT_ID_SUFFIX
                 literals.extend([f"{minus[i]}{component_id}_{i}{suffix}" for i in range(bit_len)])
             self._model_constraints.append(" ".join(literals))
+            trails_log.start_step(fixed_weight)
             solution = self.solve(XOR_LINEAR, solver_name=solver_name, options=options)
+            trails_log.save_step(solution)
             solution["building_time_seconds"] = end_building_time - start_building_time
             solution["test_name"] = "find_all_xor_linear_trails_with_fixed_weight"
         return solutions_list
 
     def find_all_xor_linear_trails_with_weight_at_most(
-        self, min_weight, max_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None
+        self, min_weight, max_weight, fixed_values=[], solver_name=solvers.SOLVER_DEFAULT, options=None, log=False
     ):
         """
         Return a list of solutions.
@@ -233,6 +275,13 @@ class SatXorLinearModel(SatTrailSearchModel):
         - ``max_weight`` -- **integer**; the weight at which the search stops
         - ``fixed_values`` -- **list** (default: `[]`); can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string** (default: `CRYPTOMINISAT_EXT`); the name of the solver
+        - ``options`` -- **list of strings** (default: `None`); additional settings for the chosen solver
+        - ``log`` -- **boolean** (default: `False`); if ``True``, append to the file
+          ``<cipher_id>__sat_find_all_xor_linear_trails_with_weight_at_most_<max_weight>_min_weight_<min_weight>__<solver_name>solver[_<options>].log``
+          a line describing the search, then one line per run of the solver, i.e. one per trail as soon as it is
+          found, and a final line with the number of trails; each trail is also saved, as JSON on a single line, in
+          the file of the same name ending with ``.jsonl``
+          (see :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
 
         .. SEEALSO::
 
@@ -259,14 +308,21 @@ class SatXorLinearModel(SatTrailSearchModel):
             sage: len(trails) == 73
             True
         """
+        log_file_name = (
+            f"{self._cipher}__sat_find_all_xor_linear_trails_with_weight_at_most_{max_weight}_min_weight_{min_weight}"
+            f"__{solver_name}solver{join_and_sanitize_strings(options)}.log"
+        )
         solutions_list = []
-        for weight in range(min_weight, max_weight + 1):
-            solutions = self.find_all_xor_linear_trails_with_fixed_weight(
-                weight, fixed_values=fixed_values, solver_name=solver_name, options=options
-            )
-            for solution in solutions:
-                solution["test_name"] = "find_all_xor_linear_trails_with_weight_at_most"
-            solutions_list.extend(solutions)
+        with AllTrailsSearchLog(
+            log_file_name, self.cipher_id, XOR_LINEAR, solver_name, options, fixed_values, min_weight, max_weight, log
+        ) as trails_log:
+            for weight in range(min_weight, max_weight + 1):
+                solutions = self._find_all_xor_linear_trails_with_fixed_weight(
+                    weight, fixed_values, solver_name, options, trails_log
+                )
+                for solution in solutions:
+                    solution["test_name"] = "find_all_xor_linear_trails_with_weight_at_most"
+                solutions_list.extend(solutions)
 
         return solutions_list
 
