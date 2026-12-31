@@ -1,4 +1,18 @@
-"""Reviewed ARX differential trail search."""
+"""Reviewed ARX differential trail search.
+
+The differential search works on any graph whose rounds all have the
+two-word ARX shape of the Speck family: a state of two equally wide words
+``(L, R)`` and a round
+
+.. math::
+
+    L' = (L \\ggg \\alpha) \\boxplus R \\oplus k, \\qquad R' = (R \\lll \\beta) \\oplus L'
+
+for per-round rotation amounts and an optional key injection. The shape is
+recognised from the graph wiring, not from the primitive name, so Speck at
+every block size and any other cipher built this way are all searched by the
+same code.
+"""
 
 from dataclasses import dataclass
 from fractions import Fraction
@@ -10,7 +24,7 @@ from claasp.analysis._matsui import (
     modular_add_differences_above,
 )
 from claasp.analysis._trail_propagation import xor_differential_propagation
-from claasp.components import ModularAdd, Rotate
+from claasp.components import ModularAdd, Rotate, Xor
 from claasp.drivers.solvers import KissatSolver, SatStatus, SolverInconclusiveError
 from claasp.graph import Primitive
 from claasp.representations.constraints.sat import CNFFormula
@@ -29,11 +43,146 @@ from claasp.semantics.cryptanalysis import (
 from claasp.unit_types import Word
 
 
-def find_speck_xor_differential(
+@dataclass(frozen=True, slots=True)
+class _ArxRound:
+    """One two-word ARX round, named by its state addition and rotations."""
+
+    addition_id: str
+    alpha: int
+    beta: int
+
+
+@dataclass(frozen=True, slots=True)
+class ArxShape:
+    """The two-word ARX wiring a graph was found to have."""
+
+    state_input: str
+    width: int
+    rounds: tuple[_ArxRound, ...]
+
+
+def _bit_sources(graph, component):
+    return tuple(tuple(graph.selection_bit_sources(selection)) for selection in component.inputs)
+
+
+def _produced_bits(component, width):
+    return tuple((component.component_id, bit) for bit in range(width))
+
+
+def _unique(candidates):
+    found = [item for index, item in zip(range(2), candidates)]
+    return found[0] if len(found) == 1 else None
+
+
+def _arx_round_shape(graph, round_components, left, right, width):
+    """Return one round's shape and its output words, or ``None``."""
+
+    alpha = _unique(
+        item
+        for item in round_components
+        if isinstance(item, Rotate) and _bit_sources(graph, item) == (left,)
+    )
+    beta = _unique(
+        item
+        for item in round_components
+        if isinstance(item, Rotate) and _bit_sources(graph, item) == (right,)
+    )
+    if alpha is None or beta is None:
+        return None
+    addition = _unique(
+        item
+        for item in round_components
+        if isinstance(item, ModularAdd)
+        and _bit_sources(graph, item) == (_produced_bits(alpha, width), right)
+    )
+    if addition is None:
+        return None
+    # Follow any round-key injection; a key difference of zero leaves the
+    # addition output and the next left word with the same difference.
+    produced = _produced_bits(addition, width)
+    while True:
+        injection = _unique(
+            item
+            for item in round_components
+            if isinstance(item, Xor)
+            and produced in _bit_sources(graph, item)
+            and _produced_bits(beta, width) not in _bit_sources(graph, item)
+        )
+        if injection is None:
+            break
+        produced = _produced_bits(injection, width)
+    combined = _unique(
+        item
+        for item in round_components
+        if isinstance(item, Xor)
+        and set(_bit_sources(graph, item)) == {_produced_bits(beta, width), produced}
+    )
+    if combined is None:
+        return None
+    shape = _ArxRound(
+        addition.component_id,
+        alpha.amount if alpha.direction == "right" else (width - alpha.amount) % width,
+        beta.amount if beta.direction == "left" else (width - beta.amount) % width,
+    )
+    return shape, produced, _produced_bits(combined, width)
+
+
+def _arx_shape(primitive: Primitive) -> ArxShape:
+    """Recognise the two-word ARX wiring of a graph, by structure alone."""
+
+    graph = primitive.graph
+    names = [name for name in graph.input_arrays if name != "key"]
+    state = graph.input_arrays[names[0]] if len(names) == 1 else None
+    if (
+        state is None
+        or not isinstance(state.array_type.unit_type, Word)
+        or state.array_type.unit_count != 2
+        or not graph.rounds
+    ):
+        raise NotImplementedError(_SHAPE_MESSAGE)
+    width = state.array_type.unit_type.width
+    left = tuple((names[0], bit) for bit in range(width))
+    right = tuple((names[0], bit) for bit in range(width, 2 * width))
+    rounds = []
+    for round_ in graph.rounds:
+        found = _arx_round_shape(graph, round_.components, left, right, width)
+        if found is None:
+            raise NotImplementedError(_SHAPE_MESSAGE)
+        shape, left, right = found
+        rounds.append(shape)
+    output = graph.output
+    if output is None or tuple(graph.selection_bit_sources(output)) != left + right:
+        raise NotImplementedError(_SHAPE_MESSAGE)
+    return ArxShape(names[0], width, tuple(rounds))
+
+
+_SHAPE_MESSAGE = (
+    "the ARX search needs a graph whose rounds all read a two-word state as "
+    "(L >>> alpha) + R, (R <<< beta) xor L'"
+)
+
+
+def supports_arx_search(primitive: Primitive) -> bool:
+    """Say whether this graph has the two-word ARX shape the search needs."""
+
+    return arx_search_size(primitive) is not None
+
+
+def arx_search_size(primitive: Primitive) -> tuple[int, int] | None:
+    """Return the word width and round count of an ARX graph, else ``None``."""
+
+    try:
+        shape = _arx_shape(primitive)
+    except NotImplementedError:
+        return None
+    return shape.width, len(shape.rounds)
+
+
+def find_arx_xor_differential(
     primitive: Primitive,
     solver: object | None = None,
 ) -> TrailSearchResult:
-    """Find the exact Speck32/64 two- or three-round optimum with SAT.
+    """Find the exact optimum of a two-word ARX graph with SAT.
 
     Kissat is the default. The search first obtains a feasible trail, then
     uses binary search over the maximum trail weight. An unsatisfiable bound
@@ -41,17 +190,17 @@ def find_speck_xor_differential(
     """
 
     started = perf_counter()
-    _validate_speck_slice(primitive)
+    shape = _arx_shape(primitive)
     from claasp.representations.constraints.smt import WordXorDifferentialSMTModel
 
     selected_solver = KissatSolver() if solver is None else solver
     if not hasattr(selected_solver, "solve"):
         raise TypeError("solver must provide a solve(formula) method")
 
-    fixed_inputs = {"key": 0} if "key" in primitive.graph.input_arrays else {}
+    fixed_inputs = {name: 0 for name in primitive.graph.input_arrays if name != shape.state_input}
     feasible_model = WordXorDifferentialSMTModel(
         primitive,
-        nonzero_input="plaintext",
+        nonzero_input=shape.state_input,
         fixed_input_differences=fixed_inputs,
     )
     feasible = selected_solver.solve(_cnf(feasible_model.smt_formula()))
@@ -59,7 +208,7 @@ def find_speck_xor_differential(
     peak_memory = feasible.peak_memory_bytes
     if feasible.status is not SatStatus.SATISFIABLE:
         if feasible.status is SatStatus.UNSATISFIABLE:
-            raise RuntimeError("no nonzero Speck XOR-differential trail exists")
+            raise RuntimeError("no nonzero ARX XOR-differential trail exists")
         raise SolverInconclusiveError("SAT solver did not complete the differential-trail search")
     best_model = feasible_model
     best = feasible_model.decode_characteristic(feasible.assignment)
@@ -71,7 +220,7 @@ def find_speck_xor_differential(
         model = WordXorDifferentialSMTModel(
             primitive,
             maximum_weight=candidate_bound,
-            nonzero_input="plaintext",
+            nonzero_input=shape.state_input,
             fixed_input_differences=fixed_inputs,
         )
         solved = selected_solver.solve(_cnf(model.smt_formula()))
@@ -93,7 +242,7 @@ def find_speck_xor_differential(
         final_model = WordXorDifferentialSMTModel(
             primitive,
             maximum_weight=upper_bound,
-            nonzero_input="plaintext",
+            nonzero_input=shape.state_input,
             fixed_input_differences=fixed_inputs,
         )
         solved = selected_solver.solve(_cnf(final_model.smt_formula()))
@@ -105,7 +254,7 @@ def find_speck_xor_differential(
         best_model = final_model
         best = final_model.decode_characteristic(solved.assignment)
 
-    trail = _trail_from_sat_characteristic(primitive, best)
+    trail = _trail_from_sat_characteristic(shape, best)
     version_method = getattr(selected_solver, "version", None)
     metadata = TrailSearchMetadata(
         "SAT optimization by binary search over the differential-weight bound",
@@ -143,13 +292,14 @@ def find_speck_xor_differential(
     )
 
 
-def _find_speck_xor_differential_bounded(
+def _find_arx_xor_differential_bounded(
     primitive: Primitive,
+    shape: ArxShape,
 ) -> TrailSearchResult:
     """Return a dependency-free incumbent witness, without an optimality proof."""
 
     started = perf_counter()
-    width = _validate_speck_slice(primitive)
+    width = shape.width
     semantics = ModularAddTransitionSemantics(width)
     known_lower_bound = 1.0
 
@@ -163,17 +313,14 @@ def _find_speck_xor_differential_bounded(
     for left, right in candidates:
         state = (left, right)
         steps = []
-        for round_index in range(len(primitive.graph.rounds)):
-            addition, alpha_component, beta_component = _state_round_components(
-                primitive, round_index
-            )
-            rotated_left = _rotate_right(state[0], alpha_component.amount, width)
+        for round_shape in shape.rounds:
+            rotated_left = _rotate_right(state[0], round_shape.alpha, width)
             transition = semantics.possible_transitions(rotated_left, state[1])[0]
-            steps.append(TrailStep(addition.component_id, transition))
+            steps.append(TrailStep(round_shape.addition_id, transition))
             next_left = transition.output_pattern.value
             state = (
                 next_left,
-                _rotate_left(state[1], beta_component.amount, width) ^ next_left,
+                _rotate_left(state[1], round_shape.beta, width) ^ next_left,
             )
         trail = Trail(
             TrailKind.XOR_DIFFERENTIAL,
@@ -184,21 +331,21 @@ def _find_speck_xor_differential_bounded(
         if best is None or trail.total_weight < best.total_weight:
             best = trail
         if trail.total_weight == known_lower_bound:
-            return _bounded_differential_result(primitive, trail, known_lower_bound, started)
+            return _bounded_differential_result(primitive, shape, trail, known_lower_bound, started)
     if best is None:
-        raise RuntimeError("no nonzero Speck trail was found")
-    return _bounded_differential_result(primitive, best, known_lower_bound, started)
+        raise RuntimeError("no nonzero ARX trail was found")
+    return _bounded_differential_result(primitive, shape, best, known_lower_bound, started)
 
 
 @dataclass(frozen=True, slots=True)
-class _SpeckMatsuiRound:
+class _ArxMatsuiRound:
     input_state: tuple[int, int]
     output_state: tuple[int, int]
     step: TrailStep
 
 
-def _find_speck_xor_differential_matsui(primitive: Primitive) -> TrailSearchResult:
-    """Prove the exact Speck32/64 two- or three-round optimum without a solver.
+def _find_arx_xor_differential_matsui(primitive: Primitive) -> TrailSearchResult:
+    """Prove the exact optimum of a two-word ARX graph without a solver.
 
     The search follows Matsui's round recursion and uses the monotone partial
     xdp+ bound of Biryukov--Velichkov--Le Corre inside each modular addition.
@@ -208,17 +355,18 @@ def _find_speck_xor_differential_matsui(primitive: Primitive) -> TrailSearchResu
     """
 
     started = perf_counter()
-    width = _validate_speck_slice(primitive)
+    shape = _arx_shape(primitive)
+    width = shape.width
     semantics = ModularAddTransitionSemantics(width)
-    seed = _find_speck_xor_differential_bounded(primitive).trail
-    if not check_speck_trail(primitive, seed):
+    seed = _find_arx_xor_differential_bounded(primitive, shape).trail
+    if not check_arx_trail(primitive, seed):
         raise RuntimeError("the Matsui incumbent failed independent validation")
-    seed_rounds = _speck_round_records(primitive, seed)
+    seed_rounds = _arx_round_records(shape, seed)
     incumbent_probability = _trail_probability(seed)
 
     def successors(round_index, state, strict_minimum):
-        addition, alpha_component, beta_component = _state_round_components(primitive, round_index)
-        alpha, beta = alpha_component.amount, beta_component.amount
+        round_shape = shape.rounds[round_index]
+        alpha, beta = round_shape.alpha, round_shape.beta
         if round_index == 0:
             candidates = modular_add_differences_above(width, strict_minimum)
         else:
@@ -247,10 +395,10 @@ def _find_speck_xor_differential_matsui(primitive: Primitive) -> TrailSearchResu
             yield MatsuiEdge(
                 output_state,
                 candidate.probability,
-                _SpeckMatsuiRound(
+                _ArxMatsuiRound(
                     input_state,
                     output_state,
-                    TrailStep(addition.component_id, transition),
+                    TrailStep(round_shape.addition_id, transition),
                 ),
             )
 
@@ -277,8 +425,8 @@ def _find_speck_xor_differential_matsui(primitive: Primitive) -> TrailSearchResu
     )
     if trail.output_pattern.value & ~((mask << width) | mask):
         raise RuntimeError("Matsui search produced an out-of-range state")
-    if _trail_probability(trail) != outcome.probability or not check_speck_trail(primitive, trail):
-        raise RuntimeError("Matsui search produced an invalid Speck trail")
+    if _trail_probability(trail) != outcome.probability or not check_arx_trail(primitive, trail):
+        raise RuntimeError("Matsui search produced an invalid ARX trail")
     statistics = outcome.statistics
     metadata = TrailSearchMetadata(
         "exact Matsui branch-and-bound with monotone partial xdp+ bounds "
@@ -288,7 +436,7 @@ def _find_speck_xor_differential_matsui(primitive: Primitive) -> TrailSearchResu
     propagation = xor_differential_propagation(
         primitive,
         trail,
-        input_differences={"plaintext": trail.input_pattern.value, "key": 0},
+        input_differences=_input_differences(primitive, shape, trail),
     )
     return TrailSearchResult(
         trail,
@@ -299,19 +447,17 @@ def _find_speck_xor_differential_matsui(primitive: Primitive) -> TrailSearchResu
     )
 
 
-def _speck_round_records(primitive: Primitive, trail: Trail) -> tuple[_SpeckMatsuiRound, ...]:
-    width = trail.input_pattern.width // 2
+def _arx_round_records(shape: ArxShape, trail: Trail) -> tuple[_ArxMatsuiRound, ...]:
+    width = shape.width
     mask = (1 << width) - 1
     state = (trail.input_pattern.value >> width, trail.input_pattern.value & mask)
     records = []
-    for round_index, step in enumerate(trail.steps):
-        _, _, beta_component = _state_round_components(primitive, round_index)
+    for round_shape, step in zip(shape.rounds, trail.steps):
         next_state = (
             step.transition.output_pattern.value,
-            _rotate_left(state[1], beta_component.amount, width)
-            ^ step.transition.output_pattern.value,
+            _rotate_left(state[1], round_shape.beta, width) ^ step.transition.output_pattern.value,
         )
-        records.append(_SpeckMatsuiRound(state, next_state, step))
+        records.append(_ArxMatsuiRound(state, next_state, step))
         state = next_state
     return tuple(records)
 
@@ -323,12 +469,18 @@ def _trail_probability(trail: Trail) -> Fraction:
     return probability
 
 
-def check_speck_trail(primitive: Primitive, trail: Trail) -> bool:
+def check_arx_trail(primitive: Primitive, trail: Trail) -> bool:
     """Independently check every addition and the deterministic ARX wiring."""
 
-    width = _validate_speck_slice(primitive)
-    if trail.kind is not TrailKind.XOR_DIFFERENTIAL or len(trail.steps) != len(
-        primitive.graph.rounds
+    try:
+        shape = _arx_shape(primitive)
+    except NotImplementedError:
+        return False
+    width = shape.width
+    if trail.kind is not TrailKind.XOR_DIFFERENTIAL or len(trail.steps) != len(shape.rounds):
+        return False
+    if tuple(step.component_id for step in trail.steps) != tuple(
+        round_shape.addition_id for round_shape in shape.rounds
     ):
         return False
     semantics = ModularAddTransitionSemantics(width)
@@ -336,13 +488,12 @@ def check_speck_trail(primitive: Primitive, trail: Trail) -> bool:
         return False
     mask = (1 << width) - 1
     left, right = trail.input_pattern.value >> width, trail.input_pattern.value & mask
-    for round_index, step in enumerate(trail.steps):
-        _, alpha_component, beta_component = _state_round_components(primitive, round_index)
-        expected_input = (_rotate_right(left, alpha_component.amount, width) << width) | right
+    for round_shape, step in zip(shape.rounds, trail.steps):
+        expected_input = (_rotate_right(left, round_shape.alpha, width) << width) | right
         if step.transition.input_pattern.value != expected_input:
             return False
         left = step.transition.output_pattern.value
-        right = _rotate_left(right, beta_component.amount, width) ^ left
+        right = _rotate_left(right, round_shape.beta, width) ^ left
     return trail.output_pattern.value == (left << width) | right
 
 
@@ -404,7 +555,7 @@ def find_four_round_speck_xor_linear(primitive: Primitive) -> TrailSearchResult:
     )
 
 
-def _bounded_differential_result(primitive, trail, lower_bound, started):
+def _bounded_differential_result(primitive, shape, trail, lower_bound, started):
     metadata = TrailSearchMetadata(
         "bounded enumeration over single-bit inputs and exact modular-addition transitions",
         runtime_seconds=perf_counter() - started,
@@ -412,7 +563,7 @@ def _bounded_differential_result(primitive, trail, lower_bound, started):
     propagation = xor_differential_propagation(
         primitive,
         trail,
-        input_differences={"plaintext": trail.input_pattern.value, "key": 0},
+        input_differences=_input_differences(primitive, shape, trail),
     )
     return TrailSearchResult(
         trail,
@@ -432,22 +583,26 @@ def _cnf(formula) -> CNFFormula:
     )
 
 
-def _trail_from_sat_characteristic(primitive, characteristic) -> Trail:
-    state_additions = {
-        _state_round_components(primitive, round_number)[0].component_id
-        for round_number in range(len(primitive.graph.rounds))
-    }
+def _input_differences(primitive, shape: ArxShape, trail: Trail) -> dict[str, int]:
+    """Give the state its trail difference and every other input zero."""
+
+    differences = {name: 0 for name in primitive.graph.input_arrays}
+    differences[shape.state_input] = trail.input_pattern.value
+    return differences
+
+
+def _trail_from_sat_characteristic(shape: ArxShape, characteristic) -> Trail:
+    state_additions = {round_shape.addition_id for round_shape in shape.rounds}
     steps = tuple(
         TrailStep(step.component_id.removesuffix("[0]"), step.transition)
         for step in characteristic.steps
         if step.component_id.removesuffix("[0]") in state_additions
     )
-    plaintext = dict(characteristic.input_differences)["plaintext"]
-    width = primitive.graph.input_arrays["plaintext"].array_type.encoded_bit_size
+    state = dict(characteristic.input_differences)[shape.state_input]
     return Trail(
         TrailKind.XOR_DIFFERENTIAL,
-        XorDifference(plaintext, width),
-        XorDifference(characteristic.output_difference, width),
+        XorDifference(state, 2 * shape.width),
+        XorDifference(characteristic.output_difference, 2 * shape.width),
         steps,
     )
 
@@ -496,21 +651,6 @@ def check_speck_linear_trail(primitive: Primitive, trail: Trail) -> bool:
         next_left = add_output ^ next_right
         left, right = next_left, next_right
     return trail.output_pattern.value == (left << width) | right
-
-
-def _validate_speck_slice(primitive: Primitive) -> int:
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    if (
-        primitive.family_name != "speck"
-        or len(primitive.graph.rounds) not in {2, 3}
-        or plaintext is None
-        or not isinstance(plaintext.array_type.unit_type, Word)
-        or plaintext.array_type.unit_type.width != 16
-    ):
-        raise NotImplementedError(
-            "the reviewed ARX search slice currently supports two- or three-round Speck32/64"
-        )
-    return 16
 
 
 def _validate_speck_linear_slice(primitive: Primitive) -> int:
