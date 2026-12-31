@@ -296,9 +296,8 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         """
         Return a list of solutions containing all the XOR differential trails having the ``fixed_weight`` weight.
 
-        It is the search of :py:meth:`~SatXorDifferentialModel.find_all_xor_differential_trails_with_fixed_weight`,
-        which also :py:meth:`~SatXorDifferentialModel.find_all_xor_differential_trails_with_weight_at_most` runs for
-        each weight: each run of the solver is saved by ``trails_log``, an
+        It is the search of :py:meth:`~SatXorDifferentialModel.find_all_xor_differential_trails_with_fixed_weight`:
+        each run of the solver is saved by ``trails_log``, an
         :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`, which writes nothing if it is disabled.
         """
         start_building_time = time.time()
@@ -336,7 +335,10 @@ class SatXorDifferentialModel(SatTrailSearchModel):
 
         By default, the search is set in the single-key setting.
         The list contains all the XOR differential trails having the weight lying in the interval
-        ``[min_weight, max_weight]``.
+        ``[min_weight, max_weight]``, sorted by weight. With the sequential counter (the default), they are all
+        searched in a single model, in which the weight is bounded by ``min_weight`` and ``max_weight``, so that only
+        the last run of the solver proves that no other trail exists; with the parallel counter, which can only fix
+        the weight to a single value, they are searched weight by weight.
 
         INPUT:
 
@@ -400,14 +402,12 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             max_weight,
             log,
         ) as trails_log:
-            for weight in range(min_weight, max_weight + 1):
-                solutions = self._find_all_xor_differential_trails_with_fixed_weight(
-                    weight, fixed_values, solver_name, options, trails_log
-                )
-
-                for solution in solutions:
-                    solution["test_name"] = "find_all_xor_differential_trails_with_weight_at_most"
-                solutions_list.extend(solutions)
+            for solution in self._find_all_xor_differential_trails_with_weight_between(
+                min_weight, max_weight, fixed_values, solver_name, options, trails_log
+            ):
+                solution["test_name"] = "find_all_xor_differential_trails_with_weight_at_most"
+                solutions_list.append(solution)
+        solutions_list.sort(key=lambda solution: solution["total_weight"])
 
         return solutions_list
 
@@ -458,7 +458,7 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         return fixed_variables
 
     def _find_all_xor_differential_trails_with_weight_between(
-        self, min_weight, max_weight, fixed_values, solver_name, options
+        self, min_weight, max_weight, fixed_values, solver_name, options, trails_log=None
     ):
         """
         Yield all the XOR differential trails having the weight lying in the interval ``[min_weight, max_weight]``.
@@ -476,6 +476,8 @@ class SatXorDifferentialModel(SatTrailSearchModel):
         - ``fixed_values`` -- **list**; they can be created using ``set_fixed_variables`` method
         - ``solver_name`` -- **string**; the name of the solver
         - ``options`` -- **list of strings**; additional settings for the chosen solver, or `None`
+        - ``trails_log`` -- **AllTrailsSearchLog** (default: `None`); if given, it saves each run of the solver (see
+          :py:class:`~claasp.cipher_modules.models.utils.AllTrailsSearchLog`)
         """
         if self._counter == self._sequential_counter:
             weight_intervals = [(min_weight, max_weight)]
@@ -487,13 +489,18 @@ class SatXorDifferentialModel(SatTrailSearchModel):
             if lower_weight > 0 and self._counter == self._sequential_counter:
                 self._sequential_counter_greater_or_equal(lower_weight, "dummy_hw_1")
             end_building_time = time.time()
-            solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
-            while is_satisfiable(solution):
+            while True:
+                if trails_log is not None:
+                    trails_log.start_step(lower_weight, upper_weight)
+                solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
+                if trails_log is not None:
+                    trails_log.save_step(solution)
+                if not is_satisfiable(solution):
+                    break
                 solution["building_time_seconds"] = end_building_time - start_building_time
                 yield solution
                 new_constraint = self._constraints_to_negate_solution(solution)
                 self._model_constraints.append(new_constraint)
-                solution = self.solve(XOR_DIFFERENTIAL, solver_name=solver_name, options=options)
 
     def estimate_xor_differential_weight(
         self,
