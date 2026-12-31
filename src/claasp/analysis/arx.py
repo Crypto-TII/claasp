@@ -369,43 +369,51 @@ def _matsui_successors(shape, semantics):
 
     width = shape.width
 
+    def candidates_of(round_index, state, strict_minimum):
+        """Branch over both addends in the first round, over the output later."""
+
+        if round_index == 0:
+            return modular_add_differences_above(width, strict_minimum)
+        left, right = state
+        return modular_add_differences_above(
+            width,
+            strict_minimum,
+            left=_rotate_right(left, shape.rounds[round_index].alpha, width),
+            right=right,
+        )
+
+    def edge_of(round_shape, input_state, candidate):
+        """Turn one addition candidate into its boundary and trail step."""
+
+        next_left = candidate.output
+        next_right = _rotate_left(input_state[1], round_shape.beta, width) ^ next_left
+        transition = semantics.xor_differential(candidate.left, candidate.right, candidate.output)
+        if Fraction(transition.numerator, transition.denominator) != candidate.probability:
+            raise RuntimeError("partial xdp+ search disagrees with exact transition semantics")
+        output_state = (next_left, next_right)
+        return MatsuiEdge(
+            output_state,
+            candidate.probability,
+            _ArxMatsuiRound(
+                input_state,
+                output_state,
+                TrailStep(round_shape.addition_id, transition),
+            ),
+        )
+
     def successors(round_index, state, strict_minimum):
         round_shape = shape.rounds[round_index]
-        alpha, beta = round_shape.alpha, round_shape.beta
-        if round_index == 0:
-            candidates = modular_add_differences_above(width, strict_minimum)
-        else:
-            left, right = state
-            candidates = modular_add_differences_above(
-                width,
-                strict_minimum,
-                left=_rotate_right(left, alpha, width),
-                right=right,
-            )
-        for candidate in candidates:
-            if round_index == 0:
-                input_state = (_rotate_left(candidate.left, alpha, width), candidate.right)
+        for candidate in candidates_of(round_index, state, strict_minimum):
+            if round_index:
+                input_state = state
+            else:
+                input_state = (
+                    _rotate_left(candidate.left, round_shape.alpha, width),
+                    candidate.right,
+                )
                 if input_state == (0, 0):
                     continue
-            else:
-                input_state = state
-            next_left = candidate.output
-            next_right = _rotate_left(input_state[1], beta, width) ^ next_left
-            transition = semantics.xor_differential(
-                candidate.left, candidate.right, candidate.output
-            )
-            if Fraction(transition.numerator, transition.denominator) != candidate.probability:
-                raise RuntimeError("partial xdp+ search disagrees with exact transition semantics")
-            output_state = (next_left, next_right)
-            yield MatsuiEdge(
-                output_state,
-                candidate.probability,
-                _ArxMatsuiRound(
-                    input_state,
-                    output_state,
-                    TrailStep(round_shape.addition_id, transition),
-                ),
-            )
+            yield edge_of(round_shape, input_state, candidate)
 
     return successors
 
