@@ -16,7 +16,7 @@ from time import monotonic
 
 from claasp.analysis._matsui import MatsuiEdge, matsui_branch_and_bound
 from claasp.analysis._trail_propagation import xor_differential_component_transitions
-from claasp.analysis.arx import check_speck_trail
+from claasp.analysis.arx import check_arx_trail
 from claasp.analysis.spn import check_spn_trail
 from claasp.components import BitVectorSBox
 from claasp.primitives import Present, Speck
@@ -154,7 +154,7 @@ def _speck_case(repeats):
         "workload": "Speck32/64-2 exact Matsui XOR-differential search",
         "scope": "full reviewed dependency-free trail search",
         "best_weight": result.trail.total_weight,
-        "validation": result.is_optimal and check_speck_trail(primitive, result.trail),
+        "validation": result.is_optimal and check_arx_trail(primitive, result.trail),
         "runtime_seconds_median": runtime,
         "peak_memory_bytes_median": peak,
         "technique": result.metadata.technique,

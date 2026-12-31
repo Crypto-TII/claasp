@@ -5,8 +5,8 @@ import pytest
 
 from claasp.analysis._trail_propagation import xor_differential_component_transitions
 from claasp.analysis.arx import (
+    check_arx_trail,
     check_speck_linear_trail,
-    check_speck_trail,
     find_four_round_speck_xor_linear,
 )
 from claasp.primitives import Speck
@@ -68,7 +68,7 @@ def test_two_round_speck_finds_exact_optimum_and_checks_wiring():
         "rotate_0_9",
         "xor_0_10",
     }.isdisjoint(item.component_id for item in result.component_transitions)
-    assert check_speck_trail(primitive, result.trail)
+    assert check_arx_trail(primitive, result.trail)
 
     output = StringIO()
     result.to_terminal(file=output)
@@ -102,7 +102,7 @@ def test_three_round_speck_sat_search_finds_exact_optimum():
     assert result.is_optimal
     assert len(result.component_transitions) == 15
     assert len(result.round_transitions) == 3
-    assert check_speck_trail(primitive, result.trail)
+    assert check_arx_trail(primitive, result.trail)
 
 
 def test_modular_add_linear_correlation_retains_exact_sign():
@@ -175,7 +175,7 @@ def test_dependency_free_speck_search_uses_exact_matsui_branch_and_bound():
         (1, 1),
         (1, 2),
     ]
-    assert check_speck_trail(primitive, result.trail)
+    assert check_arx_trail(primitive, result.trail)
 
 
 def test_three_round_dependency_free_speck_search_proves_exact_optimum():
@@ -196,7 +196,7 @@ def test_three_round_dependency_free_speck_search_proves_exact_optimum():
         (1, 2),
         (1, 4),
     ]
-    assert check_speck_trail(primitive, result.trail)
+    assert check_arx_trail(primitive, result.trail)
 
 
 def test_trail_to_terminal_has_round_and_detailed_reports(capsys):
@@ -222,3 +222,86 @@ def test_speck_linear_checker_rejects_wrong_component_provenance():
     assert not check_speck_linear_trail(
         primitive, replace(trail, steps=(bad_step,) + trail.steps[1:])
     )
+
+
+def _arx_state(shape, left, right):
+    """Run the two-word ARX state function with a zero round key."""
+
+    width = shape.width
+    mask = (1 << width) - 1
+    for round_shape in shape.rounds:
+        alpha, beta = round_shape.alpha, round_shape.beta
+        rotated = ((left >> alpha) | (left << (width - alpha))) & mask if alpha else left
+        left = (rotated + right) & mask
+        right = (((right << beta) | (right >> (width - beta))) & mask) ^ left
+    return left, right
+
+
+def _best_differential(shape):
+    """Return the best (input, output, probability) by exhaustive pair counting."""
+
+    from itertools import product
+
+    width = shape.width
+    states = tuple((left, right) for left, right in product(range(1 << width), repeat=2))
+    values = {state: _arx_state(shape, *state) for state in states}
+    pairs = len(states)
+    best: tuple[tuple[int, int], tuple[int, int], float] = ((0, 0), (0, 0), 0.0)
+    for difference in states:
+        if difference == (0, 0):
+            continue
+        counts: dict[tuple[int, int], int] = {}
+        for left, right in states:
+            plain = values[left, right]
+            other = values[left ^ difference[0], right ^ difference[1]]
+            output = (plain[0] ^ other[0], plain[1] ^ other[1])
+            counts[output] = counts.get(output, 0) + 1
+        output, count = max(counts.items(), key=lambda item: item[1])
+        if count / pairs > best[2]:
+            best = (difference, output, count / pairs)
+    return best
+
+
+def test_matsui_search_matches_exhaustive_counting_on_a_toy_arx_graph():
+    from claasp.analysis.arx import _arx_shape, _find_arx_xor_differential_matsui
+    from claasp.primitives import ToySpeck
+
+    primitive = ToySpeck(number_of_rounds=2)
+    shape = _arx_shape(primitive)
+    difference, output, probability = _best_differential(shape)
+
+    result = _find_arx_xor_differential_matsui(primitive)
+
+    width = shape.width
+    assert 2.0**-result.trail.total_weight == probability
+    assert result.trail.input_pattern.value == (difference[0] << width) | difference[1]
+    assert result.trail.output_pattern.value == (output[0] << width) | output[1]
+    assert check_arx_trail(primitive, result.trail)
+    assert result.is_optimal
+
+
+def test_arx_shape_is_read_from_the_wiring_not_the_family_name():
+    from claasp.analysis.arx import arx_search_size, supports_arx_search
+    from claasp.primitives import Present, Simon, ToySpeck
+
+    assert arx_search_size(ToySpeck(number_of_rounds=2)) == (4, 2)
+    assert arx_search_size(Speck(number_of_rounds=3)) == (16, 3)
+    assert arx_search_size(Speck(block_bit_size=64, key_bit_size=128, number_of_rounds=2)) == (
+        32,
+        2,
+    )
+    assert not supports_arx_search(Simon(number_of_rounds=2))
+    assert not supports_arx_search(Present(number_of_rounds=2))
+
+
+def test_arx_checker_rejects_a_trail_of_the_wrong_shape():
+    from claasp.analysis.arx import _find_arx_xor_differential_matsui
+    from claasp.primitives import Simon, ToySpeck
+
+    primitive = ToySpeck(number_of_rounds=2)
+    trail = _find_arx_xor_differential_matsui(primitive).trail
+    assert check_arx_trail(primitive, trail)
+    assert not check_arx_trail(Simon(number_of_rounds=2), trail)
+    bad_step = replace(trail.steps[0], component_id="wrong")
+    assert not check_arx_trail(primitive, replace(trail, steps=(bad_step,) + trail.steps[1:]))
+    assert not check_arx_trail(primitive, replace(trail, steps=trail.steps[:1]))

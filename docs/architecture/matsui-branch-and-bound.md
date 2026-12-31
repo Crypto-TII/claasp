@@ -64,10 +64,13 @@ or below the strict improvement threshold is discarded. Complete candidates
 are reconstructed with `ModularAddTransitionSemantics` and exact `Fraction`
 comparisons; floating-point weights are created only for the public result.
 
-For the first Speck round both input differences are free. Later rounds fix
+For the first ARX round both input differences are free. Later rounds fix
 them from the preceding boundary and branch only over the addition output.
+The round shape -- which component is the state addition and by how much each
+rotation turns -- is read from the graph wiring, so the same search runs on
+any two-word ARX graph, at any word width and depth, not only on Speck.
 Rotations and XORs propagate the boundary exactly. The returned trail is then
-checked independently by `check_speck_trail()` and expanded through the full
+checked independently by `check_arx_trail()` and expanded through the full
 component graph by `xor_differential_component_transitions()`.
 
 ## Completeness evidence
@@ -105,7 +108,7 @@ for each case.
 |---|---|---:|---|
 | DES | DES-2, all eight 6-to-4 S-boxes | local maximum 1/4; two-round bound weight 2 | rectangular exhaustive DDT and the known active-S-box witness |
 | SPN | PRESENT-2 | weight 4 | existing exact dependency-free search and `check_spn_trail()` |
-| ARX | Speck32/64-2 | weight 1 | full Matsui search and `check_speck_trail()` |
+| ARX | Speck32/64-2 | weight 1 | full Matsui search and `check_arx_trail()` |
 | bitsliced | GIFT64-1 grouped S-box | probability 3/8 | macro DDT and exhaustive selected-input equivalence of bitsliced and lookup realizations |
 
 The DES row is a nonlinear-round bound plus the two-round Feistel activity

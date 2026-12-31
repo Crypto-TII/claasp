@@ -112,21 +112,28 @@ The more explicit ``find_lowest_weight_xor_differential_trail()`` and
 ``find_lowest_weight_xor_linear_trail()`` methods are also available when code
 benefits from naming the trail kind directly in the method call.
 
-For two-round Speck32/64 XOR-differential search, the explicit
+For XOR-differential search on a two-word ARX graph, the explicit
 ``backend="dependency_free"`` selection runs an exact Matsui-style
 branch-and-bound search. It uses rational transition probabilities and a
-monotone partial-carry bound, and independently checks the returned weight-one
-trail. The default ``backend="auto"`` uses the reviewed solver-backed Speck
-search with Kissat; select ``backend="dependency_free"`` when no external
-solver should be required.
+monotone partial-carry bound, and independently checks the returned trail.
+The round shape is recognised from the graph wiring, so every Speck block
+size and any other cipher whose round is
+``L' = (L >>> alpha) + R``, ``R' = (R <<< beta) xor L'`` takes the same path.
+The default ``backend="auto"`` uses the reviewed solver-backed search with
+Kissat; select ``backend="dependency_free"`` when no external solver should
+be required.
 
 .. doctest::
 
-   >>> from claasp.primitives import Speck
+   >>> from claasp.primitives import Speck, ToySpeck
    >>> result = Speck(number_of_rounds=2).analysis.find_optimal_trail(
    ...     kind="xor_differential", backend="dependency_free")
    >>> (result.trail.total_weight, result.is_optimal, result.metadata.solver)
    (1.0, True, None)
+   >>> toy = ToySpeck(number_of_rounds=2).analysis.find_optimal_trail(
+   ...     kind="xor_differential", backend="dependency_free")
+   >>> (toy.trail.total_weight, toy.is_optimal)
+   (0.0, True)
 
 SPN trail search
 ----------------
@@ -157,7 +164,7 @@ Generic exact trail search
 ``primitive.analysis.find_optimal_trail()`` defaults to XOR-differential
 search.  The facade inspects unit types and components and uses the generic exact
 SAT optimizer for supported Word graphs; it never sends an unrelated graph to
-a PRESENT- or Speck-specific validator.  String and typed kinds are accepted:
+a PRESENT- or ARX-specific validator.  String and typed kinds are accepted:
 
 .. code-block:: python
 

@@ -909,15 +909,11 @@ class Analysis:
         return specialized()
 
     def _automatic_trail_search(self, kind):
-        rounds = len(self.primitive.graph.rounds)
-        if (
-            self.primitive.family_name == "speck"
-            and kind is TrailKind.XOR_DIFFERENTIAL
-            and rounds in (2, 3)
-        ):
-            from claasp.analysis.arx import find_speck_xor_differential
+        if kind is TrailKind.XOR_DIFFERENTIAL:
+            from claasp.analysis.arx import find_arx_xor_differential, supports_arx_search
 
-            return lambda: find_speck_xor_differential(self.primitive)
+            if supports_arx_search(self.primitive):
+                return lambda: find_arx_xor_differential(self.primitive)
         return None
 
     def _dependency_free_trail_search(self, kind):
@@ -931,11 +927,15 @@ class Analysis:
                 from claasp.analysis.spn import find_three_round_spn_xor_linear
 
                 return lambda: find_three_round_spn_xor_linear(self.primitive)
-        if self.primitive.family_name == "speck":
-            if kind is TrailKind.XOR_DIFFERENTIAL and rounds in (2, 3):
-                from claasp.analysis.arx import _find_speck_xor_differential_matsui
+        if kind is TrailKind.XOR_DIFFERENTIAL:
+            from claasp.analysis.arx import _find_arx_xor_differential_matsui, arx_search_size
 
-                return lambda: _find_speck_xor_differential_matsui(self.primitive)
+            size = arx_search_size(self.primitive)
+            # Matsui search proves optimality by exhaustion, so it is chosen
+            # automatically only for state widths and depths it finishes fast.
+            if size is not None and size[0] <= 16 and size[1] <= 3:
+                return lambda: _find_arx_xor_differential_matsui(self.primitive)
+        if self.primitive.family_name == "speck":
             if kind is TrailKind.XOR_LINEAR and rounds == 4:
                 from claasp.analysis.arx import find_four_round_speck_xor_linear
 
