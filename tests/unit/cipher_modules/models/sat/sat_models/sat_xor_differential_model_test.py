@@ -194,26 +194,53 @@ def test_find_all_xor_differential_trails_with_fixed_weight_with_log(tmp_path, m
     assert os.listdir(tmp_path) == []
 
 
-def test_find_all_xor_differential_trails_with_weight_at_most_with_log(tmp_path, monkeypatch):
+# Goal: with the sequential counter, all the trails are searched in a single model, so each run of the solver searches
+# the whole interval and only the last one is UNSAT; with the parallel counter, the weights are searched in turn. The
+# trails are returned sorted by weight, while the .jsonl file holds them in the order they were found.
+@pytest.mark.parametrize(
+    "counter, expected_steps",
+    [
+        ("sequential", ["SAT wc >=9 <=10"] * 28 + ["UNSAT wc >=9 <=10"]),
+        ("parallel", ["SAT wc =9"] * 2 + ["UNSAT wc =9"] + ["SAT wc =10"] * 26 + ["UNSAT wc =10"]),
+    ],
+)
+def test_find_all_xor_differential_trails_with_weight_at_most_with_log(tmp_path, monkeypatch, counter, expected_steps):
     monkeypatch.chdir(tmp_path)
     speck = speck_5rounds
     log_file_name = (
         f"{speck.id}__sat_find_all_xor_differential_trails_with_weight_at_most_10_min_weight_9"
         f"__{CRYPTOMINISAT_EXT}solver.log"
     )
+    sat = SatXorDifferentialModel(speck, counter=counter)
     try:
-        trails = SatXorDifferentialModel(speck).find_all_xor_differential_trails_with_weight_at_most(10, 9, log=True)
+        trails = sat.find_all_xor_differential_trails_with_weight_at_most(10, 9, log=True)
     finally:
         log_lines, saved_trails = _read_all_trails_search_files(log_file_name)
 
-    assert len(trails) == 28
+    assert [trail["total_weight"] for trail in trails] == [9.0] * 2 + [10.0] * 26
     assert log_lines[0].endswith(" o none f default wc >=9 <=10")
-    # one log for both weights: the trails of weight 9, then those of weight 10
-    assert [line.split(" t ")[0] for line in log_lines[1:-1]] == (
-        ["SAT wc =9 wg 9.00"] * 2 + ["UNSAT wc =9"] + ["SAT wc =10 wg 10.00"] * 26 + ["UNSAT wc =10"]
-    )
+    assert [line.split(" wg ")[0].split(" t ")[0] for line in log_lines[1:-1]] == expected_steps
     assert log_lines[-1] == "ALL (28 trails)"
-    assert [trail["components_values"] for trail in saved_trails] == [trail["components_values"] for trail in trails]
+    assert _sorted_trails(saved_trails) == _sorted_trails(trails)
+
+
+def _sorted_trails(trails):
+    """Return the values of the components of ``trails``, as JSON, sorted: the trails regardless of their order."""
+    return sorted(json.dumps(trail["components_values"], sort_keys=True) for trail in trails)
+
+
+# Goal: both counters find the same trails, also from the default min_weight=0, where the sequential counter needs a
+# single model and the parallel counter one model per weight, the first ones having no trail.
+def test_find_all_xor_differential_trails_with_weight_at_most_finds_the_same_trails_with_both_counters():
+    trails_by_counter = {}
+    for counter in ("sequential", "parallel"):
+        sat = SatXorDifferentialModel(speck_5rounds, counter=counter)
+        trails_by_counter[counter] = sat.find_all_xor_differential_trails_with_weight_at_most(10)
+
+    for trails in trails_by_counter.values():
+        assert [trail["total_weight"] for trail in trails] == [9.0] * 2 + [10.0] * 26
+        assert all(trail["test_name"] == "find_all_xor_differential_trails_with_weight_at_most" for trail in trails)
+    assert _sorted_trails(trails_by_counter["sequential"]) == _sorted_trails(trails_by_counter["parallel"])
 
 
 # Goal: when a search for all the trails is interrupted by Ctrl+C, the trails found are saved and the log says how many.

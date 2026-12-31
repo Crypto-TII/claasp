@@ -856,16 +856,33 @@ def save_trail_search_header(
         )
 
 
-def _step_line(solution, searched_weight, search_time, elapsed_time, weight_relation="<="):
+def _weight_constraint_text(searched_weight, weight_relation="<=", min_weight=None):
+    """
+    Return the weight constraint of a step of a trail search, as written in the logs.
+
+    It is ``none`` if ``searched_weight`` is `None` (no bound), ``>=<min_weight> <=<searched_weight>`` if
+    ``min_weight`` is given, and ``<weight_relation><searched_weight>`` otherwise, e.g. ``<=9``, or ``=9`` for a step
+    looking for trails of weight exactly `9`.
+    """
+    if searched_weight is None:
+        return "none"
+    if min_weight is not None:
+        return f">={int(min_weight)} <={int(searched_weight)}"
+
+    return f"{weight_relation}{int(searched_weight)}"
+
+
+def _step_line(solution, searched_weight, search_time, elapsed_time, weight_relation="<=", min_weight=None):
     """
     Return the line (without the final newline) with the result of one step of a trail search.
 
     The data come first and the input, key and output of the trail, which can be long, last (see
-    :py:func:`save_trail_upper_bounds_and_times`). The weight constraint is written as ``<weight_relation><weight>``,
-    e.g. ``<=9``, or ``=9`` for a step looking for trails of weight exactly `9`.
+    :py:func:`save_trail_upper_bounds_and_times`). The weight constraint is written by
+    :py:func:`_weight_constraint_text`, e.g. ``<=9``, ``=9``, or ``>=9 <=10`` if ``min_weight`` is `9` and
+    ``searched_weight`` is `10`.
     """
     status = {SATISFIABLE: "SAT", UNSATISFIABLE: "UNSAT"}.get(solution["status"], solution["status"])
-    weight_constraint = "none" if searched_weight is None else f"{weight_relation}{int(searched_weight)}"
+    weight_constraint = _weight_constraint_text(searched_weight, weight_relation, min_weight)
     message = f"{_log_line_prefix(elapsed_time)}{status} wc {weight_constraint}"
     if solution["status"] == SATISFIABLE:
         message += f" wg {_format_weight(solution['total_weight'])}"
@@ -1195,17 +1212,20 @@ class TrailSearchInterruptionLog:
         self._handle_sigterm = handle_sigterm
         self._searched_weight = None
         self._weight_relation = "<="
+        self._min_weight = None
         self._step_start_time = search_start_time
         self._result = ""
         self._previous_sigterm_handler = None
 
-    def start_step(self, searched_weight, weight_relation="<="):
+    def start_step(self, searched_weight, weight_relation="<=", min_weight=None):
         """
         Record the start of a step looking for a trail of weight at most ``searched_weight`` (`None`: no bound), or
-        of weight exactly ``searched_weight`` if ``weight_relation`` is ``=``.
+        of weight exactly ``searched_weight`` if ``weight_relation`` is ``=``, or of weight between ``min_weight`` and
+        ``searched_weight`` if ``min_weight`` is given.
         """
         self._searched_weight = searched_weight
         self._weight_relation = weight_relation
+        self._min_weight = min_weight
         self._step_start_time = time.time()
 
     def set_result(self, result):
@@ -1236,9 +1256,7 @@ class TrailSearchInterruptionLog:
                 outcome, cause = "FAILED", exc_type.__name__
                 error_message = next(iter(str(exc_value).splitlines()), "").strip()
             now = time.time()
-            weight_constraint = (
-                "none" if self._searched_weight is None else f"{self._weight_relation}{int(self._searched_weight)}"
-            )
+            weight_constraint = _weight_constraint_text(self._searched_weight, self._weight_relation, self._min_weight)
             message = (
                 f"{_log_line_prefix(now - self._search_start_time)}{outcome} wc {weight_constraint} "
                 f"t {_format_duration(now - self._step_start_time, 2)} by {cause}"
@@ -1291,8 +1309,9 @@ class AllTrailsSearchLog:
     Context manager logging a search for all the trails whose weight lies in an interval, each trail as soon as it is
     found.
 
-    The search goes through the weights in increasing order: for each weight, each run of the solver finds a new trail
-    of that weight, until a run finds none. If the log is enabled, on entry the line
+    Each run of the solver finds a new trail whose weight lies in the searched interval, until a run finds none. The
+    interval is the whole one of the search, searched in a single model, or each of its weights in turn, in increasing
+    order. If the log is enabled, on entry the line
 
     ``<timestamp> | 0:00:00 | <cipher> <model> search all trails s <solver> o <options> f <fixed values> wc <weights>``
 
@@ -1300,18 +1319,18 @@ class AllTrailsSearchLog:
     weights as ``=<weight>``, or ``>=<min_weight> <=<max_weight>``, and the file named by
     :py:func:`all_trails_file_name` is emptied. Then, after each run of the solver (see :py:meth:`save_step`), the line
 
-    * ``<timestamp> | <elapsed> | SAT wc =<weight> wg <weight> t <time> pt <input> [k <key>] ct <output>`` if a trail
+    * ``<timestamp> | <elapsed> | SAT wc <weights> wg <weight> t <time> pt <input> [k <key>] ct <output>`` if a trail
       is found (as in :py:func:`save_trail_upper_bounds_and_times`); the whole trail is also appended, as JSON on a
       single line, to the file named by :py:func:`all_trails_file_name`, which therefore holds the trails found, one
       per line, even if the search, or Python, is killed afterwards
-    * ``<timestamp> | <elapsed> | UNSAT wc =<weight> t <time>`` if no other trail of weight ``<weight>`` exists
-    * ``<timestamp> | <elapsed> | <status> wc =<weight> t <time>`` for any other status of the solver
+    * ``<timestamp> | <elapsed> | UNSAT wc <weights> t <time>`` if no other trail of weight in ``<weights>`` exists
+    * ``<timestamp> | <elapsed> | <status> wc <weights> t <time>`` for any other status of the solver
 
-    is appended to the log, where ``t`` is the duration of the run and ``elapsed`` the time elapsed from the start of
-    the search. When the search ends, the line ``<timestamp> | <elapsed> | ALL (<number> trails)`` is appended. If
-    the search is interrupted by SIGINT or SIGTERM, or fails by an exception, the last line says so instead, with the
-    number of trails found (see :py:class:`TrailSearchInterruptionLog`), e.g. ``INTERRUPTED wc =10 t 0:00:02.13 by
-    SIGINT found 12 trails``.
+    is appended to the log, where ``<weights>`` are the weights searched by the run, written as in the first line,
+    ``t`` is the duration of the run and ``elapsed`` the time elapsed from the start of the search. When the search
+    ends, the line ``<timestamp> | <elapsed> | ALL (<number> trails)`` is appended. If the search is interrupted by
+    SIGINT or SIGTERM, or fails by an exception, the last line says so instead, with the number of trails found (see
+    :py:class:`TrailSearchInterruptionLog`), e.g. ``INTERRUPTED wc >=9 <=10 t 0:00:02.13 by SIGINT found 12 trails``.
 
     As in the lowest-weight searches (see :py:func:`save_trail_search_header`), searches run one after the other
     append to the same log, while the file of the trails holds only the trails of the last search.
@@ -1358,6 +1377,21 @@ class AllTrailsSearchLog:
         sage: with open(all_trails_file_name(file_name)) as f:
         ....:     [json.loads(line)['total_weight'] for line in f]
         [9.0]
+
+    A search of the interval ``[9, 10]`` in a single model, appended to the same log::
+
+        sage: with AllTrailsSearchLog(file_name, 'speck_p32_k64_o32_r5', 'xor_differential', 'CRYPTOMINISAT_EXT',
+        ....:                         None, [], 9, 10) as trails_log:
+        ....:     trails_log.start_step(9, 10)
+        ....:     trails_log.save_step(trail)
+        ....:     trails_log.start_step(9, 10)
+        ....:     trails_log.save_step({'status': 'UNSATISFIABLE', 'total_weight': None})
+        sage: with open(file_name) as f:
+        ....:     [line.split(' | ', 2)[2] for line in f.read().splitlines()][4:]
+        ['speck_p32_k64_o32_r5 xor_differential search all trails s CRYPTOMINISAT_EXT o none f default wc >=9 <=10',
+         'SAT wc >=9 <=10 wg 9.00 t 0:00:00.00 pt 0x0211 ct 0x8000',
+         'UNSAT wc >=9 <=10 t 0:00:00.00',
+         'ALL (1 trail)']
         sage: os.remove(file_name)
         sage: os.remove(all_trails_file_name(file_name))
     """
@@ -1376,6 +1410,7 @@ class AllTrailsSearchLog:
         self._enabled = enabled
         self._search_start_time = None
         self._searched_weight = None
+        self._searched_min_weight = None
         self._step_start_time = None
         self._number_of_trails = 0
         self._interruption_log = None
@@ -1384,10 +1419,8 @@ class AllTrailsSearchLog:
         self._search_start_time = self._step_start_time = time.time()
         if self._enabled:
             options_text = " ".join(self._options) if self._options else "none"
-            if self._min_weight == self._max_weight:
-                weights_text = f"={int(self._min_weight)}"
-            else:
-                weights_text = f">={int(self._min_weight)} <={int(self._max_weight)}"
+            min_weight = None if self._min_weight == self._max_weight else self._min_weight
+            weights_text = _weight_constraint_text(self._max_weight, "=", min_weight)
             with open(self._file_name, "a") as f:
                 f.write(
                     f"{_log_line_prefix(0)}{self._cipher_id} {self._model_type} search all trails "
@@ -1402,11 +1435,17 @@ class AllTrailsSearchLog:
 
         return self
 
-    def start_step(self, weight):
-        """Record the start of a run of the solver looking for a new trail of weight ``weight``."""
-        self._searched_weight = weight
+    def start_step(self, weight, max_weight=None):
+        """
+        Record the start of a run of the solver looking for a new trail of weight ``weight``, or of weight between
+        ``weight`` and ``max_weight`` if ``max_weight`` is given.
+        """
+        if max_weight is None or max_weight == weight:
+            self._searched_weight, self._searched_min_weight = weight, None
+        else:
+            self._searched_weight, self._searched_min_weight = max_weight, weight
         self._step_start_time = time.time()
-        self._interruption_log.start_step(weight, "=")
+        self._interruption_log.start_step(self._searched_weight, "=", self._searched_min_weight)
 
     def save_step(self, solution):
         """Save the result of the last run of the solver, ``solution``, as returned by the ``solve`` method."""
@@ -1419,7 +1458,12 @@ class AllTrailsSearchLog:
                 f.write(f"{json.dumps(solution, default=_json_value)}\n")
             self._interruption_log.set_result(f"found {_number_of_trails(self._number_of_trails)}")
         line = _step_line(
-            solution, self._searched_weight, now - self._step_start_time, now - self._search_start_time, "="
+            solution,
+            self._searched_weight,
+            now - self._step_start_time,
+            now - self._search_start_time,
+            "=",
+            self._searched_min_weight,
         )
         with open(self._file_name, "a") as f:
             f.write(f"{line}\n")

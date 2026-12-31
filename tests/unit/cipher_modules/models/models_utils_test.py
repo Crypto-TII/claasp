@@ -1407,6 +1407,40 @@ def test_all_trails_search_log_when_interrupted_or_failing(tmp_path, monkeypatch
     assert saved_trails == trails
 
 
+# Goal: when all the trails are searched in a single model, each run of the solver searches the whole interval, so the
+# lines of the runs, and of the interruption, show the interval.
+def test_all_trails_search_log_of_a_single_model(tmp_path, monkeypatch):
+    file_name = str(tmp_path / "all_trails.log")
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    trails = [_trail_of_weight_10("0x8001"), _TRAIL_OF_WEIGHT_9]
+    try:
+        with pytest.raises(KeyboardInterrupt), AllTrailsSearchLog(
+            file_name, *_ALL_TRAILS_SEARCH, [], 9, 10
+        ) as trails_log:
+            for solution in trails:
+                trails_log.start_step(9, 10)
+                trails_log.save_step(solution)
+            trails_log.start_step(9, 10)
+            raise KeyboardInterrupt
+        with open(file_name) as f:
+            log_lines = [line.split(" | ", 2)[2] for line in f.read().splitlines()]
+        with open(all_trails_file_name(file_name)) as f:
+            saved_trails = [json.loads(line) for line in f]
+    finally:
+        for name in (file_name, all_trails_file_name(file_name)):
+            if os.path.exists(name):
+                os.remove(name)
+
+    assert log_lines[0].endswith(" f default wc >=9 <=10")
+    assert log_lines[1:] == [
+        "SAT wc >=9 <=10 wg 10.00 t 0:00:00.00 pt 0x0211 ct 0x8001",
+        "SAT wc >=9 <=10 wg 9.00 t 0:00:00.00 pt 0x0211 ct 0x8000",
+        "INTERRUPTED wc >=9 <=10 t 0:00:00.00 by SIGINT found 2 trails",
+    ]
+    assert saved_trails == trails
+
+
 def test_all_trails_search_log_disabled(tmp_path):
     file_name = str(tmp_path / "all_trails.log")
     sigterm_handler = signal.getsignal(signal.SIGTERM)
