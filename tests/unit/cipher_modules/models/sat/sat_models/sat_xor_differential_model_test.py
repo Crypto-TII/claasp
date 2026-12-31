@@ -970,6 +970,32 @@ def test_estimate_xor_differential_weight():
     assert round(weight,2) == 29.47 # matches the differential weight reported in Table 2 of https://eprint.iacr.org/2016/209.pdf
 
 
+# Goal: the parallel counter fixes the weight to a single value, so the estimate must search each weight of the
+# interval in turn and find the same trails as with the sequential counter, which bounds the weight in one model.
+@pytest.mark.parametrize(
+    "lower_weight, trail_weights, differential_weight",
+    [(None, [12, 14, 14, 15], 11.2996), (13, [14, 14, 15], 12.6781)],
+)
+def test_estimate_xor_differential_weight_finds_the_same_trails_with_both_counters(
+    lower_weight, trail_weights, differential_weight
+):
+    simon = SimonBlockCipher(number_of_rounds=6)
+    trails_by_counter = {}
+    for counter in ("sequential", "parallel"):
+        sat = SatXorDifferentialModel(simon, counter=counter)
+        weight, trails = sat.estimate_xor_differential_weight(
+            input_difference="0x04001110",
+            output_difference="0x00400010",
+            upper_weight=16,
+            lower_weight=lower_weight,
+        )
+        assert weight == differential_weight
+        assert sorted(int(trail["total_weight"]) for trail in trails) == trail_weights
+        trails_by_counter[counter] = sorted(json.dumps(trail["components_values"], sort_keys=True) for trail in trails)
+
+    assert trails_by_counter["sequential"] == trails_by_counter["parallel"]
+
+
 # Goal: the search with Matsui bounds finds the same optimum as the plain search and only adds weight constraints
 # to the unchanged propagation model.
 @pytest.mark.parametrize(
