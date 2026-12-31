@@ -178,6 +178,54 @@ def arx_search_size(primitive: Primitive) -> tuple[int, int] | None:
     return shape.width, len(shape.rounds)
 
 
+class _SatWeightSearch:
+    """Binary search over the maximum trail weight, counting solver effort."""
+
+    def __init__(self, solver, bounded, runtime, peak_memory):
+        self._solver = solver
+        self._bounded = bounded
+        self.runtime = runtime
+        self.peak_memory = peak_memory
+
+    def _solve(self, model):
+        solved = self._solver.solve(_cnf(model.smt_formula()))
+        self.runtime += solved.runtime_seconds
+        if solved.peak_memory_bytes is not None:
+            self.peak_memory = max(self.peak_memory or 0, solved.peak_memory_bytes)
+        return solved
+
+    def narrow(self, best_model, best):
+        """Return the best model, its characteristic and the proven bound."""
+
+        lower_bound, upper_bound = 0, int(best.total_weight)
+        while lower_bound < upper_bound:
+            candidate_bound = (lower_bound + upper_bound) // 2
+            model = self._bounded(candidate_bound)
+            solved = self._solve(model)
+            if solved.status is SatStatus.UNSATISFIABLE:
+                lower_bound = candidate_bound + 1
+                continue
+            if solved.status is not SatStatus.SATISFIABLE:
+                raise SolverInconclusiveError(
+                    "SAT solver did not complete the differential-trail search"
+                )
+            best = model.decode_characteristic(solved.assignment)
+            best_model = model
+            upper_bound = min(candidate_bound, int(best.total_weight))
+        return best_model, best, lower_bound
+
+    def reconstruct(self, best_model, best, bound):
+        """Re-solve at the proven bound when the incumbent sits above it."""
+
+        if best.total_weight == bound:
+            return best_model, best
+        model = self._bounded(bound)
+        solved = self._solve(model)
+        if solved.status is not SatStatus.SATISFIABLE:
+            raise RuntimeError("SAT optimum could not be reconstructed")
+        return model, model.decode_characteristic(solved.assignment)
+
+
 def find_arx_xor_differential(
     primitive: Primitive,
     solver: object | None = None,
@@ -210,49 +258,21 @@ def find_arx_xor_differential(
         if feasible.status is SatStatus.UNSATISFIABLE:
             raise RuntimeError("no nonzero ARX XOR-differential trail exists")
         raise SolverInconclusiveError("SAT solver did not complete the differential-trail search")
+
+    def bounded(maximum_weight):
+        return WordXorDifferentialSMTModel(
+            primitive,
+            maximum_weight=maximum_weight,
+            nonzero_input=shape.state_input,
+            fixed_input_differences=fixed_inputs,
+        )
+
+    search = _SatWeightSearch(selected_solver, bounded, runtime, peak_memory)
     best_model = feasible_model
     best = feasible_model.decode_characteristic(feasible.assignment)
-    upper_bound = int(best.total_weight)
-    lower_bound = 0
-
-    while lower_bound < upper_bound:
-        candidate_bound = (lower_bound + upper_bound) // 2
-        model = WordXorDifferentialSMTModel(
-            primitive,
-            maximum_weight=candidate_bound,
-            nonzero_input=shape.state_input,
-            fixed_input_differences=fixed_inputs,
-        )
-        solved = selected_solver.solve(_cnf(model.smt_formula()))
-        runtime += solved.runtime_seconds
-        if solved.peak_memory_bytes is not None:
-            peak_memory = max(peak_memory or 0, solved.peak_memory_bytes)
-        if solved.status is SatStatus.UNSATISFIABLE:
-            lower_bound = candidate_bound + 1
-            continue
-        if solved.status is not SatStatus.SATISFIABLE:
-            raise SolverInconclusiveError(
-                "SAT solver did not complete the differential-trail search"
-            )
-        characteristic = model.decode_characteristic(solved.assignment)
-        best_model, best = model, characteristic
-        upper_bound = min(candidate_bound, int(characteristic.total_weight))
-
-    if best.total_weight != upper_bound:
-        final_model = WordXorDifferentialSMTModel(
-            primitive,
-            maximum_weight=upper_bound,
-            nonzero_input=shape.state_input,
-            fixed_input_differences=fixed_inputs,
-        )
-        solved = selected_solver.solve(_cnf(final_model.smt_formula()))
-        runtime += solved.runtime_seconds
-        if solved.peak_memory_bytes is not None:
-            peak_memory = max(peak_memory or 0, solved.peak_memory_bytes)
-        if solved.status is not SatStatus.SATISFIABLE:
-            raise RuntimeError("SAT optimum could not be reconstructed")
-        best_model = final_model
-        best = final_model.decode_characteristic(solved.assignment)
+    best_model, best, lower_bound = search.narrow(best_model, best)
+    best_model, best = search.reconstruct(best_model, best, lower_bound)
+    runtime, peak_memory = search.runtime, search.peak_memory
 
     trail = _trail_from_sat_characteristic(shape, best)
     version_method = getattr(selected_solver, "version", None)
@@ -344,25 +364,10 @@ class _ArxMatsuiRound:
     step: TrailStep
 
 
-def _find_arx_xor_differential_matsui(primitive: Primitive) -> TrailSearchResult:
-    """Prove the exact optimum of a two-word ARX graph without a solver.
+def _matsui_successors(shape, semantics):
+    """Return the Matsui successor generator of one ARX shape."""
 
-    The search follows Matsui's round recursion and uses the monotone partial
-    xdp+ bound of Biryukov--Velichkov--Le Corre inside each modular addition.
-    A sparse search supplies only the initial feasible incumbent. Optimality
-    follows from exhaustive low-bit-first exploration of every transition
-    that could improve it, with exact rational probability comparisons.
-    """
-
-    started = perf_counter()
-    shape = _arx_shape(primitive)
     width = shape.width
-    semantics = ModularAddTransitionSemantics(width)
-    seed = _find_arx_xor_differential_bounded(primitive, shape).trail
-    if not check_arx_trail(primitive, seed):
-        raise RuntimeError("the Matsui incumbent failed independent validation")
-    seed_rounds = _arx_round_records(shape, seed)
-    incumbent_probability = _trail_probability(seed)
 
     def successors(round_index, state, strict_minimum):
         round_shape = shape.rounds[round_index]
@@ -401,6 +406,31 @@ def _find_arx_xor_differential_matsui(primitive: Primitive) -> TrailSearchResult
                     TrailStep(round_shape.addition_id, transition),
                 ),
             )
+
+    return successors
+
+
+def _find_arx_xor_differential_matsui(primitive: Primitive) -> TrailSearchResult:
+    """Prove the exact optimum of a two-word ARX graph without a solver.
+
+    The search follows Matsui's round recursion and uses the monotone partial
+    xdp+ bound of Biryukov--Velichkov--Le Corre inside each modular addition.
+    A sparse search supplies only the initial feasible incumbent. Optimality
+    follows from exhaustive low-bit-first exploration of every transition
+    that could improve it, with exact rational probability comparisons.
+    """
+
+    started = perf_counter()
+    shape = _arx_shape(primitive)
+    width = shape.width
+    semantics = ModularAddTransitionSemantics(width)
+    seed = _find_arx_xor_differential_bounded(primitive, shape).trail
+    if not check_arx_trail(primitive, seed):
+        raise RuntimeError("the Matsui incumbent failed independent validation")
+    seed_rounds = _arx_round_records(shape, seed)
+    incumbent_probability = _trail_probability(seed)
+
+    successors = _matsui_successors(shape, semantics)
 
     number_of_rounds = len(primitive.graph.rounds)
     outcome = matsui_branch_and_bound(
@@ -586,7 +616,7 @@ def _cnf(formula) -> CNFFormula:
 def _input_differences(primitive, shape: ArxShape, trail: Trail) -> dict[str, int]:
     """Give the state its trail difference and every other input zero."""
 
-    differences = {name: 0 for name in primitive.graph.input_arrays}
+    differences = dict.fromkeys(primitive.graph.input_arrays, 0)
     differences[shape.state_input] = trail.input_pattern.value
     return differences
 
