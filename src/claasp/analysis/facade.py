@@ -941,11 +941,14 @@ class Analysis:
             # automatically only for state widths and depths it finishes fast.
             if size is not None and size[0] <= 16 and size[1] <= 3:
                 return lambda: _find_arx_xor_differential_matsui(self.primitive)
-        if self.primitive.family_name == "speck":
-            if kind is TrailKind.XOR_LINEAR and rounds == 4:
-                from claasp.analysis.arx import find_four_round_speck_xor_linear
+        if kind is TrailKind.XOR_LINEAR:
+            from claasp.analysis.arx import arx_search_size, find_arx_xor_linear
 
-                return lambda: find_four_round_speck_xor_linear(self.primitive)
+            size = arx_search_size(self.primitive)
+            # Masks give every round two free words instead of one, so the
+            # linear search is chosen automatically for fewer rounds.
+            if size is not None and size[0] <= 16 and size[1] <= 4:
+                return lambda: find_arx_xor_linear(self.primitive)
         return None
 
     def avalanche(

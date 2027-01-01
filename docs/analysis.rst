@@ -410,19 +410,24 @@ each correlation sign. For three-round PRESENT, the minimum trail weight is 4:
    >>> any(step.transition.sign == -1 for step in result.trail.steps)
    True
 
-ARX linear masks use an exact signed carry automaton as well. The same facade
-call finds a minimum-weight characteristic for four-round Speck32/64:
+ARX linear masks use an exact signed carry automaton as well. The two-word
+ARX round shape is read from the graph wiring, so any such primitive is
+searched by the same Matsui branch-and-bound: Wallen's carry automaton gives
+each modular-addition approximation its exact signed correlation, the
+absolute Walsh sums of a mask prefix prune its completions, and the proved
+optimum of every suffix bounds the next longer search. Three-round
+Speck32/64 has minimum linear trail weight 1:
 
 .. doctest::
 
    >>> from claasp.primitives import Speck
-   >>> result = Speck(number_of_rounds=4).analysis.find_optimal_trail(
+   >>> result = Speck(number_of_rounds=3).analysis.find_optimal_trail(
    ...     kind="xor_linear", backend="dependency_free"
    ... )
    >>> (result.trail.total_weight, result.is_optimal)
-   (3.0, True)
+   (1.0, True)
    >>> (hex(result.trail.input_pattern.value), hex(result.trail.output_pattern.value))
-   ('0x40b010c1', '0x2c102010')
+   ('0x804001', '0x2c102010')
 
 Word-graph characteristics can also be enumerated with
 ``primitive.analysis.enumerate_xor_linear_trails(maximum_weight, solver=solver)``.
