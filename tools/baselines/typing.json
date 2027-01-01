@@ -1,6 +1,6 @@
 {
   "counts_by_code": {
-    "arg-type": 97,
+    "arg-type": 95,
     "assignment": 59,
     "attr-defined": 141,
     "call-arg": 7,
@@ -11,19 +11,19 @@
     "list-item": 4,
     "misc": 24,
     "no-redef": 1,
-    "operator": 68,
-    "return-value": 1,
+    "operator": 69,
+    "return-value": 2,
     "type-var": 2,
-    "union-attr": 57,
+    "union-attr": 56,
     "var-annotated": 102
   },
   "counts_by_scope": {
     "docs/conf.py": 0,
-    "src/claasp": 585,
+    "src/claasp": 584,
     "tests": 131,
     "tools": 27
   },
-  "diagnostic_count": 743,
+  "diagnostic_count": 742,
   "diagnostics": [
     {
       "code": "operator",
@@ -125,37 +125,30 @@
     },
     {
       "code": "arg-type",
-      "column": 51,
-      "line": 74,
-      "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
+      "column": 34,
+      "line": 106,
+      "message": "Argument 1 to \"range\" has incompatible type \"int | None\"; expected \"SupportsIndex\"",
+      "path": "src/claasp/analysis/spn.py"
+    },
+    {
+      "code": "operator",
+      "column": 46,
+      "line": 106,
+      "message": "Unsupported operand types for + (\"None\" and \"int\")",
       "path": "src/claasp/analysis/spn.py"
     },
     {
       "code": "arg-type",
-      "column": 31,
-      "line": 81,
-      "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
+      "column": 20,
+      "line": 109,
+      "message": "Argument \"key\" to \"sort\" of \"list\" has incompatible type \"Callable[[tuple[int | None, BitVectorSBox]], int | None]\"; expected \"Callable[[tuple[int | None, BitVectorSBox]], SupportsDunderLT[Any] | SupportsDunderGT[Any]]\"",
       "path": "src/claasp/analysis/spn.py"
     },
     {
-      "code": "arg-type",
-      "column": 36,
-      "line": 184,
-      "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
-      "path": "src/claasp/analysis/spn.py"
-    },
-    {
-      "code": "arg-type",
-      "column": 39,
-      "line": 198,
-      "message": "Argument 1 to \"TrailStep\" has incompatible type \"str | None\"; expected \"str\"",
-      "path": "src/claasp/analysis/spn.py"
-    },
-    {
-      "code": "union-attr",
-      "column": 53,
-      "line": 312,
-      "message": "Item \"None\" of \"str | None\" has no attribute \"startswith\"",
+      "code": "return-value",
+      "column": 34,
+      "line": 109,
+      "message": "Incompatible return value type (got \"int | None\", expected \"SupportsDunderLT[Any] | SupportsDunderGT[Any]\")",
       "path": "src/claasp/analysis/spn.py"
     },
     {

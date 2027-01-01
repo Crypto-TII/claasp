@@ -107,7 +107,7 @@ for each case.
 | Family | Workload | Result | What is validated |
 |---|---|---:|---|
 | DES | DES-2, all eight 6-to-4 S-boxes | local maximum 1/4; two-round bound weight 2 | rectangular exhaustive DDT and the known active-S-box witness |
-| SPN | PRESENT-2 | weight 4 | existing exact dependency-free search and `check_spn_trail()` |
+| SPN | PRESENT-2 | weight 4 | exact branch-and-bound over S-box DDT transitions and `check_spn_trail()` |
 | ARX | Speck32/64-2 | weight 1 | full Matsui search and `check_arx_trail()` |
 | bitsliced | GIFT64-1 grouped S-box | probability 3/8 | macro DDT and exhaustive selected-input equivalence of bitsliced and lookup realizations |
 
