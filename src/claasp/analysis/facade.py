@@ -918,15 +918,21 @@ class Analysis:
 
     def _dependency_free_trail_search(self, kind):
         rounds = len(self.primitive.graph.rounds)
-        if self.primitive.family_name == "present":
-            if kind is TrailKind.XOR_DIFFERENTIAL and rounds == 2:
-                from claasp.analysis.spn import find_two_round_spn_xor_differential
+        from claasp.analysis.spn import (
+            find_spn_xor_differential,
+            find_spn_xor_linear,
+            spn_search_size,
+        )
 
-                return lambda: find_two_round_spn_xor_differential(self.primitive)
-            if kind is TrailKind.XOR_LINEAR and rounds == 3:
-                from claasp.analysis.spn import find_three_round_spn_xor_linear
-
-                return lambda: find_three_round_spn_xor_linear(self.primitive)
+        spn = spn_search_size(self.primitive)
+        # The branch-and-bound proves optimality by exhaustion, so it is
+        # chosen automatically only for the shapes and depths it finishes
+        # fast; a wider S-box or a deeper graph needs an explicit call.
+        if spn is not None and spn[1] <= 4 and spn[2] <= 3:
+            if kind is TrailKind.XOR_DIFFERENTIAL:
+                return lambda: find_spn_xor_differential(self.primitive)
+            if kind is TrailKind.XOR_LINEAR:
+                return lambda: find_spn_xor_linear(self.primitive)
         if kind is TrailKind.XOR_DIFFERENTIAL:
             from claasp.analysis.arx import _find_arx_xor_differential_matsui, arx_search_size
 

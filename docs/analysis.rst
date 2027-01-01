@@ -138,9 +138,13 @@ be required.
 SPN trail search
 ----------------
 
-The graph-level search finds the two-round PRESENT XOR-differential optimum.
-The result distinguishes a proven optimum from a mere feasible trail and
-records structured search metadata and the complete data-state propagation:
+The substitution layer and the bit permutation of every round are read from
+the graph wiring, so any substitution-permutation primitive over a bit state
+is searched, whatever its family is called. A branch-and-bound over S-box DDT
+transitions proves the optimum of growing suffixes, each proved optimum
+bounding the longer search that follows it. The result distinguishes a proven
+optimum from a mere feasible trail and records structured search metadata and
+the complete data-state propagation:
 
 .. doctest::
 
@@ -154,9 +158,20 @@ records structured search metadata and the complete data-state propagation:
    >>> (result.metadata.solver, len(result.component_transitions))
    (None, 37)
 
-The search reads the S-box and permutation semantics from the typed graph.
-Every returned transition and the wiring between both substitution layers are
-recomputed by an independent checker in the regression suite.
+Deeper graphs are searched by calling
+:func:`claasp.analysis.spn.find_spn_xor_differential` directly; three-round
+PRESENT has minimum trail weight 8, that is four active S-boxes:
+
+.. doctest::
+
+   >>> from claasp.analysis.spn import find_spn_xor_differential
+   >>> result = find_spn_xor_differential(Present(number_of_rounds=3))
+   >>> (result.trail.total_weight, result.is_optimal, len(result.trail.steps))
+   (8.0, True, 4)
+
+Every returned transition and the wiring of every substitution layer are
+recomputed by an independent checker, in the regression suite and before the
+search returns.
 
 Generic exact trail search
 --------------------------
@@ -380,8 +395,9 @@ defined continuous rule fail at the exact graph node.
 Linear trail search
 -------------------
 
-Linear search uses the same graph facade and retains each LAT correlation
-sign. For three-round PRESENT, the minimum trail weight is 4:
+Linear search uses the same graph facade, the same wiring recognition and the
+same proved suffix bounds, with the S-box LAT in place of its DDT, and retains
+each correlation sign. For three-round PRESENT, the minimum trail weight is 4:
 
 .. doctest::
 

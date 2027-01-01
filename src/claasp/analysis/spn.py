@@ -1,7 +1,12 @@
-"""Exact small-round SPN trail search over typed primitive graphs."""
+"""Exact SPN trail search over typed primitive graphs.
 
+The substitution layer and the bit permutation of every round are read from
+the graph wiring, so any substitution-permutation primitive built from
+S-boxes over a bit state is searched, whatever its family is called.
+"""
+
+from dataclasses import dataclass
 from fractions import Fraction
-from math import inf
 from time import perf_counter
 
 from claasp.analysis._trail_propagation import xor_differential_propagation
@@ -21,313 +26,536 @@ from claasp.semantics.cryptanalysis import (
 from claasp.unit_types import Bit
 
 
-def find_two_round_spn_xor_differential(primitive: Primitive) -> TrailSearchResult:
-    """Find an exact nonzero two-round XOR-differential SPN trail.
+@dataclass(frozen=True, slots=True)
+class _SpnRound:
+    """One substitution layer and the bit permutation that follows it."""
 
-    The current reviewed slice accepts the two-round PRESENT graph. It derives
-    its S-box and permutation from graph components, fixes the key difference
-    to zero, and proves optimality when the constructed trail meets the
-    nonzero-transition lower bound for both substitution layers.
+    sbox_ids: tuple[str, ...]
+    tables: tuple[tuple[int, ...], ...]
+    widths: tuple[int, ...]
+    offsets: tuple[int, ...]
+    permutation: tuple[int, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
+class SpnShape:
+    """The substitution-permutation wiring a graph was found to have."""
+
+    state_input: str
+    width: int
+    rounds: tuple[_SpnRound, ...]
+
+
+def _bit_sources(graph, component):
+    return tuple(tuple(graph.selection_bit_sources(selection)) for selection in component.inputs)
+
+
+def _produced_bits(component, width):
+    return tuple((component.component_id, bit) for bit in range(width))
+
+
+def _follow_injections(graph, components, state):
+    """Walk past every round-key injection that leaves the state width alone.
+
+    A key difference of zero, and a key mask of zero, pass through such an
+    injection unchanged, so the trail state is the same on both sides of it.
+    """
+
+    width = len(state)
+    seen: set[str] = set()
+    while True:
+        injection = None
+        for item in components:
+            if item.component_id in seen:
+                continue
+            sources = _bit_sources(graph, item)
+            others = [entry for entry in sources if entry != state]
+            if len(sources) < 2 or len(others) != len(sources) - 1:
+                continue
+            if any(len(entry) != width or set(entry) & set(state) for entry in others):
+                continue
+            injection = item
+            break
+        if injection is None:
+            return state
+        seen.add(injection.component_id)
+        state = _produced_bits(injection, width)
+
+
+def _sbox_layer(graph, components, state):
+    """Return the S-boxes that tile ``state`` in order, or ``None``."""
+
+    positions = {bit: index for index, bit in enumerate(state)}
+    layer = []
+    for item in components:
+        if not isinstance(item, BitVectorSBox):
+            continue
+        sources = _bit_sources(graph, item)
+        if len(sources) != 1 or item.output_bit_size != len(sources[0]):
+            continue
+        indices = [positions.get(bit) for bit in sources[0]]
+        if any(index is None for index in indices):
+            continue
+        if indices != list(range(indices[0], indices[0] + len(indices))):
+            continue
+        layer.append((indices[0], item))
+    layer.sort(key=lambda entry: entry[0])
+    covered = 0
+    for start, item in layer:
+        if start != covered:
+            return None
+        covered += item.output_bit_size
+    return tuple(layer) if covered == len(state) else None
+
+
+def _spn_shape(primitive: Primitive) -> SpnShape:
+    """Recognise the substitution-permutation wiring of a graph, by structure."""
+
+    graph = primitive.graph
+    names = [name for name in graph.input_arrays if name != "key"]
+    array = graph.input_arrays[names[0]] if len(names) == 1 else None
+    if array is None or not isinstance(array.array_type.unit_type, Bit):
+        raise NotImplementedError("SPN trail search needs one bit-array state input")
+    width = array.array_type.unit_count
+    state = tuple((names[0], bit) for bit in range(width))
+    rounds = []
+    for round_object in graph.rounds:
+        components = tuple(round_object.components)
+        state = _follow_injections(graph, components, state)
+        layer = _sbox_layer(graph, components, state)
+        if layer is None:
+            raise NotImplementedError("SPN trail search needs a full S-box layer per round")
+        produced: list[tuple[str, int]] = []
+        for _, item in layer:
+            produced.extend(_produced_bits(item, item.output_bit_size))
+        state = tuple(produced)
+        permutation = None
+        for item in components:
+            if isinstance(item, Permutation) and _bit_sources(graph, item) == (state,):
+                permutation = tuple(item.mapping)
+                state = _produced_bits(item, width)
+                break
+        rounds.append(
+            _SpnRound(
+                tuple(item.component_id for _, item in layer),
+                tuple(tuple(item.table) for _, item in layer),
+                tuple(item.output_bit_size for _, item in layer),
+                tuple(start for start, _ in layer),
+                permutation,
+            )
+        )
+    if not rounds:
+        raise NotImplementedError("SPN trail search needs at least one round")
+    return SpnShape(names[0], width, tuple(rounds))
+
+
+def supports_spn_search(primitive: Primitive) -> bool:
+    """Return whether ``primitive`` has a searchable SPN wiring.
+
+    EXAMPLES::
+
+        >>> from claasp.analysis.spn import supports_spn_search
+        >>> from claasp.primitives import Present, Speck
+        >>> supports_spn_search(Present(number_of_rounds=2))
+        True
+        >>> supports_spn_search(Speck(number_of_rounds=2))
+        False
+    """
+
+    try:
+        _spn_shape(primitive)
+    except NotImplementedError:
+        return False
+    return True
+
+
+def spn_search_size(primitive: Primitive) -> tuple[int, int, int] | None:
+    """Return ``(state width, widest S-box, rounds)``, or ``None``.
+
+    EXAMPLES::
+
+        >>> from claasp.analysis.spn import spn_search_size
+        >>> from claasp.primitives import Present
+        >>> spn_search_size(Present(number_of_rounds=3))
+        (64, 4, 3)
+    """
+
+    try:
+        shape = _spn_shape(primitive)
+    except NotImplementedError:
+        return None
+    return shape.width, max(max(item.widths) for item in shape.rounds), len(shape.rounds)
+
+
+def _permute(value: int, width: int, mapping: tuple[int, ...] | None) -> int:
+    """Move every bit of an MSB-first state through a bit permutation."""
+
+    if mapping is None:
+        return value
+    output = 0
+    for output_position, input_position in enumerate(mapping):
+        bit = (value >> (width - 1 - input_position)) & 1
+        output |= bit << (width - 1 - output_position)
+    return output
+
+
+def _probability(transition) -> Fraction:
+    return Fraction(transition.numerator, transition.denominator)
+
+
+def _is_trivial(transition) -> bool:
+    return transition.input_pattern.value == 0 and transition.output_pattern.value == 0
+
+
+def _sbox_rows(table: tuple[int, ...], kind: TrailKind):
+    """Return each input pattern's transitions, and all of them, best first."""
+
+    semantics = SBoxTransitionSemantics(table)
+    size = 1 << semantics.width
+    rows = []
+    for value in range(size):
+        choices = [
+            transition
+            for output in range(size)
+            if (
+                transition := (
+                    semantics.xor_differential(value, output)
+                    if kind is TrailKind.XOR_DIFFERENTIAL
+                    else semantics.xor_linear(value, output)
+                )
+            ).is_possible
+        ]
+        choices.sort(key=lambda item: (-_probability(item), item.output_pattern.value))
+        rows.append(tuple(choices))
+    free = sorted(
+        ((value, transition) for value, choices in enumerate(rows) for transition in choices),
+        key=lambda item: (-_probability(item[1]), item[0], item[1].output_pattern.value),
+    )
+    return tuple(rows), tuple(free)
+
+
+def _sbox_tables(shape: SpnShape, kind: TrailKind):
+    tables: dict[tuple[int, ...], tuple] = {}
+    for round_shape in shape.rounds:
+        for table in round_shape.tables:
+            if table not in tables:
+                tables[table] = _sbox_rows(table, kind)
+    return tables
+
+
+def _slice_shift(shape: SpnShape, round_shape: _SpnRound, position: int) -> int:
+    return shape.width - round_shape.offsets[position] - round_shape.widths[position]
+
+
+def _spn_seed(shape: SpnShape, suffix, tables):
+    """Return a feasible trail: one chosen S-box, then the best of each round.
+
+    The result is only the first incumbent. It bounds the branch-and-bound
+    from below; optimality comes from the exhaustion that follows, never
+    from this trail.
+    """
+
+    width = shape.width
+    best = None
+    first = suffix[0]
+    for position, table in enumerate(first.tables):
+        rows, _ = tables[table]
+        shift = _slice_shift(shape, first, position)
+        for value in range(1, 1 << first.widths[position]):
+            for transition in rows[value]:
+                steps = [TrailStep(first.sbox_ids[position], transition)]
+                probability = _probability(transition)
+                state = _permute(transition.output_pattern.value << shift, width, first.permutation)
+                for round_shape in suffix[1:]:
+                    output = 0
+                    for index, inner_table in enumerate(round_shape.tables):
+                        inner_shift = _slice_shift(shape, round_shape, index)
+                        inner_size = round_shape.widths[index]
+                        inner = (state >> inner_shift) & ((1 << inner_size) - 1)
+                        choice = tables[inner_table][0][inner][0]
+                        if not _is_trivial(choice):
+                            steps.append(TrailStep(round_shape.sbox_ids[index], choice))
+                        probability *= _probability(choice)
+                        output |= choice.output_pattern.value << inner_shift
+                    state = _permute(output, width, round_shape.permutation)
+                if best is None or probability > best[0]:
+                    best = (probability, value << shift, state, tuple(steps))
+    if best is None:
+        raise RuntimeError("no nonzero SPN trail was found")
+    return best
+
+
+def _spn_search(shape: SpnShape, suffix, tables, bounds, incumbent):
+    """Prove the best trail of ``suffix``, pruned by proved suffix bounds."""
+
+    width = shape.width
+    depth = len(suffix)
+    best = incumbent
+    nodes = 0
+
+    def assign(index, round_shape, position, state, running, output, steps, origin, pattern):
+        """Choose one S-box transition of round ``index`` and recurse."""
+
+        nonlocal best
+        if position == len(round_shape.sbox_ids):
+            visit(
+                index + 1,
+                _permute(output, width, round_shape.permutation),
+                running,
+                steps,
+                origin or pattern,
+            )
+            return
+        size = round_shape.widths[position]
+        shift = _slice_shift(shape, round_shape, position)
+        rows, free = tables[round_shape.tables[position]]
+        if index == 0 and not origin:
+            candidates = free
+        else:
+            value = (state >> shift) & ((1 << size) - 1)
+            candidates = tuple((value, transition) for transition in rows[value])
+        remaining = bounds[depth - index - 1]
+        for value, transition in candidates:
+            step = running * _probability(transition)
+            # Candidates come best first and no later S-box can raise the
+            # product, so the first failure ends this row.
+            if step * remaining <= best[0]:
+                break
+            assign(
+                index,
+                round_shape,
+                position + 1,
+                state,
+                step,
+                output | (transition.output_pattern.value << shift),
+                steps
+                if _is_trivial(transition)
+                else (*steps, TrailStep(round_shape.sbox_ids[position], transition)),
+                origin,
+                pattern | (value << shift),
+            )
+
+    def visit(index, state, probability, steps, origin):
+        nonlocal best, nodes
+        if index == depth:
+            if origin and probability > best[0]:
+                best = (probability, origin, state, tuple(steps))
+            return
+        nodes += 1
+        assign(index, suffix[index], 0, state, probability, 0, steps, origin, 0)
+
+    visit(0, 0, Fraction(1), (), 0)
+    return best, nodes
+
+
+def _spn_optimum(shape: SpnShape, kind: TrailKind):
+    """Prove each suffix optimum in turn, every one bounding the next search.
+
+    Matsui's inductive bound needs an upper bound on every suffix. The exact
+    optimum of the last ``k`` rounds is the tightest such bound, so the
+    search runs over growing suffixes and keeps what it proved.
+    """
+
+    tables = _sbox_tables(shape, kind)
+    bounds = [Fraction(1)]
+    outcome = None
+    nodes = 0
+    for length in range(1, len(shape.rounds) + 1):
+        suffix = shape.rounds[-length:]
+        outcome, visited = _spn_search(
+            shape, suffix, tables, bounds, _spn_seed(shape, suffix, tables)
+        )
+        bounds.append(outcome[0])
+        nodes += visited
+    assert outcome is not None
+    return outcome, nodes
+
+
+def _spn_round_states(shape: SpnShape, trail: Trail) -> tuple[int, ...] | None:
+    """Replay a trail's S-box steps and return each round's output pattern."""
+
+    width = shape.width
+    steps = {step.component_id: step for step in trail.steps}
+    if len(steps) != len(trail.steps):
+        return None
+    state = trail.input_pattern.value
+    states = []
+    for round_shape in shape.rounds:
+        output = 0
+        for position, component_id in enumerate(round_shape.sbox_ids):
+            size = round_shape.widths[position]
+            shift = _slice_shift(shape, round_shape, position)
+            value = (state >> shift) & ((1 << size) - 1)
+            step = steps.pop(component_id, None)
+            if step is None:
+                if value:
+                    return None
+                continue
+            if step.transition.input_pattern.value != value:
+                return None
+            output |= step.transition.output_pattern.value << shift
+        state = _permute(output, width, round_shape.permutation)
+        states.append(state)
+    return tuple(states) if not steps else None
+
+
+def _check_spn(primitive: Primitive, trail: Trail, kind: TrailKind) -> bool:
+    """Recompute every S-box transition and replay the SPN wiring."""
+
+    try:
+        shape = _spn_shape(primitive)
+    except NotImplementedError:
+        return False
+    if trail.kind is not kind or trail.input_pattern.value == 0:
+        return False
+    if trail.input_pattern.width != shape.width or trail.output_pattern.width != shape.width:
+        return False
+    components = {component.component_id: component for component in primitive.graph.components}
+    for step in trail.steps:
+        component = components.get(step.component_id)
+        if not isinstance(component, BitVectorSBox):
+            return False
+        semantics = SBoxTransitionSemantics(component.table, output_width=component.output_bit_size)
+        if step.transition.kind is not kind or not semantics.check(step.transition):
+            return False
+    states = _spn_round_states(shape, trail)
+    return states is not None and states[-1] == trail.output_pattern.value
+
+
+def check_spn_trail(primitive: Primitive, trail: Trail) -> bool:
+    """Independently recompute DDT transitions and SPN wiring in ``trail``.
+
+    EXAMPLES::
+
+        >>> from claasp.analysis.spn import check_spn_trail, find_spn_xor_differential
+        >>> from claasp.primitives import Present
+        >>> primitive = Present(number_of_rounds=2)
+        >>> check_spn_trail(primitive, find_spn_xor_differential(primitive).trail)
+        True
+    """
+
+    return _check_spn(primitive, trail, TrailKind.XOR_DIFFERENTIAL)
+
+
+def check_spn_linear_trail(primitive: Primitive, trail: Trail) -> bool:
+    """Independently recompute LAT entries and SPN wiring in ``trail``.
+
+    EXAMPLES::
+
+        >>> from claasp.analysis.spn import check_spn_linear_trail, find_spn_xor_linear
+        >>> from claasp.primitives import Present
+        >>> primitive = Present(number_of_rounds=3)
+        >>> check_spn_linear_trail(primitive, find_spn_xor_linear(primitive).trail)
+        True
+    """
+
+    return _check_spn(primitive, trail, TrailKind.XOR_LINEAR)
+
+
+def find_spn_xor_differential(primitive: Primitive) -> TrailSearchResult:
+    """Prove the exact XOR-differential optimum of an SPN graph.
+
+    The S-box layer and the bit permutation of every round are read from the
+    wiring. A branch-and-bound over S-box DDT transitions then proves the
+    optimum of growing suffixes, each proved optimum bounding the longer
+    search that follows it, with exact rational probabilities throughout.
+
+    EXAMPLES::
+
+        >>> from claasp.analysis.spn import find_spn_xor_differential
+        >>> from claasp.primitives import Present
+        >>> result = find_spn_xor_differential(Present(number_of_rounds=2))
+        >>> (result.trail.total_weight, result.is_optimal)
+        (4.0, True)
     """
 
     started = perf_counter()
-    _validate_present_slice(primitive)
-    first_sboxes = _round_sboxes(primitive, 1)
-    second_sboxes = _round_sboxes(primitive, 2)
-    first_permutation = _component(primitive, "p_layer_1", Permutation)
-    second_permutation = _component(primitive, "p_layer_2", Permutation)
-    semantics = SBoxTransitionSemantics(first_sboxes[0].table)
-    width = primitive.graph.input("plaintext").array_type.unit_count
-    nibble_count = width // semantics.width
-    transitions = {
-        difference: tuple(
-            transition
-            for output in range(1 << semantics.width)
-            if (transition := semantics.xor_differential(difference, output)).is_possible
-        )
-        for difference in range(1 << semantics.width)
-    }
-    minimum_nonzero_weight = min(
-        transition.weight
-        for difference, choices in transitions.items()
-        if difference
-        for transition in choices
+    shape = _spn_shape(primitive)
+    (_, origin, output, steps), nodes = _spn_optimum(shape, TrailKind.XOR_DIFFERENTIAL)
+    trail = Trail(
+        TrailKind.XOR_DIFFERENTIAL,
+        XorDifference(origin, shape.width),
+        XorDifference(output, shape.width),
+        steps,
     )
-
-    best = None
-    for active_nibble in range(nibble_count):
-        for input_difference in range(1, 1 << semantics.width):
-            for first_transition in transitions[input_difference]:
-                first_output = first_transition.output_pattern.value << (
-                    semantics.width * (nibble_count - 1 - active_nibble)
-                )
-                second_input = _permute(first_output, width, first_permutation.mapping)
-                second_steps = []
-                second_output = 0
-                for nibble in range(nibble_count):
-                    shift = semantics.width * (nibble_count - 1 - nibble)
-                    difference = (second_input >> shift) & ((1 << semantics.width) - 1)
-                    transition = min(
-                        transitions[difference],
-                        key=lambda item: (item.weight, item.output_pattern.value),
-                    )
-                    second_steps.append(TrailStep(second_sboxes[nibble].component_id, transition))
-                    second_output |= transition.output_pattern.value << shift
-                final_output = _permute(second_output, width, second_permutation.mapping)
-                input_pattern = input_difference << (
-                    semantics.width * (nibble_count - 1 - active_nibble)
-                )
-                steps = (
-                    TrailStep(first_sboxes[active_nibble].component_id, first_transition),
-                    *second_steps,
-                )
-                candidate = Trail(
-                    TrailKind.XOR_DIFFERENTIAL,
-                    XorDifference(input_pattern, width),
-                    XorDifference(final_output, width),
-                    steps,
-                )
-                ordering = (
-                    candidate.total_weight,
-                    candidate.input_pattern.value,
-                    candidate.output_pattern.value,
-                )
-                if best is None or ordering < best[0]:
-                    best = (ordering, candidate)
-
-    if best is None or best[1].total_weight == inf:
-        raise RuntimeError("no nonzero SPN trail was found")
-    active_second_layer = sum(
-        step.transition.input_pattern.value != 0 for step in best[1].steps[1:]
-    )
-    lower_bound = minimum_nonzero_weight * (1 + active_second_layer)
-    trail = best[1]
+    if not check_spn_trail(primitive, trail):
+        raise RuntimeError("the SPN differential search produced an invalid trail")
     metadata = TrailSearchMetadata(
-        "single-active-nibble enumeration with exact S-box DDT transitions",
+        "exact branch-and-bound over S-box DDT transitions "
+        f"({nodes} round nodes; proved suffix bounds)",
         runtime_seconds=perf_counter() - started,
     )
-    propagation = xor_differential_propagation(
-        primitive,
-        trail,
-        input_differences={"plaintext": trail.input_pattern.value, "key": 0},
-    )
+    differences = {shape.state_input: origin}
+    if "key" in primitive.graph.input_arrays:
+        differences["key"] = 0
+    propagation = xor_differential_propagation(primitive, trail, input_differences=differences)
     return TrailSearchResult(
         trail,
-        lower_bound,
+        trail.total_weight,
         metadata,
         propagation.components,
         round_transitions=propagation.rounds,
     )
 
 
-def check_spn_trail(primitive: Primitive, trail: Trail) -> bool:
-    """Independently recompute transitions and SPN wiring in ``trail``."""
+def find_spn_xor_linear(primitive: Primitive) -> TrailSearchResult:
+    """Prove the exact XOR-linear optimum of an SPN graph.
 
-    components = {component.component_id: component for component in primitive.graph.components}
-    for step in trail.steps:
-        component = components.get(step.component_id)
-        if not isinstance(component, BitVectorSBox):
-            return False
-        if not SBoxTransitionSemantics(
-            component.table, output_width=component.output_bit_size
-        ).check(step.transition):
-            return False
-    if len(trail.steps) != 17:
-        return False
-    first, second = trail.steps[0], trail.steps[1:]
-    nibble = int(first.component_id.rsplit("_", 1)[1])
-    shift = 4 * (15 - nibble)
-    if trail.input_pattern.value != first.transition.input_pattern.value << shift:
-        return False
-    first_output = first.transition.output_pattern.value << shift
-    first_permutation = _component(primitive, "p_layer_1", Permutation)
-    second_input = _permute(first_output, 64, first_permutation.mapping)
-    second_output = 0
-    for position, step in enumerate(second):
-        shift = 4 * (15 - position)
-        if step.transition.input_pattern.value != (second_input >> shift) & 0xF:
-            return False
-        second_output |= step.transition.output_pattern.value << shift
-    final = _permute(
-        second_output,
-        64,
-        _component(primitive, "p_layer_2", Permutation).mapping,
-    )
-    return final == trail.output_pattern.value
+    The search is the differential one with the S-box LAT in place of its
+    DDT: masks pass through a round-key injection unchanged and through the
+    bit permutation with it, so the same round recursion and the same proved
+    suffix bounds apply, and every correlation keeps its exact sign.
 
+    EXAMPLES::
 
-def find_three_round_spn_xor_linear(primitive: Primitive) -> TrailSearchResult:
-    """Reproduce the preserved three-round PRESENT linear weight bound."""
+        >>> from claasp.analysis.spn import find_spn_xor_linear
+        >>> from claasp.primitives import Present
+        >>> result = find_spn_xor_linear(Present(number_of_rounds=3))
+        >>> (result.trail.total_weight, result.is_optimal)
+        (4.0, True)
+    """
 
     started = perf_counter()
-    _validate_present_linear_slice(primitive)
-    layers = tuple(_round_sboxes(primitive, round_number) for round_number in range(1, 4))
-    permutations = tuple(
-        _component(primitive, f"p_layer_{round_number}", Permutation)
-        for round_number in range(1, 4)
+    shape = _spn_shape(primitive)
+    (_, origin, output, steps), nodes = _spn_optimum(shape, TrailKind.XOR_LINEAR)
+    trail = Trail(
+        TrailKind.XOR_LINEAR,
+        XorMask(origin, shape.width),
+        XorMask(output, shape.width),
+        steps,
     )
-    semantics = SBoxTransitionSemantics(layers[0][0].table)
-    transitions = {
-        mask: tuple(
-            transition
-            for output in range(1 << semantics.width)
-            if (transition := semantics.xor_linear(mask, output)).is_possible
-        )
-        for mask in range(1 << semantics.width)
+    if not check_spn_linear_trail(primitive, trail):
+        raise RuntimeError("the SPN linear search produced an invalid trail")
+    metadata = TrailSearchMetadata(
+        "exact branch-and-bound over S-box LAT transitions "
+        f"({nodes} round nodes; proved suffix bounds)",
+        runtime_seconds=perf_counter() - started,
+    )
+    states = _spn_round_states(shape, trail)
+    assert states is not None
+    by_round = {
+        component_id: index
+        for index, item in enumerate(shape.rounds)
+        for component_id in item.sbox_ids
     }
-    best = None
-    for active_nibble in range(16):
-        for input_mask in range(1, 16):
-            for first in transitions[input_mask]:
-                shift = 4 * (15 - active_nibble)
-                state = _permute(first.output_pattern.value << shift, 64, permutations[0].mapping)
-                steps = [TrailStep(layers[0][active_nibble].component_id, first)]
-                round_data = [(state, Fraction(first.numerator, first.denominator), first.sign)]
-                for round_index in (1, 2):
-                    output = 0
-                    round_ratio = Fraction(1)
-                    round_sign = 1
-                    for nibble in range(16):
-                        shift = 4 * (15 - nibble)
-                        mask = (state >> shift) & 0xF
-                        transition = min(
-                            transitions[mask],
-                            key=lambda item: (item.weight, item.output_pattern.value),
-                        )
-                        steps.append(
-                            TrailStep(layers[round_index][nibble].component_id, transition)
-                        )
-                        round_ratio *= Fraction(transition.numerator, transition.denominator)
-                        round_sign *= transition.sign
-                        output |= transition.output_pattern.value << shift
-                    state = _permute(output, 64, permutations[round_index].mapping)
-                    round_data.append((state, round_ratio, round_sign))
-                trail = Trail(
-                    TrailKind.XOR_LINEAR,
-                    XorMask(input_mask << (4 * (15 - active_nibble)), 64),
-                    XorMask(state, 64),
-                    tuple(steps),
-                )
-                ordering = (
-                    trail.total_weight,
-                    trail.input_pattern.value,
-                    trail.output_pattern.value,
-                )
-                if best is None or ordering < best[0]:
-                    best = (ordering, trail, tuple(round_data))
-    if best is None:
-        raise RuntimeError("no nonzero PRESENT linear trail was found")
+    ratios = [Fraction(1)] * len(shape.rounds)
+    signs = [1] * len(shape.rounds)
+    for step in trail.steps:
+        index = by_round[step.component_id]
+        ratios[index] *= _probability(step.transition)
+        signs[index] *= step.transition.sign
     return TrailSearchResult(
-        best[1],
-        4.0,
-        TrailSearchMetadata(
-            "single-active-nibble enumeration with exact S-box LAT transitions",
-            runtime_seconds=perf_counter() - started,
-        ),
+        trail,
+        trail.total_weight,
+        metadata,
         round_transitions=tuple(
             TrailRoundTransition(
                 round_number,
-                XorMask(state, 64),
-                ratio.numerator,
-                ratio.denominator,
-                sign,
+                XorMask(state, shape.width),
+                ratios[round_number].numerator,
+                ratios[round_number].denominator,
+                signs[round_number],
             )
-            for round_number, (state, ratio, sign) in enumerate(best[2])
+            for round_number, state in enumerate(states)
         ),
     )
-
-
-def check_spn_linear_trail(primitive: Primitive, trail: Trail) -> bool:
-    """Independently check LAT entries and three PRESENT permutation boundaries."""
-
-    _validate_present_linear_slice(primitive)
-    if trail.kind is not TrailKind.XOR_LINEAR or len(trail.steps) != 33:
-        return False
-    components = {component.component_id: component for component in primitive.graph.components}
-    for step in trail.steps:
-        component = components.get(step.component_id)
-        if not isinstance(component, BitVectorSBox):
-            return False
-        if not SBoxTransitionSemantics(
-            component.table, output_width=component.output_bit_size
-        ).check(step.transition):
-            return False
-    first, remaining = trail.steps[0], trail.steps[1:]
-    nibble = int(first.component_id.rsplit("_", 1)[1])
-    if trail.input_pattern.value != first.transition.input_pattern.value << (4 * (15 - nibble)):
-        return False
-    state = first.transition.output_pattern.value << (4 * (15 - nibble))
-    for round_index in range(3):
-        state = _permute(
-            state, 64, _component(primitive, f"p_layer_{round_index + 1}", Permutation).mapping
-        )
-        if round_index == 2:
-            break
-        layer = remaining[round_index * 16 : (round_index + 1) * 16]
-        output = 0
-        for position, step in enumerate(layer):
-            shift = 4 * (15 - position)
-            if step.transition.input_pattern.value != (state >> shift) & 0xF:
-                return False
-            output |= step.transition.output_pattern.value << shift
-        state = output
-    return state == trail.output_pattern.value
-
-
-def _validate_present_slice(primitive: Primitive) -> None:
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    key = primitive.graph.input_arrays.get("key")
-    if (
-        primitive.family_name != "present"
-        or len(primitive.graph.rounds) != 2
-        or plaintext is None
-        or key is None
-        or not isinstance(plaintext.array_type.unit_type, Bit)
-        or plaintext.array_type.unit_count != 64
-    ):
-        raise NotImplementedError(
-            "the reviewed SPN search slice currently supports two-round PRESENT"
-        )
-
-
-def _validate_present_linear_slice(primitive: Primitive) -> None:
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    if (
-        primitive.family_name != "present"
-        or len(primitive.graph.rounds) != 3
-        or plaintext is None
-        or not isinstance(plaintext.array_type.unit_type, Bit)
-        or plaintext.array_type.unit_count != 64
-    ):
-        raise NotImplementedError(
-            "the reviewed linear SPN search slice currently supports three-round PRESENT"
-        )
-
-
-def _round_sboxes(primitive: Primitive, round_number: int) -> tuple[BitVectorSBox, ...]:
-    prefix = f"sbox_{round_number}_"
-    result = tuple(
-        component
-        for component in primitive.graph.components
-        if isinstance(component, BitVectorSBox) and component.component_id.startswith(prefix)
-    )
-    if len(result) != 16:
-        raise ValueError(f"PRESENT round {round_number} must contain 16 state S-boxes")
-    return result
-
-
-def _component(primitive: Primitive, component_id: str, expected_type):
-    component = next(
-        (item for item in primitive.graph.components if item.component_id == component_id), None
-    )
-    if not isinstance(component, expected_type):
-        raise ValueError(f"primitive is missing {component_id!r} {expected_type.__name__}")
-    return component
-
-
-def _permute(value: int, width: int, mapping: tuple[int, ...]) -> int:
-    output = 0
-    for output_position, input_position in enumerate(mapping):
-        bit = (value >> (width - 1 - input_position)) & 1
-        output |= bit << (width - 1 - output_position)
-    return output
