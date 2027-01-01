@@ -917,7 +917,6 @@ class Analysis:
         return None
 
     def _dependency_free_trail_search(self, kind):
-        rounds = len(self.primitive.graph.rounds)
         from claasp.analysis.spn import (
             find_spn_xor_differential,
             find_spn_xor_linear,
