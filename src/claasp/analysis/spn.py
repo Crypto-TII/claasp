@@ -5,7 +5,7 @@ the graph wiring, so any substitution-permutation primitive built from
 S-boxes over a bit state is searched, whatever its family is called.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from fractions import Fraction
 from time import perf_counter
 
@@ -363,8 +363,9 @@ class _SpnBranchAndBound:
         round_shape = self.suffix[index]
         output, pattern = layer
         if position == len(round_shape.sbox_ids):
-            advanced = _permute(output, self.shape.width, round_shape.permutation)
-            self.visit(index + 1, advanced, replace(partial, origin=partial.origin or pattern))
+            next_state = _permute(output, self.shape.width, round_shape.permutation)
+            finished = _Partial(partial.probability, partial.steps, partial.origin or pattern)
+            self.visit(index + 1, next_state, finished)
             return
         shift = _slice_shift(self.shape, round_shape, position)
         known = None if index == 0 and not partial.origin else state
