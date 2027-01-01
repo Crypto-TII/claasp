@@ -5,7 +5,7 @@ the graph wiring, so any substitution-permutation primitive built from
 S-boxes over a bit state is searched, whatever its family is called.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from time import perf_counter
 
@@ -54,6 +54,17 @@ def _produced_bits(component, width):
     return tuple((component.component_id, bit) for bit in range(width))
 
 
+def _is_injection(graph, component, state) -> bool:
+    """Return whether ``component`` adds something of the state's own width to it."""
+
+    width = len(state)
+    sources = _bit_sources(graph, component)
+    others = [entry for entry in sources if entry != state]
+    if len(sources) < 2 or len(others) != len(sources) - 1:
+        return False
+    return not any(len(entry) != width or set(entry) & set(state) for entry in others)
+
+
 def _follow_injections(graph, components, state):
     """Walk past every round-key injection that leaves the state width alone.
 
@@ -64,18 +75,14 @@ def _follow_injections(graph, components, state):
     width = len(state)
     seen: set[str] = set()
     while True:
-        injection = None
-        for item in components:
-            if item.component_id in seen:
-                continue
-            sources = _bit_sources(graph, item)
-            others = [entry for entry in sources if entry != state]
-            if len(sources) < 2 or len(others) != len(sources) - 1:
-                continue
-            if any(len(entry) != width or set(entry) & set(state) for entry in others):
-                continue
-            injection = item
-            break
+        injection = next(
+            (
+                item
+                for item in components
+                if item.component_id not in seen and _is_injection(graph, item, state)
+            ),
+            None,
+        )
         if injection is None:
             return state
         seen.add(injection.component_id)
@@ -316,59 +323,75 @@ def _extended(steps, round_shape: _SpnRound, position: int, transition):
     return (*steps, TrailStep(round_shape.sbox_ids[position], transition))
 
 
+@dataclass(frozen=True, slots=True)
+class _Partial:
+    """A trail under construction: probability, steps and input pattern."""
+
+    probability: Fraction
+    steps: tuple[TrailStep, ...]
+    origin: int
+
+
+@dataclass(slots=True)
+class _SpnBranchAndBound:
+    """The search of one suffix: its shape, its bounds and its incumbent."""
+
+    shape: SpnShape
+    suffix: tuple[_SpnRound, ...]
+    tables: dict
+    bounds: list[Fraction]
+    best: tuple
+    nodes: int = 0
+
+    def run(self):
+        self.visit(0, 0, _Partial(Fraction(1), (), 0))
+        return self.best, self.nodes
+
+    def visit(self, index: int, state: int, partial: _Partial) -> None:
+        """Record a finished trail, or start the layer of round ``index``."""
+
+        if index == len(self.suffix):
+            if partial.origin and partial.probability > self.best[0]:
+                self.best = (partial.probability, partial.origin, state, partial.steps)
+            return
+        self.nodes += 1
+        self.assign(index, 0, state, partial, (0, 0))
+
+    def assign(self, index: int, position: int, state: int, partial: _Partial, layer) -> None:
+        """Choose one S-box transition of round ``index`` and recurse."""
+
+        round_shape = self.suffix[index]
+        output, pattern = layer
+        if position == len(round_shape.sbox_ids):
+            advanced = _permute(output, self.shape.width, round_shape.permutation)
+            self.visit(index + 1, advanced, replace(partial, origin=partial.origin or pattern))
+            return
+        shift = _slice_shift(self.shape, round_shape, position)
+        known = None if index == 0 and not partial.origin else state
+        remaining = self.bounds[len(self.suffix) - index - 1]
+        for value, transition in _candidates(self.shape, round_shape, position, self.tables, known):
+            probability = partial.probability * _probability(transition)
+            # Candidates come best first and no later S-box can raise the
+            # product, so the first failure ends this row.
+            if probability * remaining <= self.best[0]:
+                break
+            steps = _extended(partial.steps, round_shape, position, transition)
+            self.assign(
+                index,
+                position + 1,
+                state,
+                _Partial(probability, steps, partial.origin),
+                (
+                    output | (transition.output_pattern.value << shift),
+                    pattern | (value << shift),
+                ),
+            )
+
+
 def _spn_search(shape: SpnShape, suffix, tables, bounds, incumbent):
     """Prove the best trail of ``suffix``, pruned by proved suffix bounds."""
 
-    width = shape.width
-    depth = len(suffix)
-    best = incumbent
-    nodes = 0
-
-    def assign(index, round_shape, position, state, running, output, steps, origin, pattern):
-        """Choose one S-box transition of round ``index`` and recurse."""
-
-        nonlocal best
-        if position == len(round_shape.sbox_ids):
-            visit(
-                index + 1,
-                _permute(output, width, round_shape.permutation),
-                running,
-                steps,
-                origin or pattern,
-            )
-            return
-        shift = _slice_shift(shape, round_shape, position)
-        known = None if index == 0 and not origin else state
-        remaining = bounds[depth - index - 1]
-        for value, transition in _candidates(shape, round_shape, position, tables, known):
-            step = running * _probability(transition)
-            # Candidates come best first and no later S-box can raise the
-            # product, so the first failure ends this row.
-            if step * remaining <= best[0]:
-                break
-            assign(
-                index,
-                round_shape,
-                position + 1,
-                state,
-                step,
-                output | (transition.output_pattern.value << shift),
-                _extended(steps, round_shape, position, transition),
-                origin,
-                pattern | (value << shift),
-            )
-
-    def visit(index, state, probability, steps, origin):
-        nonlocal best, nodes
-        if index == depth:
-            if origin and probability > best[0]:
-                best = (probability, origin, state, tuple(steps))
-            return
-        nodes += 1
-        assign(index, suffix[index], 0, state, probability, 0, steps, origin, 0)
-
-    visit(0, 0, Fraction(1), (), 0)
-    return best, nodes
+    return _SpnBranchAndBound(shape, tuple(suffix), tables, bounds, incumbent).run()
 
 
 def _spn_optimum(shape: SpnShape, kind: TrailKind):
