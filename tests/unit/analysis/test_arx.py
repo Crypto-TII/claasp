@@ -1,13 +1,14 @@
 from dataclasses import replace
+from fractions import Fraction
 from io import StringIO
 
 import pytest
 
 from claasp.analysis._trail_propagation import xor_differential_component_transitions
 from claasp.analysis.arx import (
+    check_arx_linear_trail,
     check_arx_trail,
-    check_speck_linear_trail,
-    find_four_round_speck_xor_linear,
+    find_arx_xor_linear,
 )
 from claasp.primitives import Speck
 from claasp.semantics.cryptanalysis import (
@@ -17,6 +18,7 @@ from claasp.semantics.cryptanalysis import (
     TrailKind,
     TrailStep,
     XorDifference,
+    XorMask,
 )
 
 
@@ -143,19 +145,37 @@ def test_related_key_component_propagation_retains_the_key_schedule():
     assert "modular_add_0_7" in {item.component_id for item in components}
 
 
-def test_four_round_speck_returns_verified_linear_optimum():
+def test_three_round_speck_linear_search_proves_the_exact_optimum():
+    primitive = Speck(number_of_rounds=3)
+
+    result = primitive.analysis.find_optimal_trail("xor_linear", backend="dependency_free")
+
+    assert result.trail.total_weight == result.lower_bound == 1.0
+    assert result.is_optimal
+    assert result.trail.input_pattern.value == 0x00804001
+    assert result.trail.output_pattern.value == 0x2C102010
+    assert "Matsui branch-and-bound" in result.provenance
+    assert result.metadata.solver is None
+    assert [item.output_pattern.value for item in result.round_transitions] == [
+        0x00000001,
+        0x00040004,
+        0x2C102010,
+    ]
+    assert [item.sign for item in result.round_transitions] == [1, 1, -1]
+    assert check_arx_linear_trail(primitive, result.trail)
+
+
+@pytest.mark.extended
+def test_four_round_speck_linear_search_proves_the_exact_optimum():
     primitive = Speck(number_of_rounds=4)
 
     result = primitive.analysis.find_optimal_trail("xor_linear", backend="dependency_free")
 
-    assert result.trail.total_weight == 3.0
+    assert result.trail.total_weight == result.lower_bound == 3.0
     assert result.is_optimal
-    assert result.trail.input_pattern.value == 0x40B010C1
+    assert result.trail.input_pattern.value == 0x40A030C1
     assert result.trail.output_pattern.value == 0x2C102010
-    assert result.provenance == (
-        "fixed-trail verification with exact modular-addition correlations"
-    )
-    assert check_speck_linear_trail(primitive, result.trail)
+    assert check_arx_linear_trail(primitive, result.trail)
 
 
 def test_dependency_free_speck_search_uses_exact_matsui_branch_and_bound():
@@ -214,13 +234,20 @@ def test_trail_to_terminal_has_round_and_detailed_reports(capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_speck_linear_checker_rejects_wrong_component_provenance():
-    primitive = Speck(number_of_rounds=4)
-    trail = find_four_round_speck_xor_linear(primitive).trail
-    assert check_speck_linear_trail(primitive, trail)
+def test_arx_linear_checker_rejects_wrong_wiring_and_wrong_shape():
+    from claasp.primitives import Simon, ToySpeck
+
+    primitive = ToySpeck(number_of_rounds=4)
+    trail = find_arx_xor_linear(primitive).trail
+    assert check_arx_linear_trail(primitive, trail)
+    assert not check_arx_linear_trail(Simon(number_of_rounds=2), trail)
     bad_step = replace(trail.steps[0], component_id="wrong")
-    assert not check_speck_linear_trail(
+    assert not check_arx_linear_trail(
         primitive, replace(trail, steps=(bad_step,) + trail.steps[1:])
+    )
+    assert not check_arx_linear_trail(primitive, replace(trail, steps=trail.steps[:1]))
+    assert not check_arx_linear_trail(
+        primitive, replace(trail, output_pattern=XorMask(0, trail.output_pattern.width))
     )
 
 
@@ -305,3 +332,83 @@ def test_arx_checker_rejects_a_trail_of_the_wrong_shape():
     bad_step = replace(trail.steps[0], component_id="wrong")
     assert not check_arx_trail(primitive, replace(trail, steps=(bad_step,) + trail.steps[1:]))
     assert not check_arx_trail(primitive, replace(trail, steps=trail.steps[:1]))
+
+
+def test_modular_add_correlations_above_matches_the_exact_semantics():
+    from itertools import product
+
+    from claasp.analysis._matsui import modular_add_correlations_above
+
+    width, threshold = 3, Fraction(1, 4)
+    semantics = ModularAddXorLinearSemantics(width)
+    expected = {}
+    for left, right, output in product(range(1 << width), repeat=3):
+        transition = semantics.xor_linear(left, right, output)
+        correlation = Fraction(transition.numerator, transition.denominator)
+        if correlation > threshold:
+            expected[left, right, output] = (correlation, transition.sign)
+
+    found = modular_add_correlations_above(width, threshold)
+
+    assert {
+        (item.left, item.right, item.output): (item.correlation, item.sign) for item in found
+    } == expected
+    assert [item.correlation for item in found] == sorted(
+        (item.correlation for item in found), reverse=True
+    )
+    assert all(item.left == 1 for item in modular_add_correlations_above(width, threshold, left=1))
+
+
+def _best_linear_trail(shape):
+    """Return the best mask-trail correlation by exhaustive dynamic programming."""
+
+    from itertools import product
+
+    width = shape.width
+    mask = (1 << width) - 1
+    semantics = ModularAddXorLinearSemantics(width)
+    by_left: dict[int, list[tuple[int, int, Fraction]]] = {}
+    for left, right, output in product(range(1 << width), repeat=3):
+        transition = semantics.xor_linear(left, right, output)
+        correlation = Fraction(transition.numerator, transition.denominator)
+        if correlation:
+            by_left.setdefault(left, []).append((right, output, correlation))
+
+    def rotate_right(value, amount):
+        return ((value >> amount) | (value << (width - amount))) & mask if amount else value
+
+    def rotate_left(value, amount):
+        return ((value << amount) | (value >> (width - amount))) & mask if amount else value
+
+    best: dict[tuple[int, int], Fraction] = {
+        (left, right): Fraction(1)
+        for left, right in product(range(1 << width), repeat=2)
+        if left or right
+    }
+    for round_shape in shape.rounds:
+        reached: dict[tuple[int, int], Fraction] = {}
+        for (left, right), correlation in best.items():
+            for addend, output, step in by_left.get(rotate_right(left, round_shape.alpha), ()):
+                next_right = rotate_left(right ^ addend, round_shape.beta)
+                next_state = (output ^ next_right, next_right)
+                if not any(next_state):
+                    continue
+                if reached.get(next_state, Fraction(0)) < correlation * step:
+                    reached[next_state] = correlation * step
+        best = reached
+    return max(best.values())
+
+
+def test_linear_matsui_search_matches_exhaustive_trail_enumeration_on_a_toy_arx_graph():
+    from claasp.analysis.arx import _arx_shape
+    from claasp.primitives import ToySpeck
+
+    primitive = ToySpeck(number_of_rounds=4)
+    shape = _arx_shape(primitive)
+
+    result = find_arx_xor_linear(primitive)
+
+    assert Fraction(1, 2) ** int(result.trail.total_weight) == _best_linear_trail(shape)
+    assert result.trail.total_weight == 1.0
+    assert result.is_optimal
+    assert check_arx_linear_trail(primitive, result.trail)

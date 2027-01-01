@@ -224,3 +224,109 @@ def modular_add_differences_above(
             key=lambda item: (-item.probability, item.left, item.right, item.output),
         )
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ModularAddCorrelation:
+    """An exact modular-addition linear approximation and its correlation."""
+
+    left: int
+    right: int
+    output: int
+    correlation: Fraction
+    sign: int
+
+
+def modular_add_correlations_above(
+    width: int,
+    minimum_correlation: Fraction,
+    *,
+    left: int | None = None,
+    right: int | None = None,
+    output: int | None = None,
+) -> tuple[ModularAddCorrelation, ...]:
+    """Enumerate every mask triple whose correlation beats ``minimum_correlation``.
+
+    The recursion assigns mask bits from least to most significant and
+    carries Wallen's two-state carry automaton, which holds one signed Walsh
+    sum per carry value. The absolute Walsh sums of a prefix bound every
+    completion of it, because one more bit multiplies each of them by at most
+    four, so the prefix is pruned as soon as that bound cannot beat the
+    requested correlation. Fixed masks restrict the enumeration to one
+    operand of a known round; free masks enumerate a whole boundary.
+    """
+
+    if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
+        raise ValueError("width must be a positive integer")
+    if not 0 <= minimum_correlation < 1:
+        raise ValueError("minimum_correlation must be in [0, 1)")
+    limit = 1 << width
+    for name, value in (("left", left), ("right", right), ("output", output)):
+        if value is not None and (
+            not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < limit
+        ):
+            raise ValueError(f"{name} mask must fit the word width")
+
+    result: list[ModularAddCorrelation] = []
+    scale = 1 << (2 * width)
+
+    def visit(
+        bit: int,
+        left_mask: int,
+        right_mask: int,
+        output_mask: int,
+        carries: dict[int, int],
+    ) -> None:
+        bound = Fraction(sum(abs(walsh) for walsh in carries.values()), 1 << (2 * bit))
+        if bound <= minimum_correlation:
+            return
+        if bit == width:
+            walsh = sum(carries.values())
+            correlation = Fraction(abs(walsh), scale)
+            if correlation > minimum_correlation:
+                result.append(
+                    ModularAddCorrelation(
+                        left_mask,
+                        right_mask,
+                        output_mask,
+                        correlation,
+                        -1 if walsh < 0 else 1,
+                    )
+                )
+            return
+
+        left_bits = ((left >> bit) & 1,) if left is not None else (0, 1)
+        right_bits = ((right >> bit) & 1,) if right is not None else (0, 1)
+        output_bits = ((output >> bit) & 1,) if output is not None else (0, 1)
+        for left_bit in left_bits:
+            for right_bit in right_bits:
+                for output_bit in output_bits:
+                    next_carries: dict[int, int] = {}
+                    for carry, walsh in carries.items():
+                        for left_value in (0, 1):
+                            for right_value in (0, 1):
+                                total = left_value + right_value + carry
+                                parity = (
+                                    (left_bit & left_value)
+                                    ^ (right_bit & right_value)
+                                    ^ (output_bit & (total & 1))
+                                )
+                                key = total >> 1
+                                next_carries[key] = next_carries.get(key, 0) + (
+                                    -walsh if parity else walsh
+                                )
+                    visit(
+                        bit + 1,
+                        left_mask | (left_bit << bit),
+                        right_mask | (right_bit << bit),
+                        output_mask | (output_bit << bit),
+                        {carry: walsh for carry, walsh in next_carries.items() if walsh},
+                    )
+
+    visit(0, 0, 0, 0, {0: 1})
+    return tuple(
+        sorted(
+            result,
+            key=lambda item: (-item.correlation, item.left, item.right, item.output),
+        )
+    )

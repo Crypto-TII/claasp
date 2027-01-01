@@ -20,7 +20,9 @@ from time import perf_counter
 
 from claasp.analysis._matsui import (
     MatsuiEdge,
+    ModularAddCorrelation,
     matsui_branch_and_bound,
+    modular_add_correlations_above,
     modular_add_differences_above,
 )
 from claasp.analysis._trail_propagation import xor_differential_propagation
@@ -535,62 +537,366 @@ def check_arx_trail(primitive: Primitive, trail: Trail) -> bool:
     return trail.output_pattern.value == (left << width) | right
 
 
-def find_four_round_speck_xor_linear(primitive: Primitive) -> TrailSearchResult:
-    """Restore and verify the legacy four-round Speck linear optimum."""
+@dataclass(frozen=True, slots=True)
+class _ArxLinearRound:
+    """One round of a linear trail; ``origin`` carries the trail's input."""
 
-    started = perf_counter()
-    width = _validate_speck_linear_slice(primitive)
-    semantics = ModularAddXorLinearSemantics(width)
-    boundary_masks = (
-        (0x40B0, 0x10C1),
-        (0x0080, 0x4001),
-        (0x0000, 0x0001),
-        (0x0004, 0x0004),
-        (0x2C10, 0x2010),
-    )
+    step: TrailStep
+    origin: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _OpenInput:
+    """A first round whose input right word no round has pinned yet."""
+
+    candidate: ModularAddCorrelation
+
+
+def _best_correlation(width: int, **fixed: int) -> ModularAddCorrelation | None:
+    """Return the best approximation that keeps the given masks fixed.
+
+    The threshold halves until the enumeration is no longer empty, so only
+    the few best approximations of the fixed masks are ever built.
+    """
+
+    minimum = Fraction(1, 2)
+    while True:
+        candidates = modular_add_correlations_above(width, minimum, **fixed)
+        if candidates:
+            return candidates[0]
+        if minimum == 0:
+            return None
+        minimum = Fraction(0) if minimum < Fraction(1, 1 << width) else minimum / 2
+
+
+def _arx_linear_seed(shape: ArxShape, semantics):
+    """Build one feasible linear trail greedily, to seed the search.
+
+    A zero mask on the first left word makes the first addition free and
+    keeps the masks of the rounds that follow sparse. Each round then takes
+    the best approximation of the left mask it inherits, which the search
+    only has to beat.
+    """
+
+    width = shape.width
+    origin = (0, 1)
+    state = origin
     steps = []
-    for round_number, ((left, right), (next_left, next_right)) in enumerate(
-        zip(boundary_masks, boundary_masks[1:])
-    ):
-        addition, alpha_component, beta_component = _state_round_components(
-            primitive,
-            round_number,
-        )
-        alpha, beta = alpha_component.amount, beta_component.amount
-        add_left = _rotate_right(left, alpha, width)
-        add_right = right ^ _rotate_right(next_right, beta, width)
-        add_output = next_left ^ next_right
+    correlation = Fraction(1)
+    for round_shape in shape.rounds:
+        candidate = _best_correlation(width, left=_rotate_right(state[0], round_shape.alpha, width))
+        if candidate is None:
+            raise RuntimeError("a modular addition has no usable linear approximation")
         steps.append(
             TrailStep(
-                addition.component_id,
-                semantics.xor_linear(add_left, add_right, add_output),
+                round_shape.addition_id,
+                semantics.xor_linear(candidate.left, candidate.right, candidate.output),
             )
         )
-    trail = Trail(
-        TrailKind.XOR_LINEAR,
-        XorMask((boundary_masks[0][0] << width) | boundary_masks[0][1], 2 * width),
-        XorMask((boundary_masks[-1][0] << width) | boundary_masks[-1][1], 2 * width),
-        tuple(steps),
+        correlation *= candidate.correlation
+        state = _advance_linear_state(round_shape, state, candidate, width)
+    return origin, tuple(steps), correlation
+
+
+#: A mask walk: its input masks, its per-round steps and its correlation.
+_LinearSeed = tuple[tuple[int, int], tuple[TrailStep, ...], Fraction]
+
+
+def _advance_linear_state(round_shape, state, candidate, width):
+    """Push one round's output masks through the branch and the rotation."""
+
+    next_right = _rotate_left(state[1] ^ candidate.right, round_shape.beta, width)
+    return (candidate.output ^ next_right, next_right)
+
+
+def _prepend_linear_round(round_shape, semantics, width, suffix) -> _LinearSeed | None:
+    """Extend a proved suffix optimum by its best preceding round."""
+
+    origin, steps, correlation = suffix
+    candidate = _best_correlation(width, output=origin[0] ^ origin[1])
+    if candidate is None:
+        return None
+    extended = (
+        _rotate_left(candidate.left, round_shape.alpha, width),
+        _rotate_right(origin[1], round_shape.beta, width) ^ candidate.right,
     )
-    round_transitions = tuple(
-        TrailRoundTransition(
-            round_number,
-            XorMask((output[0] << width) | output[1], 2 * width),
-            step.transition.numerator,
-            step.transition.denominator,
-            step.transition.sign,
+    if extended == (0, 0):
+        return None
+    step = TrailStep(
+        round_shape.addition_id,
+        semantics.xor_linear(candidate.left, candidate.right, candidate.output),
+    )
+    return extended, (step,) + tuple(steps), correlation * candidate.correlation
+
+
+def _linear_successors(shape: ArxShape, semantics):
+    """Return the Matsui successor generator of one ARX shape's masks."""
+
+    width = shape.width
+
+    def step_of(round_shape, candidate):
+        transition = semantics.xor_linear(candidate.left, candidate.right, candidate.output)
+        if Fraction(transition.numerator, transition.denominator) != candidate.correlation:
+            raise RuntimeError("partial correlation search disagrees with exact semantics")
+        return TrailStep(round_shape.addition_id, transition)
+
+    def edge_of(round_shape, state, candidate, origin=None):
+        """Return the edge of one approximation, or ``None`` for a dead end.
+
+        A state of two zero masks only ever continues as zero masks, so the
+        trail it leads to would claim a correlation for an empty output
+        mask. Dropping it also keeps every suffix bound sound.
+        """
+
+        output_state = _advance_linear_state(round_shape, state, candidate, width)
+        if output_state == (0, 0):
+            return None
+        return MatsuiEdge(
+            output_state,
+            candidate.correlation,
+            _ArxLinearRound(step_of(round_shape, candidate), origin),
         )
-        for round_number, (output, step) in enumerate(zip(boundary_masks[1:], steps))
+
+    def only_round(round_shape, strict_minimum):
+        """Search one round alone: nothing constrains its right input word."""
+
+        for candidate in modular_add_correlations_above(width, strict_minimum):
+            origin = (_rotate_left(candidate.left, round_shape.alpha, width), 0)
+            edge = edge_of(round_shape, origin, candidate, origin) if origin != (0, 0) else None
+            if edge is not None:
+                yield edge
+
+    def first_round(round_shape, strict_minimum):
+        """Branch over every approximation, leaving the right word open."""
+
+        for candidate in modular_add_correlations_above(width, strict_minimum):
+            yield MatsuiEdge(
+                _OpenInput(candidate),
+                candidate.correlation,
+                _ArxLinearRound(step_of(round_shape, candidate)),
+            )
+
+    def second_round(round_shape, opened, strict_minimum):
+        """Pin the open input word with this round's own left mask.
+
+        The left mask of this round fixes the left output masks of the first
+        one, which fixes its right output mask, and the branch at the input
+        then gives the trail its input masks. Enumerating this round's own
+        approximations therefore replaces a loop over every input word.
+        """
+
+        first_shape = shape.rounds[0]
+        previous = opened.candidate
+        for candidate in modular_add_correlations_above(width, strict_minimum):
+            left = _rotate_left(candidate.left, round_shape.alpha, width)
+            right = previous.output ^ left
+            origin = (
+                _rotate_left(previous.left, first_shape.alpha, width),
+                _rotate_right(right, first_shape.beta, width) ^ previous.right,
+            )
+            if origin == (0, 0) or (left, right) == (0, 0):
+                continue
+            edge = edge_of(round_shape, (left, right), candidate, origin)
+            if edge is not None:
+                yield edge
+
+    def later_round(round_shape, state, strict_minimum):
+        """Branch over the right and output masks of a determined round."""
+
+        left_mask = _rotate_right(state[0], round_shape.alpha, width)
+        for candidate in modular_add_correlations_above(width, strict_minimum, left=left_mask):
+            edge = edge_of(round_shape, state, candidate)
+            if edge is not None:
+                yield edge
+
+    def successors(round_index, state, strict_minimum):
+        round_shape = shape.rounds[round_index]
+        if strict_minimum >= 1:
+            # Only a correlation of one could improve the incumbent, and no
+            # approximation beats one: the incumbent is already optimal here.
+            return ()
+        if round_index == 0:
+            if len(shape.rounds) == 1:
+                return only_round(round_shape, strict_minimum)
+            return first_round(round_shape, strict_minimum)
+        if isinstance(state, _OpenInput):
+            return second_round(round_shape, state, strict_minimum)
+        return later_round(round_shape, state, strict_minimum)
+
+    return successors
+
+
+@dataclass(frozen=True, slots=True)
+class _ArxMaskChoice:
+    """The right and output masks of one addition, as the replay needs them."""
+
+    right: int
+    output: int
+
+
+def _linear_states(shape: ArxShape, origin, steps):
+    """Replay the mask wiring, returning each round's output masks."""
+
+    width = shape.width
+    mask = (1 << width) - 1
+    state = origin
+    states = []
+    for round_shape, step in zip(shape.rounds, steps):
+        transition = step.transition
+        choice = _ArxMaskChoice(
+            transition.input_pattern.value & mask,
+            transition.output_pattern.value,
+        )
+        state = _advance_linear_state(round_shape, state, choice, width)
+        states.append(state)
+    return tuple(states)
+
+
+def _packed(state: tuple[int, int], width: int) -> int:
+    return (state[0] << width) | state[1]
+
+
+def find_arx_xor_linear(primitive: Primitive) -> TrailSearchResult:
+    """Prove the exact linear optimum of a two-word ARX graph, without a solver.
+
+    The search follows Matsui's round recursion over mask triples of the
+    state additions. Wallen's carry automaton gives every approximation its
+    exact signed correlation, and the absolute Walsh sums of a mask prefix
+    bound each completion of it, which prunes the enumeration inside every
+    round. A greedy trail supplies the first incumbent; optimality follows
+    from exhausting every approximation that could beat it.
+    """
+
+    started = perf_counter()
+    shape = _arx_shape(primitive)
+    semantics = ModularAddXorLinearSemantics(shape.width)
+    outcome = _linear_optimum(primitive, shape, semantics)
+    records = outcome.payload
+    pinned = min(1, len(records) - 1)
+    steps = tuple(record.step for record in records)
+    trail = _linear_trail(shape, records[pinned].origin, steps)
+    if _trail_probability(trail) != outcome.probability or not check_arx_linear_trail(
+        primitive, trail
+    ):
+        raise RuntimeError("linear Matsui search produced an invalid ARX trail")
+    statistics = outcome.statistics
+    metadata = TrailSearchMetadata(
+        "exact Matsui branch-and-bound with monotone partial correlation bounds "
+        f"({statistics.visited_nodes} round nodes; nested partial-Walsh pruning)",
+        runtime_seconds=perf_counter() - started,
     )
+    states = _linear_states(shape, records[pinned].origin, steps)
     return TrailSearchResult(
         trail,
-        3.0,
-        TrailSearchMetadata(
-            "fixed-trail verification with exact modular-addition correlations",
-            runtime_seconds=perf_counter() - started,
+        trail.total_weight,
+        metadata,
+        round_transitions=tuple(
+            TrailRoundTransition(
+                round_number,
+                XorMask(_packed(state, shape.width), 2 * shape.width),
+                step.transition.numerator,
+                step.transition.denominator,
+                step.transition.sign,
+            )
+            for round_number, (state, step) in enumerate(zip(states, steps))
         ),
-        round_transitions=round_transitions,
     )
+
+
+def _linear_optimum(primitive: Primitive, shape: ArxShape, semantics):
+    """Prove each suffix optimum in turn, every one bounding the next search.
+
+    Matsui's inductive bound needs an upper bound on every suffix. The exact
+    optimum of the last ``k`` rounds is the tightest such bound, so the
+    search runs over growing suffixes and keeps what it proved.
+    """
+
+    bounds = [Fraction(1)]
+    outcome = None
+    proved = None
+    for length in range(1, len(shape.rounds) + 1):
+        suffix = ArxShape(shape.state_input, shape.width, shape.rounds[-length:])
+        origin, seed_steps, seed_correlation = _arx_linear_seed(suffix, semantics)
+        extended: _LinearSeed | None = (
+            None
+            if proved is None
+            else _prepend_linear_round(suffix.rounds[0], semantics, shape.width, proved)
+        )
+        if extended is not None and extended[2] > seed_correlation:
+            origin, seed_steps, seed_correlation = extended
+        if length == len(shape.rounds) and not check_arx_linear_trail(
+            primitive, _linear_trail(suffix, origin, seed_steps)
+        ):
+            raise RuntimeError("the linear Matsui incumbent failed independent validation")
+        pinned = min(1, length - 1)
+        outcome = matsui_branch_and_bound(
+            rounds=length,
+            initial_state=None,
+            incumbent_probability=seed_correlation,
+            incumbent_payload=tuple(
+                _ArxLinearRound(step, origin if index == pinned else None)
+                for index, step in enumerate(seed_steps)
+            ),
+            # A trail is never better than its own shorter suffix.
+            suffix_probability_bounds=tuple(bounds) + (bounds[-1],),
+            successors=_linear_successors(suffix, semantics),
+        )
+        bounds.append(outcome.probability)
+        proved = (
+            outcome.payload[pinned].origin,
+            tuple(record.step for record in outcome.payload),
+            outcome.probability,
+        )
+    return outcome
+
+
+def _linear_trail(shape: ArxShape, origin, steps) -> Trail:
+    """Assemble the trail of a mask walk that starts at ``origin``."""
+
+    states = _linear_states(shape, origin, steps)
+    width = shape.width
+    return Trail(
+        TrailKind.XOR_LINEAR,
+        XorMask(_packed(origin, width), 2 * width),
+        XorMask(_packed(states[-1], width), 2 * width),
+        tuple(steps),
+    )
+
+
+def check_arx_linear_trail(primitive: Primitive, trail: Trail) -> bool:
+    """Independently check every correlation and the ARX mask wiring.
+
+    Each step is recomputed from Wallen's automaton and the deterministic
+    mask wiring is replayed, so a trail is accepted only when its boundary
+    masks, its rotations and its branches all agree.
+    """
+
+    try:
+        shape = _arx_shape(primitive)
+    except NotImplementedError:
+        return False
+    width = shape.width
+    if trail.kind is not TrailKind.XOR_LINEAR or len(trail.steps) != len(shape.rounds):
+        return False
+    if trail.input_pattern.width != 2 * width or trail.output_pattern.width != 2 * width:
+        return False
+    if tuple(step.component_id.removesuffix("[0]") for step in trail.steps) != tuple(
+        round_shape.addition_id for round_shape in shape.rounds
+    ):
+        return False
+    semantics = ModularAddXorLinearSemantics(width)
+    if any(not semantics.check(step.transition) for step in trail.steps):
+        return False
+    mask = (1 << width) - 1
+    origin = (trail.input_pattern.value >> width, trail.input_pattern.value & mask)
+    states = _linear_states(shape, origin, trail.steps)
+    previous = origin
+    for round_shape, step, state in zip(shape.rounds, trail.steps, states):
+        expected = _rotate_right(previous[0], round_shape.alpha, width)
+        if step.transition.input_pattern.value >> width != expected:
+            return False
+        previous = state
+    return trail.output_pattern.value == _packed(states[-1], width)
 
 
 def _bounded_differential_result(primitive, shape, trail, lower_bound, started):
@@ -643,78 +949,6 @@ def _trail_from_sat_characteristic(shape: ArxShape, characteristic) -> Trail:
         XorDifference(characteristic.output_difference, 2 * shape.width),
         steps,
     )
-
-
-def check_speck_linear_trail(primitive: Primitive, trail: Trail) -> bool:
-    """Independently check modular-add correlations and backward mask wiring."""
-
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    if (
-        primitive.family_name != "speck"
-        or plaintext is None
-        or not isinstance(plaintext.array_type.unit_type, Word)
-    ):
-        return False
-    width = plaintext.array_type.unit_type.width
-    if trail.kind is not TrailKind.XOR_LINEAR or len(trail.steps) != len(primitive.graph.rounds):
-        return False
-    if trail.input_pattern.width != 2 * width or trail.output_pattern.width != 2 * width:
-        return False
-    expected_ids = tuple(
-        _state_round_components(primitive, round_number)[0].component_id
-        for round_number in range(len(primitive.graph.rounds))
-    )
-    if tuple(step.component_id for step in trail.steps) != expected_ids:
-        return False
-    semantics = ModularAddXorLinearSemantics(width)
-    if any(not semantics.check(step.transition) for step in trail.steps):
-        return False
-    mask = (1 << width) - 1
-    left = trail.input_pattern.value >> width
-    right = trail.input_pattern.value & mask
-    for round_number, step in enumerate(trail.steps):
-        _, alpha_component, beta_component = _state_round_components(
-            primitive,
-            round_number,
-        )
-        alpha, beta = alpha_component.amount, beta_component.amount
-        add_left = step.transition.input_pattern.value >> width
-        add_right = step.transition.input_pattern.value & mask
-        add_output = step.transition.output_pattern.value
-        if add_left != _rotate_right(left, alpha, width):
-            return False
-        # Solve m = left' xor right' and the mask propagation through ROL.
-        rotated_next_right = right ^ add_right
-        next_right = _rotate_left(rotated_next_right, beta, width)
-        next_left = add_output ^ next_right
-        left, right = next_left, next_right
-    return trail.output_pattern.value == (left << width) | right
-
-
-def _validate_speck_linear_slice(primitive: Primitive) -> int:
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    if (
-        primitive.family_name != "speck"
-        or len(primitive.graph.rounds) != 4
-        or plaintext is None
-        or not isinstance(plaintext.array_type.unit_type, Word)
-        or plaintext.array_type.unit_type.width != 16
-    ):
-        raise NotImplementedError(
-            "the reviewed ARX linear slice currently supports four-round Speck32/64"
-        )
-    return 16
-
-
-def _state_round_components(primitive: Primitive, round_number: int):
-    """Return the state addition and rotations by graph structure, not ids."""
-
-    components = primitive.graph.rounds[round_number].components
-    addition = next((item for item in components if isinstance(item, ModularAdd)), None)
-    rotations = tuple(item for item in components if isinstance(item, Rotate))[:2]
-    if addition is None or len(rotations) != 2:
-        raise ValueError(f"Speck round {round_number} lacks its ARX state operations")
-    return addition, rotations[0], rotations[1]
 
 
 def _rotate_left(value: int, amount: int, width: int) -> int:
