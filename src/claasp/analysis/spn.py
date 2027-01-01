@@ -255,34 +255,65 @@ def _spn_seed(shape: SpnShape, suffix, tables):
     from this trail.
     """
 
-    width = shape.width
     best = None
     first = suffix[0]
     for position, table in enumerate(first.tables):
-        rows, _ = tables[table]
         shift = _slice_shift(shape, first, position)
         for value in range(1, 1 << first.widths[position]):
-            for transition in rows[value]:
-                steps = [TrailStep(first.sbox_ids[position], transition)]
-                probability = _probability(transition)
-                state = _permute(transition.output_pattern.value << shift, width, first.permutation)
-                for round_shape in suffix[1:]:
-                    output = 0
-                    for index, inner_table in enumerate(round_shape.tables):
-                        inner_shift = _slice_shift(shape, round_shape, index)
-                        inner_size = round_shape.widths[index]
-                        inner = (state >> inner_shift) & ((1 << inner_size) - 1)
-                        choice = tables[inner_table][0][inner][0]
-                        if not _is_trivial(choice):
-                            steps.append(TrailStep(round_shape.sbox_ids[index], choice))
-                        probability *= _probability(choice)
-                        output |= choice.output_pattern.value << inner_shift
-                    state = _permute(output, width, round_shape.permutation)
+            for transition in tables[table][0][value]:
+                state = _permute(
+                    transition.output_pattern.value << shift, shape.width, first.permutation
+                )
+                steps, probability, state = _greedy_continuation(shape, suffix[1:], tables, state)
+                steps = (TrailStep(first.sbox_ids[position], transition), *steps)
+                probability *= _probability(transition)
                 if best is None or probability > best[0]:
-                    best = (probability, value << shift, state, tuple(steps))
+                    best = (probability, value << shift, state, steps)
     if best is None:
         raise RuntimeError("no nonzero SPN trail was found")
     return best
+
+
+def _greedy_continuation(shape: SpnShape, rounds, tables, state):
+    """Take each round's best transition per S-box, from ``state`` onwards."""
+
+    steps: list[TrailStep] = []
+    probability = Fraction(1)
+    for round_shape in rounds:
+        output = 0
+        for position, table in enumerate(round_shape.tables):
+            shift = _slice_shift(shape, round_shape, position)
+            value = (state >> shift) & ((1 << round_shape.widths[position]) - 1)
+            choice = tables[table][0][value][0]
+            if not _is_trivial(choice):
+                steps.append(TrailStep(round_shape.sbox_ids[position], choice))
+            probability *= _probability(choice)
+            output |= choice.output_pattern.value << shift
+        state = _permute(output, shape.width, round_shape.permutation)
+    return tuple(steps), probability, state
+
+
+def _candidates(shape: SpnShape, round_shape: _SpnRound, position: int, tables, state):
+    """Return one S-box's ``(input pattern, transition)`` choices, best first.
+
+    A ``state`` of ``None`` means the first round's input pattern is still
+    free, so every input pattern of this S-box is a candidate.
+    """
+
+    rows, free = tables[round_shape.tables[position]]
+    if state is None:
+        return free
+    shift = _slice_shift(shape, round_shape, position)
+    value = (state >> shift) & ((1 << round_shape.widths[position]) - 1)
+    return tuple((value, transition) for transition in rows[value])
+
+
+def _extended(steps, round_shape: _SpnRound, position: int, transition):
+    """Record a transition as a trail step unless it is the trivial one."""
+
+    if _is_trivial(transition):
+        return steps
+    return (*steps, TrailStep(round_shape.sbox_ids[position], transition))
 
 
 def _spn_search(shape: SpnShape, suffix, tables, bounds, incumbent):
@@ -306,16 +337,10 @@ def _spn_search(shape: SpnShape, suffix, tables, bounds, incumbent):
                 origin or pattern,
             )
             return
-        size = round_shape.widths[position]
         shift = _slice_shift(shape, round_shape, position)
-        rows, free = tables[round_shape.tables[position]]
-        if index == 0 and not origin:
-            candidates = free
-        else:
-            value = (state >> shift) & ((1 << size) - 1)
-            candidates = tuple((value, transition) for transition in rows[value])
+        known = None if index == 0 and not origin else state
         remaining = bounds[depth - index - 1]
-        for value, transition in candidates:
+        for value, transition in _candidates(shape, round_shape, position, tables, known):
             step = running * _probability(transition)
             # Candidates come best first and no later S-box can raise the
             # product, so the first failure ends this row.
@@ -328,9 +353,7 @@ def _spn_search(shape: SpnShape, suffix, tables, bounds, incumbent):
                 state,
                 step,
                 output | (transition.output_pattern.value << shift),
-                steps
-                if _is_trivial(transition)
-                else (*steps, TrailStep(round_shape.sbox_ids[position], transition)),
+                _extended(steps, round_shape, position, transition),
                 origin,
                 pattern | (value << shift),
             )
