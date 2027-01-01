@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import product
 from typing import Generic, TypeVar
 
 State = TypeVar("State")
@@ -237,6 +238,44 @@ class ModularAddCorrelation:
     sign: int
 
 
+def _mask_bits(fixed: int | None, bit: int) -> tuple[int, ...]:
+    """Return the values a mask may take at ``bit``: one of them if it is fixed."""
+
+    return ((fixed >> bit) & 1,) if fixed is not None else (0, 1)
+
+
+def _advance_carries(
+    carries: dict[int, int], left_bit: int, right_bit: int, output_bit: int
+) -> dict[int, int]:
+    """Push Wallen's carry automaton through one bit of a mask triple."""
+
+    advanced: dict[int, int] = {}
+    for carry, walsh in carries.items():
+        for left_value, right_value in product((0, 1), repeat=2):
+            total = left_value + right_value + carry
+            parity = (
+                (left_bit & left_value) ^ (right_bit & right_value) ^ (output_bit & (total & 1))
+            )
+            key = total >> 1
+            advanced[key] = advanced.get(key, 0) + (-walsh if parity else walsh)
+    return {carry: walsh for carry, walsh in advanced.items() if walsh}
+
+
+def _validate_correlation_request(width, minimum_correlation, masks) -> None:
+    """Reject a width, a threshold or a fixed mask the enumeration cannot use."""
+
+    if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
+        raise ValueError("width must be a positive integer")
+    if not 0 <= minimum_correlation < 1:
+        raise ValueError("minimum_correlation must be in [0, 1)")
+    limit = 1 << width
+    for name, value in masks:
+        if value is not None and (
+            not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < limit
+        ):
+            raise ValueError(f"{name} mask must fit the word width")
+
+
 def modular_add_correlations_above(
     width: int,
     minimum_correlation: Fraction,
@@ -256,74 +295,34 @@ def modular_add_correlations_above(
     operand of a known round; free masks enumerate a whole boundary.
     """
 
-    if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
-        raise ValueError("width must be a positive integer")
-    if not 0 <= minimum_correlation < 1:
-        raise ValueError("minimum_correlation must be in [0, 1)")
-    limit = 1 << width
-    for name, value in (("left", left), ("right", right), ("output", output)):
-        if value is not None and (
-            not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < limit
-        ):
-            raise ValueError(f"{name} mask must fit the word width")
-
+    _validate_correlation_request(
+        width, minimum_correlation, (("left", left), ("right", right), ("output", output))
+    )
     result: list[ModularAddCorrelation] = []
     scale = 1 << (2 * width)
 
-    def visit(
-        bit: int,
-        left_mask: int,
-        right_mask: int,
-        output_mask: int,
-        carries: dict[int, int],
-    ) -> None:
+    def record(masks: tuple[int, int, int], walsh: int) -> None:
+        correlation = Fraction(abs(walsh), scale)
+        if correlation > minimum_correlation:
+            sign = -1 if walsh < 0 else 1
+            result.append(ModularAddCorrelation(masks[0], masks[1], masks[2], correlation, sign))
+
+    def visit(bit: int, masks: tuple[int, int, int], carries: dict[int, int]) -> None:
         bound = Fraction(sum(abs(walsh) for walsh in carries.values()), 1 << (2 * bit))
         if bound <= minimum_correlation:
             return
         if bit == width:
-            walsh = sum(carries.values())
-            correlation = Fraction(abs(walsh), scale)
-            if correlation > minimum_correlation:
-                result.append(
-                    ModularAddCorrelation(
-                        left_mask,
-                        right_mask,
-                        output_mask,
-                        correlation,
-                        -1 if walsh < 0 else 1,
-                    )
-                )
+            record(masks, sum(carries.values()))
             return
+        for bits in product(_mask_bits(left, bit), _mask_bits(right, bit), _mask_bits(output, bit)):
+            advanced = (
+                masks[0] | (bits[0] << bit),
+                masks[1] | (bits[1] << bit),
+                masks[2] | (bits[2] << bit),
+            )
+            visit(bit + 1, advanced, _advance_carries(carries, *bits))
 
-        left_bits = ((left >> bit) & 1,) if left is not None else (0, 1)
-        right_bits = ((right >> bit) & 1,) if right is not None else (0, 1)
-        output_bits = ((output >> bit) & 1,) if output is not None else (0, 1)
-        for left_bit in left_bits:
-            for right_bit in right_bits:
-                for output_bit in output_bits:
-                    next_carries: dict[int, int] = {}
-                    for carry, walsh in carries.items():
-                        for left_value in (0, 1):
-                            for right_value in (0, 1):
-                                total = left_value + right_value + carry
-                                parity = (
-                                    (left_bit & left_value)
-                                    ^ (right_bit & right_value)
-                                    ^ (output_bit & (total & 1))
-                                )
-                                key = total >> 1
-                                next_carries[key] = next_carries.get(key, 0) + (
-                                    -walsh if parity else walsh
-                                )
-                    visit(
-                        bit + 1,
-                        left_mask | (left_bit << bit),
-                        right_mask | (right_bit << bit),
-                        output_mask | (output_bit << bit),
-                        {carry: walsh for carry, walsh in next_carries.items() if walsh},
-                    )
-
-    visit(0, 0, 0, 0, {0: 1})
+    visit(0, (0, 0, 0), {0: 1})
     return tuple(
         sorted(
             result,

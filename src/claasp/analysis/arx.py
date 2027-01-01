@@ -629,85 +629,96 @@ def _prepend_linear_round(round_shape, semantics, width, suffix) -> _LinearSeed 
     return extended, (step,) + tuple(steps), correlation * candidate.correlation
 
 
+def _linear_step(semantics, round_shape, candidate):
+    """Turn one enumerated approximation into its exact trail step."""
+
+    transition = semantics.xor_linear(candidate.left, candidate.right, candidate.output)
+    if Fraction(transition.numerator, transition.denominator) != candidate.correlation:
+        raise RuntimeError("partial correlation search disagrees with exact semantics")
+    return TrailStep(round_shape.addition_id, transition)
+
+
+def _linear_edge(semantics, width, round_shape, state, candidate, origin=None):
+    """Return the edge of one approximation, or ``None`` for a dead end.
+
+    A state of two zero masks only ever continues as zero masks, so the
+    trail it leads to would claim a correlation for an empty output mask.
+    Dropping it also keeps every suffix bound sound.
+    """
+
+    output_state = _advance_linear_state(round_shape, state, candidate, width)
+    if output_state == (0, 0):
+        return None
+    return MatsuiEdge(
+        output_state,
+        candidate.correlation,
+        _ArxLinearRound(_linear_step(semantics, round_shape, candidate), origin),
+    )
+
+
+def _only_linear_round(semantics, width, round_shape, strict_minimum):
+    """Search one round alone: nothing constrains its right input word."""
+
+    for candidate in modular_add_correlations_above(width, strict_minimum):
+        origin = (_rotate_left(candidate.left, round_shape.alpha, width), 0)
+        if origin == (0, 0):
+            continue
+        edge = _linear_edge(semantics, width, round_shape, origin, candidate, origin)
+        if edge is not None:
+            yield edge
+
+
+def _first_linear_round(semantics, width, round_shape, strict_minimum):
+    """Branch over every approximation, leaving the right word open."""
+
+    for candidate in modular_add_correlations_above(width, strict_minimum):
+        yield MatsuiEdge(
+            _OpenInput(candidate),
+            candidate.correlation,
+            _ArxLinearRound(_linear_step(semantics, round_shape, candidate)),
+        )
+
+
+def _second_linear_round(semantics, shape, round_shape, opened, strict_minimum):
+    """Pin the open input word with this round's own left mask.
+
+    The left mask of this round fixes the left output mask of the first one,
+    which fixes its right output mask, and the branch at the input then
+    gives the trail its input masks. Enumerating this round's own
+    approximations therefore replaces a loop over every input word.
+    """
+
+    width = shape.width
+    first_shape = shape.rounds[0]
+    previous = opened.candidate
+    for candidate in modular_add_correlations_above(width, strict_minimum):
+        left = _rotate_left(candidate.left, round_shape.alpha, width)
+        right = previous.output ^ left
+        origin = (
+            _rotate_left(previous.left, first_shape.alpha, width),
+            _rotate_right(right, first_shape.beta, width) ^ previous.right,
+        )
+        if origin == (0, 0) or (left, right) == (0, 0):
+            continue
+        edge = _linear_edge(semantics, width, round_shape, (left, right), candidate, origin)
+        if edge is not None:
+            yield edge
+
+
+def _later_linear_round(semantics, width, round_shape, state, strict_minimum):
+    """Branch over the right and output masks of a determined round."""
+
+    left_mask = _rotate_right(state[0], round_shape.alpha, width)
+    for candidate in modular_add_correlations_above(width, strict_minimum, left=left_mask):
+        edge = _linear_edge(semantics, width, round_shape, state, candidate)
+        if edge is not None:
+            yield edge
+
+
 def _linear_successors(shape: ArxShape, semantics):
     """Return the Matsui successor generator of one ARX shape's masks."""
 
     width = shape.width
-
-    def step_of(round_shape, candidate):
-        transition = semantics.xor_linear(candidate.left, candidate.right, candidate.output)
-        if Fraction(transition.numerator, transition.denominator) != candidate.correlation:
-            raise RuntimeError("partial correlation search disagrees with exact semantics")
-        return TrailStep(round_shape.addition_id, transition)
-
-    def edge_of(round_shape, state, candidate, origin=None):
-        """Return the edge of one approximation, or ``None`` for a dead end.
-
-        A state of two zero masks only ever continues as zero masks, so the
-        trail it leads to would claim a correlation for an empty output
-        mask. Dropping it also keeps every suffix bound sound.
-        """
-
-        output_state = _advance_linear_state(round_shape, state, candidate, width)
-        if output_state == (0, 0):
-            return None
-        return MatsuiEdge(
-            output_state,
-            candidate.correlation,
-            _ArxLinearRound(step_of(round_shape, candidate), origin),
-        )
-
-    def only_round(round_shape, strict_minimum):
-        """Search one round alone: nothing constrains its right input word."""
-
-        for candidate in modular_add_correlations_above(width, strict_minimum):
-            origin = (_rotate_left(candidate.left, round_shape.alpha, width), 0)
-            edge = edge_of(round_shape, origin, candidate, origin) if origin != (0, 0) else None
-            if edge is not None:
-                yield edge
-
-    def first_round(round_shape, strict_minimum):
-        """Branch over every approximation, leaving the right word open."""
-
-        for candidate in modular_add_correlations_above(width, strict_minimum):
-            yield MatsuiEdge(
-                _OpenInput(candidate),
-                candidate.correlation,
-                _ArxLinearRound(step_of(round_shape, candidate)),
-            )
-
-    def second_round(round_shape, opened, strict_minimum):
-        """Pin the open input word with this round's own left mask.
-
-        The left mask of this round fixes the left output masks of the first
-        one, which fixes its right output mask, and the branch at the input
-        then gives the trail its input masks. Enumerating this round's own
-        approximations therefore replaces a loop over every input word.
-        """
-
-        first_shape = shape.rounds[0]
-        previous = opened.candidate
-        for candidate in modular_add_correlations_above(width, strict_minimum):
-            left = _rotate_left(candidate.left, round_shape.alpha, width)
-            right = previous.output ^ left
-            origin = (
-                _rotate_left(previous.left, first_shape.alpha, width),
-                _rotate_right(right, first_shape.beta, width) ^ previous.right,
-            )
-            if origin == (0, 0) or (left, right) == (0, 0):
-                continue
-            edge = edge_of(round_shape, (left, right), candidate, origin)
-            if edge is not None:
-                yield edge
-
-    def later_round(round_shape, state, strict_minimum):
-        """Branch over the right and output masks of a determined round."""
-
-        left_mask = _rotate_right(state[0], round_shape.alpha, width)
-        for candidate in modular_add_correlations_above(width, strict_minimum, left=left_mask):
-            edge = edge_of(round_shape, state, candidate)
-            if edge is not None:
-                yield edge
 
     def successors(round_index, state, strict_minimum):
         round_shape = shape.rounds[round_index]
@@ -717,11 +728,11 @@ def _linear_successors(shape: ArxShape, semantics):
             return ()
         if round_index == 0:
             if len(shape.rounds) == 1:
-                return only_round(round_shape, strict_minimum)
-            return first_round(round_shape, strict_minimum)
+                return _only_linear_round(semantics, width, round_shape, strict_minimum)
+            return _first_linear_round(semantics, width, round_shape, strict_minimum)
         if isinstance(state, _OpenInput):
-            return second_round(round_shape, state, strict_minimum)
-        return later_round(round_shape, state, strict_minimum)
+            return _second_linear_round(semantics, shape, round_shape, state, strict_minimum)
+        return _later_linear_round(semantics, width, round_shape, state, strict_minimum)
 
     return successors
 
