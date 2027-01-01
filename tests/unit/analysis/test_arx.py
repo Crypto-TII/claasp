@@ -290,11 +290,12 @@ def _best_differential(shape):
 
 
 def test_matsui_search_matches_exhaustive_counting_on_a_toy_arx_graph():
-    from claasp.analysis.arx import _arx_shape, _find_arx_xor_differential_matsui
+    from claasp.analysis.arx import _find_arx_xor_differential_matsui
     from claasp.primitives import ToySpeck
+    from claasp.semantics.cryptanalysis._arx_wiring import arx_shape
 
     primitive = ToySpeck(number_of_rounds=2)
-    shape = _arx_shape(primitive)
+    shape = arx_shape(primitive)
     difference, output, probability = _best_differential(shape)
 
     result = _find_arx_xor_differential_matsui(primitive)
@@ -400,11 +401,11 @@ def _best_linear_trail(shape):
 
 
 def test_linear_matsui_search_matches_exhaustive_trail_enumeration_on_a_toy_arx_graph():
-    from claasp.analysis.arx import _arx_shape
     from claasp.primitives import ToySpeck
+    from claasp.semantics.cryptanalysis._arx_wiring import arx_shape
 
     primitive = ToySpeck(number_of_rounds=4)
-    shape = _arx_shape(primitive)
+    shape = arx_shape(primitive)
 
     result = find_arx_xor_linear(primitive)
 

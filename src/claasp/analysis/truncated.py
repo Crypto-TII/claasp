@@ -3,13 +3,13 @@
 from claasp.semantics.cryptanalysis.truncated import (
     TruncatedBit,
     TruncatedXorDifference,
-    propagate_two_word_speck_round,
+    propagate_two_word_arx_round,
     truncated_modular_add,
 )
 
 __all__ = [
     "TruncatedBit",
     "TruncatedXorDifference",
-    "propagate_two_word_speck_round",
+    "propagate_two_word_arx_round",
     "truncated_modular_add",
 ]

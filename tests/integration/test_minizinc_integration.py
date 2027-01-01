@@ -50,7 +50,7 @@ from claasp.semantics.cryptanalysis import (
     WordwiseDifferenceKind,
     WordwiseXorDifference,
     check_probabilistic_truncated_modular_add,
-    propagate_single_active_aes_byte,
+    propagate_single_active_word,
 )
 from claasp.unit_types import Word
 
@@ -818,7 +818,7 @@ def test_minizinc_projects_native_wordwise_states_to_typed_values():
 
 
 def test_minizinc_projects_wordwise_aes_single_byte_diffusion_fixture():
-    words = propagate_single_active_aes_byte(AES(number_of_rounds=1), 0)
+    words = propagate_single_active_word(AES(number_of_rounds=1), 0)
     model = WordwiseDifferenceCPModel(words)
 
     solved = MiniZincSolver(solver=_test_solver()).solve(model.cp_model())
