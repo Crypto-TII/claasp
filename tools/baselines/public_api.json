@@ -8003,10 +8003,10 @@
       "qualified_name": "claasp.analysis.propagate_truncated_xor_difference"
     },
     {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_speck_round",
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_arx_round",
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
-      "qualified_name": "claasp.analysis.propagate_two_word_speck_round"
+      "qualified_name": "claasp.analysis.propagate_two_word_arx_round"
     },
     {
       "canonical_name": "claasp.analysis.quadratic_feistel_boomerang.AffineSystemCertificate.__init__",
@@ -10146,10 +10146,10 @@
       "qualified_name": "claasp.analysis.truncated.TruncatedXorDifference"
     },
     {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_speck_round",
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_arx_round",
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
-      "qualified_name": "claasp.analysis.truncated.propagate_two_word_speck_round"
+      "qualified_name": "claasp.analysis.truncated.propagate_two_word_arx_round"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.truncated_modular_add",
@@ -38523,16 +38523,28 @@
       "qualified_name": "claasp.semantics.cryptanalysis.propagate_dense_wordwise_activity"
     },
     {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_single_active_aes_byte",
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_single_active_word",
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
-      "qualified_name": "claasp.semantics.cryptanalysis.propagate_single_active_aes_byte"
+      "qualified_name": "claasp.semantics.cryptanalysis.propagate_single_active_word"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated_graph.propagate_truncated_rounds",
       "defined_in": "claasp.semantics.cryptanalysis.truncated_graph",
       "kind": "function",
       "qualified_name": "claasp.semantics.cryptanalysis.propagate_truncated_rounds"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_arx_inverse_round",
+      "defined_in": "claasp.semantics.cryptanalysis.truncated",
+      "kind": "function",
+      "qualified_name": "claasp.semantics.cryptanalysis.propagate_two_word_arx_inverse_round"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_arx_round",
+      "defined_in": "claasp.semantics.cryptanalysis.truncated",
+      "kind": "function",
+      "qualified_name": "claasp.semantics.cryptanalysis.propagate_two_word_arx_round"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_simon_inverse_round",
@@ -38545,18 +38557,6 @@
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
       "qualified_name": "claasp.semantics.cryptanalysis.propagate_two_word_simon_round"
-    },
-    {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_speck_inverse_round",
-      "defined_in": "claasp.semantics.cryptanalysis.truncated",
-      "kind": "function",
-      "qualified_name": "claasp.semantics.cryptanalysis.propagate_two_word_speck_inverse_round"
-    },
-    {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_speck_round",
-      "defined_in": "claasp.semantics.cryptanalysis.truncated",
-      "kind": "function",
-      "qualified_name": "claasp.semantics.cryptanalysis.propagate_two_word_speck_round"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.quasidifferential",
@@ -39620,10 +39620,22 @@
       "qualified_name": "claasp.semantics.default_component_semantics"
     },
     {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_single_active_aes_byte",
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_single_active_word",
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
-      "qualified_name": "claasp.semantics.propagate_single_active_aes_byte"
+      "qualified_name": "claasp.semantics.propagate_single_active_word"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_arx_inverse_round",
+      "defined_in": "claasp.semantics.cryptanalysis.truncated",
+      "kind": "function",
+      "qualified_name": "claasp.semantics.propagate_two_word_arx_inverse_round"
+    },
+    {
+      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_arx_round",
+      "defined_in": "claasp.semantics.cryptanalysis.truncated",
+      "kind": "function",
+      "qualified_name": "claasp.semantics.propagate_two_word_arx_round"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_simon_inverse_round",
@@ -39636,18 +39648,6 @@
       "defined_in": "claasp.semantics.cryptanalysis.truncated",
       "kind": "function",
       "qualified_name": "claasp.semantics.propagate_two_word_simon_round"
-    },
-    {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_speck_inverse_round",
-      "defined_in": "claasp.semantics.cryptanalysis.truncated",
-      "kind": "function",
-      "qualified_name": "claasp.semantics.propagate_two_word_speck_inverse_round"
-    },
-    {
-      "canonical_name": "claasp.semantics.cryptanalysis.truncated.propagate_two_word_speck_round",
-      "defined_in": "claasp.semantics.cryptanalysis.truncated",
-      "kind": "function",
-      "qualified_name": "claasp.semantics.propagate_two_word_speck_round"
     },
     {
       "canonical_name": "claasp.semantics.cryptanalysis.truncated.truncated_modular_add",

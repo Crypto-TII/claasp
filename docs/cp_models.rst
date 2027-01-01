@@ -391,8 +391,10 @@ tests. The enabled legacy suite contains no fixed wordwise trail, so it is not
 misrepresented as containing one.
 
 The new, explicitly labelled v5 fixture starts with one nonzero plaintext-byte
-difference and zero key difference. ``propagate_single_active_aes_byte`` reads
-ShiftRows and MixColumns directly from the typed AES graph. Bijective SubBytes
+difference and zero key difference. ``propagate_single_active_word`` finds the
+round that permutes the state words and then applies one linear map over all
+of them, reading ShiftRows and MixColumns out of the typed AES graph without
+being told the primitive is AES. Bijective SubBytes
 preserves nonzero activity; ShiftRows selects the affected column; and the one
 nonzero summand in each of its four MixColumns rows guarantees four nonzero
 output bytes without assuming that unknown terms cannot cancel.
@@ -400,8 +402,8 @@ output bytes without assuming that unknown terms cannot cancel.
 .. doctest::
 
    >>> from claasp.primitives import AES
-   >>> from claasp.semantics.cryptanalysis import propagate_single_active_aes_byte
-   >>> output = propagate_single_active_aes_byte(AES(number_of_rounds=1), 0)
+   >>> from claasp.semantics.cryptanalysis import propagate_single_active_word
+   >>> output = propagate_single_active_word(AES(number_of_rounds=1), 0)
    >>> [word.kind.name for word in output]
    ['NONZERO', 'NONZERO', 'NONZERO', 'NONZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO', 'ZERO']
 
@@ -438,7 +440,7 @@ boundary, which is checked independently.
    True
 
 Backward ARX propagation uses ``truncated_modular_subtract`` and
-``propagate_two_word_speck_inverse_round``. Both enumerate paired borrow states
+``propagate_two_word_arx_inverse_round``. Both enumerate paired borrow states
 in pure Python, independently of the MiniZinc boundary encoding.
 
 The public ``find_impossible_xor_differential`` searches a selected round

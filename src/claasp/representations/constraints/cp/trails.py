@@ -693,20 +693,6 @@ def _round_sboxes(primitive, round_number):
     return result
 
 
-def _component(primitive, component_id, expected_type):
-    component = next(
-        (item for item in primitive.graph.components if item.component_id == component_id), None
-    )
-    if component is None and primitive.family_name == "speck":
-        parts = component_id.split("_")
-        if len(parts) >= 4 and parts[0] == "round" and parts[1].isdigit():
-            operation = "_".join(parts[2:])
-            component = primitive.graph._intermediate_components[int(parts[1])].get(operation)
-    if not isinstance(component, expected_type):
-        raise ValueError(f"primitive is missing {component_id!r}")
-    return component
-
-
 def _array_rotation(name, offset, width):
     values = ",".join(f"{name}[{(index + offset) % width}]" for index in range(width))
     return f"array1d(0..{width - 1}, [{values}])"

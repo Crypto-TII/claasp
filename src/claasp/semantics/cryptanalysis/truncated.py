@@ -7,8 +7,9 @@ from claasp._result_presentation import ImpossiblePlotMixin as _ImpossiblePlotMi
 from claasp._result_presentation import ImpossibleTerminalMixin as _ImpossibleTerminalMixin
 from claasp._result_presentation import PlotMixin as _PlotMixin
 from claasp._result_presentation import TerminalMixin as _TerminalMixin
-from claasp.components import LinearMap, Permutation, Rotate
+from claasp.components import LinearMap, Permutation
 from claasp.graph import Primitive
+from claasp.semantics.cryptanalysis._arx_wiring import _unique, arx_shape
 
 
 class TruncatedBit(str, Enum):
@@ -616,37 +617,28 @@ def truncated_modular_subtract(
     return TruncatedXorDifference(tuple(reversed(lsb_output)))
 
 
-def propagate_two_word_speck_round(
+def propagate_two_word_arx_round(
     primitive: Primitive,
     difference: TruncatedXorDifference,
     round_number: int = 0,
 ) -> TruncatedXorDifference:
-    """Propagate a zero-key-difference pattern through a selected Speck round.
+    """Propagate a zero-key-difference pattern through one two-word ARX round.
+
+    The word width and the two rotation amounts are read from the graph
+    wiring, so every Speck block size and any other cipher with the same
+    round shape are propagated by this one function.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
         >>> from claasp.semantics.cryptanalysis import (TruncatedXorDifference,
-        ...     propagate_two_word_speck_round)
+        ...     propagate_two_word_arx_round)
         >>> zero = TruncatedXorDifference.parse("0" * 32)
-        >>> str(propagate_two_word_speck_round(Speck(number_of_rounds=1), zero)) == "0" * 32
+        >>> str(propagate_two_word_arx_round(Speck(number_of_rounds=1), zero)) == "0" * 32
         True
     """
 
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    if primitive.family_name != "speck" or plaintext is None:
-        raise ValueError("primitive must be Speck")
-    width = plaintext.array_type.unit_type.width
-    if len(difference.bits) != 2 * width:
-        raise ValueError("difference width must match the Speck block")
-    if (
-        not isinstance(round_number, int)
-        or isinstance(round_number, bool)
-        or not 0 <= round_number < len(primitive.graph.rounds)
-    ):
-        raise ValueError("round_number is outside the primitive")
-    alpha = _speck_rotation(primitive, round_number, "right").amount
-    beta = _speck_rotation(primitive, round_number, "left").amount
+    width, alpha, beta = _two_word_arx_round(primitive, difference, round_number)
     left = TruncatedXorDifference(difference.bits[:width])
     right = TruncatedXorDifference(difference.bits[width:])
     new_left = truncated_modular_add(left.rotate_right(alpha), right)
@@ -654,38 +646,52 @@ def propagate_two_word_speck_round(
     return TruncatedXorDifference(new_left.bits + new_right.bits)
 
 
-def propagate_two_word_speck_inverse_round(
+def propagate_two_word_arx_inverse_round(
     primitive: Primitive,
     difference: TruncatedXorDifference,
     round_number: int = 0,
 ) -> TruncatedXorDifference:
-    """Soundly propagate a zero-key difference through one inverse Speck round.
+    """Soundly propagate a zero-key difference through one inverse ARX round.
 
     EXAMPLES::
 
         >>> from claasp.primitives import Speck
         >>> from claasp.semantics.cryptanalysis import (TruncatedXorDifference,
-        ...     propagate_two_word_speck_inverse_round)
+        ...     propagate_two_word_arx_inverse_round)
         >>> zero = TruncatedXorDifference.parse("0" * 32)
-        >>> propagate_two_word_speck_inverse_round(Speck(number_of_rounds=1), zero) == zero
+        >>> propagate_two_word_arx_inverse_round(Speck(number_of_rounds=1), zero) == zero
         True
     """
 
-    plaintext = primitive.graph.input_arrays.get("plaintext")
-    if primitive.family_name != "speck" or plaintext is None:
-        raise ValueError("primitive must be Speck")
-    width = plaintext.array_type.unit_type.width
-    if len(difference.bits) != 2 * width:
-        raise ValueError("difference width must match the Speck block")
-    if not 0 <= round_number < len(primitive.graph.rounds):
-        raise ValueError("round_number is outside the primitive")
-    alpha = _speck_rotation(primitive, round_number, "right").amount
-    beta = _speck_rotation(primitive, round_number, "left").amount
+    width, alpha, beta = _two_word_arx_round(primitive, difference, round_number)
     new_left = TruncatedXorDifference(difference.bits[:width])
     new_right = TruncatedXorDifference(difference.bits[width:])
     old_right = new_right.xor(new_left).rotate_right(beta)
     old_left = truncated_modular_subtract(new_left, old_right).rotate_left(alpha)
     return TruncatedXorDifference(old_left.bits + old_right.bits)
+
+
+def _two_word_arx_round(
+    primitive: Primitive,
+    difference: TruncatedXorDifference,
+    round_number: int,
+) -> tuple[int, int, int]:
+    """Return the word width and rotations of one recognised ARX round."""
+
+    try:
+        shape = arx_shape(primitive)
+    except NotImplementedError as error:
+        raise ValueError(str(error)) from error
+    if len(difference.bits) != 2 * shape.width:
+        raise ValueError("difference width must match the two-word state")
+    if (
+        not isinstance(round_number, int)
+        or isinstance(round_number, bool)
+        or not 0 <= round_number < len(shape.rounds)
+    ):
+        raise ValueError("round_number is outside the primitive")
+    round_shape = shape.rounds[round_number]
+    return shape.width, round_shape.alpha, round_shape.beta
 
 
 def propagate_two_word_simon_round(
@@ -752,90 +758,77 @@ def _truncated_and(
     )
 
 
-def propagate_single_active_aes_byte(
+def propagate_single_active_word(
     primitive: Primitive,
-    byte_index: int,
+    word_index: int,
 ) -> tuple[WordwiseXorDifference, ...]:
-    """Propagate one nonzero plaintext-byte difference through AES round one.
+    """Propagate one nonzero plaintext-word difference through a word round.
 
-    The key difference is zero. This reviewed wordwise slice uses only facts
-    guaranteed by bijectivity and by one nonzero summand in each affected
-    MixColumns output; it makes no cancellation assumption.
+    The key difference is zero. The round is recognised from the wiring: the
+    first round that applies a word permutation and then a linear map over
+    the whole state, as AES does with ShiftRows and MixColumns. This reviewed
+    wordwise slice uses only facts guaranteed by bijectivity and by one
+    nonzero summand in each affected linear-map output; it makes no
+    cancellation assumption.
 
     EXAMPLES::
 
         >>> from claasp.primitives import AES
         >>> from claasp.semantics.cryptanalysis import (WordwiseDifferenceKind,
-        ...     propagate_single_active_aes_byte)
-        >>> output = propagate_single_active_aes_byte(AES(number_of_rounds=1), 0)
+        ...     propagate_single_active_word)
+        >>> output = propagate_single_active_word(AES(number_of_rounds=1), 0)
         >>> tuple(item.kind for item in output[:4]) == (WordwiseDifferenceKind.NONZERO,) * 4
         True
     """
 
-    if primitive.family_name != "aes" or len(primitive.graph.rounds) < 2:
-        raise ValueError("primitive must contain at least one AES round")
-    if not isinstance(byte_index, int) or isinstance(byte_index, bool) or not 0 <= byte_index < 16:
-        raise ValueError("byte_index must be in range(16)")
-    boundaries = primitive.graph.intermediate_outputs[0]
-    shifted = _named_component(
-        primitive,
-        boundaries["shift_rows"].source_id,
-        Permutation,
-    )
-    mixed = _named_component(
-        primitive,
-        boundaries["mix_columns"].source_id,
-        LinearMap,
-    )
-    sbox_activity = [WordwiseXorDifference(8, WordwiseDifferenceKind.ZERO) for _ in range(16)]
-    sbox_activity[byte_index] = WordwiseXorDifference(8, WordwiseDifferenceKind.NONZERO)
-    shifted_activity = [sbox_activity[source] for source in shifted.mapping]
+    shifted, mixed, width = _word_diffusion_round(primitive)
+    words = len(shifted.mapping)
+    if not isinstance(word_index, int) or isinstance(word_index, bool):
+        raise ValueError(f"word_index must be in range({words})")
+    if not 0 <= word_index < words:
+        raise ValueError(f"word_index must be in range({words})")
+    activity = [WordwiseXorDifference(width, WordwiseDifferenceKind.ZERO) for _ in range(words)]
+    activity[word_index] = WordwiseXorDifference(width, WordwiseDifferenceKind.NONZERO)
+    permuted = [activity[source] for source in shifted.mapping]
     active_sources = [
-        index
-        for index, word in enumerate(shifted_activity)
-        if word.kind is WordwiseDifferenceKind.NONZERO
+        index for index, word in enumerate(permuted) if word.kind is WordwiseDifferenceKind.NONZERO
     ]
     if len(active_sources) != 1:
-        raise RuntimeError("single-byte propagation lost its unique active source")
+        raise RuntimeError("single-word propagation lost its unique active source")
     source = active_sources[0]
     return tuple(
         WordwiseXorDifference(
-            8,
+            width,
             WordwiseDifferenceKind.NONZERO if row[source] != 0 else WordwiseDifferenceKind.ZERO,
         )
         for row in mixed.matrix
     )
 
 
-def _rotation(primitive: Primitive, component_id: str) -> Rotate:
-    component = next(
-        (item for item in primitive.graph.components if item.component_id == component_id), None
-    )
-    if component is None and primitive.family_name == "speck":
-        parts = component_id.split("_")
-        if len(parts) == 4 and parts[0] == "round" and parts[1].isdigit():
-            component = primitive.graph._intermediate_components[int(parts[1])].get(
-                f"rotate_{parts[3]}"
-            )
-    if not isinstance(component, Rotate):
-        raise ValueError(f"primitive is missing rotation {component_id!r}")
-    return component
+_WORD_ROUND_MESSAGE = (
+    "single-word propagation needs a round that permutes the state words and "
+    "then applies one linear map over all of them"
+)
 
 
-def _speck_rotation(primitive: Primitive, round_number: int, direction: str) -> Rotate:
-    try:
-        component = primitive.graph._intermediate_components[round_number][f"rotate_{direction}"]
-    except (AttributeError, IndexError, KeyError) as error:
-        raise ValueError(f"primitive lacks Speck round {round_number} metadata") from error
-    if not isinstance(component, Rotate):
-        raise ValueError(f"Speck round {round_number} has an invalid {direction} rotation")
-    return component
+def _word_diffusion_round(primitive: Primitive) -> tuple[Permutation, LinearMap, int]:
+    """Find the word permutation and linear map of the first diffusing round."""
 
-
-def _named_component(primitive: Primitive, component_id: str, expected_type):
-    component = next(
-        (item for item in primitive.graph.components if item.component_id == component_id), None
-    )
-    if not isinstance(component, expected_type):
-        raise ValueError(f"primitive is missing {component_id!r}")
-    return component
+    graph = primitive.graph
+    for round_ in graph.rounds:
+        permutation = _unique(item for item in round_.components if isinstance(item, Permutation))
+        mixed = _unique(item for item in round_.components if isinstance(item, LinearMap))
+        if permutation is None or mixed is None:
+            continue
+        sources = {
+            source
+            for selection in mixed.inputs
+            for source, _ in graph.selection_bit_sources(selection)
+        }
+        if sources != {permutation.component_id}:
+            continue
+        words = len(permutation.mapping)
+        if len(mixed.matrix) != words or sorted(permutation.mapping) != list(range(words)):
+            continue
+        return permutation, mixed, permutation.output_type.unit_type.encoded_bit_size
+    raise ValueError(_WORD_ROUND_MESSAGE)

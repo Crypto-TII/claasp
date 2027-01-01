@@ -99,7 +99,7 @@ Analysis
 
 .. automodule:: claasp.analysis
    :members:
-   :exclude-members: BitPattern,ModularAddXorLinearSemantics,ModularAddTransitionSemantics,SBoxTransitionSemantics,Trail,TrailKind,TrailRoundTransition,TrailSearchResult,TrailStep,Transition,TruncatedBit,TruncatedXorDifference,XorDifference,XorMask,propagate_two_word_speck_round,truncated_modular_add
+   :exclude-members: BitPattern,ModularAddXorLinearSemantics,ModularAddTransitionSemantics,SBoxTransitionSemantics,Trail,TrailKind,TrailRoundTransition,TrailSearchResult,TrailStep,Transition,TruncatedBit,TruncatedXorDifference,XorDifference,XorMask,propagate_two_word_arx_round,truncated_modular_add
 
 .. automodule:: claasp.drivers.analysis
    :members:

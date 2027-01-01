@@ -269,7 +269,7 @@ from claasp.analysis.targets import AttackTarget
 from claasp.analysis.truncated import (
     TruncatedBit,
     TruncatedXorDifference,
-    propagate_two_word_speck_round,
+    propagate_two_word_arx_round,
     truncated_modular_add,
 )
 from claasp.analysis.two_subset import TwoSubsetDivisionProperty, two_subset_transition_table
@@ -512,7 +512,7 @@ __all__ = [
     "low_density_dataset",
     "random_statistical_dataset",
     "run_statistical_campaign",
-    "propagate_two_word_speck_round",
+    "propagate_two_word_arx_round",
     "propagate_truncated_xor_difference",
     "round_component_ids",
     "run_chacha_xor_differential_linear_experiment",

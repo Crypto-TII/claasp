@@ -1,18 +1,21 @@
-from claasp.primitives import AES, Present, Speck
+import pytest
+
+from claasp.primitives import AES, Present, Speck, ToySpeck
 from claasp.semantics.cryptanalysis import (
     ImpossiblePropagationBoundary,
     ProbabilisticTruncatedModularAddTransition,
     ProbabilisticTruncatedTrail,
+    TruncatedBit,
     TruncatedXorDifference,
     WordwiseDifferenceKind,
     WordwiseXorDifference,
     check_probabilistic_truncated_modular_add,
     legacy_wordwise_impossible_fixture,
-    propagate_single_active_aes_byte,
+    propagate_single_active_word,
+    propagate_two_word_arx_inverse_round,
+    propagate_two_word_arx_round,
     propagate_two_word_simon_inverse_round,
     propagate_two_word_simon_round,
-    propagate_two_word_speck_inverse_round,
-    propagate_two_word_speck_round,
     truncated_modular_add,
 )
 
@@ -33,7 +36,7 @@ def test_speck_truncated_round_reproduces_legacy_sat_fixture():
     primitive = Speck(number_of_rounds=2)
     input_difference = TruncatedXorDifference.parse("00000000011111001110000000000000")
 
-    output = propagate_two_word_speck_round(primitive, input_difference)
+    output = propagate_two_word_arx_round(primitive, input_difference)
 
     assert str(output) == "????100000000000????100000000011"
 
@@ -42,7 +45,7 @@ def test_speck_three_round_truncated_output_reproduces_legacy_sat_fixture():
     primitive = Speck(number_of_rounds=3)
     difference = TruncatedXorDifference.parse("00000000011000000000000000000000")
     for round_number in range(3):
-        difference = propagate_two_word_speck_round(primitive, difference, round_number)
+        difference = propagate_two_word_arx_round(primitive, difference, round_number)
 
     assert str(difference) == "???????????????0????????????????"
 
@@ -57,7 +60,7 @@ def test_speck_mixed_exact_truncated_sat_boundaries_are_preserved():
         primitive = Speck(number_of_rounds=rounds)
         difference = TruncatedXorDifference.parse(start)
         for round_number in range(2, rounds):
-            difference = propagate_two_word_speck_round(primitive, difference, round_number)
+            difference = propagate_two_word_arx_round(primitive, difference, round_number)
         assert str(difference) == output
 
 
@@ -109,8 +112,8 @@ def test_wordwise_difference_preserves_values_and_sound_activity():
     )
 
 
-def test_wordwise_aes_single_byte_diffuses_to_one_column():
-    output = propagate_single_active_aes_byte(AES(number_of_rounds=1), 0)
+def test_wordwise_single_active_word_diffuses_to_one_column():
+    output = propagate_single_active_word(AES(number_of_rounds=1), 0)
 
     assert tuple(word.kind for word in output[:4]) == (WordwiseDifferenceKind.NONZERO,) * 4
     assert all(word.kind is WordwiseDifferenceKind.ZERO for word in output[4:])
@@ -131,7 +134,7 @@ def test_inverse_speck_truncated_propagation_preserves_zero_difference():
     primitive = Speck(number_of_rounds=2)
     zero = TruncatedXorDifference.parse("0" * 32)
 
-    assert propagate_two_word_speck_inverse_round(primitive, zero, 1) == zero
+    assert propagate_two_word_arx_inverse_round(primitive, zero, 1) == zero
 
 
 def test_impossible_boundary_reports_only_fixed_contradictions():
@@ -156,3 +159,62 @@ def test_simon_truncated_propagation_preserves_legacy_middle_patterns():
     assert str(forward).replace("?", "2") == "22222222222222220222222122222202"
     assert str(backward).replace("?", "2") == "22222222002222202222222022222222"
     assert ImpossiblePropagationBoundary(forward, backward).contradictory_positions == (23,)
+
+
+def test_two_word_arx_propagation_reads_the_rotations_from_the_wiring():
+    # ToySpeck rotates by (0, 3), Speck32/64 by (7, 2); nothing but the
+    # wiring says which, so a shared pattern must propagate differently.
+    pattern = TruncatedXorDifference.parse("00010000")
+    toy = propagate_two_word_arx_round(ToySpeck(1), pattern, 0)
+
+    assert str(toy) != str(pattern)
+    assert str(propagate_two_word_arx_round(ToySpeck(1), TruncatedXorDifference.parse("0" * 8)))
+
+
+def _encrypt(primitive, plaintext: int) -> int:
+    """Return one zero-key encryption of ``plaintext`` as a plain integer."""
+
+    output = primitive.evaluate({"plaintext": plaintext, "key": 0})
+    assert isinstance(output, int)
+    return output
+
+
+def test_two_word_arx_propagation_is_sound_against_every_toy_pair():
+    primitive = ToySpeck(1)
+    difference = 0b00010000
+    propagated = propagate_two_word_arx_round(
+        primitive,
+        TruncatedXorDifference.parse(format(difference, "08b")),
+        0,
+    )
+    observed = {
+        _encrypt(primitive, text) ^ _encrypt(primitive, text ^ difference) for text in range(256)
+    }
+
+    for position, bit in enumerate(propagated.bits):
+        values = {(output >> (7 - position)) & 1 for output in observed}
+        if bit is TruncatedBit.ZERO:
+            assert values == {0}
+        elif bit is TruncatedBit.ONE:
+            assert values == {1}
+
+
+def test_two_word_arx_propagation_rejects_graphs_and_requests_it_cannot_serve():
+    zero = TruncatedXorDifference.parse("0" * 32)
+    speck = Speck(number_of_rounds=2)
+
+    with pytest.raises(ValueError, match="two-word state"):
+        propagate_two_word_arx_round(Present(number_of_rounds=1), zero)
+    with pytest.raises(ValueError, match="difference width"):
+        propagate_two_word_arx_round(speck, TruncatedXorDifference.parse("0" * 16))
+    with pytest.raises(ValueError, match="round_number"):
+        propagate_two_word_arx_round(speck, zero, 2)
+    with pytest.raises(ValueError, match="round_number"):
+        propagate_two_word_arx_inverse_round(speck, zero, -1)
+
+
+def test_single_active_word_propagation_rejects_graphs_without_a_word_round():
+    with pytest.raises(ValueError, match="permutes the state words"):
+        propagate_single_active_word(Speck(number_of_rounds=2), 0)
+    with pytest.raises(ValueError, match="range\\(16\\)"):
+        propagate_single_active_word(AES(number_of_rounds=1), 16)

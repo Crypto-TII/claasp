@@ -8,8 +8,8 @@ from claasp.semantics.cryptanalysis import (
     TruncatedBit,
     TruncatedXorDifference,
     propagate_truncated_rounds,
+    propagate_two_word_arx_round,
     propagate_two_word_simon_round,
-    propagate_two_word_speck_round,
 )
 from claasp.semantics.cryptanalysis.truncated_graph import (
     propagate_bits,
@@ -26,9 +26,7 @@ def test_speck_and_simon_match_their_hand_written_round_functions(pattern):
     expected_speck = [TruncatedXorDifference.parse(pattern)]
     expected_simon = [TruncatedXorDifference.parse(pattern)]
     for round_number in range(3):
-        expected_speck.append(
-            propagate_two_word_speck_round(speck, expected_speck[-1], round_number)
-        )
+        expected_speck.append(propagate_two_word_arx_round(speck, expected_speck[-1], round_number))
         expected_simon.append(propagate_two_word_simon_round(expected_simon[-1]))
     assert propagate_truncated_rounds(speck, pattern) == tuple(expected_speck)
     assert propagate_truncated_rounds(simon, pattern) == tuple(expected_simon)

@@ -10,7 +10,7 @@ from claasp.drivers.solvers import CPStatus
 from claasp.primitives import Present, Speck
 from claasp.semantics.cryptanalysis import (
     TruncatedXorDifference,
-    propagate_two_word_speck_round,
+    propagate_two_word_arx_round,
 )
 
 
@@ -33,7 +33,7 @@ def test_speck_suffix_matches_the_hand_written_round_function():
     start = TruncatedXorDifference.parse(f"{0x80008000:032b}")
     assert problem.propagate_suffix(0x80008000) == (
         start,
-        propagate_two_word_speck_round(primitive, start, 2),
+        propagate_two_word_arx_round(primitive, start, 2),
     )
     with pytest.raises(ValueError, match="32 bits"):
         problem.propagate_suffix(1 << 32)
