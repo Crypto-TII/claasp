@@ -159,7 +159,7 @@ the complete data-state propagation:
    (None, 37)
 
 Deeper graphs are searched by calling
-:func:`claasp.analysis.spn.find_spn_xor_differential` directly; three-round
+``claasp.analysis.spn.find_spn_xor_differential`` directly; three-round
 PRESENT has minimum trail weight 8, that is four active S-boxes:
 
 .. doctest::
