@@ -76,137 +76,75 @@ class XorDifferentialLinearExperimentResult:
         return 2 * self.even_parities / self.samples - 1.0
 
 
-def run_chacha_xor_differential_linear_experiment(
+def run_xor_differential_linear_experiment(
+    primitive,
     input_difference: int,
     output_mask: int,
     *,
-    rounds: int,
     samples: int,
     seed: int,
+    fixed_parameters: dict | None = None,
 ) -> XorDifferentialLinearExperimentResult:
-    """Evaluate a fixed ChaCha differential-linear pair reproducibly.
+    """Evaluate a fixed differential-linear pair on any primitive, reproducibly.
 
-    ``rounds`` follows the official ChaCha convention used by the v5 public
-    primitive.  One official round equals two legacy ``ROUND_MODE_HALF``
-    rounds.  The dependency-free scalar loop intentionally owns empirical
-    evidence only; it neither proves feasibility nor validates a search
-    objective.
-
+    A random state is drawn for each sample and the primitive's own graph is
+    evaluated sample-parallel on it and on its shifted partner; the parity of
+    the output difference under ``output_mask`` is counted. The loop owns
+    empirical evidence only; it neither proves feasibility nor validates a
+    search objective.
 
     EXAMPLES::
 
-        >>> try:
-        ...     run_chacha_xor_differential_linear_experiment()
-        ... except TypeError:
-        ...     print("required arguments rejected")
-        required arguments rejected
+        >>> from claasp.primitives import ChaChaPermutation
+        >>> result = run_xor_differential_linear_experiment(
+        ...     ChaChaPermutation(number_of_rounds=1), 1, 1, samples=64, seed=42
+        ... )
+        >>> (result.samples, result.claim_kind)
+        (64, 'empirical')
     """
 
-    limit = 1 << 512
-    for name, value in (("input_difference", input_difference), ("output_mask", output_mask)):
+    from claasp.analysis.boomerang import packed_outputs
+
+    parameters = dict(fixed_parameters or {})
+    names = [name for name in primitive.graph.input_arrays if name not in parameters]
+    if len(names) != 1:
+        raise ValueError("the experiment needs exactly one unfixed input array")
+    state = names[0]
+    width = primitive.graph.input_arrays[state].array_type.encoded_bit_size
+    output = primitive.graph.output
+    if output is None:
+        raise ValueError("the experiment needs a graph with a declared output")
+    for name, value, limit in (
+        ("input_difference", input_difference, 1 << width),
+        ("output_mask", output_mask, 1 << output.array_type.encoded_bit_size),
+    ):
         if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < limit:
-            raise ValueError(f"{name} must be a 512-bit integer")
-    if not isinstance(rounds, int) or isinstance(rounds, bool) or rounds <= 0:
-        raise ValueError("rounds must be a positive integer")
+            raise ValueError(f"{name} must be a non-negative integer below {limit}")
     if not isinstance(samples, int) or isinstance(samples, bool) or samples <= 0:
         raise ValueError("samples must be a positive integer")
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise TypeError("seed must be an integer")
 
+    # One draw of the whole state per sample, as the legacy scalar loops did,
+    # so their published parity counts stay reproducible here.
     generator = Random(seed)
-    even = 0
-    for _ in range(samples):
-        state = generator.getrandbits(512)
-        difference = _chacha_permute(state, rounds) ^ _chacha_permute(
-            state ^ input_difference, rounds
-        )
-        even += ((difference & output_mask).bit_count() & 1) == 0
+    states = [generator.getrandbits(width) for _ in range(samples)]
+    shifted = [value ^ input_difference for value in states]
+    shared = {name: [value] * samples for name, value in parameters.items()}
+    first = packed_outputs(primitive, {state: states, **shared})
+    paired = packed_outputs(primitive, {state: shifted, **shared})
+    even = sum(
+        (((left ^ right) & output_mask).bit_count() & 1) == 0 for left, right in zip(first, paired)
+    )
     return XorDifferentialLinearExperimentResult(
         input_difference,
         output_mask,
-        rounds,
+        len(primitive.graph.rounds),
         samples,
         even,
         seed,
-        "legacy CLAASP ChaCha differential-linear empirical fixture",
+        f"seeded {primitive.family_name} differential-linear endpoint experiment",
     )
-
-
-def run_speck32_xor_differential_linear_experiment(
-    input_difference: int,
-    output_mask: int,
-    *,
-    rounds: int,
-    samples: int,
-    seed: int,
-) -> XorDifferentialLinearExperimentResult:
-    """Evaluate a fixed zero-key Speck32/64 pair reproducibly.
-
-    EXAMPLES::
-
-        >>> try:
-        ...     run_speck32_xor_differential_linear_experiment()
-        ... except TypeError:
-        ...     print("required arguments rejected")
-        required arguments rejected
-    """
-
-    limit = 1 << 32
-    for name, value in (("input_difference", input_difference), ("output_mask", output_mask)):
-        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < limit:
-            raise ValueError(f"{name} must be a 32-bit integer")
-    if not isinstance(rounds, int) or isinstance(rounds, bool) or not 1 <= rounds <= 22:
-        raise ValueError("rounds must be between 1 and 22")
-    if not isinstance(samples, int) or isinstance(samples, bool) or samples <= 0:
-        raise ValueError("samples must be a positive integer")
-    if not isinstance(seed, int) or isinstance(seed, bool):
-        raise TypeError("seed must be an integer")
-
-    from claasp.analysis.boomerang import _encrypt, _expand_key
-
-    round_keys = _expand_key((0, 0, 0, 0), rounds)
-    generator = Random(seed)
-    even = 0
-    for _ in range(samples):
-        value = generator.getrandbits(32)
-        first = _encrypt(divmod(value, 1 << 16), round_keys)
-        paired = _encrypt(divmod(value ^ input_difference, 1 << 16), round_keys)
-        difference = ((first[0] ^ paired[0]) << 16) | (first[1] ^ paired[1])
-        even += ((difference & output_mask).bit_count() & 1) == 0
-    return XorDifferentialLinearExperimentResult(
-        input_difference,
-        output_mask,
-        rounds,
-        samples,
-        even,
-        seed,
-        "legacy CLAASP zero-key Speck32/64 differential-linear empirical fixture",
-    )
-
-
-_CHACHA_COLUMNS = ((0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15))
-_CHACHA_DIAGONALS = ((0, 5, 10, 15), (1, 6, 11, 12), (2, 7, 8, 13), (3, 4, 9, 14))
-_WORD_MASK = (1 << 32) - 1
-
-
-def _rotate_left_32(value: int, amount: int) -> int:
-    return ((value << amount) & _WORD_MASK) | (value >> (32 - amount))
-
-
-def _chacha_permute(value: int, rounds: int) -> int:
-    state = [(value >> (32 * (15 - index))) & _WORD_MASK for index in range(16)]
-    for round_number in range(rounds):
-        groups = _CHACHA_COLUMNS if round_number % 2 == 0 else _CHACHA_DIAGONALS
-        for a, b, c, d in groups:
-            state[a] = (state[a] + state[b]) & _WORD_MASK
-            state[d] = _rotate_left_32(state[d] ^ state[a], 16)
-            state[c] = (state[c] + state[d]) & _WORD_MASK
-            state[b] = _rotate_left_32(state[b] ^ state[c], 12)
-            state[a] = (state[a] + state[b]) & _WORD_MASK
-            state[d] = _rotate_left_32(state[d] ^ state[a], 8)
-            state[c] = (state[c] + state[d]) & _WORD_MASK
-            state[b] = _rotate_left_32(state[b] ^ state[c], 7)
-    return sum(word << (32 * (15 - index)) for index, word in enumerate(state))
 
 
 def speck32_xor_differential_linear_legacy_fixture() -> XorDifferentialLinearFixture:

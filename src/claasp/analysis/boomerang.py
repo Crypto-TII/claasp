@@ -2,6 +2,10 @@
 
 Empirical results deliberately have no SAT/UNSAT or optimality status. They
 corroborate a fixed distinguisher; they do not prove its probability.
+
+The experiment evaluates the primitive's own graph and the graph of its
+inverse, sample-parallel, so it runs on any primitive CLAASP can invert
+rather than on one cipher written out by hand.
 """
 
 from dataclasses import dataclass
@@ -40,107 +44,125 @@ class BoomerangExperimentResult:
         return self.successes / self.samples
 
 
-def run_speck32_boomerang_experiment(
+def state_input_name(primitive) -> str:
+    """Return the name of the primitive's single non-key input array."""
+
+    names = [name for name in primitive.graph.input_arrays if name != "key"]
+    if len(names) != 1:
+        raise ValueError("the experiment needs a graph with one state input beside the key")
+    return names[0]
+
+
+def packed_outputs(primitive, inputs) -> list[int]:
+    """Return one packed output integer per sample, evaluated sample-parallel."""
+
+    import numpy as np
+
+    from claasp.representations.execution._numpy import _evaluate_samples
+
+    output = primitive.graph.output
+    if output is None:
+        raise ValueError("the experiment needs a graph with a declared output")
+    bits, _ = _evaluate_samples(primitive, inputs, [[output]])
+    rows = np.asarray(bits[0])
+    width = rows.shape[0]
+    packed = np.zeros(rows.shape[1], dtype=np.uint64 if width <= 64 else object)
+    one = np.uint64(1) if width <= 64 else 1
+    for row in rows:
+        packed = np.bitwise_or(np.left_shift(packed, one), row.astype(packed.dtype))
+    return [int(value) for value in packed]
+
+
+def boomerang_returns(primitive, inverse, states, parameters, alpha, beta):
+    """Return each sample's two lower states after the forward/backward trip."""
+
+    forward = state_input_name(primitive)
+    backward = state_input_name(inverse)
+    first = list(states)
+    paired = [state ^ alpha for state in first]
+    upper_first = packed_outputs(primitive, {forward: first, **parameters})
+    upper_paired = packed_outputs(primitive, {forward: paired, **parameters})
+    shifted_first = [value ^ beta for value in upper_first]
+    shifted_paired = [value ^ beta for value in upper_paired]
+    lower_first = packed_outputs(inverse, {backward: shifted_first, **parameters})
+    lower_paired = packed_outputs(inverse, {backward: shifted_paired, **parameters})
+    return first, paired, lower_first, lower_paired
+
+
+def _draw(generator: Random, array) -> int:
+    """Draw one packed random value, one unit at a time in declared order."""
+
+    width = array.array_type.unit_type.encoded_bit_size
+    value = 0
+    for _ in range(array.array_type.unit_count):
+        value = (value << width) | generator.getrandbits(width)
+    return value
+
+
+def run_boomerang_experiment(
+    primitive,
     input_difference: int,
     output_difference: int,
     *,
-    rounds: int = 8,
     samples: int = 1 << 16,
     seed: int = 0xC1AA5,
 ) -> BoomerangExperimentResult:
-    """Run the legacy single-key Speck32/64 boomerang experiment reproducibly.
+    """Run a seeded single-key boomerang experiment on any invertible graph.
 
-    The high and low 16-bit halves follow the Speck word ordering. A fresh
-    random 64-bit key and plaintext are generated for every sample, matching
-    the intent of the legacy vectorized experiment while making the evidence
-    stable and dependency-free.
+    A fresh random key and state are drawn for every sample, so the result
+    describes that key-averaged experiment rather than one fixed key. The
+    cipher is the primitive's own graph and the decryption is the graph of
+    its inverse, both evaluated sample-parallel.
 
     EXAMPLES::
 
-        >>> result = run_speck32_boomerang_experiment(
-        ...     0x28000010, 0x8000840A, samples=256, seed=1
+        >>> from claasp.primitives import Speck
+        >>> result = run_boomerang_experiment(
+        ...     Speck(number_of_rounds=8), 0x28000010, 0x8000840A, samples=256, seed=1
         ... )
         >>> (result.samples, result.seed, result.successes >= 0)
         (256, 1, True)
     """
 
-    limit = 1 << 32
+    from claasp.transformations import invert_primitive
+
+    state = state_input_name(primitive)
+    width = primitive.graph.input_arrays[state].array_type.encoded_bit_size
+    key_array = primitive.graph.input_arrays.get("key")
+    if key_array is None:
+        raise ValueError("the experiment needs a graph with a key input")
+    limit = 1 << width
     for name, value in (
         ("input_difference", input_difference),
         ("output_difference", output_difference),
     ):
         if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < limit:
-            raise ValueError(f"{name} must be a 32-bit integer")
-    if not isinstance(rounds, int) or isinstance(rounds, bool) or not 1 <= rounds <= 22:
-        raise ValueError("rounds must be between 1 and 22")
+            raise ValueError(f"{name} must be a {width}-bit integer")
     if not isinstance(samples, int) or isinstance(samples, bool) or samples <= 0:
         raise ValueError("samples must be a positive integer")
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise TypeError("seed must be an integer")
 
     generator = Random(seed)
-    delta = divmod(input_difference, 1 << 16)
-    nabla = divmod(output_difference, 1 << 16)
-    successes = 0
+    keys = []
+    states = []
     for _ in range(samples):
-        round_keys = _expand_key(tuple(generator.getrandbits(16) for _ in range(4)), rounds)
-        first = (generator.getrandbits(16), generator.getrandbits(16))
-        paired = (first[0] ^ delta[0], first[1] ^ delta[1])
-        first_output = _encrypt(first, round_keys)
-        paired_output = _encrypt(paired, round_keys)
-        lower_first = _decrypt((first_output[0] ^ nabla[0], first_output[1] ^ nabla[1]), round_keys)
-        lower_paired = _decrypt(
-            (paired_output[0] ^ nabla[0], paired_output[1] ^ nabla[1]), round_keys
-        )
-        successes += (lower_first[0] ^ lower_paired[0], lower_first[1] ^ lower_paired[1]) == delta
+        keys.append(_draw(generator, key_array))
+        states.append(_draw(generator, primitive.graph.input_arrays[state]))
+    inverse = invert_primitive(primitive).primitive
+    first, paired, lower_first, lower_paired = boomerang_returns(
+        primitive, inverse, states, {"key": keys}, input_difference, output_difference
+    )
+    successes = sum(
+        (low ^ other) == input_difference for low, other in zip(lower_first, lower_paired)
+    )
 
     return BoomerangExperimentResult(
         input_difference,
         output_difference,
-        rounds,
+        len(primitive.graph.rounds),
         samples,
         successes,
         seed,
-        "legacy CLAASP MznBoomerangModelARXOptimized Speck32/64-8 witness",
+        f"seeded {primitive.family_name} boomerang endpoint experiment",
     )
-
-
-_MASK = (1 << 16) - 1
-
-
-def _rotate_left(value: int, amount: int) -> int:
-    return ((value << amount) & _MASK) | (value >> (16 - amount))
-
-
-def _rotate_right(value: int, amount: int) -> int:
-    return (value >> amount) | ((value << (16 - amount)) & _MASK)
-
-
-def _round(state: tuple[int, int], key: int) -> tuple[int, int]:
-    left, right = state
-    left = ((_rotate_right(left, 7) + right) & _MASK) ^ key
-    return left, _rotate_left(right, 2) ^ left
-
-
-def _expand_key(key: tuple[int, ...], rounds: int) -> tuple[int, ...]:
-    round_keys = [key[-1]] + [0] * (rounds - 1)
-    schedule = list(reversed(key[:-1]))
-    for index in range(rounds - 1):
-        schedule[index % len(schedule)], round_keys[index + 1] = _round(
-            (schedule[index % len(schedule)], round_keys[index]), index
-        )
-    return tuple(round_keys)
-
-
-def _encrypt(state: tuple[int, int], round_keys: tuple[int, ...]) -> tuple[int, int]:
-    for key in round_keys:
-        state = _round(state, key)
-    return state
-
-
-def _decrypt(state: tuple[int, int], round_keys: tuple[int, ...]) -> tuple[int, int]:
-    left, right = state
-    for key in reversed(round_keys):
-        right = _rotate_right(right ^ left, 2)
-        left = _rotate_left(((left ^ key) - right) & _MASK, 7)
-    return left, right

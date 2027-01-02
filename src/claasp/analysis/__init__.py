@@ -23,7 +23,7 @@ from claasp.analysis.boolean_system import (
 )
 from claasp.analysis.boomerang import (
     BoomerangExperimentResult,
-    run_speck32_boomerang_experiment,
+    run_boomerang_experiment,
 )
 from claasp.analysis.boomerang_search import (
     BoomerangAnalysis,
@@ -75,8 +75,7 @@ from claasp.analysis.composed import (
     XorDifferentialLinearExperimentResult,
     XorDifferentialLinearFixture,
     check_speck32_xor_differential_linear_fixture,
-    run_chacha_xor_differential_linear_experiment,
-    run_speck32_xor_differential_linear_experiment,
+    run_xor_differential_linear_experiment,
     speck32_xor_differential_linear_legacy_fixture,
 )
 from claasp.analysis.composed_search import (
@@ -515,10 +514,9 @@ __all__ = [
     "propagate_two_word_arx_round",
     "propagate_truncated_xor_difference",
     "round_component_ids",
-    "run_chacha_xor_differential_linear_experiment",
+    "run_xor_differential_linear_experiment",
     "run_autond",
-    "run_speck32_boomerang_experiment",
-    "run_speck32_xor_differential_linear_experiment",
+    "run_boomerang_experiment",
     "semantic_component_groups",
     "semantic_component_key",
     "speck32_xor_differential_linear_legacy_fixture",

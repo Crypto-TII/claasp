@@ -27,18 +27,20 @@ supplied composed trail.
 Distinguisher probability/correlation evaluation
 ------------------------------------------------
 
-Specialised seeded experiments exist for Speck32/64 and ChaCha. For example,
-the Speck experiment fixes the key to zero and measures the parity of the
-masked output difference over sampled input pairs:
+One seeded experiment runs on any primitive. It measures the parity of the
+masked output difference over sampled input pairs, with the key, or any
+other input, held fixed:
 
 .. doctest::
 
-   >>> from claasp.analysis import run_speck32_xor_differential_linear_experiment
-   >>> result = run_speck32_xor_differential_linear_experiment(
-   ...     1, 1, rounds=2, samples=64, seed=7)
+   >>> from claasp.analysis import run_xor_differential_linear_experiment
+   >>> from claasp.primitives import Speck
+   >>> result = run_xor_differential_linear_experiment(
+   ...     Speck(number_of_rounds=2), 1, 1, samples=64, seed=7,
+   ...     fixed_parameters={"key": 0})
    >>> result.samples, -1 <= result.correlation <= 1
    (64, True)
 
 This is statistical evidence for the stated primitive, rounds and key setting.
-The specialised experiments are not a general primitive-independent checker.
+It is an endpoint experiment, not a characteristic checker.
 See :doc:`advanced_differential_linear`.

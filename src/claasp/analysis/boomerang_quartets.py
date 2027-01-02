@@ -1,6 +1,5 @@
 """Exact retained-bit quartet constraints and independent-pair measurement."""
 
-from importlib import import_module
 from itertools import chain
 from math import expm1, log, log2
 
@@ -297,71 +296,54 @@ def _matches_retained(query, traces):
     return True
 
 
-def measure_speck_boomerang(alpha, beta, *, rounds, key, trials, seed=0, backend="numpy"):
-    """Measure fixed-key SPECK32/64 endpoint quartets on NumPy or CUDA.
+def measure_boomerang(primitive, alpha, beta, *, trials, seed=0, fixed_parameters=None):
+    """Measure fixed-parameter endpoint quartets on any invertible graph.
 
-    Both evaluators use the same seeded NumPy plaintext stream. CUDA uses
-    optional CuPy and reports an error if its runtime is unavailable.
+    The primitive's own graph encrypts and the graph of its inverse decrypts,
+    both sample-parallel over a seeded NumPy state stream, so this counts
+    boomerang returns for any cipher CLAASP can invert.
 
     EXAMPLES::
 
-        >>> result = measure_speck_boomerang(1, 2, rounds=1, key=0, trials=16)
-        >>> result["trials"], result["backend"]
-        (16, 'numpy')
+        >>> from claasp.primitives import Speck
+        >>> result = measure_boomerang(
+        ...     Speck(number_of_rounds=1), 1, 2, trials=16, fixed_parameters={"key": 0}
+        ... )
+        >>> result["trials"], result["full_hits"] >= result["nondegenerate_hits"]
+        (16, True)
     """
     import numpy as np
 
-    from claasp.analysis.boomerang import _expand_key
+    from claasp.analysis.boomerang import boomerang_returns
+    from claasp.transformations import invert_primitive
 
-    _packed(alpha, 32, "alpha")
-    _packed(beta, 32, "beta")
-    _packed(key, 64, "key")
+    output = primitive.graph.output
+    if output is None:
+        raise ValueError("endpoint measurement needs a graph with a declared output")
+    width = output.array_type.encoded_bit_size
+    _packed(alpha, width, "alpha")
+    _packed(beta, width, "beta")
     if not alpha or not beta:
         raise ValueError("boomerang differences must be nonzero")
-    if type(rounds) is not int or not 1 <= rounds <= 22:
-        raise ValueError("rounds must lie in 1..22")
     if type(trials) is not int or trials <= 0:
         raise ValueError("trials must be positive")
-    if backend not in ("numpy", "cuda"):
-        raise ValueError("backend must be numpy or cuda")
-    try:
-        xp = np if backend == "numpy" else import_module("cupy")
-    except ImportError as exc:
-        raise RuntimeError("CUDA measurement requires CuPy") from exc
-
-    def left_rotate(word, amount):
-        return ((word << amount) | (word >> (16 - amount))) & 65535
-
-    key_words = tuple((key >> shift) & 65535 for shift in (48, 32, 16, 0))
-    round_keys = _expand_key(key_words, rounds)
-
-    def encrypt(words):
-        left, right = words >> 16, words & 65535
-        for round_key in round_keys:
-            left = ((left_rotate(left, 9) + right) & 65535) ^ round_key
-            right = left_rotate(right, 2) ^ left
-        return (left << 16) | right
-
-    def decrypt(words):
-        left, right = words >> 16, words & 65535
-        for round_key in reversed(round_keys):
-            right = left_rotate(right ^ left, 14)
-            left = left_rotate(((left ^ round_key) - right) & 65535, 7)
-        return (left << 16) | right
-
+    parameters = dict(fixed_parameters or {})
+    inverse = invert_primitive(primitive).primitive
     rng = np.random.default_rng(seed)
+    dtype = np.uint32 if width <= 32 else np.uint64
     full_hits = nondegenerate_hits = 0
     for start in range(0, trials, 16384):
-        first = xp.asarray(rng.integers(0, 1 << 32, min(16384, trials - start), dtype=np.uint32))
-        second = first ^ alpha
-        returned_first = decrypt(encrypt(first) ^ beta)
-        returned_second = decrypt(encrypt(second) ^ beta)
-        full = (returned_first ^ returned_second) == alpha
-        nondegenerate = full & (returned_first != first) & (returned_first != second)
-        full_hits += int(xp.count_nonzero(full))
-        nondegenerate_hits += int(xp.count_nonzero(nondegenerate))
+        size = min(16384, trials - start)
+        states = [int(value) for value in rng.integers(0, 1 << width, size, dtype=dtype)]
+        shared = {name: [value] * size for name, value in parameters.items()}
+        first, paired, lower_first, lower_paired = boomerang_returns(
+            primitive, inverse, states, shared, alpha, beta
+        )
+        for x, y, returned, other in zip(first, paired, lower_first, lower_paired):
+            if returned ^ other == alpha:
+                full_hits += 1
+                nondegenerate_hits += returned not in (x, y)
     return {
-        "backend": backend,
         "trials": trials,
         "seed": seed,
         "full_hits": full_hits,
@@ -408,6 +390,6 @@ def find_rectangle_trail(primitive, *, switch_round=None, minimize_weight=False,
 __all__ = [
     "BoomerangQuartetModel",
     "find_rectangle_trail",
+    "measure_boomerang",
     "measure_rectangle",
-    "measure_speck_boomerang",
 ]
