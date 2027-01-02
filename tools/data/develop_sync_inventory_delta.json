@@ -118,7 +118,7 @@
       ],
       "kind": "source",
       "path": "claasp/cipher_modules/models/candidate_validation.py",
-      "replacement_contract": "Every v5 solver result is decoded and independently rechecked by its typed model; boomerang candidates are certified exactly by BoomerangQuartetModel with retained bits and fixed inputs, and measured by measure_rectangle/measure_speck_boomerang.",
+      "replacement_contract": "Every v5 solver result is decoded and independently rechecked by its typed model; boomerang candidates are certified exactly by BoomerangQuartetModel with retained bits and fixed inputs, and measured by measure_rectangle/measure_boomerang.",
       "sha256": "5c3bc7fd80e0cd1c0fa0a24391c6e89f814e2a3e6da7cdeadd0c894d1ed8d9b0",
       "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
     },
@@ -346,7 +346,7 @@
       ],
       "kind": "source",
       "path": "claasp/cipher_modules/models/native_bitslice.py",
-      "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_speck_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
+      "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
       "sha256": "911a250dbd16e61a6ebb21c16b23b64aacdab1e91dfbbfe1a4c27ac22edbee6f",
       "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
     },
@@ -361,7 +361,7 @@
       ],
       "kind": "source",
       "path": "claasp/cipher_modules/models/native_boomerang_counter.py",
-      "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_speck_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
+      "replacement_contract": "Exact quartet certification and counting for small retained projections is BoomerangQuartetModel (check_feasibility, count_projected); sampled counts use measure_rectangle and measure_boomerang. A generated native bitslice sampler is not part of v5's dependency-free core.",
       "sha256": "ae8bf877934999f4160dd065d7ff6e70fb3296bcbfe0854b29fd5db2acce0adb",
       "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
     },
@@ -375,7 +375,7 @@
       ],
       "kind": "source",
       "path": "claasp/cipher_modules/models/numpy_boomerang_counter.py",
-      "replacement_contract": "measure_speck_boomerang counts fixed-key SPECK32/64 boomerang returns with NumPy and optional CuPy; generic primitives are counted exactly by BoomerangQuartetModel.count_projected.",
+      "replacement_contract": "measure_boomerang counts fixed-key boomerang returns for any invertible graph with NumPy, evaluating the primitive and its inverse sample-parallel; the optional CuPy path of the hand-written SPECK32/64 sampler is not retained. Generic primitives are also counted exactly by BoomerangQuartetModel.count_projected.",
       "sha256": "7146a1c5295a61e527551fe62fcccca0a418f4801866e99dd833bdf1b59e2acb",
       "v5_destination": "src/claasp/analysis/boomerang_quartets.py"
     },

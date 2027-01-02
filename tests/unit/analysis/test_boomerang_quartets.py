@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from claasp.analysis.boomerang_quartets import measure_speck_boomerang
+from claasp.analysis.boomerang_quartets import measure_boomerang
 from claasp.primitives import Speck
 from claasp.transformations import invert_primitive
 
@@ -25,7 +25,9 @@ def test_seeded_numpy_quartet_counts_match_scalar():
         hit = p ^ q == alpha
         full += hit
         nondegenerate += hit and p not in (x, y)
-    result = measure_speck_boomerang(alpha, beta, rounds=rounds, key=key, trials=trials, seed=seed)
+    result = measure_boomerang(
+        cipher, alpha, beta, trials=trials, seed=seed, fixed_parameters={"key": key}
+    )
     assert (result["full_hits"], result["nondegenerate_hits"]) == (full, nondegenerate)
 
 

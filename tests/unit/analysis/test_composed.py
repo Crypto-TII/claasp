@@ -4,12 +4,11 @@ import pytest
 
 from claasp.analysis import (
     check_speck32_xor_differential_linear_fixture,
-    run_chacha_xor_differential_linear_experiment,
-    run_speck32_boomerang_experiment,
-    run_speck32_xor_differential_linear_experiment,
+    run_boomerang_experiment,
+    run_xor_differential_linear_experiment,
     speck32_xor_differential_linear_legacy_fixture,
 )
-from claasp.primitives import Present
+from claasp.primitives import ChaChaPermutation, Present, Speck
 from claasp.semantics.cryptanalysis import (
     BoomerangSwitchBoundary,
     BoomerangTrail,
@@ -161,10 +160,14 @@ def test_legacy_restricted_speck_switch_is_checked_by_exact_automaton():
 
 
 def test_legacy_speck_boomerang_empirical_fixture_is_seeded_and_fixed():
-    result = run_speck32_boomerang_experiment(
-        0x28000010, 0x8000840A, rounds=8, samples=1 << 16, seed=0xC1AA5
+    # The count is the legacy MznBoomerangModelARXOptimized Speck32/64-8
+    # witness, now reproduced by evaluating the Speck graph and its inverse
+    # instead of a Speck written out in Python.
+    result = run_boomerang_experiment(
+        Speck(number_of_rounds=8), 0x28000010, 0x8000840A, samples=1 << 16, seed=0xC1AA5
     )
 
+    assert result.rounds == 8
     assert result.successes == 11
     assert result.rate == 11 / (1 << 16)
     assert result.rate > 0.0001
@@ -237,20 +240,81 @@ def test_fixed_speck_differential_linear_fixture_separates_search_and_exact_weig
 def test_fixed_chacha_differential_linear_pairs_remain_seeded_empirical_evidence(
     input_difference, output_mask, rounds, samples, maximum_weight, even_parities
 ):
-    result = run_chacha_xor_differential_linear_experiment(
-        input_difference, output_mask, rounds=rounds, samples=samples, seed=42
+    result = run_xor_differential_linear_experiment(
+        ChaChaPermutation(number_of_rounds=rounds),
+        input_difference,
+        output_mask,
+        samples=samples,
+        seed=42,
     )
 
-    assert result.even_parities == even_parities
+    assert (result.rounds, result.even_parities) == (rounds, even_parities)
     assert -log2(abs(result.correlation)) < maximum_weight
     assert result.claim_kind == "empirical"
 
 
 def test_fixed_speck_differential_linear_pair_remains_seeded_empirical_evidence():
-    result = run_speck32_xor_differential_linear_experiment(
-        0x02110A04, 0x02000201, rounds=6, samples=1 << 15, seed=42
+    result = run_xor_differential_linear_experiment(
+        Speck(number_of_rounds=6),
+        0x02110A04,
+        0x02000201,
+        samples=1 << 15,
+        seed=42,
+        fixed_parameters={"key": 0},
     )
 
     assert result.even_parities == 16589
     assert -log2(abs(result.correlation)) <= 8
     assert result.claim_kind == "empirical"
+
+
+def _packed(primitive, inputs) -> int:
+    """Return one evaluation of ``primitive`` as a plain packed integer."""
+
+    output = primitive.evaluate(inputs)
+    assert isinstance(output, int)
+    return output
+
+
+def test_boomerang_experiment_matches_scalar_graph_evaluation_on_a_toy_cipher():
+    # ToySpeck is four key words and two state words, each four bits wide;
+    # drawing them in that order reproduces the experiment's own stream.
+    from random import Random
+
+    from claasp.analysis.boomerang import run_boomerang_experiment
+    from claasp.primitives import ToySpeck
+    from claasp.transformations import invert_primitive
+
+    primitive = ToySpeck(3)
+    inverse = invert_primitive(primitive).primitive
+    alpha, nabla, samples, seed = 0x21, 0x12, 256, 5
+    generator = Random(seed)
+    successes = 0
+    for _ in range(samples):
+        key = 0
+        for _ in range(4):
+            key = (key << 4) | generator.getrandbits(4)
+        state = (generator.getrandbits(4) << 4) | generator.getrandbits(4)
+        upper = [
+            _packed(primitive, {"plaintext": text, "key": key}) for text in (state, state ^ alpha)
+        ]
+        lower = [_packed(inverse, {"output": value ^ nabla, "key": key}) for value in upper]
+        successes += lower[0] ^ lower[1] == alpha
+
+    result = run_boomerang_experiment(primitive, alpha, nabla, samples=samples, seed=seed)
+
+    assert result.successes == successes
+    assert result.rounds == 3
+    assert result.provenance == "seeded toy_speck boomerang endpoint experiment"
+
+
+def test_endpoint_experiments_reject_graphs_they_cannot_drive():
+    from claasp.analysis.boomerang import run_boomerang_experiment
+    from claasp.primitives import ToySpeck
+
+    with pytest.raises(ValueError, match="key input"):
+        run_boomerang_experiment(ChaChaPermutation(number_of_rounds=1), 1, 1, samples=4)
+    with pytest.raises(ValueError, match="one unfixed input"):
+        run_xor_differential_linear_experiment(ToySpeck(1), 1, 1, samples=4, seed=0)
+    with pytest.raises(ValueError, match="input_difference"):
+        run_boomerang_experiment(ToySpeck(1), 1 << 8, 1, samples=4)
