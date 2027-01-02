@@ -150,7 +150,7 @@ def run_boomerang_experiment(
         keys.append(_draw(generator, key_array))
         states.append(_draw(generator, primitive.graph.input_arrays[state]))
     inverse = invert_primitive(primitive).primitive
-    first, paired, lower_first, lower_paired = boomerang_returns(
+    *_, lower_first, lower_paired = boomerang_returns(
         primitive, inverse, states, {"key": keys}, input_difference, output_difference
     )
     successes = sum(
